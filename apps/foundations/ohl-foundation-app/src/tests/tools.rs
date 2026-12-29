@@ -248,7 +248,7 @@ fn a_foundation_is_added_under_the_feet() {
     let mut h = open(&dir.join("tutorial-pylon.ohls"));
     click(&mut h, ADD);
     assert!(h.state().panel.is_adding());
-    assert!(is_disabled(&h, "Block") && !is_disabled(&h, "Pad under each leg"));
+    assert!(is_disabled(&h, "Block") && !is_disabled(&h, "One footing for each foot"));
     assert!(is_disabled(&h, "Add") && has(&h, "Next: Pad across the line. "));
     // Drawn from the start, and it goes with the pointer.
     let drawn = |h: &mut Harness<'static, FoundationsApp>| h.state_mut().foundation_drawn();

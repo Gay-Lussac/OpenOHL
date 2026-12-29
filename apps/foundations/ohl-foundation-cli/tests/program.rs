@@ -459,6 +459,7 @@ fn a_tower_on_a_frame_of_beams() {
         ("pad-with-tie-beams", false),
         ("tie-beams-with-bars", false),
         ("closed-frame", true),
+        ("paired-feet", true),
     ] {
         let f = example(&format!("foundations/{name}.ohlfo"));
         let o = run(&[
@@ -486,7 +487,9 @@ fn a_tower_on_a_frame_of_beams() {
             more != said.contains("strength of the frame's beams"),
             "{said}"
         );
-        assert!(more || frame.len() == 1 + usize::from(on_ground));
+        // (Each pair as one body beside it, in four ways.)
+        let pairs = if name == "paired-feet" { 4 } else { 0 };
+        assert!(more || frame.len() == 1 + usize::from(on_ground) + pairs);
         for m in frame {
             assert!(m["missing"].as_array().is_none_or(Vec::is_empty), "{m}");
             for c in m["cases"].as_array().unwrap() {
@@ -504,7 +507,11 @@ fn a_tower_on_a_frame_of_beams() {
             }
         }
         assert_eq!(frame[0]["kind"], "forces");
-        assert_eq!(frame[0]["cases"][0]["beams"].as_array().unwrap().len(), 4);
+        let beams = if pairs > 0 { 2 } else { 4 };
+        assert_eq!(
+            frame[0]["cases"][0]["beams"].as_array().unwrap().len(),
+            beams
+        );
         let html = std::fs::read_to_string(&html).unwrap();
         assert!(html.contains("Which loads are used where"));
     }

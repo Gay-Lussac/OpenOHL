@@ -807,8 +807,8 @@ impl FoundationPanel {
                         self.leave(Which::Foundation, Then::Pick(f));
                     }
                     let new = ui.menu_button("New\u{2026}", |ui| {
-                        for (k, (name, ..)) in NEW.iter().enumerate() {
-                            if ui.button(*name).clicked() {
+                        for (k, new) in NEW.iter().enumerate() {
+                            if ui.button(new.name).on_hover_text(new.when).clicked() {
                                 self.leave(Which::Foundation, Then::New(k));
                             }
                         }

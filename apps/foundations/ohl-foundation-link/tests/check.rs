@@ -589,6 +589,18 @@ fn a_plugin_that_does_not_know_frames_says_so() {
             c.not_safe
         );
     }
+    // Feet tied two by two, as wide as their beam: that it does not know them
+    // is said too.
+    let pairs = (example("paired-feet.ohlfo").replace("2.6 m", "5 m")).replace("3.5 m", "2 m");
+    let c = Site::new(&pairs, &ground).check(&apart(&dir), &good);
+    assert_eq!(c.outcome, Outcome::NotJudged);
+    let of = |what: &str| c.not_judged.iter().filter(|n| n.contains(what)).count();
+    assert_eq!(
+        [of("under the frame's beams"), of("two by two")],
+        [1, 1],
+        "{:?}",
+        c.not_judged
+    );
     // A slab is a kind of its own, which it does not take.
     let slab = example("pad-footing.ohlfo")
         .replace("[footing]", "[slab]")

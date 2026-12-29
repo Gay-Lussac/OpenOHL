@@ -1777,6 +1777,70 @@ is not calculated**, nor its strength or how the legs punch through: a slab that
 under the legs. With a design code this stands in the outcome's own line as a part *not judged by this code*, whatever the code
 says of the ground: no slab is shown as kept without it.
 
+### Feet tied two by two
+
+*Built 2026-12-29, in active development, not approved.* With `ties = "along"` or `"across"` a beam ties two feet
+and two, and there are two bodies. Nothing goes from one to the other: a load on one pair does not move the other
+(tested), and the frame slides as soon as one pair does.
+
+**In their springs** the pairs are calculated as the closed frame above, with two beams instead of four: the
+two feet share the loads through their beam, in every state.
+
+**As one stiff body** as well, where the beam lies on the ground as deep as the feet. The loads of both legs are summed at the
+middle of the pair, on a base as long as the pair and as wide as the beam:
+
+\\[ L = l + a, \quad B = b, \quad N = \sum_i N_i, \quad M_\perp = \sum_i N_i\,x_i + H_\parallel h, \quad M_\parallel = H_\perp h \\]
+
+with the legs \\(l\\) apart, a foot \\(a\\) long, a beam \\(b\\) wide, and the horizontal forces \\(H\\) at the height \\(h\\) above the base. Four methods of a
+separate footing run on it: [pulled up](#pulled-up), [ground under the pad](#ground-under-the-pad), [sliding](#sliding), [tipping](#tipping-of-one-footing). Our
+own definition, no published source.
+
+| A pair tips | Held by |
+|---|---|
+| about the axis across its beam | the distance of its feet, and the weight |
+| **about its beam's own axis**, sideways | the width of the beam alone, and the weight: no other beam is there |
+
+**Which way they are tied matters.** The horizontal forces of two legs often act against each other along the line, and tilt the feet of a pair across it to opposite
+sides. Only the beam's twist holds that, and a cracked beam is given none: a foot whose leg pulls then has little left to stand on and can tip,
+though the pair as one body stands. Tied along the line, the same two forces push and pull the beam. With the tutorial pylon, legs 3.5 m apart, and two wind cases:
+
+| Beams | Tied along the line | Tied across the line |
+|---|---|---|
+| 2.4 m wide | 0.96 | the calculation finds no rest: up to 84 % of the loads |
+| 2.6 m wide | 0.83 | no rest: up to 90 % |
+| 3.0 m wide | 0.78 | 0.73 |
+
+*Conservative:* a foot that tips draws no load from the other through their beam here. In truth it can, so *no rest* does not prove that the pair falls. **Ways out**, named with the result:
+tie the feet the other way round, or wider feet and beams.
+
+By hand, beams 2.4 × 1.0 m, 3.5 m deep in gravel, legs 6 m apart, 20 kN across on each: a pair weighs 1 341 kN with the ground on it.
+
+| | One leg pulls 360 kN, one presses 480 kN | Both legs pull 360 kN |
+|---|---|---|
+| Push on the base | 1 461 kN | 621 kN |
+| Moment about the edge | 2 672 of 6 135 kN·m: **0.44** | sideways, 152 of 745 kN·m: **0.20** |
+
+The program gives the same to a thousandth beside its own ratio of the tipping, which also looks at the ground under the pressed part.
+
+- *Conservative:* the ground under either foot is taken under the whole pair, and the worse counts. A foot wider than the beam counts only as wide as
+  the beam.
+- **Turned about the upright:** two legs pushed against each other across their beam give the pair no force, but a moment \\(M_z\\). Friction holds it over a quarter
+  of the pressed length \\(L'\\), as under a strip pressed evenly: \\(M_{z,R} = T_{max}\,L'/4\\), and \\(M_z / M_{z,R}\\) is added to the use by the force. *Conservative:* a wide
+  base holds more, and both at once lie outside the straight line between each alone. Our own definition.
+- *Neutral:* the two chimneys count as one with their area.
+- **NOT ON THE SAFE SIDE:** a beam that bends presses more under its legs than a stiff one. Safe together with the calculation in springs, which is always
+  there too.
+- **NOT ON THE SAFE SIDE,** and said: beams over a gap, or higher than the feet, give a pair no base of its own. Then only
+  each foot by itself is held against its share. Safe with a beam on the ground as deep as its feet.
+
+**A wide beam**, two by two or all round, has more that is not calculated, and each is said with the result as **NOT ON THE SAFE SIDE**:
+
+- How it bends **across its width**, from the chimney's face to its edge, and the chimney **punching** through it. Safe once
+  it is designed for the pressure under it.
+- The **twist** the ground puts into a beam that tilts: its springs hold it up only. Safe with each beam designed for the tipping moment
+  of its foot as twist too.
+- **One edge** of a twisted beam presses more than the other. The pressure is spread evenly over the width.
+
 ## Footings on micropiles
 
 A pad with rows of micropiles under it: a drilled hole, a steel bar, grout, a casing round

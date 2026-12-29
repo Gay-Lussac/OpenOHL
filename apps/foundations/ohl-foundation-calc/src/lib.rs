@@ -54,6 +54,7 @@ pub mod ivey;
 mod methods;
 pub mod movement;
 mod on_piles;
+pub mod pairs;
 mod pile_axis;
 mod piled;
 pub mod plane;
@@ -239,7 +240,9 @@ fn by_every_method(input: &Input, columns: &[Column], sites: &[Site]) -> Results
     left_out.extend(downhill::not_calculated(sites, input.ground));
     let (feet, movement, frame) = if let Some(f) = framed {
         left_out.splice(0..0, f.not_calculated);
-        (f.feet, Some(f.movement), f.frame)
+        let mut frame = f.frame;
+        frame.extend(pairs::all(input, columns));
+        (f.feet, Some(f.movement), frame)
     } else {
         let feet: Vec<FootResult> = (feet.iter().zip(sites))
             .map(|(foot, site)| {

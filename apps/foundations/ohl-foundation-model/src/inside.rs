@@ -39,7 +39,7 @@ use ohl_core::units::{Length, Stress};
 
 use crate::bends::{rounded, turned};
 use crate::bodies::{Body, Part, Shape, outwards};
-use crate::foundation::FoundationType;
+use crate::foundation::{FoundationType, TiedFeet};
 use crate::problem::Problem;
 use crate::steel::{
     AnchorBolts, BasePlate, BeamBars, BoltEnd, Cage, Cleat, Flange, Follows, HeadBars, InsideParts,
@@ -548,7 +548,18 @@ impl FoundationType {
                 }
                 Part::Beam => {
                     if let Some(bars) = parts.beams {
-                        beam(&mut out, b, bars, feet);
+                        // (Beams that tie two by two never cross.)
+                        let ties = (self.frame.as_ref()).map_or(TiedFeet::All, |f| f.tied());
+                        let higher = bars.higher.filter(|_| ties == TiedFeet::All);
+                        beam(
+                            &mut out,
+                            b,
+                            &BeamBars {
+                                higher,
+                                ..bars.clone()
+                            },
+                            feet,
+                        );
                     }
                 }
                 _ => {}

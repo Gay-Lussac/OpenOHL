@@ -117,7 +117,7 @@ under each foot the loam is a little different.
 ## 4. A pad under each leg
 
 1. Click **Add a foundation…** over the 3D view. The view goes to the
-   feet. **Pad under each leg** is picked already.
+   feet. **One footing for each foot** is picked already.
 2. Move the pointer over the 3D view: the pads grow and shrink with it, and
    a click sets the size. Or type them. For the same numbers as here, type:
 

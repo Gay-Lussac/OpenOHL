@@ -10,7 +10,7 @@ use ohl_core::units::{Angle, Area, Force, ForcePerLength, Length, Stress};
 use ohl_foundation_calc::Input;
 use ohl_foundation_calc::result::{self, Kind, Results, Side};
 use ohl_foundation_calc::{framed, movement, slope};
-use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, FoundationType};
+use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, FoundationType, TiedFeet};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::{FootLoad, SupportLoads};
@@ -236,7 +236,13 @@ fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
         put("frame.elasticity", "Pa", elasticity);
         let cracked = r.cracked_share.as_ref().map(|v| v.value);
         put("frame.cracked_share", "", cracked);
-        say("frame", Some("beams between the four footings"));
+        let (words, ties) = match r.tied() {
+            TiedFeet::All => ("beams between the four footings", None),
+            TiedFeet::Along => (PAIRS, Some("along")),
+            TiedFeet::Across => (PAIRS, Some("across")),
+        };
+        say("frame", Some(words));
+        say("frame.ties", ties);
         let on_ground = if r.on_ground { "true" } else { "false" };
         say("frame.on_ground", Some(on_ground));
     }
@@ -421,6 +427,8 @@ fn side(s: Side) -> wit::AssumptionSide {
 
 /// Said of a load case that a method inside the concrete has no value for,
 /// because there is nothing to find.
+const PAIRS: &str = "beams between the footings, two by two";
+
 const NOTHING_ACTS: &str = "nothing acts this way in this load case";
 
 fn method(m: &result::MethodResult, cases: &[usize]) -> wit::MethodResult {

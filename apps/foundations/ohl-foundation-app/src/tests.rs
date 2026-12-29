@@ -1013,7 +1013,7 @@ fn made_from_nothing_and_run_before_it_is_saved() {
     let dir = folder("new");
     let mut h = open(&dir.join("tutorial-pylon.ohls"));
     new(&mut h, 0);
-    click(&mut h, "Pad under each leg");
+    click(&mut h, "One footing for each foot");
     assert!(has(&h, "in no file yet"));
     assert!(has(&h, "Still needed: Id, "));
     for f in ["Pad along the line", "Depth", "Its side", "Density"] {

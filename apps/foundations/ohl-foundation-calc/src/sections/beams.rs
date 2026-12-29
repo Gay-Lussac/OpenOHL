@@ -65,6 +65,11 @@ impl Beams<'_> {
         b.twist.abs() * round / (2.0 * area)
     }
 
+    /// How many bars a beam has (of two by two, none run the other way).
+    fn along(&self) -> usize {
+        self.bars[0].len().max(self.bars[1].len())
+    }
+
     /// The axis `b` runs along.
     fn run_of(&self, b: &BeamBent) -> usize {
         let [from, to] = b.feet.map(|k| self.of.input.loads.feet[k].position);
@@ -147,7 +152,7 @@ impl Beams<'_> {
         let mut inputs = vec![
             value("width of a beam", "", 2.0 * self.half[0], "m"),
             value("height of a beam", "", 2.0 * self.half[1], "m"),
-            value("bars along a beam", "", self.bars[0].len() as f64, ""),
+            value("bars along a beam", "", self.along() as f64, ""),
         ];
         if let Some(n) = self.of.ratio {
             inputs.push(value("steel's elasticity over the concrete's", "n", n, ""));
@@ -212,7 +217,7 @@ pub(super) fn add(of: &Of, r: &mut Results) {
              that place at once; the worst counts",
         )
     };
-    let mut assumptions = of.shared(!beams.bars[0].is_empty());
+    let mut assumptions = of.shared(beams.along() > 0);
     assumptions.extend([
         every(),
         safe(
@@ -307,7 +312,7 @@ pub(super) fn add(of: &Of, r: &mut Results) {
 impl Beams<'_> {
     /// How the bars are held where the beam meets its footings.
     fn ends(&self, r: &Results) -> Option<MethodResult> {
-        if self.bars[0].is_empty() {
+        if self.along() == 0 {
             return None;
         }
         let mut said = assumed(self.links.is_some(), "where the beam meets its footing");

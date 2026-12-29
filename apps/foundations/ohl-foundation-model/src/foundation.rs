@@ -33,7 +33,7 @@
 //!   own values are known, and micropiles under the pad as `[[footing.pile]]`
 //!   ([`crate::piles`]).
 //! - `[frame]` beside it: beams that tie the four footings of a pylon to a
-//!   closed frame ([`Frame`]).
+//!   closed frame, or two by two ([`Frame`]).
 //! - `[slab]`: one pad under all four legs, with the fields of a footing;
 //!   its chimneys are the four plinths.
 //! - The steel inside, version 2 ([`crate::steel`]): `stub` or `base_plate`,
@@ -60,7 +60,9 @@ use crate::units::{BendingStiffness, ForcePerVolume};
 /// `format` of a foundation file.
 pub const FOUNDATION_FILE_FORMAT: &str = "ohl-foundation";
 /// Newest format version read.
-pub const FOUNDATION_FILE_VERSION: u32 = 4;
+pub const FOUNDATION_FILE_VERSION: u32 = 5;
+/// The first with [`Frame::ties`].
+pub const PAIRS_SINCE_VERSION: u32 = 5;
 /// File extension of foundations.
 pub const FOUNDATION_FILE_EXTENSION: &str = "ohlfo";
 
@@ -274,9 +276,33 @@ impl Footing {
     }
 }
 
+/// Which of a structure's four feet the beams tie.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TiedFeet {
+    /// All four, a beam along each side.
+    #[default]
+    All,
+    /// Two by two, the feet along the line: a beam on the left, one on the right.
+    Along,
+    /// Two by two, the feet across the line: a beam behind, one ahead.
+    Across,
+}
+
+impl TiedFeet {
+    /// Whether beams run along the line (`ahead`) or across it.
+    pub fn has(self, ahead: bool) -> bool {
+        match self {
+            Self::All => true,
+            Self::Along => ahead,
+            Self::Across => !ahead,
+        }
+    }
+}
+
 /// Beams that tie the four footings of a structure to a closed frame, one
-/// along each side, all alike; the footings may be as small as the beams are
-/// wide, a frame that bears by its beams alone.
+/// along each side, all alike, or two by two ([`TiedFeet`]); the footings may be as
+/// small as the beams are wide, a frame that bears by its beams alone.
 ///
 /// ```toml
 /// [frame]
@@ -284,6 +310,7 @@ impl Footing {
 /// height = "0.8 m"
 /// underside = "2.0 m"          # below the surface
 /// on_ground = true             # false: a gap or soft fill below, it bears nothing
+/// ties = "along"               # version 5: two by two along the line; "across"
 /// origin = "records"
 /// elasticity = "30 GPa"        # of the concrete, uncracked
 /// cracked_share = "0.4"        # of the bending stiffness left once cracked
@@ -300,6 +327,9 @@ pub struct Frame {
     /// Whether it lies on ground that carries. `false`: a gap or soft fill
     /// below it, or ground that shrinks or settles away.
     pub on_ground: bool,
+    /// Which feet they tie; none: all four.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ties: Option<TiedFeet>,
     /// Where its values come from, unless one says otherwise.
     pub origin: Origin,
     /// The document they are in.
@@ -319,6 +349,11 @@ pub struct Frame {
 }
 
 impl Frame {
+    /// Which feet the beams tie.
+    pub fn tied(&self) -> TiedFeet {
+        self.ties.unwrap_or_default()
+    }
+
     fn check(&self, footing: &Footing, out: &mut Problems) {
         out.base = "frame".into();
         for (at, what, v) in [
@@ -532,6 +567,14 @@ impl FoundationType {
             return Err(format!(
                 "foundation {}: `piece` and `piece_lap`, the laps along its bars, need version = \
                  {LAPS_SINCE_VERSION}",
+                f.id
+            ));
+        }
+        if f.frame.as_ref().is_some_and(|b| b.ties.is_some())
+            && f.version.is_some_and(|v| v < PAIRS_SINCE_VERSION)
+        {
+            return Err(format!(
+                "foundation {}: `ties` of its [frame] needs version = {PAIRS_SINCE_VERSION}",
                 f.id
             ));
         }
@@ -1042,6 +1085,24 @@ mod tests {
             f.to_confirm(),
             ["frame of foundation t: cracked_share (assumed, to be confirmed)"]
         );
+    }
+
+    #[test]
+    fn which_feet_the_beams_tie_needs_its_version() {
+        assert_eq!(FRAMED.matches("[frame]").count(), 1);
+        let with = |head: &str| {
+            let text = FRAMED.replace("[frame]", "[frame]\nties = \"along\"");
+            FoundationType::parse(&format!("format = \"ohl-foundation\"\n{head}\n{text}"))
+        };
+        let f = with("version = 5").unwrap();
+        let tied = f.frame.as_ref().unwrap().tied();
+        assert!(tied.has(true) && !tied.has(false));
+        assert_eq!(FoundationType::parse(&toml::to_string(&f).unwrap()), Ok(f));
+        let e = with("version = 4").unwrap_err();
+        assert!(e.contains("needs version = 5"), "{e}");
+        let all = FoundationType::parse(FRAMED).unwrap();
+        assert_eq!(all.frame.as_ref().unwrap().tied(), TiedFeet::All);
+        assert!(!toml::to_string(&all).unwrap().contains("ties"));
     }
 
     #[test]

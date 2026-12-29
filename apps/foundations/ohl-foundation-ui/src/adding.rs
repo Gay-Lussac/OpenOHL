@@ -16,7 +16,7 @@ use ohl_ui::tool_window::{self, Keys, Pressed};
 
 use crate::copying::START_FROM_A_COPY;
 use crate::edit::form_at;
-use crate::forms::{self, NEW, Part, new_foundation, sizes};
+use crate::forms::{self, AS_THE_BEAM, NEW, Part, new_foundation, sizes};
 use crate::handles::{Paper, stepped, words_beside, write, wrong};
 use crate::lie::{Lie, lowest};
 use crate::measures::{Measure, measures};
@@ -55,8 +55,8 @@ pub(crate) struct Adding {
 }
 
 fn empty(shape: usize) -> Picked<FoundationType> {
-    let (_, table, more) = NEW[shape];
-    let mut p = Picked::new(new_foundation(table, more));
+    let new = &NEW[shape];
+    let mut p = Picked::new(new_foundation(new.shape, new.more));
     p.editing.of = "adding";
     p
 }
@@ -79,6 +79,21 @@ impl Adding {
                 continue;
             };
             let _ = (self.p.doc).edit("", None, |d| crate::tree::set(d, &way, v));
+        }
+        self.p.follow();
+        self.feet_follow();
+    }
+
+    /// Where the beams alone bear, the feet are as wide, as high and as deep
+    /// as they: typed once.
+    fn feet_follow(&mut self) {
+        if !NEW[self.shape].by_its_beams() {
+            return;
+        }
+        for [foot, beam] in AS_THE_BEAM {
+            let of = |p: &Picked<FoundationType>, way| p.value(way).and_then(crate::tree::value_of);
+            let Some(v) = of(&self.p, beam) else { continue };
+            let _ = (self.p.doc).edit("", None, |d| crate::tree::set(d, foot, v));
         }
         self.p.follow();
     }
@@ -129,6 +144,13 @@ impl Adding {
             let pointed = pointed.filter(|(w, _)| *w == way);
             put(&mut values, &way, pointed.map_or(THIN, |p| p.1).into());
         }
+        if NEW[self.shape].by_its_beams() {
+            for [foot, beam] in AS_THE_BEAM {
+                if let Some(v) = at(&values, beam).cloned() {
+                    put(&mut values, foot, v);
+                }
+            }
+        }
         look::<FoundationType>(&values, &self.p.parts).1
     }
 
@@ -145,8 +167,8 @@ impl Adding {
 
     /// The foundation to be put in place, all of it one step.
     pub fn made(self) -> Option<Picked<FoundationType>> {
-        let (_, table, more) = NEW[self.shape];
-        let mut p = Picked::new(new_foundation(table, more));
+        let new = &NEW[self.shape];
+        let mut p = Picked::new(new_foundation(new.shape, new.more));
         let text = self.p.doc.plain().parse::<toml_edit::DocumentMut>().ok()?;
         (p.doc.edit(ADD_A_FOUNDATION, None, |d| {
             *d = text;
@@ -178,8 +200,8 @@ fn ways(shape: usize) -> Vec<(String, bool)> {
 
 /// Why the shape cannot stand under `feet`.
 fn unfit(shape: usize, feet: &[[f64; 3]]) -> Option<String> {
-    let (_, table, more) = NEW[shape];
-    unfit_table(table, more.contains(&"[frame]"), feet)
+    let new = &NEW[shape];
+    unfit_table(new.shape, new.framed(), feet)
 }
 
 /// Why a foundation whose measures are in `table`, tied by beams where
@@ -196,6 +218,12 @@ pub(crate) fn unfit_table(table: &str, frame: bool, feet: &[[f64; 3]]) -> Option
     }
 }
 
+/// The shape to start with under `feet`.
+fn first_for(feet: &[[f64; 3]]) -> Option<usize> {
+    let of_a_pole = |k: &usize| matches!(NEW[*k].shape, "embedded" | "block");
+    (0..NEW.len()).find(|k| of_a_pole(k) == (feet.len() == 1) && unfit(*k, feet).is_none())
+}
+
 const NO_RECTANGLE: &str = "It ties four feet on the corners of a rectangle along and across the \
      line, all at one height; this structure's are not";
 
@@ -209,14 +237,13 @@ fn ties(feet: &[[f64; 3]]) -> bool {
 
 impl FoundationPanel {
     /// Opens the tool Add a foundation: with the first shape that can stand
-    /// under the feet.
+    /// under the feet, under a pole the first that is made for one.
     pub fn add_foundation(&mut self, host: &Host) {
         if self.adding.is_some() || host.feet.is_empty() {
             return;
         }
         self.close_tools();
-        let first = (0..NEW.len()).find(|k| unfit(*k, &host.feet).is_none());
-        self.adding = first.map(Adding::new);
+        self.adding = first_for(&host.feet).map(Adding::new);
     }
 
     /// Whether the tool is open.
@@ -266,7 +293,10 @@ impl FoundationPanel {
                 let known = wrong(&a.p);
                 let field = format!("add {}", m.way);
                 match write(&mut a.p, &m, text.as_str().into(), None, &field, &known) {
-                    Ok(()) => a.why = None,
+                    Ok(()) => {
+                        a.why = None;
+                        a.feet_follow();
+                    }
                     Err(why) => {
                         a.p.doc.give_up(&field);
                         a.p.follow();
@@ -347,10 +377,11 @@ impl FoundationPanel {
                 tool_window::intro(ui, INTRO, MORE, "foundation-adding", || {
                     (host.guide)(ADD_GUIDE)
                 });
-                for (k, (name, ..)) in NEW.iter().enumerate() {
+                for (k, new) in NEW.iter().enumerate() {
                     let why = unfit(k, &host.feet);
                     let r =
-                        ui.add_enabled(why.is_none(), egui::RadioButton::new(shape == k, *name));
+                        ui.add_enabled(why.is_none(), egui::RadioButton::new(shape == k, new.name));
+                    let r = r.on_hover_text(new.when);
                     if r.on_disabled_hover_text(why.unwrap_or_default()).clicked() {
                         shape = k;
                     }
@@ -367,6 +398,7 @@ impl FoundationPanel {
                     }
                     if form_at(ui, &mut a.p, parts, table) {
                         a.why = None;
+                        a.feet_follow();
                         ui.ctx().request_repaint();
                     }
                 }
@@ -427,7 +459,8 @@ mod tests {
     /// each measure it needs but the heads of piles is set with the pointer.
     #[test]
     fn every_measure_is_seen_before_it_is_given() {
-        for (k, (name, ..)) in NEW.iter().enumerate() {
+        for (k, new) in NEW.iter().enumerate() {
+            let name = new.name;
             let feet = match unfit(k, &FEET) {
                 None => &FEET[..],
                 Some(_) => &FEET[..1],
@@ -461,7 +494,7 @@ mod tests {
     /// Another shape keeps what both have; all of it is one step once added.
     #[test]
     fn another_shape_keeps_the_measures_it_has_too() {
-        let mut a = Adding::new(2);
+        let mut a = Adding::new(0);
         for (way, v) in [("width", "2 m"), ("depth", "1.5 m")] {
             let way = below("footing", way);
             a.p.doc
@@ -469,12 +502,12 @@ mod tests {
                 .unwrap();
         }
         a.p.follow();
-        a.take_shape(4);
+        a.take_shape(5);
         assert_eq!(a.p.value("footing.width").unwrap().as_str(), Some("2 m"));
         assert!(a.needed().iter().any(|n| n.0 == "footing.pile.0.at"));
-        a.take_shape(1);
+        a.take_shape(7);
         assert_eq!(a.needed().len(), 3, "nothing of a pad is a block's");
-        a.take_shape(2);
+        a.take_shape(0);
         let p = a.made();
         // (Nothing given: nothing was changed.)
         assert!(p.unwrap().doc.undo_name().is_none());
@@ -482,11 +515,47 @@ mod tests {
 
     #[test]
     fn a_shape_says_why_it_cannot_stand_there() {
+        let first = |feet: &[[f64; 3]]| first_for(feet).map(|k| NEW[k].name);
+        assert_eq!(first(&FEET), Some("One footing for each foot"));
+        assert_eq!(first(&FEET[..1]), Some("Pole in the ground"));
         let whole = |k: usize, feet: &[[f64; 3]]| unfit(k, feet).is_none();
-        assert!(!whole(0, &FEET) && !whole(1, &FEET) && whole(2, &FEET) && whole(5, &FEET));
-        assert!(whole(0, &FEET[..1]) && whole(1, &FEET[..1]) && !whole(5, &FEET[..1]));
+        assert!((0..6).all(|k| whole(k, &FEET)) && !whole(6, &FEET) && !whole(7, &FEET));
+        assert!((6..8).all(|k| whole(k, &FEET[..1])) && !(1..5).any(|k| whole(k, &FEET[..1])));
         let mut off = FEET;
         off[0][0] = 4.0;
-        assert!(whole(2, &off) && !whole(3, &off) && !whole(5, &off) && !whole(6, &off));
+        assert!(whole(0, &off) && whole(5, &off) && !(1..5).any(|k| whole(k, &off)));
+    }
+
+    /// Feet that bear by their beams: the beam is typed once, a changed one
+    /// takes them along, and what is made has them.
+    #[test]
+    fn the_feet_are_as_wide_as_their_beam() {
+        for k in [1, 2] {
+            let mut a = Adding::new(k);
+            for (way, v) in [
+                ("frame.width", "2 m"),
+                ("frame.underside", "3.5 m"),
+                ("frame.height", "1 m"),
+                ("footing.chimney_width", "0.7 m"),
+                ("frame.width", "2.4 m"),
+            ] {
+                a.p.doc
+                    .edit("", None, |d| crate::tree::set(d, way, v.into()))
+                    .unwrap();
+                a.p.follow();
+                a.feet_follow();
+            }
+            assert!(a.why_not().is_none(), "{:?}", a.why_not());
+            let made = a.made().unwrap();
+            for (way, v) in [
+                ("footing.width", "2.4 m"),
+                ("footing.length", "2.4 m"),
+                ("footing.pad_height", "1 m"),
+                ("footing.depth", "3.5 m"),
+            ] {
+                assert_eq!(made.value(way).unwrap().as_str(), Some(v), "{way}");
+            }
+            assert_eq!(made.value("frame.ties").is_some(), k == 1);
+        }
     }
 }

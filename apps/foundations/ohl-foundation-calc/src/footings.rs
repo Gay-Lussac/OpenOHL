@@ -854,6 +854,16 @@ fn eccentricities(site: &Site, off: [f64; 2]) -> [Value; 2] {
 }
 
 pub(crate) fn sliding(site: &Site, input: &Input) -> MethodResult {
+    slides(site, input, false)
+}
+
+/// The same of a long base that is turned about its upright axis too: its
+/// moment about that against the friction below, and both uses added.
+pub(crate) fn sliding_turned(site: &Site, input: &Input) -> MethodResult {
+    slides(site, input, true)
+}
+
+fn slides(site: &Site, input: &Input, turned: bool) -> MethodResult {
     let by_side = site.beside_pad();
     let mut assumptions = pressed(site);
     assumptions.extend(beside(&by_side));
@@ -903,7 +913,8 @@ pub(crate) fn sliding(site: &Site, input: &Input) -> MethodResult {
                     let along = b.push[0].hypot(b.push[1]);
                     r.values
                         .push(value("push down on the base", "N", b.down.max(0.0), "N"));
-                    if along <= 0.0 {
+                    let turns = if turned { load.moment[2].abs() } else { 0.0 };
+                    if along <= 0.0 && turns <= 0.0 {
                         r.ratio = Some(0.0);
                         return;
                     }
@@ -924,14 +935,37 @@ pub(crate) fn sliding(site: &Site, input: &Input) -> MethodResult {
                         r.open = Some(nothing_presses(PULLED_ASIDE));
                         return;
                     }
-                    r.factor(over(most, along));
+                    // (A strip pressed evenly over its length L holds a turn
+                    // as its friction over L/4; a wider one more. Both at once
+                    // stay below the line between each alone.)
+                    let lever = effective(site.plan, b.off())
+                        .into_iter()
+                        .fold(0.0, f64::max)
+                        / 4.0;
+                    let turn = if turns > 0.0 {
+                        r.values
+                            .push(value("moment about the upright axis", "M_z", turns, "N·m"));
+                        r.values
+                            .push(value("a quarter of the pressed length", "L'/4", lever, "m"));
+                        turns / (most * lever)
+                    } else {
+                        0.0
+                    };
+                    let with = |all: f64| {
+                        if turn > 0.0 {
+                            over(1.0, along / all + turn)
+                        } else {
+                            over(all, along)
+                        }
+                    };
+                    r.factor(with(most));
                     if pulled {
                         r.notes.push(PULLS.into());
                     } else if let Ok(e) = &s.beside
                         && r.ratio.is_some()
                     {
                         r.ratio_without_beside = r.ratio;
-                        r.factor(over(most + HALF * e.whole, along));
+                        r.factor(with(most + HALF * e.whole));
                         r.values.extend(beside_values(e));
                     }
                     r.resistance = None;

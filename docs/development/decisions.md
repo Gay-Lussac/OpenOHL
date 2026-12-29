@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: feet tied two by two)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#feet-tied-two-by-two).
+
+- **Why:** three foundations are usual under a pylon: one for each foot, feet tied two by two, all four tied. The second was missing. In the last two the beam takes the place of the pad and is wide.
+- **Now** `[frame]` has `ties = "along"` or `"across"` (version 5 only where it is given; a file without it gives the same results to the bit: 16 runs of the examples compared). Two bodies in the same calculation in springs;
+  nothing goes from one to the other.
+- **Each pair as one stiff body** too: pulled up, pressure, sliding, tipping, on a base as wide as the beam. No other beam holds a pair sideways. By hand and by the program 0.44 (one leg pulls, one presses) and 0.20 (sideways, both pull).
+  Legs pushed against each other turn the pair about its upright axis: counted in the sliding.
+- **Tied across the line** a pulled foot can tip over the edge of a narrow beam once that is cracked. The result names the ways out: tied the other way round, or wider beams (tried: 3.0 m instead of 2.6 m).
+- **A norm plugin** that does not ask for the pairs gives no pass. Its interface is as it was.
+- **A new foundation** begins with the three usual ones. For the two with beams only the beam and the chimney are asked for; the feet follow the beam.
+- **Said by name, not calculated:** a wide beam's bending across its width, the chimney punching through it, and the twist the ground puts into a beam that tilts.
+
 ## 2026-12-29 (foundations: wide beams between feet close together are solved)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).

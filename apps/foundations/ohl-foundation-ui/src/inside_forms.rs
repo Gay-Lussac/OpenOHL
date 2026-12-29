@@ -7,6 +7,7 @@
 //! ([`ohl_foundation_model::steel`]). Every field may stay empty: what is not
 //! given is said, never filled in.
 
+use ohl_foundation_model::foundation::PAIRS_SINCE_VERSION;
 use ohl_foundation_model::{laps, parts, steel};
 
 use crate::forms::{
@@ -871,7 +872,9 @@ pub(crate) fn keep_version(d: &mut toml_edit::DocumentMut, before: u32) {
 pub(crate) fn version_of(d: &toml_edit::DocumentMut) -> u32 {
     let values: toml::Table = d.to_string().parse().unwrap_or_default();
     let has = |w: &&str| crate::picked::at(&values, w).is_some();
-    if laps::needs_version(&values) {
+    if has(&"frame.ties") {
+        PAIRS_SINCE_VERSION
+    } else if laps::needs_version(&values) {
         laps::LAPS_SINCE_VERSION
     } else if parts::needs_version(&values) {
         parts::PARTS_SINCE_VERSION

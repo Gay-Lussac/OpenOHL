@@ -64,8 +64,12 @@ fn it_is_read_and_written_again() {
 fn it_needs_the_new_version() {
     let e = FoundationType::parse(&STUB.replace("version = 2", "version = 1")).unwrap_err();
     assert!(e.contains("needs version = 2"), "{e}");
-    let e = FoundationType::parse(&STUB.replace("version = 2", "version = 5")).unwrap_err();
-    assert!(e.contains('5'), "{e}");
+    let newer = format!(
+        "version = {}",
+        crate::foundation::FOUNDATION_FILE_VERSION + 1
+    );
+    let e = FoundationType::parse(&STUB.replace("version = 2", &newer)).unwrap_err();
+    assert!(e.contains("newer than supported"), "{e}");
     // Files without it stay as they were: version 1.
     for text in [
         include_str!("../../../../examples/foundations/pad-footing.ohlfo"),

@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ohl_core::units::Length;
 use ohl_document::{Block, Column, Document, Table};
 use ohl_foundation_model::boreholes::Borehole;
-use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, PitFill};
+use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, PitFill, TiedFeet};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::origin::{Given, Origin};
@@ -488,6 +488,9 @@ fn foundation_table(input: &Input) -> Table {
     if let Some(p) = f.footing.as_ref().or(f.slab.as_ref()) {
         let kind = match (&f.slab, &f.frame) {
             (Some(_), _) => "one slab under all legs, a chimney under each",
+            (None, Some(b)) if b.tied() != TiedFeet::All => {
+                "footing under each leg, a pad with a chimney, tied two by two by beams"
+            }
             (None, Some(_)) => {
                 "footing under each leg, a pad with a chimney, tied to a frame by beams"
             }
@@ -551,6 +554,14 @@ fn foundation_table(input: &Input) -> Table {
         }
     }
     if let Some(r) = &f.frame {
+        row(
+            "the beams tie",
+            match r.tied() {
+                TiedFeet::All => None,
+                TiedFeet::Along => Some("the feet along the line, two by two".into()),
+                TiedFeet::Across => Some("the feet across the line, two by two".into()),
+            },
+        );
         row(
             "beams, width and height",
             Some(format!("{} × {}", r.width, r.height)),

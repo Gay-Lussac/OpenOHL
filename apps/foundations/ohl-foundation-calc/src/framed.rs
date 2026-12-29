@@ -14,6 +14,7 @@
 use std::ops::Range;
 
 use ohl_core::units::{Length, STANDARD_GRAVITY};
+use ohl_foundation_model::foundation::{self, FoundationType, TiedFeet};
 use ohl_foundation_model::loads::{CaseLoads, FootLoad, StandsOn, SupportLoads};
 use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::units::WATER;
@@ -21,7 +22,9 @@ use ohl_foundation_model::units::WATER;
 use crate::carried::{Lowered, Strength};
 use crate::column::SAID;
 use crate::footings::{self, Held};
-use crate::frame::{Base, Beam, Bed, Corner, Forces, Frame, Load, Pulled, Solved, Station, Warm};
+use crate::frame::{
+    Base, Beam, Bed, Corner, Forces, Frame, Load, Pulled, STIFFER, Solved, Station, Warm,
+};
 use crate::methods::{Method, neutral, not_safe, safe};
 use crate::movement::{self, HalfSpace, Moves};
 use crate::result::{
@@ -37,14 +40,37 @@ pub const FORCES: &str = "frame-forces";
 /// That of the ground below them.
 pub const BEARING: &str = "frame-bearing";
 
-/// The corners of a frame in plan by x and y, and its beams between them.
+/// The corners of a frame in plan by x and y, and the beams between them where
+/// all four are tied.
 const CORNERS: [[bool; 2]; 4] = [[false, false], [true, false], [true, true], [false, true]];
-pub(crate) const BEAMS: [([usize; 2], bool); 4] = [
+const BEAMS: [([usize; 2], bool); 4] = [
     ([0, 1], false),
     ([1, 2], true),
     ([3, 2], false),
     ([0, 3], true),
 ];
+
+/// Which feet the beams of `f` tie.
+pub(crate) fn tied_by(f: &FoundationType) -> TiedFeet {
+    f.frame
+        .as_ref()
+        .map_or(TiedFeet::All, foundation::Frame::tied)
+}
+
+/// The beams of `f` between its corners, and whether each runs along the line.
+pub(crate) fn beams(f: &FoundationType) -> impl Iterator<Item = ([usize; 2], bool)> + use<> {
+    let ties = tied_by(f);
+    BEAMS.into_iter().filter(move |(_, ahead)| ties.has(*ahead))
+}
+
+/// The corners that beams tie to one body.
+pub(crate) fn bodies(ties: TiedFeet) -> Vec<Vec<usize>> {
+    match ties {
+        TiedFeet::All => vec![vec![0, 1, 2, 3]],
+        TiedFeet::Along => vec![vec![0, 3], vec![1, 2]],
+        TiedFeet::Across => vec![vec![0, 1], vec![3, 2]],
+    }
+}
 
 /// How far the feet may be from the corners of a rectangle, m.
 const OFF: f64 = 1e-3;
@@ -146,6 +172,8 @@ struct Tied<'s, 'a> {
     names: [&'s str; 4],
     /// Per corner the foot on it.
     feet: [usize; 4],
+    /// Which of them the beams tie.
+    tied: TiedFeet,
     frames: Vec<Stood>,
     /// The same with the ground as a load case says; why there is none.
     /// None: no load case says any.
@@ -229,7 +257,8 @@ pub(crate) fn prepare(sites: &mut [Site], input: &Input) -> Result<(), String> {
 fn weights(site: &mut Site, input: &Input) -> Result<(), String> {
     // (A weight missing is said by the methods.)
     let (mut hangs, mut lies) = (0.0, 0.0);
-    for ahead in [false, true] {
+    let ties = tied_by(site.foundation());
+    for ahead in [false, true].into_iter().filter(|a| ties.has(*a)) {
         for b in beds_of(site, input, ahead, None)?.unwrap_or_default() {
             let half = b.weight * (b.to - b.from) / 2.0;
             *if b.springs > 0.0 {
@@ -240,8 +269,9 @@ fn weights(site: &mut Site, input: &Input) -> Result<(), String> {
         }
     }
     (site.hangs, site.lies) = (hangs, lies);
-    // (One beam each way.)
-    site.tied = (site.foundation().frame.as_ref()).map_or(0.0, |f| 2.0 * f.width.si());
+    // (One beam each way, or one alone.)
+    let beams = if ties == TiedFeet::All { 2.0 } else { 1.0 };
+    site.tied = (site.foundation().frame.as_ref()).map_or(0.0, |f| beams * f.width.si());
     Ok(())
 }
 
@@ -545,7 +575,7 @@ impl<'s, 'a> Tied<'s, 'a> {
                     });
                 }
                 let mut beds = Vec::new();
-                for (ends, ahead) in BEAMS {
+                for (ends, ahead) in beams(input.foundation) {
                     let [one, other] = ends.map(|c| {
                         // (That beams fit was looked at first.)
                         beds_of(at[feet[c]], input, ahead, Some(stiff[feet[c]]))
@@ -578,7 +608,7 @@ impl<'s, 'a> Tied<'s, 'a> {
                                 along: ground.along(site.plan),
                             }
                         }),
-                        beams: (BEAMS.into_iter().zip(&beds))
+                        beams: (beams(input.foundation).zip(&beds))
                             .map(|((ends, ahead), beds)| {
                                 sections.beam((ends, ahead), at[feet[ends[0]]], beds, share)
                             })
@@ -616,26 +646,14 @@ impl<'s, 'a> Tied<'s, 'a> {
             let b = &frame.beams[0];
             let softest = (frame.corners.iter()).map(|c| c.upright);
             let softest = softest.fold(f64::INFINITY, f64::min);
-            inputs.extend([
-                value(
-                    "beam across the line between the footings",
-                    "",
-                    b.length(),
-                    "m",
-                ),
-                value(
-                    "beam along the line between the footings",
-                    "",
-                    frame.beams[1].length(),
-                    "m",
-                ),
-                value(
-                    "load per settlement of a footing, soft ground",
-                    "K_z",
-                    softest,
-                    "N/m",
-                ),
-            ]);
+            for (ahead, what) in [(false, "across"), (true, "along")] {
+                if let Some(b) = frame.beams.iter().find(|b| b.ahead == ahead) {
+                    let name = format!("beam {what} the line between the footings");
+                    inputs.push(value(&name, "", b.length(), "m"));
+                }
+            }
+            let what = "load per settlement of a footing, soft ground";
+            inputs.push(value(what, "K_z", softest, "N/m"));
             if f.on_ground {
                 let springs = (frame.beams.iter())
                     .take(if b.differ { 4 } else { 1 })
@@ -661,6 +679,7 @@ impl<'s, 'a> Tied<'s, 'a> {
             strengths,
             names: std::array::from_fn(|k| loads.feet[k].id.as_str()),
             feet,
+            tied: f.tied(),
             frames,
             ties: (loads.cases.iter().any(|c| c.stands.is_some()))
                 .then(|| Ties::new(sites, None, input)),
@@ -835,8 +854,11 @@ impl<'s, 'a> Tied<'s, 'a> {
                 Ok(s) => s,
                 // (More than the friction holds: the frame slides, and that
                 // state was the one before.)
-                Err(_) if state.base == Base::Holds && slides(frame, &done, &loads) => continue,
+                Err(_) if state.base == Base::Holds && slides(frame, &done, &loads, self.tied) => {
+                    continue;
+                }
                 Err(why) => {
+                    let why = self.way_out(&why, state, frame);
                     open.get_or_insert(format!("{why} ({})", self.words(state)));
                     continue;
                 }
@@ -915,6 +937,42 @@ impl<'s, 'a> Tied<'s, 'a> {
         Some(Err(NO_OTHER.into()))
     }
 
+    /// `why` a state has no answer, with what helps there instead of what helps
+    /// any frame.
+    fn way_out(&self, why: &str, state: &State, frame: &Frame) -> String {
+        let short = frame
+            .beams
+            .iter()
+            .map(Beam::length)
+            .fold(f64::MAX, f64::min);
+        let way = if short < SHORT {
+            format!(
+                "the feet nearly touch, and the {short:.2} m of beam between them are too short \
+                 to be calculated as a beam: a way out is narrower feet and beams, or one slab \
+                 under all legs"
+            )
+        } else if self.tied == TiedFeet::All || !state.cracked {
+            return why.to_owned();
+        } else {
+            let other = if self.tied == TiedFeet::Along {
+                "across"
+            } else {
+                "along"
+            };
+            let wide = frame.corners[0].sides[0].min(frame.corners[0].sides[1]);
+            format!(
+                "two feet tied alone keep each other from tipping sideways by the beam's twist \
+                 only, and a cracked beam is given none, so that a foot that is pulled can tip \
+                 over the beam's edge: a way out is to tie the feet {other} the line instead, or \
+                 feet and beams wider than {wide:.1} m"
+            )
+        };
+        match why.split_once(STIFFER) {
+            Some((before, after)) => format!("{before}{way}{after}"),
+            None => format!("{why}; {way}"),
+        }
+    }
+
     /// The corner a foot is on.
     fn corner(&self, foot: usize) -> usize {
         self.feet.iter().position(|k| *k == foot).unwrap_or(0)
@@ -923,15 +981,22 @@ impl<'s, 'a> Tied<'s, 'a> {
 
 /// Whether the loads push the frame along harder than the friction under all
 /// its bases holds, by what presses on them in the last of `done`.
-fn slides(frame: &Frame, done: &[Done], loads: &[Load; 4]) -> bool {
-    let along = [0, 1].map(|i| loads.iter().map(|l| l.force[i]).sum::<f64>());
-    let most: f64 = done.iter().rfind(|d| !d.state.full).map_or(0.0, |d| {
-        (frame.corners.iter().zip(&d.solved.corners))
-            .map(|(c, s)| c.rough * (c.weight + s.load.down).max(0.0))
-            .sum()
-    });
-    along[0].hypot(along[1]) >= SLIPS * most
+/// (Of two pairs one is enough: `ties`.)
+fn slides(frame: &Frame, done: &[Done], loads: &[Load; 4], ties: TiedFeet) -> bool {
+    let last = done.iter().rfind(|d| !d.state.full);
+    bodies(ties).into_iter().any(|of| {
+        let along = [0, 1].map(|i| of.iter().map(|c| loads[*c].force[i]).sum::<f64>());
+        let holds = |c: &usize, d: &Done| {
+            let (corner, s) = (&frame.corners[*c], &d.solved.corners[*c]);
+            corner.rough * (corner.weight + s.load.down).max(0.0)
+        };
+        let most: f64 = last.map_or(0.0, |d| of.iter().map(|c| holds(c, d)).sum());
+        along[0].hypot(along[1]) >= SLIPS * most
+    })
 }
+
+/// A beam shorter than this between its feet is hardly one, m.
+const SHORT: f64 = 0.1;
 
 /// Turns of finding what the ground carries under each footing.
 const TURNS: usize = 60;
@@ -1122,6 +1187,37 @@ pub(crate) fn all(sites: &[Site], input: &Input) -> Results {
              settle away or be dug out; then footings and beams get more; safe once it is \
              calculated with beams over a gap or soft fill too (page Measures, *The beams lie on*: \
              `on_ground = false`)"
+                .to_owned(),
+        );
+    }
+    if on_ground {
+        left_out.push(
+            "NOT ON THE SAFE SIDE: the twist the ground puts into a beam that tilts is not \
+             calculated; its springs hold it up and not against a tilt, and the feet take all of \
+             that; safe with every beam designed for the tipping moment of its foot as twist too"
+                .to_owned(),
+        );
+    }
+    let wide = |f: &FoundationType| {
+        let (beam, foot) = (f.frame.as_ref()?, f.footing.as_ref()?);
+        let chimney = foot.chimney_width.or(foot.chimney_diameter)?;
+        Some(beam.width > chimney)
+    };
+    if wide(input.foundation) == Some(true) {
+        left_out.push(
+            "NOT ON THE SAFE SIDE: how a beam wider than its chimney bends across its width is not \
+             calculated, nor how the chimney punches through it; both can fail before the beam \
+             does along its length; safe once it is designed as a cantilever from the chimney's \
+             face, and against punching, for the pressure under it"
+                .to_owned(),
+        );
+    }
+    let two_by_two = tied_by(input.foundation) != TiedFeet::All;
+    if two_by_two && crate::pairs::on_one_base(input.foundation).is_none() {
+        left_out.push(
+            "NOT ON THE SAFE SIDE: two feet and their beam as one body are not calculated; the \
+             beam does not lie on the ground as deep as the feet, and each foot is held against \
+             its own share alone; safe with a beam on the ground as deep as its feet"
                 .to_owned(),
         );
     }
@@ -1578,7 +1674,7 @@ fn forces_of(
     let mut drawn: Option<(f64, &Done)> = None;
     for d in done {
         let mut here = 0.0_f64;
-        for (of, (ends, _)) in d.solved.beams.iter().zip(BEAMS) {
+        for (of, (ends, _)) in d.solved.beams.iter().zip(beams(input.foundation)) {
             r.bent.extend(bent(ends.map(|c| tied.feet[c]), of));
             let name = || format!("beam {}–{}", id(ends[0]), id(ends[1]));
             for s in &of.stations {
@@ -1640,7 +1736,7 @@ fn forces_of(
             "the largest bending moment: {}",
             tied.words(&d.state)
         ));
-        r.beams = (d.solved.beams.iter().zip(BEAMS))
+        r.beams = (d.solved.beams.iter().zip(beams(input.foundation)))
             .map(|(of, (ends, _))| BeamForces {
                 feet: ends.map(|c| id(c).to_owned()),
                 length: of.stations.last().map_or(0.0, |s| s.at),
@@ -1783,7 +1879,7 @@ fn bearing_of(
     match worst {
         Some((ratio, p, most, b, state)) if open.is_none() || ratio > 1.0 => {
             r.ratio = Some(ratio);
-            let ends = BEAMS[b].0;
+            let ends = tied.frames[0].1.beams[b].ends;
             let name = format!(
                 "largest pressure under a beam ({}–{})",
                 id(ends[0]),

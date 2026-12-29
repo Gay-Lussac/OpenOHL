@@ -41,8 +41,8 @@ use std::path::{Path, PathBuf};
 use ohl_core::units::{Angle, Density, Stress};
 use ohl_foundation_calc::result::{CaseResult, EQUILIBRIUM, Kind, MethodResult, Results};
 use ohl_foundation_calc::slope::{self, Slope};
-use ohl_foundation_calc::{Input, RotationLimit, calculate_with, framed, within};
-use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_calc::{Input, RotationLimit, calculate_with, framed, pairs, within};
+use ohl_foundation_model::foundation::{FoundationType, TiedFeet};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
@@ -587,6 +587,15 @@ fn judge(
         if frame.on_ground && !asks(framed::BEARING) {
             (out.not_judged).push(NotJudged::new(Lack::NoVerdict, GROUND_BELOW.into()));
         }
+        // (One that does not know pairs takes them for a closed frame.)
+        if frame.tied() != TiedFeet::All {
+            let one_base = pairs::on_one_base(input.foundation).is_some();
+            if !one_base {
+                (out.not_judged).push(NotJudged::new(Lack::NoVerdict, NO_BASE.into()));
+            } else if !pairs::PAIRS.iter().all(|id| asks(id)) {
+                (out.not_judged).push(NotJudged::new(Lack::NoVerdict, TWO_BY_TWO.into()));
+            }
+        }
     }
     let done: Vec<parts::Done> = (basis.situations.iter())
         .zip(out.situations.iter().map(|d| d.results.as_ref()))
@@ -715,6 +724,14 @@ const BEAMS: &str = "NOT ON THE SAFE SIDE: this code does not judge the beams th
 /// ground its beams lie on: ground like that under the pads.
 const GROUND_BELOW: &str = "the ground under the frame's beams: the plugin does not ask for it, \
                             and so gives no verdict on it";
+
+/// Said where a plugin does not ask for each pair of feet by itself.
+const TWO_BY_TWO: &str = "the feet tied two by two: the plugin does not ask for each pair as one \
+                          body (pulled up, pressure, sliding, tipping), and so gives no verdict on \
+                          it";
+/// Said where a pair has no base of its own to be held against.
+const NO_BASE: &str = "the feet tied two by two: their beams do not lie on the ground as deep as \
+                       the footings, and each pair as one body is not calculated";
 
 /// What `verdicts`, those on the situation `s`, leave out of its results
 /// `r`: every foot, and the structure as a whole where it was calculated,

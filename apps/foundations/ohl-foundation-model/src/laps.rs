@@ -211,7 +211,7 @@ density = "2400 kg/m3"
 
     #[test]
     fn they_need_their_version_and_fit_each_other() {
-        assert_eq!(FOUNDATION_FILE_VERSION, LAPS_SINCE_VERSION);
+        const { assert!(FOUNDATION_FILE_VERSION >= LAPS_SINCE_VERSION) };
         let why = |text: &str| FoundationType::parse(text).unwrap_err();
         assert!(why(&PAD.replace("version = 4", "version = 3")).contains("need version = 4"));
         // An older file stays as it is.

@@ -221,8 +221,8 @@ ohl-foundation calculate --foundation examples/foundations/pad-footing.ohlfo \
 On micropiles through soft clay: `pad-on-micropiles.ohlfo` on `clay-over-gravel.ohlgr`. On a hillside with
 layers that slope: `pad-footing.ohlfo` on `hillside.ohlgr`; between three boreholes: `boreholes.ohlgr`. On a bank that gets steeper below, with `--slope`: `block.ohlfo` on `stream-bank.ohlgr`.
 
-**Footings tied by beams:** `pad-with-tie-beams.ohlfo`, or `closed-frame.ohlfo` on the ground, on the
-same gravel.
+**Feet tied together:** two by two, `paired-feet.ohlfo`; all four, `closed-frame.ohlfo`; pads with thin tie beams,
+`pad-with-tie-beams.ohlfo`. All on the same gravel.
 
 - Every method of a footing then has **its share** of the loads, not the load of its leg. *Which loads
   are used where* in the report lists it.
@@ -650,8 +650,17 @@ side.
 
 ### Beams between the footings
 
-`[frame]` beside `[footing]` ties the four footings of a pylon by a beam along each side, all four
-alike:
+Three kinds of foundation are usual under a pylon with four legs. Which one to take is practice, not a rule of the program:
+
+| Kind | When it is used | In the file |
+|---|---|---|
+| **One footing for each foot** | The ground carries, and each leg's pad holds its own pull | `[footing]` alone: `pad-footing.ohlfo` |
+| **Feet tied two by two** | Two feet share their loads through a wide beam; no pad below it, the beam holds the concrete | `[frame]` with `ties`: `paired-feet.ohlfo` |
+| **All four feet tied** | All feet share their loads, or must not move against each other; again no pad, four wide beams | `[frame]`: `closed-frame.ohlfo` |
+
+Pads with thin tie beams, one slab, micropiles and poles are there beside them.
+
+`[frame]` beside `[footing]` ties the footings of a pylon by a beam along each side, all alike:
 
 ```toml
 [frame]
@@ -659,13 +668,17 @@ width = "0.5 m"
 height = "0.8 m"
 underside = "1.6 m"               # below the surface
 on_ground = false                 # true: cast on ground that carries
+ties = "along"                    # version 5: two by two along the line, or "across"; none: all four
 origin = "records"                # of its values
 elasticity = "30 GPa"             # of the concrete, uncracked
 cracked_share = 0.4               # what is left of the stiffness once cracked
 ```
 
 - **A closed frame on the ground** is the same with footings as wide as the beams and
-  `on_ground = true`: `closed-frame.ohlfo`.
+  `on_ground = true`: `closed-frame.ohlfo`. The beams take the place of the pads, so they are wide.
+- **Two by two** (`ties`, in a file with `version = 5`): two bodies of two feet each. Nothing goes from one to the other. A pair is held
+  against tipping sideways by the width of its beam alone; *Two feet and their beam as one body* in the results says how far
+  ([theory](../theory/foundations.md#feet-tied-two-by-two)). That needs `on_ground = true` and a beam as deep as its feet.
 - **On ground that falls** the frame stays level: `depth` and `underside` count where the surface is highest under
   a foot, and the footings downhill lie less deep. One that would stand out of the ground is refused.
 - `elasticity` is needed. Without `cracked_share`, or without `stiffness_upper` in the ground, it is

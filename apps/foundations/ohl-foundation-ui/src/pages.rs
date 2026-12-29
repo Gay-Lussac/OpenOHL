@@ -382,8 +382,8 @@ impl FoundationPanel {
                 self.keep();
             }
             (Which::Foundation, Then::New(k)) => {
-                let (_, shape, more) = NEW[k.min(NEW.len() - 1)];
-                self.foundation = Some(Picked::new(new_foundation(shape, more)));
+                let new = &NEW[k.min(NEW.len() - 1)];
+                self.foundation = Some(Picked::new(new_foundation(new.shape, new.more)));
                 self.page = Page::Foundation;
                 self.keep();
             }

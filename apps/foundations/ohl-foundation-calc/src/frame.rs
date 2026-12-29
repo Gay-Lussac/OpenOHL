@@ -1450,6 +1450,9 @@ const NOT_FOUND: &str = "no equilibrium found for the frame";
 const NOT_SETTLED: &str = "the calculation of the frame did not settle within its rounds, though \
      every base presses: no answer, which says nothing of whether the ground holds it; a way out is \
      a frame a little stiffer or heavier, or the load case with loads a little larger";
+/// What of it helps where nothing is known of the frame.
+pub(crate) const STIFFER: &str =
+    "a way out is a frame a little stiffer or heavier, or the load case with loads a little larger";
 
 #[cfg(test)]
 mod tests {
@@ -1921,6 +1924,7 @@ mod tests {
     /// it: beams without a twist would let it).
     #[test]
     fn beams_with_hardly_a_length_come_to_rest() {
+        assert!(NOT_SETTLED.contains(STIFFER));
         for free in [0.3, 0.1] {
             let mut f = frame(
                 [6.5e9, 6.0e10],

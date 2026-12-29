@@ -182,12 +182,13 @@ fn on(site: &Site, input: &Input, slope: f64, depth: f64) -> Result<[f64; 2], Mi
     if let Some(f) = &site.foundation().frame {
         let under = f.underside.si().min(depth);
         let long: f64 = [0, 1]
+            .into_iter()
+            .filter(|i| f.tied().has(*i == 1))
             .map(|i| {
                 let at = || input.loads.feet.iter().map(|f| f.position[i]);
                 let apart = at().fold(f64::NEG_INFINITY, f64::max) - at().fold(f64::MAX, f64::min);
                 (apart - site.plan[i]).max(0.0)
             })
-            .iter()
             .sum();
         let half = long / 2.0;
         let [force, moment] = pressed(site, input, slope, under)?.on(f.width.si() * half, half);
@@ -265,7 +266,13 @@ impl Across {
         [
             self.moment + other.moment,
             over * long / 2.0 + (self.moment + 2.0 * other.moment) / long,
-            beside * long / 2.0 + 2.0 * self.moment / other.long.max(1e-9),
+            // (No beams across it: nothing pushes it at its ends.)
+            beside * long / 2.0
+                + if other.long > 0.0 {
+                    2.0 * self.moment / other.long
+                } else {
+                    0.0
+                },
             round * long,
         ]
     }
@@ -318,7 +325,7 @@ pub(crate) fn across(sites: &[Site], input: &Input) -> Result<Option<[Across; 2]
                 *most = [0, 1, 2].map(|k| most[k].max(of[k]));
             }
         }
-        for (i, a) in out.iter_mut().enumerate() {
+        for (i, a) in (out.iter_mut().enumerate()).filter(|(i, _)| f.tied().has(*i == 1)) {
             let at = || input.loads.feet.iter().map(|f| f.position[i]);
             let apart = at().fold(f64::NEG_INFINITY, f64::max) - at().fold(f64::MAX, f64::min);
             *a = Across::new((apart - site.plan[i]).max(0.0), most[i], site.plan[i]);

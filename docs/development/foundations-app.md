@@ -190,6 +190,7 @@ Nothing goes back into the structure's file or the line.
 | `ohl-foundation-calc::giving` | `Law`: how a foundation moves in a `State` (soft or stiff per foot, beams cracked or not; of tied feet settlement, tilt, shift and the ground under the beams each by itself, `Apart`); `Law::states`: which to solve, of tied feet the ends the search starts from |
 | `ohl-foundation-calc::search` | The worst of all 131 072 combinations under tied feet for a structure (`FeetMoved` of `ohl-structure-link`), in proportion, and which to solve in full; `search/full.rs` measures what it leaves |
 | `ohl-foundation-calc::on_piles` | A footing on micropiles for that |
+| `ohl-foundation-calc::pairs` | Feet tied two by two, each pair as one stiff body beside its springs: `pair-uplift`, `pair-bearing`, `pair-sliding`, `pair-tipping` in `Results::frame`. A plugin that does not ask for all four gives no pass |
 | `ohl-foundation-calc::tied` | `Ties`: footings tied by beams for that, each corner of the frame with its own ground |
 | `ohl-foundation-link::stands` | Runs the states (of tied feet the ends, then what the search finds per load case), puts their loads beside those on firm feet (`solve` begins with `on giving feet`), and what changed (`OnGiving`) |
 

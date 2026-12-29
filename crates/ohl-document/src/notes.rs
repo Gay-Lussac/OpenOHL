@@ -927,6 +927,16 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("The stresses in the concrete and its bars are compared with no strength"),
     ),
     (
+        "the twist the ground puts into a beam that tilts",
+        Some(About::Foundation),
+        None,
+    ),
+    (
+        "two feet and their beam as one body",
+        Some(About::Foundation),
+        None,
+    ),
+    (
         "it is not given whether the concrete is cast against the ground",
         Some(About::Foundation),
         None,

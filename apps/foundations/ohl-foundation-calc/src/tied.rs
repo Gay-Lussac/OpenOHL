@@ -18,7 +18,7 @@ use crate::carried::{Lowered, Strength};
 use crate::footings::Held;
 use crate::frame::{Base, Bed, Corner, Frame, InBeams, Load, Pulled, Solved, Warm};
 use crate::framed::{
-    BEAMS, Sections, at_foot, at_underside, beds_of, between, friction, on_corners,
+    Sections, at_foot, at_underside, beams, beds_of, between, bodies, friction, on_corners, tied_by,
 };
 use crate::giving::{Apart, Full, Movement, State};
 use crate::movement::HalfSpace;
@@ -100,7 +100,7 @@ pub(crate) struct Rests {
     pub feet: Vec<Movement>,
     /// Per foot what its footing hands to the ground, at the foot's height.
     pub shares: Vec<FootLoad>,
-    /// Every base has slid.
+    /// Every base of one body has slid.
     pub slides: bool,
     /// Those pressed with all their ground carries.
     pub full: Vec<Full>,
@@ -108,7 +108,7 @@ pub(crate) struct Rests {
 
 /// How the bases of a frame at rest hold it.
 pub(crate) struct Bases {
-    /// Every one has slid.
+    /// Every one of one body has slid.
     pub slides: bool,
     /// Per corner what it was let take, N ([`Corner::carries`]).
     carries: [f64; 4],
@@ -241,7 +241,7 @@ impl<'a> Ties<'a> {
                 along: self.stand(c, aside).corner.along,
                 ..self.stand(c, down).corner
             }),
-            beams: (BEAMS.into_iter())
+            beams: beams(self.stands[0][0].site.foundation())
                 .map(|(ends, ahead)| {
                     let [one, other] = ends
                         .map(|c| self.beds[c][usize::from(below[c])][usize::from(ahead)].clone());
@@ -273,13 +273,17 @@ impl<'a> Ties<'a> {
             // friction holds less. Never more again, so that the turns end,
             // and at one place for the same loads.)
             let mut less = false;
-            let mut slides = true;
+            // (Of all of them before one is lost: that ends the round.)
+            let slides: [bool; 4] = std::array::from_fn(|c| {
+                let (share, corner) = (&s.corners[c], &frame.corners[c]);
+                let on = [0, 1].map(|i| corner.along[i] * share.movement[i]);
+                on[0].hypot(on[1]) > corner.rough * (corner.weight + share.load.down).max(0.0)
+            });
             for (c, share) in s.corners.iter().enumerate() {
                 let (l, corner) = (&share.load, &mut frame.corners[c]);
                 let presses = (corner.weight + l.down).max(0.0);
                 let on = [0, 1].map(|i| corner.along[i] * share.movement[i]);
                 let rubs = corner.rough * presses;
-                slides &= on[0].hypot(on[1]) > rubs;
                 if rubs < most[c] * (1.0 - NEAR) - LITTLE * corner.rough * corner.weight {
                     // (Only where it is asked for more.)
                     let third = corner.sides[0].min(corner.sides[1]) / 3.0;
@@ -296,6 +300,7 @@ impl<'a> Ties<'a> {
                     // (More than it carries as it is: that is said of it.)
                     Lowered::Lost => {
                         let carries = frame.corners.map(|c| c.carries);
+                        let slides = self.a_body(slides);
                         return Ok((s, Bases { slides, carries }));
                     }
                 }
@@ -318,10 +323,17 @@ impl<'a> Ties<'a> {
             }
             if !less {
                 let carries = frame.corners.map(|c| c.carries);
+                let slides = self.a_body(slides);
                 return Ok((s, Bases { slides, carries }));
             }
         }
         Err("what of the bases under the frame is still pressed is not found".into())
+    }
+
+    /// Whether every base of one of the bodies the beams tie `slides`.
+    fn a_body(&self, slides: [bool; 4]) -> bool {
+        (bodies(tied_by(self.stands[0][0].site.foundation())).iter())
+            .any(|of| of.iter().all(|c| slides[*c]))
     }
 
     /// How the foot on each corner moves.

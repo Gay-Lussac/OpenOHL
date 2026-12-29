@@ -104,9 +104,14 @@ fn a_newer_file_is_refused_in_words() {
         );
     }
     assert_eq!(read_up_to(FOUNDATION_FILE_VERSION), Ok(()));
-    let next = NAMED.replace("version = 3", "version = 5\nnot_known_yet = 1");
+    let newer = FOUNDATION_FILE_VERSION + 1;
+    let next = NAMED.replace(
+        "version = 3",
+        &format!("version = {newer}\nnot_known_yet = 1"),
+    );
     let e = FoundationType::parse_with(&next, &library()).unwrap_err();
-    assert!(e.contains("version 5 newer than supported (4)"), "{e}");
+    let says = format!("version {newer} newer than supported ({FOUNDATION_FILE_VERSION})");
+    assert!(e.contains(&says), "{e}");
 }
 
 /// What nobody has confirmed is known of each entry, once.

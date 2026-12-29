@@ -246,6 +246,8 @@ Without any factor, by the calculator's own resistances. What is said:
 | *fails under this load case, already with the structure upright: the ground does not hold the foundation* | A pole or one block: no other foot can take over. | Set it deeper or wider, concrete round it, or a block; a test of the ground |
 | *no equilibrium found*, *not settled after … rounds* | No answer, so nothing is known, and no pass. | The same, or the member it names |
 | *no equilibrium found for the frame … equilibrium was found up to 83 % of them* | Footings tied by beams: a base lifts off or tips before all the loads are there. No answer for that load case, and no pass; it carries about that share of the loads of its leg. | More weight where the leg pulls: deeper or larger footings, wider beams; look at *The structure as a whole* |
+| The same, *a way out is to tie the feet along the line instead, or feet and beams wider than 2.6 m* | Two feet tied alone keep each other from tipping sideways by the beam's twist only, and a cracked beam is given none. | One of the two it names |
+| The same, *the feet nearly touch* | Hardly any beam is left between the feet, less than 0.1 m. | Narrower feet and beams, or one slab under all legs |
 
 ![The same pylon in ground of which a quarter of the strength is left after a slip (invented): the members changed most, and under them each load case with a foot at its resistance, how far it moves on, in which states of the feet, and at what share of the loads it gets there](../images/foundations-app-limits.png)
 
@@ -354,10 +356,16 @@ and without it, and the worse counts.
 
 ## Make or edit a foundation
 
-**New…** beside **Foundation** asks for the shape: a pole in the ground, a block,
-a pad under each leg, pads tied by beams, pads on micropiles, a slab under all
-legs, a closed frame of beams on the ground. Its page **Measures** opens. **Edit**
-opens it for a foundation picked.
+**New…** beside **Foundation** asks for the shape. Its page **Measures** opens. **Edit**
+opens it for a foundation picked. The three usual ones of a pylon come first; the hover of each says when it is used, as practice and not as a rule:
+
+| Shape | What it is |
+|---|---|
+| **One footing for each foot** | A pad with a chimney under each leg |
+| **Feet tied two by two** | A wide beam from one foot to the next, no pad below. **The beams tie** says whether it runs along the line or across it |
+| **All four feet tied** | Four wide beams, a leg on each corner, no pad below |
+| **Pads tied by beams**, **Slab under all legs**, **Pads on micropiles** | The other ones under four legs |
+| **Pole in the ground**, **Block** | Under a structure with one foot |
 
 ![A new foundation of invented measures being typed in: the measures with their units on the left, the values of the fill marked as assumed and to be confirmed, the four pads in the 3D view](../images/foundations-app-edit.png)
 
@@ -388,10 +396,13 @@ said too, before Run.
 **How to use it:**
 
 1. Click **Add a foundation…** over the 3D view. The view goes to the feet, and the window opens.
-2. Pick the shape. One that cannot stand under this structure is greyed; its hover says why.
+2. Pick the shape. One footing for each foot is picked to begin with, under a pole a pole in the
+   ground. One that cannot stand under this structure is greyed; its hover says why.
 3. Move the pointer in the 3D view: the first measure goes with it. Click to set it; the next one follows.
-   Or type any of them in the window. The heads of micropiles and the diameter of their holes are typed; or start with **Pad under each leg** and use
+   Or type any of them in the window. The heads of micropiles and the diameter of their holes are typed; or start with **One footing for each foot** and use
    [Add micropiles](#add-micropiles) after.
+   **Feet tied** ask for the beam and the chimney alone: the feet are as wide, as high and as deep as the beam. Make them wider on the page
+   Measures, if they are.
 4. **Add**. The page **Measures** opens and lists what is still needed: its id, what its concrete
    weighs, the fill of the pit.
 

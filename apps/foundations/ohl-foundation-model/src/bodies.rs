@@ -474,7 +474,7 @@ impl FoundationType {
         let wide = b.width.si();
         for i in [0, 1] {
             let long = high[i] - low[i] - 2.0 * into([f.width, f.length][i]);
-            if long <= 0.0 {
+            if long <= 0.0 || !b.tied().has(i == 1) {
                 continue;
             }
             let mut size = [wide; 2];
@@ -606,6 +606,27 @@ mod tests {
             let none = f.bodies(&moved, None);
             assert!(none.iter().all(|b| b.part != Part::Beam));
         }
+    }
+
+    /// Two by two: only the beams between the feet of a pair.
+    #[test]
+    fn beams_can_tie_the_feet_two_by_two() {
+        let volumes = |ties: &str| {
+            let f = of(&format!(
+                "{PADS}\n[frame]\nwidth = \"0.4 m\"\nheight = \"0.6 m\"\n\
+                 underside = \"2 m\"\non_ground = false\norigin = \"records\"\n{ties}"
+            ));
+            let bodies = f.bodies(&FEET, None);
+            let beams = bodies.iter().filter(|b| b.part == Part::Beam);
+            beams.map(|b| volume(&b.shape)).collect::<Vec<_>>()
+        };
+        let of_two = |long: f64| [0.4 * 0.6 * long; 2];
+        for (ties, right) in [("across", of_two(4.0)), ("along", of_two(2.4))] {
+            let got = volumes(&format!("ties = \"{ties}\""));
+            assert_eq!(got.len(), 2, "{ties}");
+            assert!((0..2).all(|k| (got[k] - right[k]).abs() < 1e-9), "{got:?}");
+        }
+        assert_eq!(volumes("ties = \"all\""), volumes(""));
     }
 
     /// A raked pile goes outwards under every leg.

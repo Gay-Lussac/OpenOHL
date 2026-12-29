@@ -225,7 +225,7 @@ fn a_foundation_from_nothing() {
 
     // The pads.
     t.press(4, "Add a foundation\u{2026}");
-    t.says(4, "**Pad under each leg** is picked already");
+    t.says(4, "**One footing for each foot** is picked already");
     t.fill_first(4, 0);
     t.shot("add", Some(view()));
     t.press(4, "Add");

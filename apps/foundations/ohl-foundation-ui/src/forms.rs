@@ -8,6 +8,7 @@
 //! holds the keys against the model's own.
 
 use ohl_core::units::{Angle, Area, Density, Force, ForcePerLength, Length, Stress};
+use ohl_foundation_model::foundation::PAIRS_SINCE_VERSION;
 use ohl_foundation_model::steel::STEEL_SINCE_VERSION;
 use ohl_foundation_model::units::{BendingStiffness, ForcePerVolume};
 use toml_edit::{Array, Value};
@@ -312,9 +313,9 @@ pub(crate) const FOUNDATION: &[Part] = &[
     Part::Sub(Sub {
         key: "frame",
         title: "Beams between the footings",
-        help: "A beam along each side ties the four footings of a pylon to a closed frame, all \
-               four alike. With pads as wide as the beams and on the ground: a frame that bears by \
-               its beams alone. Not calculated together with micropiles yet",
+        help: "A beam along each side ties the four footings of a pylon to a closed frame, or two \
+               beams tie them two by two, all alike. With feet as wide as the beams and on the \
+               ground they bear by the beams alone. Not calculated together with micropiles yet",
         inline: false,
         parts: FRAME,
     }),
@@ -669,6 +670,18 @@ const SLAB: &[Part] = &[
     inside::PILE_HEAD_BARS,
 ];
 
+const TIES: Field = open(
+    "ties",
+    "The beams tie",
+    Kind::Choice(&[
+        ("all", "all four feet"),
+        ("along", "the feet along the line, two by two"),
+        ("across", "the feet across the line, two by two"),
+    ]),
+    "all four feet",
+    "Two by two each pair stands by itself: nothing goes from one to the other, and a pair is \
+     held against tipping sideways by the width of its beam alone",
+);
 const BEAM_WIDTH: Field = needed(
     "width",
     "Width of a beam",
@@ -689,6 +702,7 @@ const BEAM_UNDERSIDE: Field = needed(
 );
 
 const FRAME: &[Part] = &[
+    Part::One(TIES),
     Part::One(BEAM_WIDTH),
     Part::One(BEAM_HEIGHT),
     Part::One(BEAM_UNDERSIDE),
@@ -1752,7 +1766,7 @@ pub(crate) fn part_of(parts: &'static [Part], way: &str) -> Option<&'static str>
             _ => None,
         })?;
         parts = sub.parts;
-        let shape = k == 0 && NEW.iter().any(|n| n.1 == *key);
+        let shape = k == 0 && NEW.iter().any(|n| n.shape == *key);
         title = (!shape && !sub.title.is_empty()).then_some(sub.title);
     }
     title
@@ -1780,7 +1794,12 @@ pub(crate) fn typed_as(kind: Kind, si: f64, before: &str) -> Option<String> {
 pub(crate) fn new_foundation(shape: &str, more: &[&str]) -> String {
     // (A pole in the ground itself has neither concrete nor steel in it.)
     let concrete = shape != "embedded";
-    let version = if concrete { STEEL_SINCE_VERSION } else { 1 };
+    let pairs = more.iter().any(|m| m.contains("\nties = "));
+    let version = match (pairs, concrete) {
+        (true, _) => PAIRS_SINCE_VERSION,
+        (_, true) => STEEL_SINCE_VERSION,
+        _ => 1,
+    };
     let mut t = format!("format = \"ohl-foundation\"\nversion = {version}\n\n[{shape}]\n");
     for m in more {
         t += &format!("\n{m}\n");
@@ -1801,27 +1820,94 @@ pub(crate) const NEW_GROUND: &str = "format = \"ohl-ground\"\nversion = 1\n\n[[l
 pub(crate) const NEW_MEASURED: &str =
     "format = \"ohl-foot-movements\"\nversion = 1\n\n[movements]\n\n[[movements.feet]]\n";
 
-/// The new foundations to choose from: name, shape and what comes with it.
-pub(crate) const NEW: [(&str, &str, &[&str]); 7] = [
-    ("Pole in the ground", "embedded", &[]),
-    ("Block", "block", &[]),
-    ("Pad under each leg", "footing", &["[footing.fill]"]),
-    (
-        "Pads tied by beams",
-        "footing",
-        &["[footing.fill]", "[frame]"],
-    ),
-    (
-        "Pads on micropiles",
-        "footing",
-        &["[footing.fill]", "[[footing.pile]]"],
-    ),
-    ("Slab under all legs", "slab", &["[slab.fill]"]),
-    (
-        "Closed frame of beams on the ground",
-        "footing",
-        &["[frame]"],
-    ),
+/// A new foundation to choose: its name, when it is used (as practice, no
+/// rule), its shape and what comes with it.
+pub(crate) struct New {
+    pub name: &'static str,
+    pub when: &'static str,
+    pub shape: &'static str,
+    pub more: &'static [&'static str],
+}
+
+/// The beams of a frame that lies on the ground, its feet as wide as they are.
+const TIED_ON_GROUND: &str = "[frame]\non_ground = true";
+const TWO_BY_TWO: &str = "[frame]\nties = \"along\"\non_ground = true";
+
+/// The new foundations to choose from, the usual ones of a pylon first.
+pub(crate) const NEW: [New; 8] = [
+    New {
+        name: "One footing for each foot",
+        when: "Each leg on its own pad and chimney: the usual one where the ground carries and \
+               the legs stand far apart",
+        shape: "footing",
+        more: &["[footing.fill]"],
+    },
+    New {
+        name: "Feet tied two by two",
+        when: "A wide beam from one foot to the next holds the concrete, no pad below: used where \
+               two feet share a pull or stand close together",
+        shape: "footing",
+        more: &[TWO_BY_TWO],
+    },
+    New {
+        name: "All four feet tied",
+        when: "Four wide beams, a leg on each corner, no pad below: used where the feet must not \
+               move against each other",
+        shape: "footing",
+        more: &[TIED_ON_GROUND],
+    },
+    New {
+        name: "Pads tied by beams",
+        when: "A pad under each leg, and thin beams between them that keep them apart",
+        shape: "footing",
+        more: &["[footing.fill]", "[frame]"],
+    },
+    New {
+        name: "Slab under all legs",
+        when: "One plate under a narrow pylon, or on soft ground",
+        shape: "slab",
+        more: &["[slab.fill]"],
+    },
+    New {
+        name: "Pads on micropiles",
+        when: "Where the ground that carries lies deep, or there is no room for a large pit",
+        shape: "footing",
+        more: &["[footing.fill]", "[[footing.pile]]"],
+    },
+    New {
+        name: "Pole in the ground",
+        when: "A pole set in a drilled hole that is filled again",
+        shape: "embedded",
+        more: &[],
+    },
+    New {
+        name: "Block",
+        when: "One block of concrete round the foot of a pole",
+        shape: "block",
+        more: &[],
+    },
+];
+
+impl New {
+    /// Whether beams tie its feet.
+    pub fn framed(&self) -> bool {
+        self.more.iter().any(|m| m.starts_with("[frame]"))
+    }
+
+    /// Whether its beams alone bear it: its feet are as they are, and only
+    /// the beams are asked for.
+    pub fn by_its_beams(&self) -> bool {
+        self.framed() && !self.more.contains(&"[frame]")
+    }
+}
+
+/// The measures of a foot that bears by its beams, and those of the beam they
+/// are the same as.
+pub(crate) const AS_THE_BEAM: [[&str; 2]; 4] = [
+    ["footing.width", "frame.width"],
+    ["footing.length", "frame.width"],
+    ["footing.pad_height", "frame.height"],
+    ["footing.depth", "frame.underside"],
 ];
 
 /// The measures of a shape: the table they are in, its title (none: the
@@ -1836,6 +1922,13 @@ const PAD_SIZES: &[Part] = &[
     Part::Either(CHIMNEY),
     Part::One(ABOVE),
 ];
+const PAIR_SIZES: &[Part] = &[
+    Part::One(TIES),
+    Part::One(BEAM_WIDTH),
+    Part::One(BEAM_UNDERSIDE),
+    Part::One(BEAM_HEIGHT),
+];
+const CHIMNEY_SIZES: &[Part] = &[Part::Either(CHIMNEY), Part::One(ABOVE)];
 const PILE_SIZES: &[Part] = &[
     Part::One(PILE_HEADS),
     Part::One(PILE_LENGTH),
@@ -1847,7 +1940,19 @@ const PILE_SIZES: &[Part] = &[
 /// The measures the shape at `k` of [`NEW`] is seen by, in the order they are
 /// asked for.
 pub(crate) fn sizes(k: usize) -> Vec<Sizes> {
-    let (_, shape, more) = NEW[k.min(NEW.len() - 1)];
+    let new = &NEW[k.min(NEW.len() - 1)];
+    let (shape, more) = (new.shape, new.more);
+    if new.by_its_beams() {
+        let beams: &'static [Part] = if more.contains(&TWO_BY_TWO) {
+            PAIR_SIZES
+        } else {
+            &PAIR_SIZES[1..]
+        };
+        return vec![
+            ("frame", Some("Beams from foot to foot"), beams),
+            ("footing", Some("Chimney on each foot"), CHIMNEY_SIZES),
+        ];
+    }
     let own: &'static [Part] = match shape {
         "embedded" => &[
             Part::One(POLE_DEPTH),
@@ -2073,12 +2178,22 @@ pub(crate) mod tests {
     /// the user's own.
     #[test]
     fn a_new_one_has_no_value() {
-        for (name, shape, more) in NEW {
+        for new in &NEW {
+            let New {
+                name, shape, more, ..
+            } = *new;
             let t: toml::Table = new_foundation(shape, more).parse().unwrap();
             // The steel's usual density alone, to be seen and changed.
             let steel = (t.get("steel")).map(|s| s["density"].as_str());
             let usual = Some(inside::USUAL_DENSITY.1);
             assert_eq!(steel, (shape != "embedded").then_some(usual), "{name}");
+            let mut t = t;
+            // (That it lies on the ground and which feet it ties is what the
+            // name says, not a measure.)
+            if let Some(f) = t.get_mut("frame").and_then(toml::Value::as_table_mut) {
+                let said = ["on_ground", "ties"].map(|k| f.remove(k).is_some());
+                assert_eq!(said, [new.by_its_beams(), name.contains("two by two")]);
+            }
             for (key, v) in t.iter().filter(|(k, _)| *k != "steel") {
                 let empty = |v: &toml::Value| match v {
                     toml::Value::Table(t) => t.values().all(|v| match v {
