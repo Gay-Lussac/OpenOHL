@@ -1,0 +1,54 @@
+# A closed frame of wide beams on the ground with its bars, a leg on each
+# corner, no pad below. Every measure is invented to show what can be given:
+# no design, nothing checked. The beams' bars go on to the far side of each
+# corner; where they cross there, those along the line lie over the others.
+format = "ohl-foundation"
+version = 2
+id = "frame-2.4-bars"
+name = "Closed frame of beams 2.4 × 1.0 m, 3.5 m deep, with its bars (invented)"
+
+[footing]                         # the corners: as wide as the beams
+length = "2.4 m"
+width = "2.4 m"
+pad_height = "1.0 m"
+chimney_width = "1.0 m"
+depth = "3.5 m"
+above_ground = "0.3 m"
+contact = "cast_against_ground"
+anchorage = "stub"
+
+[footing.chimney_bars]
+cover = "50 mm"
+grade = "B500B"
+number = 16
+diameter = "28 mm"
+foot = "300 mm"
+into_pad = "890 mm"               # down to the lower bars of the beams
+links = { diameter = "10 mm", spacing = "130 mm", lap = "200 mm" }
+
+[frame]
+width = "2.4 m"
+height = "1.0 m"
+underside = "3.5 m"
+on_ground = true                  # cast on ground that carries
+origin = "records"
+source = "invented"
+elasticity = { value = "30 GPa", origin = "typical", source = "invented" }
+cracked_share = { value = 0.4, origin = "assumed", source = "invented" }
+
+[frame.bars]
+cover = "50 mm"
+grade = "B500B"
+higher = "along"                  # their bars over those across
+into = "2300 mm"                  # on to the far side of the corner
+above = { number = 22, diameter = "20 mm" }
+below = { number = 22, diameter = "20 mm" }
+links = { diameter = "12 mm", spacing = "150 mm", lap = "300 mm" }
+
+[concrete]
+density = "2400 kg/m3"
+elasticity = "30 GPa"
+
+[steel]
+density = "7850 kg/m3"
+elasticity = "200 GPa"

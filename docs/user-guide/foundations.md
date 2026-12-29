@@ -221,7 +221,8 @@ ohl-foundation calculate --foundation examples/foundations/pad-footing.ohlfo \
 On micropiles through soft clay: `pad-on-micropiles.ohlfo` on `clay-over-gravel.ohlgr`. On a hillside with
 layers that slope: `pad-footing.ohlfo` on `hillside.ohlgr`; between three boreholes: `boreholes.ohlgr`. On a bank that gets steeper below, with `--slope`: `block.ohlfo` on `stream-bank.ohlgr`.
 
-**Feet tied together:** two by two, `paired-feet.ohlfo`; all four, `closed-frame.ohlfo`; pads with thin tie beams,
+**Feet tied together:** two by two, `paired-feet.ohlfo`; all four, `closed-frame.ohlfo`,
+with its bars `closed-frame-with-bars.ohlfo`; pads with thin tie beams,
 `pad-with-tie-beams.ohlfo`. All on the same gravel.
 
 - Every method of a footing then has **its share** of the loads, not the load of its leg. *Which loads

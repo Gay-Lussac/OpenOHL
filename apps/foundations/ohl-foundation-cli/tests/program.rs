@@ -459,6 +459,7 @@ fn a_tower_on_a_frame_of_beams() {
         ("pad-with-tie-beams", false),
         ("tie-beams-with-bars", false),
         ("closed-frame", true),
+        ("closed-frame-with-bars", true),
         ("paired-feet", true),
     ] {
         let f = example(&format!("foundations/{name}.ohlfo"));

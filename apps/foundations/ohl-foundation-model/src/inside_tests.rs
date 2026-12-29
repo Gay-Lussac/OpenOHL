@@ -384,6 +384,22 @@ fn bars_of_beams_that_meet_lie_over_each_other() {
     near(heights(&across, What::BeamAbove)[0], was[0][0] - 0.025);
 }
 
+/// The wide beams of a closed frame, their bars on to the far side of each
+/// corner: none in another's place, no measure lacking, and a chimney's
+/// uprights stand on the lower bars.
+#[test]
+fn a_closed_frame_with_its_bars_has_no_clashes() {
+    let text = include_str!("../../../../examples/foundations/closed-frame-with-bars.ohlfo");
+    let f = FoundationType::parse(text).unwrap();
+    for apart in [3.5, 6.0] {
+        let feet = [[1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0], [1.0, -1.0]]
+            .map(|[x, y]: [f64; 2]| [x * apart / 2.0, y * apart / 2.0, 0.0]);
+        let i = f.inside(&feet, &Profiles::default());
+        assert!(i.open.is_empty() && !i.bars.is_empty(), "{:?}", i.open);
+        assert_eq!(i.clashes().len(), 0, "legs {apart} m apart");
+    }
+}
+
 /// The uprights' feet bent round 40 mm (48 to the middle of a 16 mm bar) and
 /// hooks at their heads, starter bars 0.8 m out of the pad; hooks of 15 mm +
 /// 7 on the lower bars along the line.

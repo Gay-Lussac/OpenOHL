@@ -723,7 +723,8 @@ forces are given, and the stresses are said to be missing.
 The report has a table of the forces along chimney and pad for the governing load case.
 [How it is calculated and what it leaves
 out](../theory/foundations.md#what-the-concrete-and-its-bars-take). To try it with beams:
-`examples/foundations/tie-beams-with-bars.ohlfo`, invented.
+`examples/foundations/tie-beams-with-bars.ohlfo` and `closed-frame-with-bars.ohlfo`, invented. In the closed frame the beams' bars go through the corners (**Into the footings**: up to the
+far side), and the uprights stand on the lower ones (**Into the pad**). A corner has no mat of its own there: *pad* is given without bars. *Conservative.*
 
 #### The ends of the bars
 
