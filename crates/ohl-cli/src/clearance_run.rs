@@ -1094,11 +1094,13 @@ pub fn check(
     for other in &p.other_lines {
         let shapes: Vec<SectionShape> = ohl_line::solve::solve_line(other, library, case)
             .into_iter()
+            .map(ohl_clearance::implausible::real_section)
             .collect::<Result<_, _>>()
             .map_err(|e| format!("{}: {e}", other.name))?;
         let jumpers: Vec<JumperShape> =
             ohl_loads::jumper_sets::solve_jumpers(other, library, case, &shapes)
                 .into_iter()
+                .map(ohl_clearance::implausible::real_jumper)
                 .collect::<Result<_, _>>()
                 .map_err(|e| format!("{}: {e}", other.name))?;
         if to_others {

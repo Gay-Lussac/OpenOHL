@@ -3,7 +3,9 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A line's sections and jumpers solved in one weather case, those that did
-//! not solve kept with why: what is made of them names what is missing.
+//! not solve kept with why: what is made of them names what is missing. A
+//! solution that is no real wire counts as none
+//! ([`ohl_clearance::implausible`]).
 
 use ohl_line::Line;
 use ohl_line::jumper::JumperShape;
@@ -19,7 +21,9 @@ pub fn sections(
     library: &ohl_cables::Library,
     case: &WeatherCase,
 ) -> (Vec<SectionShape>, Failed) {
-    let results = ohl_line::solve::solve_line(line, library, case);
+    let results = ohl_line::solve::solve_line(line, library, case)
+        .into_iter()
+        .map(ohl_clearance::implausible::real_section);
     split(line.sections.iter().map(|s| &s.id).zip(results))
 }
 
@@ -30,7 +34,9 @@ pub fn jumpers(
     case: &WeatherCase,
     shapes: &[SectionShape],
 ) -> (Vec<JumperShape>, Failed) {
-    let results = ohl_loads::jumper_sets::solve_jumpers(line, library, case, shapes);
+    let results = ohl_loads::jumper_sets::solve_jumpers(line, library, case, shapes)
+        .into_iter()
+        .map(ohl_clearance::implausible::real_jumper);
     split(line.jumpers.iter().map(|j| &j.id).zip(results))
 }
 

@@ -364,8 +364,8 @@ impl Search<'_, '_> {
         *solves += 1;
         let mut case = self.base.clone();
         case.temperature = Temperature::from_celsius(t);
-        let shape = ohl_line::solve::solve_one(self.line, section, self.library, &case)
-            .map_err(|e| e.to_string())?;
+        let shape = ohl_line::solve::solve_one(self.line, section, self.library, &case);
+        let shape = ohl_clearance::implausible::real_section(shape)?;
         let wires = ohl_clearance::wires_of(self.line, &[shape], &[]);
         let points = self.targets.points.as_mut().map(|f| &mut **f as _);
         let checks = ohl_clearance::check_case(
@@ -727,7 +727,8 @@ pub fn wires_read_at(
                 continue;
             };
             case.temperature = Temperature::from_celsius(*t);
-            shapes.extend(ohl_line::solve::solve_one(line, section, library, &case).ok());
+            let shape = ohl_line::solve::solve_one(line, section, library, &case);
+            shapes.extend(ohl_clearance::implausible::real_section(shape).ok());
         }
         Ok(ohl_clearance::wires_of(line, &shapes, &[]))
     })

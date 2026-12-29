@@ -947,7 +947,7 @@ pub fn solve_states(
         let solved: Vec<Result<SectionShape, String>> =
             ohl_line::solve::solve_line_memo(line, library, &state.case, &fe)
                 .into_iter()
-                .map(|r| r.map_err(|e| e.to_string()))
+                .map(crate::implausible::real_section)
                 .collect();
         sections_of.lock().expect("not poisoned")[k] = Some(solved);
     });
@@ -974,7 +974,7 @@ pub fn solve_states(
             drawn
                 .solve(library, &state.case, &ok, path)
                 .into_iter()
-                .map(|r| r.map_err(|e| e.to_string()))
+                .map(crate::implausible::real_jumper)
                 .collect()
         };
         results.lock().expect("not poisoned")[k] = Some((solved, jumpers));

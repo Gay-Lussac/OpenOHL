@@ -36,6 +36,14 @@ const SIDE: f64 = TILE * TILES as f64;
 /// the first look at a COPC file.
 const COARSE: f64 = 1.0;
 
+/// The squares gone through at most: an area of 1 100 km by 1 000 km, a
+/// few MB. A corridor reaching further is one of a typing error.
+const SQUARES: usize = 1 << 18;
+
+/// The tiles with a gap told at most: 4 300 km² along the line without a
+/// point, about 300 MB.
+const GAPS: usize = 1 << 20;
+
 /// The points of a stored cloud decoded at a time (a few MB): the look
 /// needs none of them again.
 const POINTS: usize = 100_000;
@@ -43,6 +51,11 @@ const POINTS: usize = 100_000;
 /// What is looked at: a corridor a little wider than the one asked for, and
 /// the one its points are read in.
 pub(crate) struct Look {
+    /// How far beside the line, m, as asked for.
+    beside: f64,
+    /// At most this many squares, and tiles with a gap ([`SQUARES`],
+    /// [`GAPS`]).
+    pub(crate) most: [usize; 2],
     looked: Corridor,
     pub(crate) read: Corridor,
 }
@@ -56,16 +69,24 @@ impl Look {
             Corridor::new(&lines, half + by)
         };
         Self {
+            beside: area.parts().0,
+            most: [SQUARES, GAPS],
             looked: wider(BEYOND),
             read: wider(BEYOND + AROUND),
         }
     }
 
-    /// The squares it reaches.
-    fn squares(&self, run: &Run<'_>) -> Result<BTreeSet<Key>, String> {
+    /// The squares it reaches. Counted at every place before they are
+    /// listed, and refused with the size above [`SQUARES`] (2026-12-29: a
+    /// wire strung with 1 N asked for thousands of millions of them, 90 GB).
+    ///
+    /// Cost: a few squares per km of line of an ordinary corridor; at most
+    /// [`SQUARES`] held.
+    pub(crate) fn squares(&self, run: &Run<'_>) -> Result<BTreeSet<Key>, String> {
         let (half, segments) = self.looked.parts();
         let near = half + SIDE / 4.0;
         let mut out = BTreeSet::new();
+        let stopped = |stop| format!("stopped: {stop}");
         for [a, b] in segments {
             if ![a, b].iter().flatten().all(|v| v.is_finite()) {
                 continue;
@@ -75,19 +96,51 @@ impl Look {
             let steps = ((b[0] - a[0]).hypot(b[1] - a[1]) / (SIDE / 2.0)).ceil();
             let mut k = 0.0;
             while k <= steps {
-                run.check().map_err(|stop| format!("stopped: {stop}"))?;
                 let t = if steps > 0.0 { k / steps } else { 0.0 };
                 let p = [0, 1].map(|i| a[i] + (b[i] - a[i]) * t);
                 let at = |i: usize, by: f64| ((p[i] + by) / SIDE).floor() as i64;
-                for x in at(0, -near)..=at(0, near) {
-                    for y in at(1, -near)..=at(1, near) {
-                        out.insert((x, y));
-                    }
+                let (x, y) = (at(0, -near)..=at(0, near), at(1, -near)..=at(1, near));
+                let side = |r: &std::ops::RangeInclusive<i64>| *r.end() as f64 - *r.start() as f64;
+                if (side(&x) + 1.0) * (side(&y) + 1.0) > self.most[0] as f64 {
+                    return Err(self.too_far());
+                }
+                for x in x {
+                    run.check().map_err(stopped)?;
+                    out.extend(y.clone().map(|y| (x, y)));
+                }
+                if out.len() > self.most[0] {
+                    return Err(self.too_far());
                 }
                 k += 1.0;
             }
         }
         Ok(out)
+    }
+
+    /// Why a corridor that reaches too many squares is not looked at.
+    fn too_far(&self) -> String {
+        let n = self.looked.parts().1.count();
+        format!(
+            "places without LiDAR points not looked for: the check looks {:.1} km beside the \
+             line's {n} span(s), an area of more than {:.0} km² (the most searched). Look at the \
+             distance asked for and at how far the wires hang and swing (their tension)",
+            self.beside / 1e3,
+            self.most[0] as f64 * (SIDE / 1e3).powi(2)
+        )
+    }
+
+    /// Stops where `gaps` are too many to be held.
+    fn within(&self, gaps: &Gaps) -> Result<(), String> {
+        if gaps.len() <= self.most[1] {
+            return Ok(());
+        }
+        Err(format!(
+            "more than {:.0} km² beside the line without LiDAR points, looking {:.0} m beside it: \
+             look at whether the point cloud lies along this line (its coordinate system), and at \
+             the distance asked for",
+            self.most[1] as f64 * (TILE / 1e3).powi(2),
+            self.beside
+        ))
     }
 
     /// The tiles of a square that are looked at.
@@ -120,7 +173,9 @@ impl Look {
     pub(crate) fn all(&self, scanned: &Scanned, run: &Run<'_>) -> Result<Gaps, String> {
         let mut gaps = Gaps::default();
         for square in self.squares(run)? {
+            run.check().map_err(|stop| format!("stopped: {stop}"))?;
             self.gaps(scanned, &self.tiles(square), &mut gaps);
+            self.within(&gaps)?;
         }
         Ok(gaps)
     }
@@ -212,6 +267,8 @@ impl Store {
         let counts = counted(noise);
         let mut gaps = Gaps::default();
         for square in look.squares(&run)? {
+            run.check().map_err(|stop| format!("stopped: {stop}"))?;
+            look.within(&gaps)?;
             let tiles = look.tiles(square);
             if tiles.is_empty() {
                 continue;
@@ -277,6 +334,7 @@ impl Store {
                 }
             }
         }
+        look.within(&gaps)?;
         Ok(gaps)
     }
 }

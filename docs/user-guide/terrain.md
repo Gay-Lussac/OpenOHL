@@ -813,6 +813,32 @@ And a point cloud that itself ended nearer than a rule looks was passed as
 A span on the list for the end of the scan keeps its findings: what was
 measured is checked as before.
 
+#### A section whose wire hangs absurdly low
+
+Since 2026-12-29 (built, in active development, not approved yet) a section
+whose solved wire is no real one counts as **not solved**: a wire of a span
+more than 100 m, and farther than its clamps are apart, from the straight line
+between them. The same for a jumper. It comes from a typing error: 1 N for
+1000 N, or a jumper's length in millimetres. The check names it (*no usable
+solution: the wire of its span 1 hangs … from the straight line between its
+ends*). Correct its tension (**Project › Sections**) and run the check again.
+The other sections are checked as without it. Before, such a wire made the
+check look for points as far beside the whole line as it hangs low, until the
+computer had no memory left.
+
+A search that would still reach too far (a distance of 1 000 km typed) stops
+at once and says how far. The measure is no limit of a standard: a section that
+hangs far too low, but less than its span, is checked as it is.
+
+**NOT ON THE SAFE SIDE: several spans over suspension strings.** Where the
+tension typed is so small that a span would sag by more than a quarter of its
+length or thereabouts, such a section is not solved, or it is solved with a
+larger tension than typed (on the example line some 3 300 N for anything from
+150 to 2 000 N; 4 000 N is solved as typed), and nothing says so. The wire then
+hangs higher than it would with the tension typed, and its distances to the
+ground come out too large. Compare the tension in the results with the one
+typed under **Project › Sections**.
+
 ## Survey files
 
 Plain text, one point per line, separated by commas, semicolons, tabs or

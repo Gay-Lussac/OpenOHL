@@ -918,6 +918,82 @@ fn lost_files_are_named_with_every_result_until_they_are_in() {
     }
 }
 
+/// 1 N typed for 1000 N (2026-12-29): the section's wire hangs many
+/// kilometres low, and the checks on points looked as far beside the whole
+/// line, until the computer had no memory left. The section is named with
+/// why, and the other one is checked as without it.
+#[test]
+fn a_section_strung_with_one_newton_widens_no_search() {
+    let d = Dir::new("one-newton");
+    let two = line(&[&[0.0, 300.0], &[2000.0, 2300.0]], &[0.0]);
+    let mut bad: Value = serde_json::from_str(&two).unwrap();
+    bad["sections"][1]["stringing"]["horizontal_tension"] = json!(1.0);
+    d.write("bad.ohl.json", &bad.to_string());
+    d.write("w.ohlwc", CASES);
+    d.write(
+        "r.ohlr",
+        &rules(
+            "[[rule]]\nname = \"Trees\"\ntarget = \"points\"\nclasses = [5]\n\
+             radial = \"12 m\"\n",
+        ),
+    );
+    // Ground every 3 m along the first section, a tree beside its wire.
+    let mut cloud = vec![point(150.0, 3.0, 25.0, 5)];
+    for i in -20..=120 {
+        for j in -25..=25 {
+            cloud.push(point(3.0 * f64::from(i), 3.0 * f64::from(j), 0.0, 2));
+        }
+    }
+    let budget = ohl_core::budget::Budget::new();
+    ohl_lidar::classify::write_las(&d.0.join("c.las"), &cloud, &budget).unwrap();
+    let import = ["pointcloud", "import", "c.las", "--into", "c.ohl"];
+    assert_eq!(run_bare(&d.0, &import).0, 0);
+    let cables = root().join("libraries/cables").display().to_string();
+    let of = ["bad.ohl.json", "--weather", "w.ohlwc", "--library", &cables];
+    let rules = ["--rules", "r.ohlr"];
+    for (args, found) in [
+        (
+            [&["lidar", "vegetation"], &of[..], &["--lidar", "c.las"]].concat(),
+            "S1 span 0",
+        ),
+        (
+            [&["line"], &of[..], &rules, &["--lidar", "c.las"]].concat(),
+            "S1",
+        ),
+        (
+            [&["line"], &of[..], &rules, &["--pointcloud", "c.ohl"]].concat(),
+            "S1",
+        ),
+        (
+            [
+                &["zones"],
+                &of[..],
+                &rules,
+                &["--measure", "radial", "--cloud", "c.ohl"],
+            ]
+            .concat(),
+            "S1",
+        ),
+        (
+            [
+                &["thermal", "clearance-limit"],
+                &of[..],
+                &rules,
+                &["--case", "still", "--max-temp", "20", "--lidar", "c.las"],
+            ]
+            .concat(),
+            "S1",
+        ),
+    ] {
+        let out = common::ohl_watched(&d.0, &args);
+        let said = common::text(&out);
+        assert_ne!(out.status.code(), None, "{args:?}: {said}");
+        let named = |l: &str| l.contains("R1") && l.contains("no usable solution");
+        assert!(said.lines().any(named), "{args:?}: {said}");
+        assert!(said.contains(found), "{args:?}: {said}");
+    }
+}
+
 /// A rule for the vehicles on a road (80 coded points) of a voltage that no
 /// wire has checks none of them: said as unchecked, and that the rule does
 /// not apply; one of the wires' 220 kV checks them.

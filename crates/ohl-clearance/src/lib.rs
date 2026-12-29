@@ -93,6 +93,7 @@ pub mod found;
 pub mod galloping;
 pub mod geometry;
 pub mod ice_shedding;
+pub mod implausible;
 pub mod internal;
 pub mod internal_equipment;
 pub mod internal_shapes;

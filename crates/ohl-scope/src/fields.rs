@@ -160,7 +160,7 @@ pub(crate) fn solved(
         .into_iter()
         .enumerate()
     {
-        match r {
+        match ohl_clearance::implausible::real_section(r) {
             Ok(s) => shapes.push(s),
             Err(e) => failed.push(format!("section {}: {e}", part.sections[k].id)),
         }
@@ -168,7 +168,7 @@ pub(crate) fn solved(
     let mut jumpers = Vec::new();
     let results = ohl_loads::jumper_sets::solve_jumpers(part, library, case, &shapes);
     for (j, r) in part.jumpers.iter().zip(results) {
-        match r {
+        match ohl_clearance::implausible::real_jumper(r) {
             Ok(s) => jumpers.push(s),
             Err(e) => failed.push(format!("jumper {}: {e}", j.id)),
         }

@@ -193,6 +193,11 @@ impl Gaps {
         self.0.is_empty()
     }
 
+    /// How many tiles have some.
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
     /// The tiles with some.
     pub fn keys(&self) -> impl Iterator<Item = Key> {
         self.0.keys().copied()
@@ -208,7 +213,9 @@ impl Gaps {
     /// one), and where along the segment (0–1) the gap is nearest. None:
     /// scanned as far as `radius`.
     ///
-    /// Cost: a look at the tiles near the segment.
+    /// Cost: a look at the tiles near the segment, at most at those with
+    /// gaps (2026-12-29: a radius of a million km looked at every tile
+    /// within it).
     pub fn distance(&self, a: P2, b: P2, radius: f64) -> Option<(f64, f64)> {
         if self.0.is_empty() || !radius.is_finite() {
             return None;
@@ -230,7 +237,17 @@ impl Gaps {
             reach(1, false)..=reach(1, true),
         );
         let mut best = None;
-        for key in x.flat_map(|i| y.clone().map(move |j| (i, j))) {
+        let side = |r: &std::ops::RangeInclusive<i64>| *r.end() as f64 - *r.start() as f64 + 1.0;
+        // (In the same order either way: of two as near the first counts.)
+        let keys: Box<dyn Iterator<Item = Key>> = if side(&x) * side(&y) > self.0.len() as f64 {
+            let near = |k: &Key| x.contains(&k.0) && y.contains(&k.1);
+            let mut keys: Vec<Key> = self.keys().filter(near).collect();
+            keys.sort_unstable();
+            Box::new(keys.into_iter())
+        } else {
+            Box::new(x.flat_map(|i| y.clone().map(move |j| (i, j))))
+        };
+        for key in keys {
             let Some(cells) = self.0.get(&key) else {
                 continue;
             };
@@ -297,6 +314,22 @@ mod tests {
         assert!(scan(|_| true).is_empty());
         let roof = |p: P2| (p[0] - 100.0).abs() < 3.0 && (p[1] - 10.0).abs() < 3.0;
         assert!(scan(|p| !roof(p)).is_empty());
+    }
+
+    /// However far is looked, the gap nearest is the one found by looking
+    /// near: few tiles have a gap, and only those are looked at (2026-12-29:
+    /// a million km away never ended).
+    #[test]
+    fn a_radius_without_end_looks_at_the_gaps_alone() {
+        for gap in [[60.0, 25.0], [100.0, -30.0], [180.0, 40.0]] {
+            let gaps = scan(|p| (0..2).any(|k| (p[k] - gap[k]).abs() > 7.0));
+            assert!(!gaps.is_empty() && gaps.len() < 6);
+            let near = gaps.distance(A, B, 60.0);
+            assert!(near.is_some());
+            for radius in [200.0, 1e4, 1e9, 1e300] {
+                assert_eq!(gaps.distance(A, B, radius), near, "{radius}");
+            }
+        }
     }
 
     /// A scan ending beside a line, along the grid and slantwise, at every

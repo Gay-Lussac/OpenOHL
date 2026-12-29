@@ -152,6 +152,59 @@ fn the_gaps_are_the_same_from_every_source() {
     }
 }
 
+/// The squares gone through are those of before the limit (2026-12-29) for
+/// corridors of any ordinary width, and a corridor of a typing error, or one
+/// along which nothing was scanned at all, ends at once with its size. None
+/// here asks for more than some 100 MB, were there no limit.
+#[test]
+fn a_corridor_without_end_is_refused_with_its_size() {
+    let budget = || Budget::new().time_limit(std::time::Duration::from_secs(10));
+    let line = LINE.to_vec();
+    let of = |half: f64| scan::Look::at(&Corridor::new(std::slice::from_ref(&line), half));
+    for half in [15.0, 70.0, 600.0, 5_000.0, 40_000.0] {
+        // Every square within reach of a place on the line, one by one.
+        const SIDE: f64 = 2048.0;
+        let near = half + ohl_terrain::scan::BEYOND + SIDE / 4.0;
+        let mut before = std::collections::BTreeSet::new();
+        for w in LINE.windows(2) {
+            let steps = ((w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]) / (SIDE / 2.0)).ceil();
+            for k in 0..=steps as usize {
+                let p = [0, 1].map(|i| w[0][i] + (w[1][i] - w[0][i]) * (k as f64 / steps));
+                let at = |i: usize, by: f64| ((p[i] + by) / SIDE).floor() as i64;
+                for x in at(0, -near)..=at(0, near) {
+                    before.extend((at(1, -near)..=at(1, near)).map(|y| (x, y)));
+                }
+            }
+        }
+        assert_eq!(of(half).squares(&budget().start()).unwrap(), before);
+    }
+    for half in [2e6, 1e12, 1e300, f64::INFINITY] {
+        let e = of(half).squares(&budget().start()).unwrap_err();
+        assert!(e.contains("km beside the line's 2 span(s)"), "{e}");
+        assert!(e.contains("Look at the distance asked for"), "{e}");
+    }
+    // A line with one end in another country, and one far beyond it.
+    let far = |x: f64| scan::Look::at(&Corridor::new(&[vec![LINE[0], [x, 0.0]]], 50.0));
+    assert!(far(0.0).squares(&budget().start()).is_ok());
+    assert!(far(1e12).squares(&budget().start()).is_err());
+    // The time runs out within the squares of one place.
+    let token = ohl_core::budget::CancelToken::new();
+    token.cancel();
+    let e = of(40_000.0)
+        .squares(&Budget::new().cancel_token(token).start())
+        .unwrap_err();
+    assert!(e.starts_with("stopped: "), "{e}");
+    // Nothing scanned: 2 000 tiles are told, and with fewer to be told not.
+    let mut look = of(600.0);
+    let gaps = look.all(&Scanned::default(), &budget().start()).unwrap();
+    assert!(gaps.len() > 500 && gaps.len() < 5_000, "{}", gaps.len());
+    look.most[1] = 100;
+    let e = look
+        .all(&Scanned::default(), &budget().start())
+        .unwrap_err();
+    assert!(e.contains("without LiDAR points"), "{e}");
+}
+
 /// With the noise point counted the pond is still a gap at its sides only
 /// where a square of 8 m fits beside it: the class left out matters.
 #[test]

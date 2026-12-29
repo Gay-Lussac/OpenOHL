@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (a wire that hangs absurdly low widens no search)
+
+Built, in active development (not approved yet).
+[Guide](../user-guide/terrain.md#a-section-whose-wire-hangs-absurdly-low).
+
+- **The fault:** with 1 N typed for 1000 N a section of one span still solves, its wire many kilometres low. The checks on LiDAR points look as far beside
+  the line as its wires reach, and the search for places without points listed every square of 2 km there: 90 GB of memory and no end.
+- **Such a solution counts as none.** The measure: a wire of a span (or a jumper) more than 100 m, and farther than its clamps are apart, from
+  the straight line between them. No standard's limit: a way to tell a typing error. The section or jumper is *not solved*, by its name and
+  with what to look at; the others are checked as before. In the clearance checks to ground and points, the danger trees, the zones and the
+  clearance temperature limit; `ohl line` prints its row and the error under it. The solver itself is as it was.
+- **The search has a limit of its own.** A corridor wider than 1.1 million km², or with more than 4 300 km² without points, is refused with its
+  size, never cut. Stop and the time limit act within it. For ordinary corridors the squares are the same as before.
+- **Left out:** a section that hangs far too low but less than its span (1000 N typed for 10 000 N) is checked as it is.
+- **Left out, NOT ON THE SAFE SIDE:** a section of several spans over suspension strings. With up to 100 N its solve gives up on the example
+  line (*not solved*, as before). From 150 to 2 000 N typed it is solved with some 3 300 N, whatever was typed, and nothing says so: the wire
+  hangs higher than with the tension typed, so its distances to the ground are too large. 4 000 N typed is solved as
+  typed (between 2 000 and 4 000 N not measured). The solver was not changed.
+
 ## 2026-12-29 (parameters per route: the clearance checks hang a jumper as its route's parameters do)
 
 Built, in active development (not approved yet). [Theory with the measured distances](../theory/route-parameters.md). No file format changes. A

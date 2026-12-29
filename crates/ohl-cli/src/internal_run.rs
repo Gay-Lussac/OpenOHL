@@ -204,7 +204,7 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
             .iter()
             .zip(ohl_line::solve::solve_line(&line, &library, case))
         {
-            match r {
+            match ohl_clearance::implausible::real_section(r) {
                 Ok(s) => shapes.push(s),
                 Err(e) => not_solved.push(format!(
                     "{}: \"{}\": section {} not solved: {e}",
@@ -222,7 +222,7 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
                 &line, &library, case, &shapes,
             ))
         {
-            match r {
+            match ohl_clearance::implausible::real_jumper(r) {
                 Ok(s) => jumpers.push(s),
                 Err(e) => not_solved.push(format!(
                     "{}: \"{}\": jumper {} not solved: {e}",

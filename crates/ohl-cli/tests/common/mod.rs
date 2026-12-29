@@ -42,6 +42,46 @@ pub fn ohl_in(dir: &Path, args: &[&str]) -> Output {
         .unwrap()
 }
 
+/// [`ohl_in`] watched: the program is stopped, and the test fails, once it
+/// holds more than 1 GB or runs for more than a minute (a search without a
+/// limit held 93 GB, 2026-12-29).
+pub fn ohl_watched(dir: &Path, args: &[&str]) -> Output {
+    let said = [dir.join("watched.out"), dir.join("watched.err")];
+    let [out, err] = said.each_ref().map(|p| std::fs::File::create(p).unwrap());
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ohl"))
+        .env("OHL_JUMPER_CUTS_FILE", "off")
+        .current_dir(dir)
+        .args(args)
+        .stdout(out)
+        .stderr(err)
+        .spawn()
+        .unwrap();
+    let from = std::time::Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        let id = child.id().to_string();
+        let ps = Command::new("ps").args(["-o", "rss=", "-p", &id]).output();
+        let kb = ps.map_or(0, |o| {
+            let text = String::from_utf8_lossy(&o.stdout).into_owned();
+            text.trim().parse::<u64>().unwrap_or(0)
+        });
+        if kb > 1 << 20 || from.elapsed().as_secs() > 60 {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            panic!("{args:?} stopped: {} MB, {:.0?}", kb / 1024, from.elapsed());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    let [stdout, stderr] = said.map(|p| std::fs::read(p).unwrap());
+    Output {
+        status,
+        stdout,
+        stderr,
+    }
+}
+
 /// `ohl` run: whether it succeeded, its standard output and its errors.
 pub fn ohl_status<S: AsRef<OsStr>>(args: &[S]) -> (bool, String, String) {
     let out = ohl(args);

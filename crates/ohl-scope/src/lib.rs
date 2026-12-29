@@ -314,7 +314,7 @@ pub(crate) fn solve_wires(
         .into_iter()
         .enumerate()
     {
-        match r {
+        match ohl_clearance::implausible::real_section(r) {
             Ok(s) => shapes.push(s),
             Err(e) => {
                 let id = &part.sections[k].id;
@@ -342,7 +342,7 @@ pub(crate) fn solve_wires(
     {
         let id = &part.jumpers[k].id;
         let wanted = jumpers.is_none_or(|j| j.contains(id));
-        match r {
+        match ohl_clearance::implausible::real_jumper(r) {
             Ok(j) => {
                 if wanted {
                     still.add(id, &j);

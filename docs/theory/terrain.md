@@ -181,6 +181,11 @@ rule's own classes are.
   all its positions added to the distance at which a tree can count.
 - A gap nearer than that: the span is **not checked, not on the safe
   side**, with both distances.
+- A search beyond 1.1 million km² around the line, or with more than
+  4 300 km² without a point, is refused with its size (2026-12-29): only a
+  typing error reaches so far. A section whose solved wire hangs absurdly low
+  counts as not solved and widens no search
+  ([which, and why](../user-guide/terrain.md#a-section-whose-wire-hangs-absurdly-low)).
 
 **Said too often** (on the safe side): open water returns few or no
 points, so a lake or a wide river under or beside a wire is a gap. The

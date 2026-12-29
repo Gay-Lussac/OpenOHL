@@ -1849,6 +1849,37 @@ fn twins_standing_otherwise_are_told_apart() {
     assert!(less.contains(&a.points[0].label), "{less}");
 }
 
+/// A section of one span strung with 1 N (2026-12-29) is not solved on the
+/// network either, by its name, in the checks and in the fields: its wire,
+/// many kilometres low, would widen the search beside every line near.
+#[test]
+fn a_wire_that_hangs_absurdly_low_is_none_on_the_network() {
+    let net = two_shaped("hangs-low");
+    let mut line = net.line("A").clone();
+    let ohl_line::Stringing::Tension {
+        horizontal_tension, ..
+    } = &mut line.sections[0].stringing
+    else {
+        panic!("strung otherwise");
+    };
+    *horizontal_tension = 1.0;
+    line.sections[0].points = net.line("A").sections[0].points[2..4].to_vec();
+    line.sections[0].span_points.clear();
+    let id = line.sections[0].id.clone();
+    let still = WeatherCase::still("still", ohl_core::units::Temperature::from_celsius(5.0));
+    let sections: BTreeSet<String> = line.sections.iter().map(|s| s.id.clone()).collect();
+    let named = |failed: &[String]| {
+        let said = |f: &&String| f.contains(&format!("section {id}: no usable solution"));
+        assert_eq!(failed.iter().filter(said).count(), 1, "{failed:?}");
+    };
+    let checks = crate::solve_wires(&line, &net.library, &still, &sections, None);
+    named(&checks.failed);
+    assert!(!checks.wires.is_empty() && checks.wires.iter().all(|w| w.section != id));
+    let (shapes, _, failed) = crate::fields::solved(&line, &net.library, &still);
+    named(&failed);
+    assert!(!shapes.is_empty() && shapes.iter().all(|s| s.section != id));
+}
+
 /// A jumper on a route with parameters of its own (2026-12-29; before, solved
 /// under the line's): the wires of the network's checks and of its fields are
 /// those of the line with these parameters.

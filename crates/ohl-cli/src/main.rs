@@ -4043,6 +4043,11 @@ fn print_sections(
                 for flag in &shape.flags {
                     println!("  {:<12}   {flag}", "");
                 }
+                if let Some(why) = ohl_clearance::implausible::section(&shape) {
+                    println!("  {:<12} error: {why}", section.id);
+                    failed.push((section.id.clone(), why));
+                    continue;
+                }
                 shapes.push(shape);
             }
             Err(error) => {
@@ -4104,6 +4109,11 @@ fn solve_jumpers_report(
                     );
                     for note in &shape.notes {
                         println!("  {:<16}   {note}", "");
+                    }
+                    if let Some(why) = ohl_clearance::implausible::jumper(&shape) {
+                        println!("  {:<16} error: {why}", jumper.id);
+                        failed.push((jumper.id.clone(), why));
+                        continue;
                     }
                     jumpers.push(shape);
                 }

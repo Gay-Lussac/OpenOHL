@@ -316,7 +316,8 @@ pub fn solve_swaps(
             .into_iter()
             .zip(&part.sections)
             .filter_map(|(r, s)| {
-                r.map_err(|e| failed.push(format!("section {} not solved: {e}", s.id)))
+                crate::implausible::real_section(r)
+                    .map_err(|e| failed.push(format!("section {} not solved: {e}", s.id)))
                     .ok()
             })
             .collect();
@@ -331,7 +332,7 @@ pub fn solve_swaps(
             if !ids.contains(&j.id) {
                 continue;
             }
-            match r {
+            match crate::implausible::real_jumper(r) {
                 Ok(s) => {
                     fallen.extend(s.fallen());
                     jumpers.push(s);

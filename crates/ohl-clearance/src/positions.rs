@@ -2664,7 +2664,7 @@ impl Solves {
             let mut shapes = Vec::new();
             let mut failed = Vec::new();
             for (section, r) in line.sections.iter().zip(results) {
-                match r {
+                match crate::implausible::real_section(r) {
                     Ok(s) => shapes.push(s),
                     Err(e) => failed.push(format!("section {} not solved: {e}", section.id)),
                 }
@@ -2689,7 +2689,7 @@ impl Solves {
                 let path = wind_path(&job.solve, job.top);
                 let results = drawn.solve(library, &job.solve, &sections.shapes, path);
                 for (def, r) in line.jumpers.iter().zip(results) {
-                    match r {
+                    match crate::implausible::real_jumper(r) {
                         Ok(j) => solved_jumpers.push(j),
                         Err(e) if !job.fallen_only => {
                             failed.push(format!("jumper {} not solved: {e}", def.id));
@@ -3762,9 +3762,8 @@ pub fn add_unbalanced_ice(
         }
         let span_cases = SpanCases::uniform(base).with_span(span.wire.span, own);
         let shape =
-            ohl_line::solve::solve_section_span_cases(line, &section, cable, &span_cases, &fe)
-                .map_err(|e| e.to_string());
-        Ok(Some(shape))
+            ohl_line::solve::solve_section_span_cases(line, &section, cable, &span_cases, &fe);
+        Ok(Some(crate::implausible::real_section(shape)))
     })?;
     let mut count = 0;
     let mut failed = Vec::new();
