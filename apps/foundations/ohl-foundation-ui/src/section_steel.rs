@@ -72,7 +72,10 @@ pub(crate) fn of(
     let beam = (bodies.iter())
         .filter(|b| b.part == Part::Beam)
         .filter_map(|b| match b.shape {
-            Shape::Box { min, max } => Some((max[0] - min[0]).min(max[1] - min[1]) / 2.0),
+            Shape::Box { min, max } => {
+                let beside = 1 - b.runs(feet);
+                Some((max[beside] - min[beside]) / 2.0)
+            }
             Shape::Round { .. } => None,
         })
         .fold(0.0, f64::max);

@@ -164,16 +164,16 @@ pub(super) fn add(of: &Of, r: &mut Results) {
         return;
     };
     let (_, half, _, bottom, top) = plan_of(&body.shape);
-    // (Through the middle of the first that runs along each axis, along its
-    // long side: the bars of those that cross can lie at another height.)
-    let run_of = |half: [f64; 2]| usize::from(half[1] > half[0]);
-    let beside = 1 - run_of(half);
+    // (Through the middle of the first that runs along each axis: the bars of
+    // those that cross can lie at another height.)
+    let feet: Vec<[f64; 3]> = of.input.loads.feet.iter().map(|f| f.position).collect();
+    let beside = 1 - body.runs(&feet);
     let (mut middle, mut long) = ([0.0; 2], [0.0; 2]);
     let bars = [0, 1].map(|run| {
         let beside = 1 - run;
-        let all = of.bodies.iter().filter(|b| b.part == Part::Beam);
+        let mut all = of.bodies.iter().filter(|b| b.part == Part::Beam);
         let Some((at, half, _, bottom, top)) =
-            (all.map(|b| plan_of(&b.shape))).find(|p| run_of(p.1) == run)
+            (all.find(|b| b.runs(&feet) == run)).map(|b| plan_of(&b.shape))
         else {
             return Vec::new();
         };

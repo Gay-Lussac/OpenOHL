@@ -239,6 +239,22 @@ pub struct Body {
     pub shape: Shape,
 }
 
+impl Body {
+    /// Of a beam between `feet`: the axis it runs along, 0 across the line, 1
+    /// along it. By the sides of the feet it lies on, not by its longer side:
+    /// between feet close together a wide one is longer across than along.
+    pub fn runs(&self, feet: &[[f64; 3]]) -> usize {
+        let at = match self.shape {
+            Shape::Box { min, max } => [0, 1].map(|i| f64::midpoint(min[i], max[i])),
+            Shape::Round { from, to, .. } => [0, 1].map(|i| f64::midpoint(from[i], to[i])),
+        };
+        let n = feet.len().max(1) as f64;
+        let off = [0, 1].map(|i| (at[i] - feet.iter().map(|f| f[i]).sum::<f64>() / n).abs());
+        // (It lies along the axis on whose middle it is centred.)
+        usize::from(off[0] >= off[1])
+    }
+}
+
 /// An upright box about `middle`, `size` across and along, between two
 /// levels.
 fn upright(middle: [f64; 2], size: [f64; 2], bottom: f64, top: f64) -> Shape {

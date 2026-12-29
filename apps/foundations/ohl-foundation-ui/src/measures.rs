@@ -283,7 +283,7 @@ pub(crate) fn measures(f: &FoundationType, bodies: &[Body], feet: &[[f64; 3]]) -
                 let Some(of) = &f.frame else { continue };
                 let u = Under::Beam(nr);
                 let (low, top, _) = hull(s);
-                let across = usize::from(top[0] - low[0] > top[1] - low[1]);
+                let across = 1 - b.runs(feet);
                 m.side(("frame.width", "Width of a beam"), u, s, across, 0.5);
                 let at = [0, 1].map(|i| (low[i] + top[i]) / 2.0);
                 let (x, y) = (at[0], at[1]);

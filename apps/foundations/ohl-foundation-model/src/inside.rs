@@ -854,13 +854,7 @@ fn pad(out: &mut Inside, b: &Body, p: &PadBars, base: &str) {
 /// The bars of the beam `b` between two of `feet`.
 fn beam(out: &mut Inside, b: &Body, bars: &BeamBars, feet: &[[f64; 3]]) {
     let (at, half, _, bottom, top) = plan_of(&b.shape);
-    let middle = [0, 1].map(|i| feet.iter().map(|f| f[i]).sum::<f64>() / feet.len().max(1) as f64);
-    // It lies along the axis on whose middle it is centred.
-    let run = if (at[0] - middle[0]).abs() < (at[1] - middle[1]).abs() {
-        0
-    } else {
-        1
-    };
+    let run = b.runs(feet);
     let beside = 1 - run;
     let nr = |out: &Inside, what: What| out.bars.iter().filter(|x| x.what == what).count() + 1;
     let cover = si(bars.cover);

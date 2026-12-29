@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: a beam wider than it is long)
+
+Built, in active development (not approved yet).
+
+- **Fault:** the program took the longer side of a beam for its length. A wide beam between feet close together (2.4 m wide, 1.1 m long) was cut the wrong way: *Inside the concrete, beams* had the
+  wrong width and found no bars in it, and its width could not be dragged in the drawing.
+- **Now** a beam runs from foot to foot, whatever its sides are (`Body::runs`). The forces in the beams, the ground and the quantities were right.
+- **To be looked at again:** foundations with bars in beams that are wider than the clear distance between their feet. No example was.
+
 ## 2026-12-29 (foundations: the push that buckles a pile is solved, with its head as it is)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#buckling-in-the-ground).

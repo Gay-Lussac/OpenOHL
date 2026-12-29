@@ -643,6 +643,35 @@ fn without_bars_nothing_changes() {
     );
 }
 
+/// A beam wider than it is long between its feet, 3 m by 2.5 m, is cut across
+/// the way it runs: with its own width, and with its bars.
+#[test]
+fn a_beam_wider_than_long_has_its_bars() {
+    let framed = PAD.replace("\"3 m\"", "\"3.5 m\"")
+        + r#"
+    [frame]
+    width = "3 m"
+    height = "0.5 m"
+    underside = "2.5 m"
+    on_ground = true
+    origin = "assumed"
+    elasticity = "20 GPa"
+    cracked_share = 0.4
+    [frame.bars]
+    cover = "40 mm"
+    grade = "B"
+    higher = "along"
+    above = { number = 9, diameter = "20 mm" }
+    below = { number = 9, diameter = "20 mm" }
+"#;
+    let r = run(&framed, &[load([20e3, 5e3, -300e3], [0.0; 3])]);
+    let m = r.frame.iter().find(|m| m.id == BEAM).unwrap();
+    let given = |name: &str| m.inputs.iter().find(|v| v.name == name).unwrap().value;
+    near(given("width of a beam"), 3.0, 1e-9);
+    near(given("bars along a beam"), 18.0, 1e-9);
+    assert!(m.cases[0].value("σ_s").is_some());
+}
+
 /// The beams of a frame: a bar's pull and a link's from the forces the frame
 /// has there. 0.4 × 0.6 m, three bars above and below 60 mm inside, links of
 /// 10 mm every 150 mm, 45 mm inside: 0.31 × 0.51 m.
