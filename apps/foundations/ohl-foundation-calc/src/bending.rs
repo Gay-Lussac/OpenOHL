@@ -718,6 +718,7 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
     out.push(waters());
     out.extend(along_the_axes(site));
     out.extend(piled::shadowed(site));
+    out.extend(piled::held_sideways(site));
     if rows.iter().any(|r| r.head.is_none()) {
         out.push(safe(
             "how the heads are held in the pad is not given (page Measures, *Its head in the pad*: \

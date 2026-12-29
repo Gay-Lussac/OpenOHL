@@ -1992,6 +1992,13 @@ part carries, \\(R_s\\) being its steel and grout; its factor of safety is left 
 - **NOT ON THE SAFE SIDE:** the ground is taken as elastic. Soft clay creeps under a lasting push;
   ground that liquefies or is washed out holds nothing. Safe with a modulus for lasting loads,
   and without such ground.
+- **NOT ON THE SAFE SIDE:** the pile's head is taken as held sideways. Where it turns freely in the pad (`head = "hinged"`, or not given) and
+  the pad can move aside with it, it buckles under less: at the free end of a long pile in even ground at \\(\sqrt{E I\,E_s}\\), half of the value
+  above (Hetényi 1946). With layers and the same steel all along it was never less than that half in 360 invented piles. A short pile, or a short casing in soft
+  ground above a thin bar, tips in the ground more than it bends, and buckles under less still, most where the casing ends just as the firm ground begins: the ratio came out up to 4.7 times too small in 900 invented
+  piles with a casing (more than twice in 39 of them), and up to 17 % in seven invented foundations. *Axial force and bending together* moves pad and heads
+  and so finds *no equilibrium* where such a pile no longer stands, but not how near it is. Safe with heads that cannot turn in the pad
+  (`head = "fixed"`), once that is shown: then none of the 900 buckled under less than calculated, however far the pad goes aside.
 - **NOT ON THE SAFE SIDE:** through a hole in the rock a pile stands free over its height. The
   source has the column without ground for it (5.20.3), not built. Safe where none is found.
 - *Conservative:* **piles in each other's shadow.** \\(E_s\\) is what is left of the ground beside

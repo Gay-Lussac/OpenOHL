@@ -203,6 +203,10 @@ share. Pad and piles share the load by their stiffness; the resistances are neve
   Take the casing out of the example: the bar alone does not get through the soft clay.
   *No equilibrium* means that the ground beside gives way or a pile buckles.
 - *Piles: buckling in the ground* above 1: a casing through the soft layers, or more piles.
+- *The piles' heads are taken as held sideways when they buckle* stands in red until `head = "fixed"` is given (page Measures, *Its head in the pad*). A
+  head that can turn in a pad that moves aside lets a pile buckle sooner, most of all with a short casing that ends where the firm ground begins. Let the piles reach
+  far enough into the pad to be held there and show it; a casing that goes a metre or more on into firm ground helps, but does not cover it
+  ([how much it is](../theory/foundations.md#buckling-in-the-ground)).
 - On a slope or between boreholes each pile bends and buckles in the ground [along its own
   axis](../theory/foundations.md#axial-force-and-bending-together) too, and the worse counts. A raked pile can leave its casing in a soft layer that
   ends higher up below the foot. Give the way the slope falls to (`slope_direction`): without it 16 ways are calculated and the worst counts, which takes longer.

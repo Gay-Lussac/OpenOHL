@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: what the buckling of a pile leaves out is said: heads that can turn)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#buckling-in-the-ground).
+
+- **Found** while trying a finer calculation: the push that buckles a pile is that of a head held sideways. A head that turns freely in a pad that moves aside
+  buckles under less: half at worst for a long pile with the same steel all along, less still for a short one or with a short casing in soft ground (up to
+  4.7 times too favourable in 900 invented piles, 17 % in seven invented foundations).
+- **Now** said as NOT ON THE SAFE SIDE with the buckling and with axial force and bending, unless `head = "fixed"` is given. No number changes.
+- **Next:** each pile's buckling solved in its own springs with its head as it is.
+
 ## 2026-12-29 (structure loads: jumpers on support clamps solved side by side)
 
 Built, in active development (not approved yet). [Measured](performance.md#structure-loads-with-jumpers-on-support-clamps-2026-12-29). No result changes, to

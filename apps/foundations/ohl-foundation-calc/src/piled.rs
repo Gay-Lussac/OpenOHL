@@ -11,7 +11,7 @@
 use ohl_core::units::{Force, Length, Stress};
 use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::origin::Missing;
-use ohl_foundation_model::piles::{PileRow, Section};
+use ohl_foundation_model::piles::{PileHead, PileRow, Section};
 
 use crate::beam::Head;
 use crate::bending;
@@ -731,6 +731,25 @@ pub fn shadowed(site: &Site) -> Vec<Assumption> {
     out
 }
 
+/// Said where a pile's head can turn in the pad, also where nobody said
+/// whether it can: the push that buckles it is that of a head held sideways.
+/// (Of 900 invented piles with a casing none whose head cannot turn buckled
+/// under less, however far the pad goes aside.)
+pub fn held_sideways(site: &Site) -> Option<Assumption> {
+    let turns = |r: &PileRow| r.head != Some(PileHead::Fixed);
+    site.piles().iter().any(turns).then(|| {
+        not_safe_here(
+            "the piles' heads are taken as held sideways when they buckle; where they turn freely \
+             and the pad moves aside with them a pile buckles under less: a long one with the same \
+             steel all along at half the push at worst, a short one, or one with a short casing in \
+             soft ground, under less still; the ratio came out up to 17 % too small in seven \
+             invented foundations, and up to 4.7 times in 900 invented piles; safe with heads that \
+             cannot turn in the pad, once that is shown (page Measures, *Its head in the pad*: \
+             `head = \"fixed\"`)",
+        )
+    })
+}
+
 /// The assumptions of a pile that buckles in the ground.
 fn buckles(site: &Site) -> Vec<Assumption> {
     let mut out = vec![
@@ -763,6 +782,7 @@ fn buckles(site: &Site) -> Vec<Assumption> {
              bending together\"",
         ),
     ];
+    out.extend(held_sideways(site));
     out.extend(bending::along_the_axes(site));
     out.extend(shadowed(site));
     if (site.piles().iter())

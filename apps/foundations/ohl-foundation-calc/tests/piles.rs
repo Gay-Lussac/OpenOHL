@@ -567,6 +567,25 @@ fn a_thin_pile_buckles_in_the_ground() {
     assert!(method(&r, 0, "pile-buckling").missing[0].contains("subgrade modulus"));
 }
 
+/// The push that buckles a pile is that of a head held sideways: said where
+/// the head can turn, also where nobody said whether it can, and with both
+/// methods it counts in.
+#[test]
+fn a_head_that_can_turn_buckles_sooner_and_that_is_said() {
+    let says = |head: &str| {
+        let piles = PILED.replace("    [concrete]", &format!("    {head}\n    [concrete]"));
+        let r = run(&piles, SAND, &[all([0.0, 0.0, -300e3])]);
+        ["pile-buckling", "pile-bending", "pile-steel"].map(|id| {
+            let mut of = method(&r, 0, id).assumptions.iter();
+            of.any(|a| a.side == Side::NotSafe && a.here && a.text.contains("held sideways"))
+        })
+    };
+    for turns in ["", "head = \"hinged\""] {
+        assert_eq!(says(turns), [true, true, false], "{turns}");
+    }
+    assert_eq!(says("head = \"fixed\""), [false; 3]);
+}
+
 #[test]
 fn a_push_bends_piles_further_and_missing_values_are_named() {
     let load = |down: f64| [all([0.0, 20e3, down])];
