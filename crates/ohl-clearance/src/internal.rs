@@ -67,11 +67,12 @@
 //! distance to the body and the grounded shapes, the nearest member or
 //! shape and the required distance; the worst first.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use ohl_line::Line;
+use ohl_line::index::LineIndex;
 use ohl_line::jumper::JumperShape;
 use ohl_line::solve::SectionShape;
+use ohl_line::{Jumper, Line, Section};
 
 use crate::geometry::{P3, closest_between_segments, closest_segment_triangle, distance as dist};
 use crate::rules::Requirement;
@@ -1275,10 +1276,15 @@ pub fn check(
     report
         .notes
         .extend(no_rule_for_insulation(line, rules, &kv_of, &levels));
+    // (The first body of a structure counts.)
+    let mut body_of: HashMap<&str, &StructureBody> = HashMap::new();
+    for b in bodies {
+        body_of.entry(&b.structure).or_insert(b);
+    }
     // The structures with a body, in the line's order.
     let mut checked: Vec<(&str, Vec<Prepared>)> = Vec::new();
     for st in &line.structures {
-        match bodies.iter().find(|b| b.structure == st.id) {
+        match body_of.get(st.id.as_str()) {
             None => report
                 .not_checked
                 .push((st.id.clone(), "level 1: no body".into())),
@@ -1322,7 +1328,8 @@ pub fn check(
         .collect();
     // A reach shorter than a structure's members from a clamp: the
     // farthest and the required distance per rule and structure.
-    let mut short_reach: Vec<(usize, usize, f64, f64)> = Vec::new();
+    // (By structure, in the line's order, and rule.)
+    let mut short_reach: BTreeMap<(usize, usize), (f64, f64)> = BTreeMap::new();
     // The strings with volumes by structure and label.
     let by_string: FitIndex = fits
         .iter()
@@ -1338,6 +1345,13 @@ pub fn check(
     // both, and measured in the wind from one of them only.
     let mut two_shapes: BTreeMap<String, TwoShapes> = BTreeMap::new();
     let mut unseen: BTreeMap<String, f64> = BTreeMap::new();
+    // What each case holds at each structure, found once (2026-12-29: every
+    // structure went through every section).
+    let index = LineIndex::of(line);
+    let of_cases: Vec<AtStructures> = solved
+        .iter()
+        .map(|c| AtStructures::of(line, &index, c))
+        .collect();
     let mut run = budget.start();
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {
@@ -1358,7 +1372,7 @@ pub fn check(
         };
         let mut any = false;
         let mut no_distance: BTreeSet<String> = BTreeSet::new();
-        for case in solved {
+        for (case, there) in solved.iter().zip(&of_cases) {
             if !rule.applies(case.name) {
                 continue;
             }
@@ -1366,8 +1380,9 @@ pub fn check(
             for (c, (structure, members)) in checked.iter().enumerate() {
                 run.step()
                     .map_err(|e| format!("internal clearances: {e}"))?;
-                let (pieces, grounded) =
-                    pieces_at(line, structure, case, &by_string, rule, filter, &taken);
+                let (pieces, grounded) = pieces_at(
+                    line, structure, case, there, &by_string, rule, filter, &taken,
+                );
                 // The structure's highest point (its members, its grounded
                 // shapes): with each part's own, the height of the rule's
                 // altitude term — never below what is measured.
@@ -1396,10 +1411,9 @@ pub fn check(
                         && let Some(far) =
                             reach_short(members, &boxes[c], clamp, required, rule.reach)
                     {
-                        match short_reach.iter_mut().find(|x| x.0 == k && x.1 == c) {
-                            Some(x) if x.2 + x.3 < far + required => (x.2, x.3) = (far, required),
-                            Some(_) => {}
-                            None => short_reach.push((k, c, far, required)),
+                        let x = short_reach.entry((c, k)).or_insert((far, required));
+                        if x.0 + x.1 < far + required {
+                            *x = (far, required);
                         }
                     }
                     let to_wires = |wires: &[Vec<P3>]| {
@@ -1486,8 +1500,7 @@ pub fn check(
     }
     // The reach shorter than the members from a clamp (decided
     // 2026-12-06): per structure, in the line's order, and rule.
-    short_reach.sort_by_key(|x| (x.1, x.0));
-    for (k, c, far, required) in short_reach {
+    for ((c, k), (far, required)) in short_reach {
         report.notes.push(reach_note(
             checked[c].0,
             &checked[c].1,
@@ -1510,18 +1523,10 @@ pub fn check(
     // (2026-11-08).
     if !rules.is_empty() {
         let mut bare: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-        for case in solved {
-            for shape in case.sections {
-                let Some(section) = line.sections.iter().find(|s| s.id == shape.section) else {
-                    continue;
-                };
-                for (p, sp) in section.points.iter().enumerate() {
-                    let Some((structure, _)) =
-                        checked.iter().find(|(id, _)| *id == sp.structure.as_str())
-                    else {
-                        continue;
-                    };
-                    for st in shape.strings.get(p).into_iter().flatten() {
+        for there in &of_cases {
+            for (structure, _) in &checked {
+                for (shape, _, p) in there.points.get(structure).into_iter().flatten() {
+                    for st in shape.strings.get(*p).into_iter().flatten() {
                         if !by_string.contains_key(&(*structure, st.label.as_str())) {
                             bare.entry(structure).or_default().insert(st.label.as_str());
                         }
@@ -1552,6 +1557,45 @@ pub fn check(
     Ok(report)
 }
 
+/// What a solved case holds at each structure, in the case's order.
+struct AtStructures<'a> {
+    /// The points of the sections there: the solved section, its
+    /// definition and the point's place in it.
+    points: HashMap<&'a str, Vec<(&'a SectionShape, &'a Section, usize)>>,
+    /// The jumpers with an end there, and the section each hangs on.
+    jumpers: HashMap<&'a str, Vec<(&'a JumperShape, &'a Jumper, &'a Section)>>,
+}
+
+impl<'a> AtStructures<'a> {
+    /// One pass over the sections and the jumpers of `case`.
+    fn of(line: &'a Line, index: &LineIndex, case: &SolvedCase<'a>) -> Self {
+        let mut points: HashMap<&str, Vec<_>> = HashMap::new();
+        for shape in case.sections {
+            let Some(section) = index.section(line, &shape.section) else {
+                continue;
+            };
+            for (p, sp) in section.points.iter().enumerate() {
+                let there = points.entry(sp.structure.as_str()).or_default();
+                there.push((shape, section, p));
+            }
+        }
+        let mut jumpers: HashMap<&str, Vec<_>> = HashMap::new();
+        for shape in case.jumpers {
+            let Some(j) = index.jumper(line, &shape.jumper) else {
+                continue;
+            };
+            let Some(section) = index.jumper_section(line, j) else {
+                continue;
+            };
+            let (from, to) = (j.from.structure(), j.to.structure());
+            for at in from.into_iter().chain(to.filter(|_| to != from)) {
+                jumpers.entry(at).or_default().push((shape, j, section));
+            }
+        }
+        Self { points, jumpers }
+    }
+}
+
 /// The parts at `structure` in `case` that `rule` checks and `filter`
 /// takes, and the grounded shapes there (of every string at the
 /// structure, whatever its section's voltage).
@@ -1560,6 +1604,7 @@ fn pieces_at(
     line: &Line,
     structure: &str,
     case: &SolvedCase,
+    there: &AtStructures,
     fits: &FitIndex,
     rule: &InternalRule,
     filter: &ohl_weather::CaseFilter,
@@ -1570,139 +1615,122 @@ fn pieces_at(
     let mut grounded = Vec::new();
     let mut labels: BTreeSet<String> = BTreeSet::new();
     let mut shaped: BTreeSet<String> = BTreeSet::new();
-    for shape in case.sections {
-        let Some(section) = line.sections.iter().find(|s| s.id == shape.section) else {
-            continue;
-        };
+    for &(shape, section, p) in there.points.get(structure).into_iter().flatten() {
         // Electrified sections of the rule's voltages that the overrides
         // take.
         let kv = kv_of(&section.id)
             .filter(|kv| rule.takes_voltage(*kv))
             .filter(|_| filter.takes(Some(structure), Some(&section.id), case.name));
-        for (p, sp) in section.points.iter().enumerate() {
-            if sp.structure != structure {
-                continue;
-            }
-            // The shapes on its strings here: the grounded ones targets
-            // for every part, the electrified ones parts of the section.
-            for st in shape.strings.get(p).into_iter().flatten() {
-                let Some(fit) = fits
-                    .get(&(structure, st.label.as_str()))
-                    .filter(|_| rule.shapes)
-                else {
-                    continue;
-                };
-                // A string shared by two sections (a TAK's): once.
-                if !shaped.insert(st.label.clone()) {
-                    continue;
-                }
-                for placed in placed_shapes(fit, st, shape, p) {
-                    match (placed.state, kv) {
-                        (ElectricalState::Grounded, _) => grounded.push(Grounded {
-                            name: format!(
-                                "string {}",
-                                shape_text(&st.label, &placed.name, placed.copy)
-                            ),
-                            bounds: aabb(&placed.convex),
-                            convex: placed.convex,
-                        }),
-                        (ElectricalState::Electrified, Some(kv)) => out.push(Piece {
-                            part: Part::Shape {
-                                label: st.label.clone(),
-                                shape: placed.name.clone(),
-                                copy: placed.copy,
-                            },
-                            kv,
-                            wires: Vec::new(),
-                            other: Vec::new(),
-                            solids: vec![placed.convex],
-                            allowance: 0.0,
-                            clamp: None,
-                            unseen: None,
-                        }),
-                        _ => {}
-                    }
-                }
-            }
-            let Some(kv) = kv else {
+        // The shapes on its strings here: the grounded ones targets
+        // for every part, the electrified ones parts of the section.
+        for st in shape.strings.get(p).into_iter().flatten() {
+            let Some(fit) = fits
+                .get(&(structure, st.label.as_str()))
+                .filter(|_| rule.shapes)
+            else {
                 continue;
             };
-            if rule.conductors {
-                // The span ending here (back) and the one starting here.
-                let near = [
-                    (p.checked_sub(1), false),
-                    ((p + 1 < section.points.len()).then_some(p), true),
-                ];
-                for (span, from_start) in near {
-                    let Some(span) = span else { continue };
-                    let Some(s) = shape.spans.get(span) else {
-                        continue;
-                    };
-                    let piece = near_end(&s.points, rule.reach, from_start);
-                    if piece.is_empty() {
-                        continue;
-                    }
-                    out.push(Piece {
-                        part: Part::Conductor {
-                            section: section.id.clone(),
-                            span,
+            // A string shared by two sections (a TAK's): once.
+            if !shaped.insert(st.label.clone()) {
+                continue;
+            }
+            for placed in placed_shapes(fit, st, shape, p) {
+                match (placed.state, kv) {
+                    (ElectricalState::Grounded, _) => grounded.push(Grounded {
+                        name: format!(
+                            "string {}",
+                            shape_text(&st.label, &placed.name, placed.copy)
+                        ),
+                        bounds: aabb(&placed.convex),
+                        convex: placed.convex,
+                    }),
+                    (ElectricalState::Electrified, Some(kv)) => out.push(Piece {
+                        part: Part::Shape {
+                            label: st.label.clone(),
+                            shape: placed.name.clone(),
+                            copy: placed.copy,
                         },
                         kv,
-                        wires: section.subconductor_polylines(&piece),
+                        wires: Vec::new(),
                         other: Vec::new(),
-                        solids: Vec::new(),
-                        allowance: s.surface_radius + s.polyline_error,
-                        clamp: if from_start {
-                            piece.first().copied()
-                        } else {
-                            piece.last().copied()
-                        },
+                        solids: vec![placed.convex],
+                        allowance: 0.0,
+                        clamp: None,
                         unseen: None,
-                    });
+                    }),
+                    _ => {}
                 }
             }
-            if rule.string_ends {
-                for st in shape.strings.get(p).into_iter().flatten() {
-                    // Only a string with an electrified volume (decided
-                    // 2026-10-27): without one its wire point is the
-                    // conductor's clamp, measured with the conductor (to
-                    // its surface, nearer than the bare point).
-                    let electrified = fits.get(&(structure, st.label.as_str())).is_some_and(|f| {
-                        f.volumes
-                            .shapes
-                            .iter()
-                            .any(|x| x.state == ElectricalState::Electrified)
+        }
+        let Some(kv) = kv else {
+            continue;
+        };
+        if rule.conductors {
+            // The span ending here (back) and the one starting here.
+            let near = [
+                (p.checked_sub(1), false),
+                ((p + 1 < section.points.len()).then_some(p), true),
+            ];
+            for (span, from_start) in near {
+                let Some(span) = span else { continue };
+                let Some(s) = shape.spans.get(span) else {
+                    continue;
+                };
+                let piece = near_end(&s.points, rule.reach, from_start);
+                if piece.is_empty() {
+                    continue;
+                }
+                out.push(Piece {
+                    part: Part::Conductor {
+                        section: section.id.clone(),
+                        span,
+                    },
+                    kv,
+                    wires: section.subconductor_polylines(&piece),
+                    other: Vec::new(),
+                    solids: Vec::new(),
+                    allowance: s.surface_radius + s.polyline_error,
+                    clamp: if from_start {
+                        piece.first().copied()
+                    } else {
+                        piece.last().copied()
+                    },
+                    unseen: None,
+                });
+            }
+        }
+        if rule.string_ends {
+            for st in shape.strings.get(p).into_iter().flatten() {
+                // Only a string with an electrified volume (decided
+                // 2026-10-27): without one its wire point is the
+                // conductor's clamp, measured with the conductor (to
+                // its surface, nearer than the bare point).
+                let electrified = fits.get(&(structure, st.label.as_str())).is_some_and(|f| {
+                    f.volumes
+                        .shapes
+                        .iter()
+                        .any(|x| x.state == ElectricalState::Electrified)
+                });
+                // A string shared by two sections (a TAK's): once.
+                if electrified && labels.insert(st.label.clone()) {
+                    out.push(Piece {
+                        part: Part::StringEnd {
+                            label: st.label.clone(),
+                        },
+                        kv,
+                        wires: vec![vec![st.bottom]],
+                        other: Vec::new(),
+                        solids: Vec::new(),
+                        allowance: 0.0,
+                        clamp: None,
+                        unseen: None,
                     });
-                    // A string shared by two sections (a TAK's): once.
-                    if electrified && labels.insert(st.label.clone()) {
-                        out.push(Piece {
-                            part: Part::StringEnd {
-                                label: st.label.clone(),
-                            },
-                            kv,
-                            wires: vec![vec![st.bottom]],
-                            other: Vec::new(),
-                            solids: Vec::new(),
-                            allowance: 0.0,
-                            clamp: None,
-                            unseen: None,
-                        });
-                    }
                 }
             }
         }
     }
     if rule.jumpers {
-        for js in case.jumpers {
-            let Some(j) = line.jumpers.iter().find(|j| j.id == js.jumper) else {
-                continue;
-            };
-            if j.from.structure() != Some(structure) && j.to.structure() != Some(structure) {
-                continue;
-            }
-            let Some(section) = line.jumper_section(j) else {
-                continue;
-            };
+        for &(js, j, section) in there.jumpers.get(structure).into_iter().flatten() {
             let Some(kv) = kv_of(&section.id).filter(|kv| rule.takes_voltage(*kv)) else {
                 continue;
             };

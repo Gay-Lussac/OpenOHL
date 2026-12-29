@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (the internal check grows with the line, not with its cube)
+
+Built, in active development (not approved yet).
+
+- **Measured first:** nearly all the time went into each structure looking through every section and jumper, by name, in each case and rule.
+- **What a case holds at each structure is now found once**, in one pass over its sections and jumpers. An invented line of 4 004 structures and
+  4 004 jumpers (release build, 10 cores): 26.5 s before, 0.10 s now; twice the line takes 2.3 times as long, no longer 7.6 times. The complete
+  reports, every distance, place and note, are the same byte for byte.
+
 ## 2026-12-29 (a distance typed far too large takes no memory without end)
 
 Built, in active development (not approved yet).
