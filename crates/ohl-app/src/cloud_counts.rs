@@ -374,8 +374,8 @@ pub fn status(ui: &mut egui::Ui, r: &mut Ready) {
                  anything is done",
             )
             .on_disabled_hover_text(
-                "Possible three hours after the import began: until then it may still be under \
-                 way in another window or another program",
+                "Possible three hours after the import began or its last file went in: until \
+                 then it may still be under way in another window or another program",
             )
             .clicked()
         {

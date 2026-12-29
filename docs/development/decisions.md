@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (LiDAR import: two hours a file, and a long import is not one cut off)
+
+Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/lidar-points.md#while-points-are-imported).
+
+- **The limit of two hours is each file's**, in OHL-Design and in `ohl pointcloud import`. It was so in the calculation already, but said nowhere;
+  a test now holds it. A survey of many files may take as long as it needs.
+- **A fault that came with it:** the project file keeps when an import began, and three hours later the import counted as cut off, because "no import runs
+  longer than two". One of many files does. While it still ran, the project could be edited, and *Go on without them* was offered for files
+  that were about to come. Now the time begins again with every file that goes in.
+- **No format change**: `began` in `pointcloud_importing` of the import's last file is set again; the latest of the times counted before too.
+- **An import cut off keeps its list of missing files** as before.
+
 ## 2026-12-29 (placing structures: the points taken as they are read, only those that can matter held)
 
 Built, in active development (not approved yet). Roadmap O33, O52. [Theory](../theory/spotting.md#obstacles-in-plan).

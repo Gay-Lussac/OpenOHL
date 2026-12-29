@@ -5153,7 +5153,9 @@ background_credit (kind TEXT PRIMARY KEY, credit TEXT NOT NULL)
   (`path` is absolute), and not otherwise. `given_up` (the column added to a
   table without it when first needed) is when the user chose to go on without
   the file, lost for good (`Store::go_on_without`: all files waited for, as
-  they were shown, three hours after their import began at the earliest). The
+  they were shown, three hours after their import began or its last file went in at the
+  earliest: `began` of an import's last file is set again with each file that
+  goes in, 2026-12-29). The
   cloud is then computed with, and every result says NOT ALL CHECKED with the
   files' names (`PointSource::missing`, `check_ground::missing`). A build that
   does not know the column still refuses. The rows go with a cloud moved into

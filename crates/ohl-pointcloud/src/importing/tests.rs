@@ -209,6 +209,68 @@ fn an_import_cut_off_is_known_until_its_files_are_in() {
     assert_eq!(left(&store), ["lost.las"]);
 }
 
+/// The time limit is each file's, not the import's; and an import that has
+/// run for hours is not taken for one cut off while files go in.
+#[test]
+fn a_long_import_of_short_files_goes_on() {
+    let dir = folder("long");
+    let db = dir.join("p.ohl");
+    let files: Vec<PathBuf> = (0..4)
+        .map(|k| {
+            let at = f64::from(k) * 100.0;
+            tile(&dir, &format!("{k}.las"), &field(at, 40, 400.0))
+        })
+        .collect();
+    let limit = std::time::Duration::from_secs(2);
+    let started = std::time::Instant::now();
+    let mut store = Store::open(&db).unwrap();
+    let other = Store::open(&db).unwrap();
+    let mut seen = Vec::new();
+    store
+        .import_tiles(
+            "c",
+            &files,
+            "",
+            None,
+            64.0,
+            0.001,
+            &Budget::new().time_limit(limit),
+            |k, _, _| {
+                // Begun hours ago, a file came in since.
+                let mark = other.mark(&other.cloud(Some("c")).unwrap()).unwrap();
+                seen.push((mark.unfinished.len(), mark.cut_off));
+                if k == 1 {
+                    let old = "UPDATE pointcloud_importing SET began = datetime('now', '-4 hours')";
+                    other.conn.execute_batch(old).unwrap();
+                    assert!(
+                        other
+                            .mark(&other.cloud(Some("c")).unwrap())
+                            .unwrap()
+                            .cut_off
+                    );
+                }
+                std::thread::sleep(limit * 2 / 5);
+            },
+        )
+        .unwrap();
+    assert!(started.elapsed() > limit);
+    assert_eq!(seen, [(3, false), (2, false), (1, false), (0, false)]);
+    assert_eq!((count(&store), left(&store)), (4 * 1600, vec![]));
+    // Closed, and hours gone since its last file went in: cut off.
+    let more = [50.0, 60.0, 70.0].map(|z| tile(&dir, &format!("z{z}.las"), &field(0.0, 9, z)));
+    let cut = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        import(&mut store, &more, Overlap::AddAll, |k, _, _| {
+            let old = "UPDATE pointcloud_importing SET began = datetime('now', '-4 hours')";
+            other.conn.execute_batch(old).unwrap();
+            assert!(k == 0, "closed");
+        })
+    }));
+    assert!(cut.is_err());
+    let cloud = other.cloud(Some("c")).unwrap();
+    assert_eq!(left(&other), [name(&more[2])]);
+    assert!(other.mark(&cloud).unwrap().cut_off);
+}
+
 /// What everything computed with the cloud says of files gone on without.
 fn note(db: &Path) -> Option<String> {
     let source = crate::of_spec::open_whole(&db.display().to_string()).unwrap();

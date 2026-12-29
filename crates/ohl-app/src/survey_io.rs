@@ -97,7 +97,7 @@ impl Counting {
 /// converted as the import converts them.
 ///
 /// Cost: the headers, the blocks on the footprints' edges, and the
-/// overlapping files read (~1 min per 10⁸ points); exit clause 2 h.
+/// overlapping files read (~1 min per 10⁸ points); exit clause 2 h a file.
 pub(crate) fn count_overlap(
     file: &Path,
     files: &[PathBuf],
@@ -602,7 +602,7 @@ pub(crate) fn import(
 /// and `convert`; none given warned, in the result and the cloud's notes).
 ///
 /// Expected cost: ~1 min per 10⁸ points (LAZ decompression); exit clause
-/// 2 h.
+/// 2 h a file.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn import_converting(
     file: &Path,

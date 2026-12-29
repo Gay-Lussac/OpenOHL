@@ -1340,7 +1340,8 @@ enum PointcloudCommand {
     /// Go on without the files of an import cut off that are lost for good:
     /// names them; only with --yes the checks go on, and every result on
     /// the points then says NOT ALL CHECKED and names the files, until they
-    /// are imported. Possible three hours after the import began.
+    /// are imported. Possible three hours after the import began or its last
+    /// file went in.
     Without {
         /// Project file (.ohl).
         file: PathBuf,
@@ -1924,7 +1925,8 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                     .map(|t| move |p: &mut [[f64; 3]]| t.points(p));
                 let crs = checked.label(&project, &crs);
                 let started = std::time::Instant::now();
-                // Exit clause: ~1 min per 10⁸ points; 2 h is far beyond.
+                // Exit clause, of each file: ~1 min per 10⁸ points; 2 h is
+                // far beyond.
                 let budget = ohl_core::budget::Budget::new()
                     .time_limit(std::time::Duration::from_secs(7200));
                 let total = tiles.len();

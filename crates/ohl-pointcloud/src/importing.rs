@@ -27,8 +27,9 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{CloudInfo, Store, StoreError, err, writing};
 
-/// Hours after which no import can still be under way: those of the desktop
-/// application and of `ohl` stop after two.
+/// Hours after its last sign of life ([`Store::still_under_way`]: it began,
+/// a file went in) after which no import can still be under way: those of
+/// the desktop application and of `ohl` stop after two hours of one file.
 const LEFT_HOURS: u32 = 3;
 
 /// What tells a cloud's points from those of another moment: another import
@@ -97,7 +98,8 @@ fn has_given_up(conn: &Connection) -> Result<bool, StoreError> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Missing {
     path: String,
-    /// When its import began.
+    /// When its import began; of an import's last file, when the one before
+    /// went in ([`Store::still_under_way`]).
     began: String,
     /// Since when it is gone on without (none: it is waited for).
     given_up: Option<String>,
@@ -353,7 +355,7 @@ impl Store {
         if !ended {
             return Err(err(format!(
                 "the import of these files may still be under way: going on without them is \
-                 possible {LEFT_HOURS} hours after it began"
+                 possible {LEFT_HOURS} hours after it began or its last file went in"
             )));
         }
         if !has_given_up(&tx)? {
@@ -404,6 +406,18 @@ impl Store {
         }
         tx.commit()?;
         Ok(before)
+    }
+
+    /// The import into `cloud` whose last file is `last` still runs: its
+    /// time begins again with this one row (the latest of a cloud's rows
+    /// counts, [`cut_off`]). Without this an import of many files would be
+    /// taken for one cut off after [`LEFT_HOURS`], while it runs.
+    pub(crate) fn still_under_way(&self, cloud: &CloudInfo, last: &str) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE pointcloud_importing SET began = datetime('now') WHERE cloud = ?1 AND path = ?2",
+            params![cloud.id, last],
+        )?;
+        Ok(())
     }
 
     /// The import of `files` into `cloud` has ended: none of them is waited

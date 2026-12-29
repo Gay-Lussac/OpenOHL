@@ -1153,7 +1153,9 @@ impl Store {
     ///
     /// Cost: dominated by LAZ decompression (~1 min per 10⁸ points; the
     /// levels add ~30 ns per point); one transaction per tile. Exit
-    /// clause: `budget`, checked per batch.
+    /// clause: `budget` for each tile by itself (and for what is made of
+    /// all of them at the end), checked per batch: a survey of many tiles
+    /// may take longer.
     #[allow(clippy::too_many_arguments)]
     pub fn import_tiles(
         &mut self,
@@ -1256,6 +1258,9 @@ impl Store {
         }
         let skip = overlap == overlap::Overlap::SkipDuplicates;
         for (k, tile) in tiles.iter().enumerate() {
+            if let Some(last) = files.last() {
+                self.still_under_way(&cloud, last)?;
+            }
             let taken = read_tile(&cloud, tile, moved, budget).and_then(|(pending, n)| {
                 self.write_pending(
                     &cloud,
@@ -1364,20 +1369,21 @@ impl Store {
         // (Written in parts: not whole until the last is in.)
         let whole = ["the points given".to_owned()];
         self.begin_import(&cloud, &whole)?;
-        let written = self.write_points(&cloud, points, budget, &mut stats);
+        let written = self.write_points(&cloud, points, budget, &mut stats, &whole[0]);
         self.end_import(&cloud, &whole)?;
         written?;
         Ok((self.cloud(Some(name))?, stats))
     }
 
-    /// The points of [`Store::import_points`], in parts, and what is made
-    /// from them.
+    /// The points of [`Store::import_points`] (the file `named`), in parts,
+    /// and what is made from them.
     fn write_points(
         &mut self,
         cloud: &CloudInfo,
         points: impl IntoIterator<Item = LidarPoint>,
         budget: &Budget,
         stats: &mut Stats,
+        named: &str,
     ) -> Result<(), StoreError> {
         let run = budget.start();
         let mut pending = HashMap::new();
@@ -1390,11 +1396,13 @@ impl Store {
                 run.check()
                     .map_err(|stop| err(format!("stopped: {stop}")))?;
                 self.write_pending(cloud, std::mem::take(&mut pending), None, None)?;
+                self.still_under_way(cloud, named)?;
                 stats.read += 1;
                 held = 0;
             }
         }
         self.write_pending(cloud, pending, None, None)?;
+        self.still_under_way(cloud, named)?;
         stats.read += 1;
         self.update_summary(cloud)?;
         self.build_lod(cloud, budget, |_, _| {})?;

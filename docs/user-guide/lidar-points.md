@@ -41,7 +41,8 @@ window, top to bottom:
 
 The import runs in a progress window (*Importing n files into "name"*):
 first *reading the files' coordinate systems*, then file by file (*2/5
-name.laz (n points)*; exit clause: 2 hours). When done it says how many
+name.laz (n points)*; exit clause: 2 hours for each file, however many
+there are). When done it says how many
 points from how many files went in and how many the cloud now has, the
 conversion made (*converted from EPSG:32632 — WGS 84 / UTM zone 32N to
 the project's EPSG:2056 — CH1903+ / LV95, the largest shift 4575 km;
@@ -87,10 +88,10 @@ So do both exports to LAS, LAZ and COPC. `ohl pointcloud info` says **NOT WHOLE*
 **An import cut off** (its program closed, the computer switched off) leaves
 the project in that state, and the checks go on waiting. Import the same files
 again with **skip duplicates**: the import window works meanwhile. Edits are
-possible again three hours after the import began. Another import does not
-end the wait: the points of the missing files are still missing. They are
-known by their folder and name, so put moved files back first. If one of
-them stops with an error, those not in stay missing.
+possible again three hours after the import began or its last file went in.
+Another import does not end the wait: the points of the missing files are
+still missing. They are known by their folder and name, so put moved files
+back first. If one of them stops with an error, those not in stay missing.
 
 #### Files lost for good
 
@@ -99,7 +100,8 @@ import cut off that do not exist any more cannot be imported again. The checks
 can go on without them, but only when you say so:
 
 1. **Go on without them…** beside **LiDAR points not whole** in the status
-   bar. It is grey for three hours after the import began: until then it may
+   bar. It is grey for three hours after the import began or its last file went
+   in: until then it may
    still be running in another window or program.
 2. The question names every missing file with its folder. **Cancel**, or
    Escape, changes nothing.

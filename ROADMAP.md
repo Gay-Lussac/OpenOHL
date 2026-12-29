@@ -16247,6 +16247,10 @@ of a route at 160 points a m²):
     development, not approved yet);
   - [ ] `ohl line` still holds all points of the rules along these routes at
     once; the clearance windows read them stretch by stretch;
+  - [x] an import of many files that runs for more than three hours counted
+    as cut off; its time begins again with each file since 2026-12-29, and
+    the limit of two hours is each file's (built, in active development,
+    not approved yet);
   - [ ] the coarsest level of detail has ten times the points, so the 3D
     view reaches less far with the same number: 124 squares of 256 m
     instead of 407 from 600 m up. One or two coarser levels more; a change
