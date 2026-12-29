@@ -2712,22 +2712,32 @@ fn check_table(
     };
     let failing = checks.iter().filter(|c| c.passes() == Some(false)).count();
     let passing = checks.iter().filter(|c| c.passes() == Some(true)).count();
+    // Of those that carry a current, the ones without a result (no
+    // temperature, not solved, nothing checked): never a pass (2026-12-29;
+    // before, in the table only). An earthed one has nothing to check.
+    let phases = line.section_phases().unwrap_or_default();
+    let carry = |h: &SectionHeat| phases.get(&h.section).copied().flatten().is_some();
+    let not = (check.heats.iter().filter(|h| carry(h)))
+        .count()
+        .saturating_sub(passing + failing);
     let mut said = not_checked_notes(checks.iter().map(|c| &c.not_checked));
-    let left_out = said.len();
     add_notes(&mut said, checks.iter().flat_map(|c| &c.notes));
     add_notes(&mut said, &general);
     // (Counted with the ground's, which has lines of its own.)
     let mut counted = said.clone();
     add_notes(&mut counted, &w.ground_notes);
-    check_ui::verdict_all(
+    let none = match not {
+        0 => String::new(),
+        n => format!(", {n} not checked (why: in the table)"),
+    };
+    check_ui::verdict(
         ui,
-        failing > 0,
+        failing + not > 0,
         &format!(
-            "{} fail, {passing} pass at the current",
+            "{} fail, {passing} pass{none} at the current",
             check_ui::count(failing, "section")
         ),
         false,
-        left_out,
         &counted,
     );
     clearance_notes(ui, w, &said);

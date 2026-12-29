@@ -179,6 +179,28 @@ changes.
 - **Asked for once now** also in the sagging charts and the line summary (per section), the pulls and clipping offsets, the IFC export (per span and
   weather case) and the wires fitted to LiDAR points (per span). A measurement held on a wire asks once per change of the line, not at every frame.
 
+## 2026-12-29 (no green verdict over a note that says something is not checked)
+
+Built, in active development (not approved yet). [Guide](../user-guide/desktop-app.md#the-notes-of-a-result). No computed number changes.
+
+- **The fault.** The rule was already there: a note NOT CHECKED or NOT ALL CHECKED takes the green away, one that is only NOT ON THE
+  SAFE SIDE does not. But each window decided its own colour. *Vegetation*, *Wire*, *Vertical* and *Radial clearances*, *Galloping
+  ellipses*, both windows of the *Distance between conductors* and *Thermal rating* could stay green with such a note under them, for
+  instance where the scan ends.
+- **Now one place decides** (`ohl_clearance::not_checked::verdict`, on the words of the notes: `ohl_document::is_open`). A window has to
+  give it all the notes it shows. A test runs every check window, puts one such note under a result that is met, and reads the
+  colour that is painted.
+- **Thermal rating, at the current:** a section that carries a current and has no result (no temperature, not solved) is counted in the
+  verdict and takes the green away. Before, only the table said it.
+- **`ohl`:** `line` with rules, `zones` and `thermal` count the notes they print too, and end with the status 3 where one says something is
+  not checked. Before, they counted only their list of what the rules left out. No run was found that ended with 0 over such a note: what the
+  notes name today is in that list too.
+- **`ohl report clearances`** has the notes on the survey points and on the withheld LiDAR points; before, only the command printed them.
+- **OHL-Foundations:** a structure's extension with members that have no area says after its wind force that they are left out of it. The
+  load case counted as complete all the same, and the answer could be green on loads too low. It is now *incomplete*, something to settle,
+  as is all else the structure's run says it did not look at.
+- **OHL-Structure** was right already, and is stricter: there what is not on the safe side takes the green away too.
+
 ## 2026-12-29 (the notes of a result: red headings that open to short lines, and they to the long text)
 
 Built, in active development (not approved yet). Guide:

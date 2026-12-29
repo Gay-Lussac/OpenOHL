@@ -502,6 +502,8 @@ pub(crate) struct Searched {
     pub options: LimitOptions,
     /// The limits, a section each.
     pub limits: Vec<SectionLimit>,
+    /// The notes printed while the ground and the points were read.
+    said: Vec<String>,
     /// Their cross-sections ([`ohl_reports::thermal_limit::drawn`]; empty:
     /// not asked for).
     pub drawn: Vec<Option<ohl_reports::thermal_limit::Drawn>>,
@@ -593,6 +595,7 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
         method,
         options,
         limits,
+        said: prepared.said().to_vec(),
         drawn,
         took,
     })
@@ -608,6 +611,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         method,
         options,
         limits,
+        said: mut notes,
         took,
         ..
     } = search(l, false)?;
@@ -626,12 +630,12 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         .chain(ohl_thermal::sections::elevation_note(&line, &ambient))
     {
         println!("  {n}");
+        notes.push(n);
     }
     // What the limits leave out, not on the safe side: each note once.
-    let mut said: Vec<&str> = Vec::new();
     for n in limits.iter().flat_map(|l| &l.notes) {
-        if !said.contains(&n.as_str()) {
-            said.push(n);
+        if !notes.contains(n) {
+            notes.push(n.clone());
             println!("  {n}");
         }
     }
@@ -749,7 +753,8 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         .filter(|l| l.result == Ok(Limit::BelowRange))
         .count();
     let failed = limits.iter().filter(|l| l.result.is_err()).count();
-    Ok(Verdict::of(below, not_checked.entries().len() + failed))
+    let left_out = not_checked.entries().len() + failed;
+    Ok(Verdict::with_notes(below, left_out, &notes))
 }
 
 /// Says what was not checked.
@@ -833,6 +838,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         &ohl_thermal::limit::check_budget(ohl_thermal::sections::ratings(&line, None)),
         &mut |_, _| {},
     )?;
+    let mut notes = prepared.said().to_vec();
     let on = checks.iter().map(|c| c.section.clone()).collect();
     println!(
         "clearance at the current of {} sections ({}; the hottest of {} ambient cases; base case \"{}\"; {:.1?}):",
@@ -847,6 +853,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         .chain(ohl_thermal::sections::elevation_note(&line, &ambient))
     {
         println!("  {n}");
+        notes.push(n);
     }
     let mut not_checked = NotChecked::default();
     for k in &checks {
@@ -945,11 +952,18 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         (n, None) => format!("; {n} not checked"),
         (n, Some(s)) => format!("; {n} not checked; NOT ALL CHECKED: {s}"),
     };
-    println!("{passed} pass, {failed} fail{more}");
+    println!(
+        "{passed} pass, {failed} fail{more}{}",
+        crate::verdict::left_out_words(match not_checked.is_empty() {
+            true => ohl_clearance::not_checked::left_out(&notes),
+            false => 0,
+        })
+    );
     if let Some(path) = &a.csv {
         write_csv(path, &csv)?;
     }
-    Ok(Verdict::of(failed, not + not_checked.entries().len()))
+    let left_out = not + not_checked.entries().len();
+    Ok(Verdict::with_notes(failed, left_out, &notes))
 }
 
 #[cfg(test)]

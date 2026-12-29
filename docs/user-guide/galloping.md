@@ -240,7 +240,8 @@ The results as a document with a cross-section at each pair closer than
 required: [Galloping report](reports.md#galloping-report).
 
 The **verdict** first: red with the number of pairs × methods below the
-requirement, or not checked (since 2026-11-15: never a pass); green when
+requirement, or not checked (since 2026-11-15: never a pass; since
+2026-12-29 whatever a note says is not checked); green when
 every pair is checked and keeps it; or — without a requirement in the
 file — the smallest distance found. Then the *NOT CHECKED* notes, always
 written in red, and the other **notes** folded above the

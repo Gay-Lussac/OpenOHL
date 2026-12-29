@@ -301,8 +301,10 @@ pub fn note(rule: &str, why: Why) -> String {
 
 /// The notes of a check that say something was not checked ("NOT CHECKED:
 /// …", [`MARK`]), at their start or after what they are about.
-pub fn left_out(notes: &[String]) -> usize {
-    notes.iter().filter(|n| ohl_document::is_open(n)).count()
+pub fn left_out<S: AsRef<str>>(notes: &[S]) -> usize {
+    (notes.iter())
+        .filter(|n| ohl_document::is_open(n.as_ref()))
+        .count()
 }
 
 /// Whether `note` says what is not on the safe side or not checked, at its
@@ -326,6 +328,31 @@ pub fn head_line<S: AsRef<str>>(text: &str, notes: &[S]) -> String {
         None => (text, ""),
     };
     format!("{text}; {counts}: see below{end}")
+}
+
+/// The verdict over a check's results in every window: whether it is red,
+/// and its line. `failing` is what the check found, `text` its words ("✔ …"
+/// where every rule is met), `notes` all that stand below it.
+///
+/// One of them that says something is not checked ([`left_out`]) takes the
+/// green away, whatever was found, and the line then says NOT ALL CHECKED;
+/// one that is only not on the safe side is counted ([`head_line`]) and
+/// leaves the colour (2026-12-29: decided here, before by each window, and
+/// by some not at all).
+pub fn verdict<S: AsRef<str>>(failing: bool, text: &str, notes: &[S]) -> (bool, String) {
+    let line = head_line(text, notes);
+    let see = match left_out(notes) {
+        0 => return (failing, line),
+        1 => "see the note".to_owned(),
+        n => format!("see the {n} notes"),
+    };
+    let line = match line.strip_prefix("✔ ") {
+        Some(met) => format!("NOT ALL CHECKED: {see}. Of what was checked: {met}"),
+        // (In its own words already.)
+        None if ohl_document::is_open(text) => line,
+        None => format!("{line}. NOT ALL CHECKED: {see}"),
+    };
+    (true, line)
 }
 
 /// Whether `note` is a rule's [`Why::NoCase`].
@@ -1061,6 +1088,33 @@ mod tests {
         assert_eq!(
             head_line("All met.", &notes),
             "All met; 2 not checked, 1 not on the safe side: see below."
+        );
+    }
+
+    #[test]
+    fn a_note_not_checked_takes_the_green_away_one_not_safe_does_not() {
+        let unsafe_only = ["NOT ON THE SAFE SIDE: no creep"];
+        let open = ["S1: NOT CHECKED: no points", unsafe_only[0]];
+        assert_eq!(
+            verdict(false, "✔ All met", &unsafe_only),
+            (false, "✔ All met; 1 not on the safe side: see below".into())
+        );
+        assert_eq!(
+            verdict(false, "✔ All met", &open),
+            (
+                true,
+                "NOT ALL CHECKED: see the note. Of what was checked: All met; 1 not checked, 1 \
+                 not on the safe side: see below"
+                    .into()
+            )
+        );
+        // Said once.
+        let own = "NOT ALL CHECKED — none among what was checked";
+        assert_eq!(verdict(true, own, &open).1, head_line(own, &open));
+        assert!(
+            verdict(true, "✖ 2 below", &open)
+                .1
+                .ends_with("NOT ALL CHECKED: see the note")
         );
     }
 }

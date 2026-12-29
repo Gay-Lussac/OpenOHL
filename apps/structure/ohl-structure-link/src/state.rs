@@ -52,6 +52,8 @@ pub const NOT_ALL_CHECKED_NOTE: &str = ohl_document::NOT_ALL_CHECKED;
 
 pub use ohl_document::is_warning;
 
+pub use ohl_member_check::METHOD_NOTE;
+
 /// Why a result older than the file is never a pass ([`State::outdated`]).
 pub const OUTDATED: &str = "the file, the load table or what is run changed since: run again";
 

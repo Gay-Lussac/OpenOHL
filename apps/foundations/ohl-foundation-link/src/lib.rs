@@ -38,6 +38,7 @@ use ohl_core::budget::Budget;
 use ohl_foundation_model::loads::{
     CaseLoads, FailedCase, Foot, FootLoad, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
 };
+use ohl_structure_link::state::METHOD_NOTE;
 use ohl_structure_link::{
     CaseResult, CaseToRun, GroundForces, RunInput, SectionAreas, StructureCase, StructureRun,
     analyse_structure_with, cases_to_run,
@@ -480,8 +481,17 @@ fn of_weight(alone: &[(f64, Vec<Solve>)], factor: f64, solve: &str, feet: usize)
 
 /// Whether a note says that loads are left out of the case: its forces on
 /// the feet are then too low.
-fn left_out(note: &str) -> bool {
-    note.starts_with("NOT ALL CHECKED") || note.contains("linked to no joint")
+///
+/// Wherever its words stand in the note (2026-12-29; before, only at its
+/// start: an extension's members without an area, said after its wind, left
+/// the case complete). One marked not on the safe side as well is listed as
+/// that ([`open`]), and the note on how the members' capacities are is none
+/// of the loads.
+pub(crate) fn left_out(note: &str) -> bool {
+    let of_loads = !note.contains(check::UNSAFE) && !note.starts_with(METHOD_NOTE);
+    note.starts_with(ohl_document::NOT_ALL_CHECKED)
+        || note.contains("linked to no joint")
+        || (of_loads && ohl_document::is_open(note))
 }
 
 /// The file's own load cases evaluated without line values.
@@ -633,4 +643,28 @@ fn imbalance(sum: [f64; 3], feet: &[FootLoad]) -> Option<String> {
             off / 1e3
         )
     })
+}
+
+#[cfg(test)]
+mod left_out_tests {
+    use super::left_out;
+
+    #[test]
+    fn a_load_left_out_is_found_wherever_the_note_says_it() {
+        let of = "extension E: the pressure of load 1 also on its 12 member(s), 3.10 kN";
+        assert!(!left_out(of));
+        assert!(left_out(&format!(
+            "{of}; NOT ALL CHECKED: 2 of its members without an area left out"
+        )));
+        assert!(left_out("wind 2: NOT CHECKED: no pressure given"));
+        assert!(left_out("NOT ALL CHECKED: 3 row(s) without a value"));
+        // Marked not on the safe side: in the list of those.
+        assert!(!left_out(
+            "NOT CHECKED, NOT ON THE SAFE SIDE: the member check is a plugin's"
+        ));
+        // Of the members' capacities, not of the loads.
+        assert!(!left_out(
+            "member capacities: buckling only, tension NOT CHECKED — method m of p"
+        ));
+    }
 }

@@ -1477,19 +1477,6 @@ fn cases_menu(ui: &mut egui::Ui, id: &str, cases: Cases<'_>) -> (bool, String) {
 
 // --------------------------------------------------------- results
 
-/// The verdict over the results, first (generalised from the ground
-/// windows' banner): red with the worst finding when `failing`, green
-/// when every rule is met. True when it was clicked (`clickable`: it
-/// leads to the worst finding).
-pub fn verdict(ui: &mut egui::Ui, failing: bool, text: &str, clickable: bool) -> bool {
-    let color = if failing {
-        ui.visuals().error_fg_color
-    } else {
-        crate::menu::ok_color(ui)
-    };
-    boxed(ui, color, text, clickable)
-}
-
 /// The headline of a report, in the colour of its judgement: green only
 /// where every value was compared and holds, red where something is not
 /// checked, as in every check window (2026-12-27; orange before), and beyond
@@ -1526,32 +1513,27 @@ fn boxed(ui: &mut egui::Ui, color: egui::Color32, text: &str, clickable: bool) -
     }
 }
 
-/// [`verdict`] of a check that left `left_out` things unchecked, each said
-/// in its notes (2026-12-24): never "met" while there is one. How many of
-/// its `notes` are not checked and how many not on the safe side is counted
-/// in it, as in the head line of its report
-/// ([`ohl_clearance::not_checked::head_line`]).
-pub fn verdict_all(
+/// The verdict over the results, first: red with the worst finding when
+/// `failing`, green when every rule is met. True when it was clicked
+/// (`clickable`: it leads to the worst finding).
+///
+/// `notes` are all that stand below it, and decide with it
+/// ([`ohl_clearance::not_checked::verdict`], the one place, 2026-12-29):
+/// never green over one that says something is not checked.
+pub fn verdict<S: AsRef<str>>(
     ui: &mut egui::Ui,
     failing: bool,
     text: &str,
     clickable: bool,
-    left_out: usize,
-    notes: &[String],
+    notes: &[S],
 ) -> bool {
-    let text = &ohl_clearance::not_checked::head_line(text, notes);
-    if left_out == 0 {
-        return verdict(ui, failing, text, clickable);
-    }
-    let notes = match left_out {
-        1 => "see the note".to_owned(),
-        n => format!("see the {n} notes"),
+    let (failing, text) = ohl_clearance::not_checked::verdict(failing, text, notes);
+    let color = if failing {
+        ui.visuals().error_fg_color
+    } else {
+        crate::menu::ok_color(ui)
     };
-    let text = match text.strip_prefix("✔ ") {
-        Some(met) => format!("NOT ALL CHECKED: {notes}. Of what was checked: {met}"),
-        None => format!("{text}. NOT ALL CHECKED: {notes}"),
-    };
-    verdict(ui, true, &text, clickable)
+    boxed(ui, color, &text, clickable)
 }
 
 /// The table's rows of what a check did not check: `cells` gives a row's

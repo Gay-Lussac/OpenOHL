@@ -2842,8 +2842,7 @@ fn report_ui(
         None => text,
     };
     let failing = !found.is_empty() || questionable > 0 || report.early.is_some();
-    let text = ohl_clearance::not_checked::head_line(&text, &report.notes);
-    if check_ui::verdict(ui, failing, &text, !found.is_empty())
+    if check_ui::verdict(ui, failing, &text, !found.is_empty(), &report.notes)
         && let Some(r) = found.first()
     {
         go = Some(Selection::Span {

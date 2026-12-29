@@ -398,14 +398,7 @@ impl ClippingOffsetsWindow {
         };
         let mut said = ohl_construction::report::pull_not_safe();
         said.extend(p.warnings.iter().cloned());
-        check_ui::verdict_all(
-            ui,
-            !p.warnings.is_empty(),
-            &text,
-            false,
-            ohl_clearance::not_checked::left_out(&said),
-            &said,
-        );
+        check_ui::verdict(ui, !p.warnings.is_empty(), &text, false, &said);
         check_ui::notes_in_sight(ui, WINDOW, &said);
         check_ui::warnings_in_sight(ui, &p.warnings);
         check_ui::rest_fold(ui, WINDOW, &ohl_construction::report::pull_definitions(p));

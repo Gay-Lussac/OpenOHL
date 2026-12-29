@@ -795,7 +795,7 @@ impl BuildingFieldsWindow {
             return;
         };
         let buildings = buildings_of(&preset);
-        check_ui::verdict_all(
+        check_ui::verdict(
             ui,
             false,
             &format!(
@@ -809,7 +809,6 @@ impl BuildingFieldsWindow {
                 preset.name
             ),
             false,
-            ohl_clearance::not_checked::left_out(&found.notes),
             &found.notes,
         );
         crate::field_unsolved::first(ui, &found.notes);

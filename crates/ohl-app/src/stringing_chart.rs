@@ -525,14 +525,7 @@ impl StringingChartWindow {
         let not_safe = ohl_construction::report::chart_not_safe(c);
         let mut said = not_safe.clone();
         said.extend(c.warnings());
-        check_ui::verdict_all(
-            ui,
-            !failures.is_empty() || c.stopped,
-            &text,
-            false,
-            ohl_clearance::not_checked::left_out(&said),
-            &said,
-        );
+        check_ui::verdict(ui, !failures.is_empty() || c.stopped, &text, false, &said);
         crate::run_on::line_over_results(ui, &self.covers);
         // Not on the safe side: always written (check pages' §6).
         let mut notes = not_safe;

@@ -132,8 +132,10 @@ a span, is **questionable**.
 The **Results** tab opens by itself after a run. It starts with the
 verdict: red, *✖ N spans with vegetation: grow-in … points, fall-in …
 trees — nearest … m to c: …*, or green, *✔ No vegetation within reach*;
-never green while there are questionable trees, or when the run [ended
-early](#a-run-ended-early). Then the table, one row
+never green while there are questionable trees, when the run [ended
+early](#a-run-ended-early), or over a note that says something was not
+checked, such as where the scan ends (since 2026-12-29; before, green with
+the note under it). Then the table, one row
 per span with findings (*Only violations* on; untick it to see every span
 near vegetation):
 

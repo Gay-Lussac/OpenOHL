@@ -1252,3 +1252,54 @@ fn point(x: f64, y: f64, z: f64, class: u8) -> ohl_lidar::LidarPoint {
         number_of_returns: 1,
     }
 }
+
+/// A string whose assembly no library holds: its section does not solve and
+/// a note says NOT CHECKED, so no command ends with the status 0 (2026-12-29:
+/// each counts its notes, not only the list of what its rules did not
+/// check). `ohl line` ends with an error: a section it was to solve did not.
+#[test]
+fn a_note_not_checked_is_no_status_0() {
+    let d = Dir::new("notes");
+    let mut l: Value =
+        serde_json::from_str(&line(&[&[0.0, 300.0], &[2000.0, 2300.0]], &[0.0])).unwrap();
+    d.write("whole.ohl.json", &l.to_string());
+    let dead_end = &mut l["structures"][2];
+    dead_end["points"] = json!([{"label": "A", "position": [1995.0, 0.0, 30.0]}]);
+    dead_end["strings"] = json!([{
+        "label": "S", "top": "A", "wire": "W0", "length": 5.0, "angle_deg": 90.0,
+        "direction_deg": 0.0, "insulator": "nobody-s"
+    }]);
+    d.write("l.ohl.json", &l.to_string());
+    d.write("g.csv", &survey((-20, 2340), (-60, 60), |_, _| 0.0));
+    d.write("w.ohlwc", CASES);
+    d.write("r.ohlr", &rules(GROUND_8));
+    let ground = ["--rules", "r.ohlr", "--terrain", "g.csv"];
+    let ambient = root().join("examples/synthetic-line/thermal-ambient.ohlta");
+    let ambient = ["--ambient", ambient.to_str().unwrap()];
+    let check = [
+        &["thermal", "clearance-check", "--current", "300"],
+        &ambient[..],
+    ]
+    .concat();
+    let commands: [&[&str]; 4] = [
+        &["line"],
+        &["zones", "--measure", "vertical", "--weather", "w.ohlwc"],
+        &["thermal", "clearance-limit"],
+        &check,
+    ];
+    let mut wrong = Vec::new();
+    for command in commands {
+        let end = |file| {
+            let n = if command[0] == "thermal" { 2 } else { 1 };
+            d.run(&[&command[..n], &[file], &command[n..], &ground].concat())
+        };
+        let (code, text) = end("whole.ohl.json");
+        assert_eq!(code, 0, "{command:?}: {text}");
+        let (code, text) = end("l.ohl.json");
+        let is = if command == ["line"] { 2 } else { 3 };
+        if code != is || (is == 3 && !text.contains("NOT CHECKED")) {
+            wrong.push(format!("{command:?}: status {code}\n{text}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

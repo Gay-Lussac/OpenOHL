@@ -1345,25 +1345,24 @@ impl InternalClearancesWindow {
                 report.report.not_checked.len()
             ),
         };
-        let left_out = report.report.left_out();
-        if check_ui::verdict_all(
+        // The structures not checked, each with why, first in the same box
+        // (2026-12-29; before, in plain letters under a fold of their own),
+        // and counted with the notes.
+        let not_checked: Vec<String> = (report.report.not_checked.iter())
+            .map(|(s, why)| format!("{s}: {}: {why}", ohl_document::NOT_CHECKED))
+            .collect();
+        if check_ui::verdict(
             ui,
             failed > 0 || worst.is_none(),
             &text,
             failed > 0,
-            left_out,
-            &report.report.notes,
+            &[&not_checked[..], &report.report.notes[..]].concat(),
         ) && let Some(r) = worst
         {
             out.go = Some(Selection::Structure(r.structure.clone()));
         }
         // The red ones in sight, the others folded (2026-12-27: as in every
         // check window; before, all of them, orange and grey).
-        // The structures not checked, each with why, first in the same box
-        // (2026-12-29; before, in plain letters under a fold of their own).
-        let not_checked: Vec<String> = (report.report.not_checked.iter())
-            .map(|(s, why)| format!("{s}: {}: {why}", ohl_document::NOT_CHECKED))
-            .collect();
         let id = "internal-clearance-rows";
         check_ui::not_checked_in_sight(ui, id, &not_checked, &report.report.notes);
         if !report.lost.is_empty() {

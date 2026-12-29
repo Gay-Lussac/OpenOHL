@@ -34,7 +34,8 @@ file. A moment is about the foot itself: a horizontal force turns the
 foundation further below it.
 
 **INCOMPLETE** marks a load case with loads missing (a value of the line, a
-member's area): the forces are too low by them. **NOT SOLVED** names a load
+member's area, also of an extension's members since 2026-12-29): the forces
+are too low by them. **NOT SOLVED** names a load
 case without a result, **OPEN** one that [on feet that give](foundations-app.md#a-foot-at-its-resistance)
 fails, has a foot at its resistance or has no result. None is left out of the file.
 

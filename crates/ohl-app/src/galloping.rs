@@ -468,8 +468,7 @@ impl GallopingWindow {
                         let (failing, text) = verdict(report);
                         let said: Vec<&String> =
                             report.safety.iter().chain(&report.notes).collect();
-                        let text = ohl_clearance::not_checked::head_line(&text, &said);
-                        check_ui::verdict(ui, failing, &text, false);
+                        check_ui::verdict(ui, failing, &text, false, &said);
                         // Where it is not on the safe side: always
                         // written (check pages' §6); what was assumed and
                         // left out folded above the table.

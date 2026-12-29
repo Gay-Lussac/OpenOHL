@@ -756,6 +756,13 @@ fn apart(
     for c in &loads.cases {
         incomplete(c, &mut out.gaps);
     }
+    // What the structure's run says it did not look at, of every case: never
+    // a pass (2026-12-29; before, not said).
+    let of_all = |n: &&String| crate::left_out(n) && !n.contains(UNSAFE);
+    for n in loads.notes.iter().filter(of_all) {
+        let lack = Some(Lack::Incomplete);
+        say(&mut out.gaps, lack, n, false, None, None);
+    }
     // What stands before its own numbers first; what a code says of itself
     // whatever it checks last.
     for n in loads.notes.iter().filter(|n| n.contains(UNSAFE)) {
@@ -949,6 +956,13 @@ mod tests {
             sorted(now.not_safe().collect()),
             sorted(before.here.iter().collect())
         );
+        // What the run did not look at is something to settle, no pass.
+        let mut left = loads.clone();
+        let cases = "NOT CHECKED: load case(s) ice 2 of T1's groups not in the library";
+        left.notes.push(cases.to_owned());
+        let left = open(Some(&r), &left, None);
+        assert_eq!(left.gaps.len(), now.gaps.len() + 1);
+        assert!(texts(&left.gaps).contains(&cases.to_owned()));
         // In what is kept of a line they are one list as before.
         assert_eq!(
             sorted(now.bare().here.iter().collect()),

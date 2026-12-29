@@ -200,6 +200,8 @@ pub struct Prepared {
     /// What the LiDAR points and the surfaces built from them leave out:
     /// files of an import gone on without.
     missing: Vec<String>,
+    /// The notes printed while it was read ([`Prepared::said`]).
+    said: Vec<String>,
     /// The weather cases the rules name that the weather case file does not
     /// have ([`Prepared::see_cases`]).
     gone: NotChecked,
@@ -229,6 +231,13 @@ impl Prepared {
     /// files of an import gone on without.
     pub fn missing(&self) -> &[String] {
         &self.missing
+    }
+
+    /// The notes printed while the ground, the points and the rules were
+    /// read: they count in the verdict
+    /// ([`crate::verdict::Verdict::with_notes`]).
+    pub fn said(&self) -> &[String] {
+        &self.said
     }
 
     /// Whether the ground and the points are read from a point cloud.
@@ -512,8 +521,15 @@ fn marker(extras: &mut ViewerExtras, rule: &Rule, label: String, r: &WireResult)
     }
 }
 
+/// Prints the note `n` and keeps it in `said`.
+fn say(said: &mut Vec<String>, n: String) {
+    println!("  note: {n}");
+    said.push(n);
+}
+
 /// Loads everything the checks need, once.
 pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
+    let mut said = Vec::new();
     let (mut rules, asked) = match o.rules {
         Some(path) => {
             let set = RuleSet::load_with(path, &(&line.defaults).into())?;
@@ -594,7 +610,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
             &ohl_pointcloud::of_spec::withheld_of(spec)?,
             |c| read.contains(&c),
         ) {
-            println!("  note: {n}");
+            say(&mut said, n);
         }
     }
 
@@ -651,7 +667,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
                 .iter()
                 .any(|r| matches!(r.target, Target::Ground) && applies(r));
             for n in ohl_lidar::survey::unchecked_notes(&split.targets, &needed, on_ground) {
-                println!("  note: {n}");
+                say(&mut said, n);
             }
             let ground = Terrain::from_points(&split.ground, None).map_err(|e| e.to_string())?;
             // Said with every result (help review 2026-12-06, Q12).
@@ -765,14 +781,14 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         &point_classes,
         &scheme.codes_with_role(o.ground_role),
     ) {
-        println!("  note: {n}");
+        say(&mut said, n);
     }
     // Vertical point rules that cannot see a wire beside a tall object
     // (2026-11-11), once per rule.
     let point_rules: Vec<(&ohl_clearance::Rule, Vec<u8>)> =
         rules.iter().zip(point_classes.iter().cloned()).collect();
     for n in ohl_clearance::rules::beside_notes(&point_rules) {
-        println!("  note: {n}");
+        say(&mut said, n);
     }
     drop(point_rules);
     Ok(Prepared {
@@ -792,6 +808,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         other_voltages,
         without_height,
         missing,
+        said,
         gone: NotChecked::default(),
         scope: None,
         again: None,

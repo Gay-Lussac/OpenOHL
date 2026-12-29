@@ -292,7 +292,7 @@ pub struct ZoneWindow {
     /// and settings ([`crate::revision`]).
     stamp: crate::revision::Stamp,
     /// Reports arrived (a new one to draw).
-    generation: u64,
+    pub(crate) generation: u64,
     /// LiDAR points of the rules' classes in the cloud (for the time
     /// limit), and what a run will do, in words: updated as shown.
     points: u64,
@@ -1981,8 +1981,8 @@ fn result_banner<'a>(ui: &mut egui::Ui, report: &'a Report) -> Option<&'a ZoneFi
     // (What was not checked stands under it too, and counts.)
     let mut said = report.zone.not_checked.notes();
     said.extend(report.zone.notes.iter().cloned());
-    let text = ohl_clearance::not_checked::head_line(&text, &said);
-    if check_ui::verdict(ui, failing || incomplete.is_some(), &text, worst.is_some()) {
+    let red = failing || incomplete.is_some();
+    if check_ui::verdict(ui, red, &text, worst.is_some(), &said) {
         return worst;
     }
     None

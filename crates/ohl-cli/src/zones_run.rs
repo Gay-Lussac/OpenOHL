@@ -180,9 +180,7 @@ pub struct ZonesArgs {
 
 /// `ohl zones`, with its exit status.
 pub fn command(args: &ZonesArgs) -> ExitCode {
-    verdict::exit(
-        run(args).map(|r| Verdict::of(r.violations(), r.zone.not_checked.entries().len())),
-    )
+    verdict::exit(run_full(args).map(|c| c.verdict()))
 }
 
 /// The measure of a rule set's ground and point rules: the only one, or
@@ -502,15 +500,12 @@ fn cloud_ground(
         .map_err(|e| e.to_string())
 }
 
-/// Runs the check and prints its report (and writes the CSV).
-pub fn run(args: &ZonesArgs) -> Result<ZoneCheckResult, String> {
-    run_full(args).map(|c| c.result)
-}
-
 /// A check run by [`run_full`]: its result, the measure, the LiDAR class
 /// scheme and the line as checked.
 pub struct Checked {
-    /// The result.
+    /// The result, its notes with those printed before it ran (on the
+    /// rules, the survey and the points; 2026-12-29: before, neither its
+    /// report nor its exit status had them).
     pub result: ZoneCheckResult,
     /// Vertical or radial.
     pub measure: Measure,
@@ -520,7 +515,21 @@ pub struct Checked {
     pub line: ohl_line::Line,
 }
 
-/// [`run`], with what the clearance report needs.
+impl Checked {
+    /// What the check says as a whole: every note printed that says
+    /// something is not checked leaves it open.
+    fn verdict(&self) -> Verdict {
+        let zone = &self.result.zone;
+        Verdict::with_notes(
+            self.result.violations(),
+            zone.not_checked.entries().len(),
+            &zone.notes,
+        )
+    }
+}
+
+/// Runs the check and prints its report (and writes the CSV): with what the
+/// clearance report needs.
 pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     // A project's own libraries (unless given), and its own rule and
     // weather case files by name.
@@ -990,11 +999,22 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     }
     result.zone.not_checked.merge(gone);
     print_report(&result, &scheme);
+    // (Printed above.)
+    let mut said = imported.notes;
+    said.extend(by_default);
+    said.extend(survey_notes);
+    said.retain(|n| !result.zone.notes.contains(n));
+    let open = ohl_clearance::not_checked::left_out(&said)
+        + ohl_clearance::not_checked::left_out(&result.zone.notes);
+    if open > 0 && result.zone.not_checked.is_empty() {
+        println!("{}", crate::verdict::see_the_notes(open));
+    }
     if let Some(out) = &args.csv {
         std::fs::write(out, csv(&result, &scheme, &line))
             .map_err(|e| format!("{}: {e}", out.display()))?;
         println!("findings written to {}", out.display());
     }
+    result.zone.notes.splice(0..0, said);
     Ok(Checked {
         result,
         measure,

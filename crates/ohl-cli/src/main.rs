@@ -2914,7 +2914,12 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             let below: usize = (0..prepared.rules().len())
                 .map(|k| envelope.violations(k).len())
                 .sum();
-            Verdict::of(below, not_checked.entries().len())
+            let said = [&local[..], &out[..], prepared.said()].concat();
+            let open = ohl_clearance::not_checked::left_out(&said);
+            if open > 0 && not_checked.is_empty() {
+                println!("{}", crate::verdict::see_the_notes(open));
+            }
+            Verdict::with_notes(below, not_checked.entries().len(), &said)
         } else {
             Verdict::Kept
         };

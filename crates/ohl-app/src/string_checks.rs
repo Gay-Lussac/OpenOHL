@@ -562,13 +562,11 @@ impl StringChecksWindow {
             ),
             None => "✖ Nothing checked: no string takes a rule's limit".to_owned(),
         };
-        let left_out = ohl_clearance::not_checked::left_out(&report.report.notes);
-        if check_ui::verdict_all(
+        if check_ui::verdict(
             ui,
             failed > 0 || worst.is_none(),
             &text,
             failed > 0,
-            left_out,
             &report.report.notes,
         ) && let Some(r) = worst
         {

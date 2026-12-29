@@ -32,6 +32,17 @@ impl Verdict {
         }
     }
 
+    /// [`Verdict::of`] with every note the command printed: one that says
+    /// something is not checked leaves it open too
+    /// ([`ohl_clearance::not_checked::left_out`], the rule of the windows
+    /// and the reports; 2026-12-29).
+    pub fn with_notes(broken: usize, left_out: usize, notes: &[String]) -> Self {
+        Self::of(
+            broken,
+            left_out + ohl_clearance::not_checked::left_out(notes),
+        )
+    }
+
     /// Its exit status.
     pub fn status(self) -> u8 {
         match self {
@@ -63,9 +74,24 @@ pub fn left_out_words(left_out: usize) -> String {
     }
 }
 
+/// The line of a check whose notes alone say that something was not checked
+/// (its own list of it is empty).
+pub fn see_the_notes(open: usize) -> String {
+    let words = left_out_words(open);
+    words.trim_start_matches("; ").to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::Verdict;
+
+    #[test]
+    fn a_note_not_checked_leaves_a_check_open_and_one_not_safe_does_not() {
+        let of = |note: &str| Verdict::with_notes(0, 0, &[note.to_owned()]);
+        assert_eq!(of("S1: NOT CHECKED: no points"), Verdict::NotAllChecked);
+        assert_eq!(of("NOT ALL CHECKED: S1"), Verdict::NotAllChecked);
+        assert_eq!(of("NOT ON THE SAFE SIDE: no creep"), Verdict::Kept);
+    }
 
     #[test]
     fn what_is_not_kept_goes_before_what_was_not_checked() {
