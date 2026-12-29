@@ -677,6 +677,16 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some(About::Wires),
         Some("The wires are not in these heights"),
     ),
+    (
+        "of the points checked. Sections NOT CHECKED",
+        None,
+        Some("The run ended early: the sections it had not finished are not checked"),
+    ),
+    (
+        "before every point near any one section was checked",
+        None,
+        Some("The run ended before any section was finished: there is no result"),
+    ),
 ];
 
 /// The words that say what a note is about: the first of them in what it

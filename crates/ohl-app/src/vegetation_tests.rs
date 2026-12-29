@@ -1827,36 +1827,314 @@ fn outcome(file: &std::path::Path, covers: Covers, ice: bool) -> (String, Vec<St
     )
 }
 
+/// The runs started from here go on as they are.
+struct Untried;
+
+impl Drop for Untried {
+    fn drop(&mut self) {
+        tried(None, None, None);
+    }
+}
+
+/// How the next runs go through the points, and where they end.
+fn tried(batch: Option<usize>, side: Option<f64>, ends: Option<(f64, bool)>) {
+    use crate::vegetation_run::{TRIED, Tried};
+    TRIED.set(Tried { batch, side, ends });
+}
+
 /// The points are checked a batch at a time, never all held (2026-12-29):
 /// the same findings, CSV and saved results as with all of them checked at
-/// once, bit for bit, with unbalanced ice (which reads them once more) and
-/// on some of the routes.
+/// once, bit for bit, however the line is cut into pieces, with unbalanced
+/// ice (which reads them once more) and on some of the routes.
 #[test]
 fn points_checked_in_batches_give_the_same() {
-    use crate::vegetation::SIZE;
-    struct Reset;
-    impl Drop for Reset {
-        fn drop(&mut self) {
-            SIZE.set(None);
-        }
-    }
-    let _reset = Reset;
+    let _reset = Untried;
     let file = forest_everywhere("veg-batches");
     let mut seen = Vec::new();
     for on in COVERS {
         for ice in [false, true] {
-            SIZE.set(Some(100_000_000));
+            tried(Some(100_000_000), None, None);
             let want = outcome(&file, on, ice);
             assert_eq!(want.1, on.found, "{on:?}");
             // (Each of them another run.)
             assert!(!seen.contains(&want.0), "{on:?} {ice}");
             seen.push(want.0.clone());
-            for size in [Some(37), Some(1000), None] {
-                SIZE.set(size);
+            for (batch, side) in [
+                (Some(37), None),
+                (Some(1000), Some(300.0)),
+                (None, Some(170.0)),
+            ] {
+                tried(batch, side, None);
                 let got = outcome(&file, on, ice);
-                assert!(got == want, "{on:?}, unbalanced ice {ice}, {size:?}");
+                assert!(
+                    got == want,
+                    "{on:?}, unbalanced ice {ice}, {batch:?} {side:?}"
+                );
             }
         }
     }
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
+/// A run ended before its last point, by Stop or by its time limit
+/// (2026-12-29): the sections checked whole have the results of a run gone
+/// through; the others are NOT CHECKED by name, in the window, the CSV, the
+/// saved run, the danger tree report and the files for maps, and nothing
+/// passes.
+#[test]
+fn a_run_ended_early_keeps_the_sections_it_finished() {
+    let _reset = Untried;
+    let file = forest_everywhere("veg-early");
+    let mut h = harness(load(&file), false);
+    h.run_steps(3);
+    let r = h.state_mut().ready().unwrap();
+    r.vegetation.show(1);
+    h.run_steps(3);
+    let r = h.state_mut().ready().unwrap();
+    r.vegetation.settings.clearance = ohl_clearance::rules::Requirement::Fixed(6.0);
+    h.run_steps(3);
+    tried(Some(50), Some(300.0), None);
+    run(&mut h);
+    fn report(h: &mut Harness<'_, App>) -> crate::vegetation::Report {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.result().0.unwrap().as_ref().unwrap().clone()
+    }
+    let whole = report(&mut h);
+    assert!(whole.early.is_none());
+    for by_stop in [true, false] {
+        tried(Some(50), Some(300.0), Some((0.9, by_stop)));
+        run(&mut h);
+        let got = report(&mut h);
+        let early = got.early.clone().expect("ended early");
+        let left: Vec<&str> = early.not_checked.iter().map(|s| s.0.as_str()).collect();
+        println!("{by_stop}: {early:?}");
+        let sections = h.state_mut().ready().unwrap().model.line.sections.len();
+        assert_eq!(early.sections, sections);
+        assert!(!left.is_empty() && left.len() < sections);
+        assert!((0.9..1.0).contains(&early.share), "{}", early.share);
+        assert_eq!(early.why.contains("stopped by hand"), by_stop);
+        assert_eq!(early.why.contains("time limit"), !by_stop);
+        // The sections finished: the same rows and points.
+        let rows = |r: &crate::vegetation::Report| -> Vec<String> {
+            (r.spans
+                .iter()
+                .filter(|s| !left.contains(&s.section.as_str())))
+            .map(|s| {
+                let named = |l: u32| r.label(l).to_owned();
+                let worst: Vec<_> = (s.worst.iter())
+                    .map(|w| (w.point, w.class, w.margin, named(w.label)))
+                    .collect();
+                let near = s.nearest.map(|n| (n.0, named(n.1)));
+                let fall = s.worst_fall.map(|n| (n.0, named(n.1)));
+                let id = (&s.section, s.span, s.encroaching, s.fall_in);
+                format!("{id:?} {near:?} {fall:?} {worst:?}")
+            })
+            .collect()
+        };
+        assert!(!rows(&got).is_empty());
+        assert_eq!(rows(&got), rows(&whole));
+        assert_eq!(got.spans.len(), rows(&got).len(), "nothing of the others");
+        let points = |r: &crate::vegetation::Report| -> Vec<String> {
+            let of = |p: &crate::found_points::FoundPoint| {
+                let place = &r.places[p.place as usize];
+                (!left.contains(&place.0.as_str()))
+                    .then(|| format!("{place:?} {:?} {:?} {}", p.point, p.base, p.margin))
+            };
+            (r.grow.iter().chain(r.fall.iter()))
+                .filter_map(|p| of(&p))
+                .collect()
+        };
+        assert_eq!(points(&got), points(&whole));
+        assert_eq!(points(&got).len(), got.grow.len() + got.fall.len());
+        // Said first, by name, on the unsafe side.
+        let note = &got.notes[0];
+        assert!(
+            note.starts_with("NOT ALL CHECKED, NOT ON THE SAFE SIDE: "),
+            "{note}"
+        );
+        assert!(note.contains(&left.join(", ")), "{note}");
+        // In the window under *Not checked*, by a short line.
+        {
+            use ohl_document::notes::{Category, Weight, category, short};
+            assert_eq!(category(note, Weight::Red), Category::NotChecked);
+            let line = "The run ended early: the sections it had not finished are not checked";
+            assert_eq!(short(note), line);
+        }
+        let words = format!(
+            "NOT ALL CHECKED: {} of {sections} sections NOT CHECKED",
+            left.len()
+        );
+        h.run_steps(3);
+        assert!(h.query_by_label_contains(&format!("✖ {words}")).is_some());
+        assert!(h.query_by_label_contains("✔").is_none());
+        let r = h.state_mut().ready().unwrap();
+        let csv = got.csv(&r.model.line);
+        for id in &left {
+            let row = format!("\n{id},,,,NOT CHECKED,,,,,,,,,,");
+            assert!(csv.contains(&row), "{id}");
+        }
+        // Saved and read back, of a version older programs refuse.
+        let saved = (r.vegetation.to_check_report(&r.model, "early")).unwrap();
+        assert!(saved.summary.starts_with(&words), "{}", saved.summary);
+        assert_eq!(saved.results["version"], 4);
+        let (back, _) = crate::vegetation::saved::read(&saved).unwrap();
+        assert_eq!(back.early, got.early);
+        let mut cut = saved.clone();
+        cut.results.as_object_mut().unwrap().remove("early");
+        assert!(crate::vegetation::saved::read(&cut).is_err());
+        // The map files (the line's own invented coordinates: shapefiles).
+        let mut view = crate::vegetation_sites::SitesView::default();
+        let zip = file.with_extension("zip");
+        view.map_file(
+            crate::vegetation_sites::Map::Shapefiles,
+            &got,
+            &r.model.line,
+            (9, 9),
+            10.0,
+            None,
+            |_, write| write(&zip).unwrap(),
+        )
+        .unwrap();
+        let bytes = std::fs::read(&zip).unwrap();
+        let has = |b: &[u8]| bytes.windows(b.len()).any(|w| w == b);
+        assert!(has(b"sections_not_checked.shp"));
+    }
+    // Only some sections asked for: of the others nothing is said.
+    let ticked = ["S1", "S3"].map(str::to_owned).to_vec();
+    h.state_mut().ready().unwrap().vegetation.scope.sections = Some(ticked);
+    h.run_steps(3);
+    tried(Some(50), Some(300.0), Some((0.9, true)));
+    run(&mut h);
+    let some = report(&mut h).early.unwrap();
+    assert_eq!((some.sections, some.not_checked.len()), (2, 1));
+    assert_eq!(some.not_checked[0].0, "S3");
+    // Ended before any section is checked whole: the result before stays.
+    // (Its wires go as a run starts.)
+    let mut before = report(&mut h);
+    before.wires = None;
+    tried(Some(50), Some(300.0), Some((0.0, true)));
+    let r = h.state_mut().ready().unwrap();
+    let ctx = eframe::egui::Context::default();
+    r.vegetation.start(&r.model, &ctx);
+    r.vegetation.job.end_early();
+    let ended = |a: &mut App| !a.ready().unwrap().vegetation.result().1;
+    until(&mut h, "the end", ended);
+    assert!(report(&mut h) == before);
+    // By its time limit: there is no result, and why.
+    tried(Some(50), Some(300.0), Some((0.0, false)));
+    h.get_by_label("Run").click();
+    until(&mut h, "the start", |a| {
+        a.ready().unwrap().vegetation.result().1
+    });
+    until(&mut h, "the end", ended);
+    let r = h.state_mut().ready().unwrap();
+    let why = r
+        .vegetation
+        .result()
+        .0
+        .unwrap()
+        .as_ref()
+        .unwrap_err()
+        .clone();
+    assert!(
+        why.starts_with("NOT CHECKED: ended by its time limit"),
+        "{why}"
+    );
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
+/// Before Run: the points along the sections chosen, counted by the stored
+/// squares; the time only once a run gave the rate (2026-12-29).
+#[test]
+fn the_points_are_counted_and_the_time_estimated_before_a_run() {
+    let file = forest_everywhere("veg-plan");
+    let mut h = harness(load(&file), false);
+    h.run_steps(3);
+    let r = h.state_mut().ready().unwrap();
+    r.vegetation.show(1);
+    fn shown(h: &mut Harness<'_, App>, what: &str) {
+        let t = std::time::Instant::now();
+        while h.query_by_label_contains(what).is_none() {
+            assert!(t.elapsed().as_secs() < 60, "never shown: {what}");
+            h.step();
+        }
+    }
+    shown(
+        &mut h,
+        "vegetation points — the time is estimated once the first points",
+    );
+    // The run reads the points along the whole line also with a section
+    // ticked (every route worked on): the same number.
+    let number = |h: &mut Harness<'_, App>| {
+        // (Not the words while they are counted.)
+        shown(h, ", about ");
+        let words = h
+            .get_by_label_contains(", about ")
+            .accesskit_node()
+            .value()
+            .unwrap();
+        words.split(", about ").nth(1).unwrap().to_owned()
+    };
+    let whole = number(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    r.vegetation.scope.sections = Some(vec!["S3".to_owned()]);
+    h.step();
+    shown(&mut h, "1 section (");
+    assert_eq!(number(&mut h), whole);
+    run(&mut h);
+    shown(&mut h, "at the last run's rate");
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
+/// Run stays where it is when the points' count arrives and its
+/// words change (2026-12-29): a click then is not lost.
+#[test]
+fn run_stays_in_place_when_the_points_are_counted() {
+    let file = forest_everywhere("veg-footer");
+    for covers in [COVERS[0], COVERS[4]] {
+        let mut h = harness(load(&file), false);
+        h.run_steps(3);
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.show(1);
+        r.vegetation.scope = crate::check_ui::Scope {
+            routes: covers.routes.iter().map(|r| (*r).to_owned()).collect(),
+            sections: (!covers.ticked.is_empty())
+                .then(|| covers.ticked.iter().map(|s| (*s).to_owned()).collect()),
+            ..Default::default()
+        };
+        let counting = |h: &Harness<'_, App>| {
+            h.query_by_label_contains("counting the vegetation points")
+                .is_some()
+        };
+        let top = |h: &Harness<'_, App>| h.get_by_label("Run").rect().top();
+        // (Counted anew for another distance, on its own thread.)
+        let mut seen = false;
+        for k in 0..20 {
+            let r = h.state_mut().ready().unwrap();
+            r.vegetation.settings.search = 50.0 + 0.01 * f64::from(k);
+            h.step();
+            let (was, at) = (counting(&h), top(&h));
+            std::thread::sleep(Duration::from_millis(60));
+            h.step();
+            if was && !counting(&h) {
+                seen = true;
+                assert!((top(&h) - at).abs() < 11.0, "{covers:?}: {at} {}", top(&h));
+            }
+        }
+        assert!(seen);
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.settings.search = 60.0;
+        h.step();
+        assert!(idle(&mut h));
+        h.get_by_label("Run").click();
+        std::thread::sleep(Duration::from_millis(60));
+        h.step();
+        assert!(!idle(&mut h), "{covers:?}: the click was lost");
+    }
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
+/// Whether no vegetation run was started.
+fn idle(h: &mut Harness<'_, App>) -> bool {
+    !h.state_mut().ready().unwrap().vegetation.job.started()
 }

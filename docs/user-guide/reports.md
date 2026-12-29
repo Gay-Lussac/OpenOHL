@@ -710,6 +710,10 @@ cross-sections, and says so.
    its span, place and why its fall was not checked. With one of them the
    report never says that everything holds. The check lists the nearest
    10 000; the count above the list is that of all.
+   Before the work sites, only after [a run ended
+   early](vegetation.md#a-run-ended-early): **Sections not checked**, by
+   name. The headline then begins with NOT ALL CHECKED, and nothing is said
+   to hold.
 4. **Cross-sections**, one per site at its worst point (at most 1000).
 
 ![A cross-section of the danger trees on invented trees: the tree as measured, grown and falling towards the wire, the arc of its top and the allowance beyond it, the ground](../images/reports/danger-tree-cross-section.png)
@@ -731,7 +735,8 @@ some five million rows a new search and the CSV take two to three seconds, a sor
 half a second
 ([measured](../development/performance.md#the-danger-tree-reports-table-of-points-2026-12-28)).
 Its GIS layers are those of `ohl lidar vegetation --shapefile`: the findings,
-the sites with their outlines and the questionable trees. They are written a
+the sites with their outlines and the questionable trees (and the sections
+not checked, after a run ended early). They are written a
 point at a time, so five million take no more memory than five. The table of a
 shapefile takes some 1.1 kB a point, more than 2 GB from about 1.9 million
 points: not every program reads one so large; the KML and the CSV have no such

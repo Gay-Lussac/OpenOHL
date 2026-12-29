@@ -21,7 +21,7 @@ use ohl_clearance::wirefit::{FitParams, WireCollector};
 use ohl_clearance::{Wire, wires_of};
 use ohl_core::budget::Budget;
 use ohl_core::text::csv_field;
-use ohl_io::vegetation_batches::{self, Batches, Point, metres, millimetres};
+use ohl_io::vegetation_batches::{self, Batches, Pieces, Point, metres, millimetres};
 use ohl_line::Line;
 use ohl_line::solve::SectionShape;
 use ohl_weather::{WeatherCase, WeatherCases};
@@ -1342,6 +1342,9 @@ fn work_sites(
             notes: run.notes,
             source: "ohl lidar vegetation",
             stale: None,
+            // (It ends with an error where not every point was checked.)
+            unchecked: &[],
+            sections: line.sections.len(),
         };
         let title = ohl_reports::title_of(line, "line");
         let made = trees::report(&inp, &title, &ohl_drawing::today());
@@ -1357,6 +1360,7 @@ fn work_sites(
         sites: &sites,
         names: &names,
         questionable,
+        unchecked: &[],
     });
     if let Some(path) = &a.shapefile {
         gis::write_shapefiles(path, &layers, &line.crs)?;
@@ -1653,19 +1657,24 @@ pub fn vegetation(a: VegetationArgs) -> Result<Verdict, String> {
             check.visit_parallel(terrain.as_ref(), &points, point, &budget)?;
         }
         // The exit clause of the run holds for the checks together.
-        None => vegetation_batches::check(
-            &mut check,
-            &Batches {
+        None => {
+            let batches = Batches {
                 source: source.as_ref(),
-                area: &ohl_lidar::Corridor::along_spans(&line, width),
+                pieces: &Pieces::whole(&line, width),
                 classes: &classes,
                 origin,
                 ground: terrain.as_ref(),
                 size: VEGETATION_BATCH.min(a.held_points.max(1)),
-                limit: Duration::from_secs(a.time_limit),
+                limit: &|_, _| Duration::from_secs(a.time_limit),
                 cancel: ohl_core::budget::CancelToken::new(),
-            },
-        )?,
+                progress: None,
+            };
+            let ended = vegetation_batches::check(&mut check, &batches)?;
+            // (Its results are of every point or none.)
+            if let Some((_, why)) = ended.early {
+                return Err(why);
+            }
+        }
     }
     let (points, work) = (check.points, check.work);
     for w in check.warnings() {

@@ -39,6 +39,7 @@
 //!   the middle of each), `work_site_outlines` (lines: round its points)
 //!   and `questionable_trees` (points: no tree base, fall-in not checked).
 
+use std::collections::HashMap;
 use std::io::{self, Write as _};
 use std::path::Path;
 
@@ -808,6 +809,60 @@ pub fn internal_layers(inp: &crate::internal::Inputs<'_>) -> Vec<ReportLayer> {
     vec![points, marks]
 }
 
+/// A section that a check ended early had not checked whole
+/// (2026-12-29): nothing of it is in the results.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Unchecked {
+    /// Its id.
+    pub section: String,
+    /// Points already found too near it when the check ended.
+    pub found: u64,
+    /// Its structures' places, in order.
+    pub along: Vec<ohl_line::Point>,
+}
+
+impl Unchecked {
+    /// Those of `sections` (the id, the points found) with their places in
+    /// `line`.
+    pub fn of(line: &ohl_line::Line, sections: &[(String, u64)]) -> Vec<Self> {
+        let at: HashMap<&str, ohl_line::Point> = (line.structures.iter())
+            .map(|s| (s.id.as_str(), s.position))
+            .collect();
+        let by_id: HashMap<&str, &ohl_line::Section> =
+            (line.sections.iter()).map(|s| (s.id.as_str(), s)).collect();
+        (sections.iter())
+            .map(|(section, found)| Self {
+                section: section.clone(),
+                found: *found,
+                along: (by_id.get(section.as_str()).into_iter())
+                    .flat_map(|s| &s.points)
+                    .filter_map(|p| at.get(p.structure.as_str()).copied())
+                    .collect(),
+            })
+            .collect()
+    }
+}
+
+/// The layer `sections_not_checked` (only where a check ended early).
+fn unchecked_layer(sections: &[Unchecked]) -> ReportLayer {
+    use Kind::{Number, Text};
+    let mut out = ReportLayer::new(
+        "sections_not_checked",
+        vec![("what", Text), ("section", Text), ("found", Number)],
+    );
+    for s in sections {
+        let g = match s.along.as_slice() {
+            [] => continue,
+            [one] => Geometry::Point(*one),
+            _ => Geometry::Line(s.along.clone()),
+        };
+        let found = Cell::from(s.found as usize);
+        let what = ohl_document::NOT_CHECKED.into();
+        out.push(g, vec![what, s.section.as_str().into(), found], true);
+    }
+    out
+}
+
 /// What the vegetation check found, for maps ([`vegetation_layers`]).
 #[derive(Clone, Copy)]
 pub struct Vegetation<'a> {
@@ -820,6 +875,8 @@ pub struct Vegetation<'a> {
     /// The questionable points listed: the point, its class, why it has no
     /// tree base.
     pub questionable: &'a [(ohl_line::Point, u8, String)],
+    /// The sections not checked, where the check ended early.
+    pub unchecked: &'a [Unchecked],
 }
 
 /// The layer `vegetation_points`: every finding by site, the worst first,
@@ -885,10 +942,15 @@ impl Features for VegetationPoints<'_> {
 /// The vegetation check's layers (2026-12-25): every finding (flagged),
 /// every work site with its spans, size, counts and worst margins — its
 /// middle at the height of its lowest finding, and the outline of its
-/// points where it has more than one place —, and the questionable trees.
+/// points where it has more than one place —, and the questionable trees;
+/// where the check ended early the sections not checked, before the others.
 /// The findings are read as they are written, not held as features.
 pub fn vegetation_layers<'a>(v: &Vegetation<'a>) -> Written<'a> {
-    let mut out: Written<'a> = vec![Box::new(VegetationPoints(*v))];
+    let mut out: Written<'a> = Vec::new();
+    if !v.unchecked.is_empty() {
+        out.push(Box::new(unchecked_layer(v.unchecked)));
+    }
+    out.push(Box::new(VegetationPoints(*v)));
     out.extend(
         sites_and_trees(v)
             .into_iter()
@@ -1240,6 +1302,7 @@ mod tests {
             sites: &sites,
             names: &names,
             questionable: &questionable,
+            unchecked: &[],
         });
         let layers: Vec<ReportLayer> = written.iter().map(|l| held(&**l)).collect();
         assert!(

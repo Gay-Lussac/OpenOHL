@@ -132,7 +132,8 @@ a span, is **questionable**.
 The **Results** tab opens by itself after a run. It starts with the
 verdict: red, *✖ N spans with vegetation: grow-in … points, fall-in …
 trees — nearest … m to c: …*, or green, *✔ No vegetation within reach*;
-never green while there are questionable trees. Then the table, one row
+never green while there are questionable trees, or when the run [ended
+early](#a-run-ended-early). Then the table, one row
 per span with findings (*Only violations* on; untick it to see every span
 near vegetation):
 
@@ -147,6 +148,34 @@ near vegetation):
 | Case, position | the case and position it is nearest in (`case`, `left`, `right`, `arc`, a step, `ice …`); of several points equally near, the first by x, y, z is named |
 | Fall margin [m] | the worst falling tree's margin to A (negative: it reaches by that much) |
 | Case, position (fall) | its case and position |
+
+#### A run ended early
+
+**Stop**, or the run's time limit, keeps what is finished (since
+2026-12-29). The points are gone through along the line, a piece of some
+2 km at a time, and a section counts as finished only when **every point
+near it has been checked**, also those another section shares. For the
+finished sections the results are those of a run gone through. Of the others
+nothing is shown, also not what was already found near them, and each is
+**NOT CHECKED** by name:
+
+- the verdict begins with *NOT ALL CHECKED: 2 of 5 sections NOT CHECKED*
+  and is red, whatever was found;
+- the first note says what ended the run, how many of the points were
+  checked, and which sections are missing;
+- the table by span and the one by work site have a row for each section not
+  checked, and so have their CSV files and **Export points CSV…**;
+- the [report](reports.md#vegetation-and-danger-trees) lists them, the files
+  for maps have them as lines in a layer of their own
+  (`sections_not_checked`), and the run saved in the project holds them.
+
+Why it can be unsafe: a tree near a wire of such a section is not in the
+results. Safe: run the check to its end, or with only the routes of these
+sections worked on (*Versions › Working on…*). With every route worked on,
+ticking sections in *2 Scope* makes a run no shorter: it reads the points
+along the whole line and checks them against the sections ticked. Isoclearance lines are not drawn for a run ended early. A run ended
+before any section was finished gives no result: the previous one stays
+after **Stop**; after the time limit the window says so.
 
 #### Work sites
 
@@ -209,7 +238,8 @@ its work site, class, span and margins), `work_sites` (the middle of
 each, with its counts, worst margins, size and spans),
 `work_site_outlines` (a line round the points of each) and
 `questionable_trees` (numbered, the nearest first, with the class and the
-reason). **Shapefiles…** in the line's
+reason); after [a run ended early](#a-run-ended-early) also
+`sections_not_checked`. **Shapefiles…** in the line's
 coordinates, zipped (a text longer than its table takes, as the spans of a
 long site, ends with "…"); **KML…** in WGS 84, for an earth viewer. KML is
 refused, with the reason, when the project's coordinates are invented or
@@ -337,11 +367,20 @@ danger trees*, *Vegetation: questionable trees*.
 - **Use local conditions**: the line with its structures' local wind,
   snow and ice factors on the spans; said in the notes.
 - Before **Run**, one line says what a run will do (the sections and
-  cases) and about how long it takes, from the last run on this computer.
-  What blocks Run is said instead: no point cloud, no vegetation class,
+  cases, and about how many vegetation points are read: with only some
+  routes worked on those along the sections in scope, else those along the
+  whole line; whole stored squares of 64 m, so a few more than are checked)
+  and the time
+  estimated from the last run on this computer since the program started.
+  Before a first run there is none: it is estimated once the first points
+  are checked. What blocks Run is said instead: no point cloud, no vegetation class,
   no weather case ticked, no circuit in scope.
-- **Run** and **Stop**: the check runs in the background (an hour at
-  most); Stop keeps the previous results.
+- **Run** and **Stop**: the check runs in the background and says how many
+  points it has checked and about how long it still takes, estimated from
+  the points checked so far. The points may take three times the time
+  estimated, at least an hour (settled once a tenth of them is checked):
+  longer than that, and it ends by itself. **Stop** and the limit keep the
+  sections finished ([a run ended early](#a-run-ended-early)).
 
 ![The Vegetation window, Results tab after a run: the verdict, the red headings of its notes with their numbers, the files for maps, the table by span and, below, the questionable trees](../images/analyses/vegetation-results.png)
 
@@ -424,6 +463,9 @@ Not on the safe side, and said in the results each time it applies:
   crosses. Look at them on site
   or in the point cloud, or give the ground there and run again. Their
   grow-in is checked as every point's.
+- **A run ended early**, by Stop or its time limit: the sections not
+  finished are NOT CHECKED, said by name
+  ([what is kept](#a-run-ended-early)).
 - **A straight trunk and no crown**: a leaning tree falls further one
   way, a crown reaches beyond its trunk. Said whenever the fall-in is
   checked.

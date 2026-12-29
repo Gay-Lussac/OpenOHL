@@ -176,7 +176,17 @@ pub fn footer<R>(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui) ->
     let inner = ui.horizontal_wrapped(add).inner;
     let height = ui.cursor().top() - top;
     if height.is_finite() && height > 0.0 {
-        ui.data_mut(|d| d.insert_temp(footer_key(id), height));
+        let key = footer_key(id);
+        let was = ui.data_mut(|d| {
+            let was = d.get_temp::<f32>(key);
+            d.insert_temp(key, height);
+            was
+        });
+        // (A line more or less than the body left room for: drawn again
+        // before it is shown. Else Run jumps for one frame, 2026-12-29.)
+        if was.is_some_and(|h| (h - height).abs() > 0.5) {
+            ui.ctx().request_discard("the height of a check's footer");
+        }
     }
     inner
 }

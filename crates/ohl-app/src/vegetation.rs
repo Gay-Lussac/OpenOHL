@@ -61,6 +61,7 @@ use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
 use crate::scene::Layer;
 use crate::selection::Selection;
+use crate::vegetation_run::{Count, Early, Going, How, LIMIT};
 use crate::vegetation_sites::{Shown, SitesView};
 
 /// The id of a saved vegetation run in the library of performed checks.
@@ -69,10 +70,13 @@ pub const CHECK_ID: &str = "ohl.vegetation";
 pub const CHECK_TITLE: &str = "Vegetation and danger trees";
 /// The version of its parameters and results ([`saved`]): 2
 /// (2026-11-11) adds the questionable points, 3 (2026-12-25) the grow-in
-/// by a rectangle; each written only when a run has it
+/// by a rectangle, 4 (2026-12-29) a run ended early with the sections it
+/// had not checked; each written only when a run has it
 /// ([`saved::results`]), so that an older program refuses such a run
 /// instead of showing it as something else; 1 is read as before.
-pub const SAVED_VERSION: u32 = 3;
+pub const SAVED_VERSION: u32 = 4;
+/// The version of saved results by a rectangle, of a run gone through.
+pub const RECTANGLE_VERSION: u32 = 3;
 /// The version of saved results with questionable points, radially.
 pub const QUESTIONABLE_VERSION: u32 = 2;
 /// The version of saved results without questionable points.
@@ -726,6 +730,8 @@ pub struct Report {
     /// report draws its cross-sections on them. They go with the result (a
     /// saved run has none, and the next run lets go of them as it starts).
     pub wires: Option<Arc<Positions>>,
+    /// It ended before its last point (none: every one is checked).
+    pub early: Option<Early>,
     /// The saved report it was read from, if any.
     pub saved: Option<String>,
 }
@@ -739,7 +745,14 @@ impl Report {
         params: &VegetationParams,
         settings: Settings,
         cases: Vec<String>,
+        early: Option<Early>,
     ) -> Self {
+        // Of a section not checked whole nothing is taken but how much.
+        let mut early = early;
+        let mut unchecked: HashMap<String, &mut u64> = (early.iter_mut())
+            .flat_map(|e| &mut e.not_checked)
+            .map(|(s, n)| (s.clone(), n))
+            .collect();
         let mut labels: Vec<String> = Vec::new();
         let mut index: HashMap<usize, u32> = HashMap::new();
         let mut label = |k: Option<usize>| -> u32 {
@@ -756,6 +769,10 @@ impl Report {
         let steps = found.steps();
         let (mut grow, mut fall) = (FoundPoints::new(steps), FoundPoints::new(steps));
         for (k, ((s, r), req)) in (positions.spans.iter().zip(results).zip(required)).enumerate() {
+            if let Some(n) = unchecked.get_mut(&s.wire.section) {
+                **n += found.of_span(k).len() as u64;
+                continue;
+            }
             let place = places.len() as u32;
             let all = found.of_span(k);
             if all.len() > 0 {
@@ -821,6 +838,7 @@ impl Report {
                     .collect(),
             });
         }
+        drop(unchecked);
         Self {
             spans,
             grow: Arc::new(grow.close()),
@@ -838,12 +856,20 @@ impl Report {
             cases,
             lines: None,
             wires: None,
+            early,
             saved: None,
         }
     }
 
+    /// Whether section `id` was checked whole.
+    fn checked(&self, id: &str) -> bool {
+        (self.early.iter().flat_map(|e| &e.not_checked)).all(|(s, _)| s != id)
+    }
+
     /// Takes the questionable points of a run (`count` in all, `list`
-    /// those kept): each with its span, the spans named once.
+    /// those kept): each with its span, the spans named once. Ended early,
+    /// those listed of a section not checked are left out, here and in the
+    /// count (one not listed counts, whatever its section).
     fn set_questionable(
         &mut self,
         positions: &Positions,
@@ -851,9 +877,13 @@ impl Report {
         list: &[ohl_clearance::vegetation::Questionable],
     ) {
         let mut place: HashMap<usize, u32> = HashMap::new();
-        self.questionable_points = count;
-        self.questionable = list
-            .iter()
+        let section = |q: &ohl_clearance::vegetation::Questionable| {
+            positions.spans[q.span].wire.section.as_str()
+        };
+        let taken: Vec<_> = list.iter().filter(|q| self.checked(section(q))).collect();
+        self.questionable_points = count - (list.len() - taken.len()) as u64;
+        self.questionable = taken
+            .into_iter()
             .map(|q| {
                 let k = *place.entry(q.span).or_insert_with(|| {
                     let w = &positions.spans[q.span].wire;
@@ -933,6 +963,18 @@ impl Report {
                 .map(|s| ohl_core::text::csv_field(&s))
                 .join(",")
         };
+        // Ended early: the sections not checked first.
+        if let Some(e) = &self.early {
+            for (section, _) in &e.not_checked {
+                let _ = writeln!(
+                    t,
+                    "{},,,,{},,,,,,,,,,{}{none}",
+                    ohl_core::text::csv_field(section),
+                    ohl_document::NOT_CHECKED,
+                    ohl_core::text::csv_field(&e.why),
+                );
+            }
+        }
         for s in &self.spans {
             for w in &s.worst {
                 let _ = writeln!(
@@ -1153,6 +1195,8 @@ pub struct VegetationWindow {
     /// The settings.
     pub settings: Settings,
     pub(crate) job: Job<Report>,
+    /// The points along the sections chosen.
+    count: Count,
     /// Counts the reports taken (a new one is drawn).
     generation: u64,
     /// The results table's rows, by the answers taken (runs, saved runs
@@ -1175,28 +1219,6 @@ pub struct VegetationWindow {
     pub scope: check_ui::Scope,
     /// The setup kept in the project ([`SETTING`]).
     kept: check_ui::Kept,
-}
-
-/// The vegetation points checked at a time, the most held: 16 MB (4 million
-/// in `ohl lidar vegetation`).
-const BATCH: usize = 1 << 20;
-
-/// Exit clause of the solves, and of the checks of the points.
-const LIMIT: std::time::Duration = std::time::Duration::from_secs(3600);
-
-#[cfg(test)]
-thread_local! {
-    /// The points checked at a time, of one test ([`BATCH`]).
-    pub(crate) static SIZE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
-}
-
-/// [`BATCH`].
-fn batch() -> usize {
-    #[cfg(test)]
-    if let Some(n) = SIZE.get() {
-        return n;
-    }
-    BATCH
 }
 
 /// The Save row's words.
@@ -1365,13 +1387,19 @@ impl VegetationWindow {
             && cases.iter().any(|c| c.wind_pressure.si() > 0.0);
         let cancel = self.job.cancel_token();
         let asked = self.asked(model);
-        let size = batch();
+        let how = How::now();
+        // (Stop: the sections finished are shown.)
+        self.job.gives_finished = true;
+        let going = Arc::new(Going::default());
+        let shown = Arc::clone(&going);
+        self.job.tell(move |elapsed| Some(shown.say(elapsed)));
+        self.count.starts();
         // (Never two runs' wires at once.)
         if let Some(Ok(r)) = &mut self.job.result {
             r.wires = None;
         }
         self.job.start_at(ctx, model.revision(), asked, move || {
-            use ohl_io::vegetation_batches::{self, Batches, metres, millimetres};
+            use ohl_io::vegetation_batches::{self, Batches, Pieces, metres, millimetres};
             let started = std::time::Instant::now();
             // Exit clause: ~1 µs a point and position set; an hour is far
             // beyond what a line needs. Stop cancels it.
@@ -1466,19 +1494,27 @@ impl VegetationWindow {
             // A voltage above a distance table's last row: warned (decided
             // 2026-10-27).
             notes.extend(check.warnings().iter().map(|w| format!("warning: {w}")));
-            vegetation_batches::check(
+            let pieces = Pieces::along(&covered, width, how.side);
+            going.begin();
+            let ended = vegetation_batches::check(
                 &mut check,
                 &Batches {
                     source: source.as_ref(),
-                    area: &ohl_lidar::Corridor::along_spans(&covered, width),
+                    pieces: &pieces,
                     classes: &classes,
                     origin,
                     ground: ground.as_deref(),
-                    size,
-                    limit: LIMIT,
-                    cancel: cancel.clone(),
+                    size: how.batch,
+                    limit: &how.limit(cancel.clone()),
+                    cancel,
+                    progress: Some(&going.points),
                 },
             )?;
+            // Ended early (2026-12-29): the sections checked whole stay.
+            let early = Early::of(&ended, &pieces, &covered, on.checked(), going.points.share())?;
+            if let Some(e) = &early {
+                notes.insert(0, e.note());
+            }
             notes.extend(check.too_tall_note().map(|n| format!("warning: {n}")));
             notes.extend(ground_notes);
             if params.fall_in && ground.is_none() {
@@ -1492,6 +1528,10 @@ impl VegetationWindow {
                 ));
             }
             let lines = match (iso, ground.as_deref()) {
+                (Some(_), _) if early.is_some() => {
+                    notes.push("the run ended early: no isoclearance lines".into());
+                    None
+                }
                 (Some(iso), Some(g)) => {
                     let area = ohl_lidar::Corridor::along_spans(&covered, corridor_width);
                     let bounds = area.bounds().ok_or("no span to draw the lines along")?;
@@ -1534,6 +1574,7 @@ impl VegetationWindow {
                     &params,
                     settings,
                     names,
+                    early,
                 );
             drop((results, found));
             report.set_questionable(&positions, questionable_points, &questionable);
@@ -1644,7 +1685,7 @@ impl VegetationWindow {
     }
 
     /// The run shown as a report named `name` of the performed checks.
-    fn to_check_report(&self, model: &Model, name: &str) -> Result<CheckReport, String> {
+    pub(crate) fn to_check_report(&self, model: &Model, name: &str) -> Result<CheckReport, String> {
         let report = self.report().ok_or("run the check first")?;
         crate::revision::refuse_to_save(self.out_of_date(model))?;
         let mut parameters = report.settings.to_json(&report.cases);
@@ -1662,8 +1703,9 @@ impl VegetationWindow {
             .spans
             .iter()
             .fold((0, 0), |(e, f), r| (e + r.encroaching, f + r.fall_in));
+        let head = (report.early.as_ref()).map_or(String::new(), |e| format!("{}; ", e.words()));
         let summary = format!(
-            "{} vegetation points; grow-in {enc}, fall-in {fall} ({} and {} points listed)",
+            "{head}{} vegetation points; grow-in {enc}, fall-in {fall} ({} and {} points listed)",
             report.points,
             report.grow.len(),
             report.fall.len()
@@ -1686,8 +1728,14 @@ impl VegetationWindow {
         presets: &[crate::rule_editor::PluginPresets],
         palette: &mut crate::color_tool::Palette,
     ) -> Out {
-        let was = self.job.running();
+        let (was, answers) = (self.job.running(), self.job.generation);
         self.job.poll();
+        // (Ended early: the time is of the share checked.)
+        if self.job.generation != answers
+            && let Some(Ok(Report { early: Some(e), .. })) = &self.job.result
+        {
+            self.job.units = (self.job.units as f64 * e.share) as usize;
+        }
         if was && !self.job.running() {
             self.generation += 1;
         }
@@ -1712,6 +1760,7 @@ impl VegetationWindow {
                 .iter()
                 .filter(|s| s.encroaching > 0 || s.fall_in > 0)
                 .count()
+                + r.early.as_ref().map_or(0, |e| e.not_checked.len())
         });
         help::window(
             ctx,
@@ -1864,13 +1913,23 @@ impl VegetationWindow {
                     let scope =
                         check_ui::run_words(ui.ctx(), PANEL, model, &self.scope, true, true);
                     let local = &mut self.local;
-                    let plan = check_ui::scope_plan(model, &self.scope, self.cases.len());
+                    let plan = self.count.plan(
+                        ui.ctx(),
+                        model,
+                        &self.scope,
+                        self.settings.classes_of(&model.scheme),
+                        self.settings.search,
+                        self.cases.len(),
+                        |units| self.job.estimate(units),
+                    );
                     check_ui::job_footer(
                         ui,
                         &mut self.job,
                         why.clone(),
                         "Solve the cases, read the vegetation points again and check every span \
-                         in scope",
+                         in scope. It ends by itself at three times the time estimated for the \
+                         points, at least an hour: the sections finished are then shown, the \
+                         others NOT CHECKED",
                         Some(scope),
                         Some(plan),
                         |ui| {
@@ -2661,6 +2720,31 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
             )
             .export(line.span_structures(&r.section, r.span))
         })
+        .chain(
+            (report.early.iter().flat_map(|e| &e.not_checked)).map(|(section, found)| {
+                let none = || Cell::text("-");
+                let until = match found {
+                    0 => String::new(),
+                    n => format!(
+                        "{} already found when the run ended",
+                        check_ui::count(*n as usize, "point")
+                    ),
+                };
+                check_ui::Row::new(
+                    vec![
+                        Cell::text(format!("section {section}")),
+                        none(),
+                        none(),
+                        none(),
+                        none(),
+                        Cell::text(ohl_document::NOT_CHECKED).bad(true).tip(until),
+                        none(),
+                        none(),
+                    ],
+                    true,
+                )
+            }),
+        )
         .collect()
 }
 
@@ -2748,7 +2832,16 @@ fn report_ui(
         }
         t
     };
-    let failing = !found.is_empty() || questionable > 0;
+    // Ended early: said first, never green.
+    let text = match &report.early {
+        Some(e) => format!(
+            "✖ {} (named below). Of the others: {}",
+            e.words(),
+            text.trim_start_matches(['✔', '✖', ' '])
+        ),
+        None => text,
+    };
+    let failing = !found.is_empty() || questionable > 0 || report.early.is_some();
     let text = ohl_clearance::not_checked::head_line(&text, &report.notes);
     if check_ui::verdict(ui, failing, &text, !found.is_empty())
         && let Some(r) = found.first()
@@ -2862,10 +2955,16 @@ fn span_table(
     .csv("vegetation-spans.csv")
     .below(below)
     .ui(ui)?;
-    report.spans.get(clicked).map(|r| Selection::Span {
-        section: r.section.clone(),
-        span: r.span,
-    })
+    // (After the spans the sections not checked: the first span of one.)
+    let unchecked = || {
+        let k = clicked - report.spans.len();
+        let (section, _) = report.early.as_ref()?.not_checked.get(k)?;
+        Some((section.clone(), 0))
+    };
+    (report.spans.get(clicked))
+        .map(|r| (r.section.clone(), r.span))
+        .or_else(unchecked)
+        .map(|(section, span)| Selection::Span { section, span })
 }
 
 /// The worst points of every span, folded.
@@ -3224,7 +3323,12 @@ pub mod saved {
         }
         // By a rectangle: not to be shown as a radial check.
         if report.settings.by_rectangle {
+            out["version"] = json!(RECTANGLE_VERSION);
+        }
+        // Ended early: never to be shown as one gone through.
+        if let Some(e) = &report.early {
             out["version"] = json!(SAVED_VERSION);
+            out["early"] = json!(e);
         }
         Ok(out)
     }
@@ -3343,6 +3447,17 @@ pub mod saved {
                 None => Ok(FoundPoints::default()),
             }
         };
+        let early = match v.get("early") {
+            Some(e) => Some(
+                serde_json::from_value::<Early>(e.clone())
+                    .map_err(|e| format!("the sections not checked: {e}"))?,
+            ),
+            // (Said by the version: never shown as checked whole.)
+            None if version >= u64::from(SAVED_VERSION) => {
+                return Err("a run ended early that does not say what it left out".into());
+            }
+            None => None,
+        };
         let (grow, fall) = (points("grow_in", false)?, points("fall_in", true)?);
         // A run saved before 2026-12-25: no places.
         let placed = text("grow_in_places").is_some() && text("fall_in_places").is_some();
@@ -3366,6 +3481,7 @@ pub mod saved {
             cases,
             lines: None,
             wires: None,
+            early,
             saved: Some(r.id.clone()),
         };
         Ok((report, r.parameters.clone()))

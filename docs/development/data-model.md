@@ -1314,7 +1314,7 @@ an EPSG system).
 | `departure::AngleRow` | — | degrees | per wire point and solve (case, `Calc`, wind side): `sides` (back, ahead: `Leaving { vertical (below the horizontal +), horizontal (to the right of the line +) }`), `turned` |
 | `departure::BlowoutRow` | — | m | per span and solve: `right`, `left` of the alignment with their point (`blowout::row_check` with no width) |
 | `structure_loads::Inputs` | — | N | `line`, `loads` (`Last<Loads { cases: [CaseLoads], usage: [CaseUsage], failed, notes }>`: a run of `ohl_loads` as it is), `structures` (none: every one), `source`, `run_here`, `page_each`; per structure `OfStructure { structure, cases: [InCase { case, under, loads, missing, sets }] }`, `under` the parameter set or combination kept (none: each section under its own route's), `ohl_loads`' own (`StructureUsage::under`) |
-| `danger_trees::Inputs` | — | m | `line`, `findings`, `sites`, `names` (`ohl_clearance::work_sites`), `drawn` (per site `TreeCut { point, base, wire, outer, position, margin, zone: Zone::{Radial, Rectangle, Fall}, ground }`: its worst point against the wires' positions solved again, by the check itself, `danger_trees::drawn`), `questionable` (`Questionable { point, class, near, distance, why }`, listed) and `questionable_points` (all of them), `params`, `has_ground`, `points`, `cases`, `classes`, `notes`, `source`, `stale`; `danger_trees::Kept { findings, sites, names, classes }`: what `Report::with_points` keeps to write the table "points" and the layers from |
+| `danger_trees::Inputs` | — | m | `line`, `findings`, `sites`, `names` (`ohl_clearance::work_sites`), `drawn` (per site `TreeCut { point, base, wire, outer, position, margin, zone: Zone::{Radial, Rectangle, Fall}, ground }`: its worst point against the wires' positions solved again, by the check itself, `danger_trees::drawn`), `questionable` (`Questionable { point, class, near, distance, why }`, listed) and `questionable_points` (all of them), `params`, `has_ground`, `points`, `cases`, `classes`, `notes`, `source`, `stale`, `unchecked` (the sections a run ended early left out, `gis::Unchecked`) and `sections` (how many it was run on); `danger_trees::Kept { findings, sites, names, classes, unchecked }`: what `Report::with_points` keeps to write the table "points" and the layers from |
 | `galloping::Checked` | — | m | a run of the galloping check in one weather case: `case`, `params`, `rows` (`Pair { method, a, b, distance, required, at, axes, rest, ellipses, radii, cut }`, the worst first), `notes`, `safety`, `unchecked`, `not_solved`; the window's own result (`crate::galloping::Report`); `galloping::Inputs { line, cases, source, stale }` |
 | `thermal_limit::Inputs` | — | °C, m, A | `line`, `library`, `limits` (`ohl_thermal::limit::SectionLimit`), `drawn` (per limit `Drawn { finding, to_point }`: the clearance that fails just above it with its cross-section, made by `thermal_limit::drawn`), `options`, `base`, `method`, `ambient`, `notes`, `source`, `stale` |
 | `usage::Usage` | — | — | `rows` (the governing row of each wire, string and structure), `not_checked`; from `usage::Inputs` (`Last::{None, Failed, Run { result, stale }}` of each check) |
@@ -2742,8 +2742,10 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `sites_csv`, `site_points_csv`. In the window: `vegetation::Report::
   findings`, `span_names`, `vegetation_sites::SitesView`. For maps:
   `ohl_reports::gis::vegetation_layers(&gis::Vegetation { findings, sites,
-  names, questionable })` → the layers `vegetation_points`, `work_sites`,
-  `work_site_outlines`, `questionable_trees`, written by
+  names, questionable, unchecked })` → the layers `vegetation_points`,
+  `work_sites`, `work_site_outlines`, `questionable_trees`, before them
+  `sections_not_checked` (`what`, `section`, `found`) where there are
+  (`gis::Unchecked { section, found, along }`, 2026-12-29), written by
   `gis::shapefiles` and `gis::kml` as the reports'.
 - **The points found too near, held small** (2026-12-27; derived, never
   stored): `ohl_clearance::found` — `FoundList` (in blocks of 4 096: a
@@ -2758,12 +2760,22 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   findings. A saved run and every report are as before.
 - **The points of the tree check a batch at a time** (2026-12-29;
   derived, never stored): `ohl_io::vegetation_batches::check(check,
-  &Batches { source, area, classes, origin, ground, size, limit, cancel })`
-  reads the points and gives them to `VegetationCheck::visit_parallel`,
-  `size` at most held, each a `Point` (whole millimetres from `origin`,
-  its class; `millimetres`, `metres`). The window
-  (`ohl-app/src/vegetation.rs`, 2²⁰ points) and `ohl lidar vegetation`
-  (2²² points, beyond its 16 million held) both use it.
+  &Batches { source, pieces, classes, origin, ground, size, limit, cancel,
+  progress })` reads the points and gives them to
+  `VegetationCheck::visit_parallel`, `size` at most held, each a `Point`
+  (whole millimetres from `origin`, its class; `millimetres`, `metres`). The
+  window (`ohl-app/src/vegetation.rs`, 2²⁰ points) and `ohl lidar vegetation`
+  (2²² points, beyond its 16 million held) both use it. `Pieces::along(line,
+  width, side)`: the strip along the spans in the pieces it is read in, each
+  the strip of the spans whose middle lies in one square of `PIECE` = 2 000 m;
+  a point in several belongs to the first; `finished(section, done)`: every
+  point within `width` of its spans is checked once the first `done` pieces
+  are (`Pieces::whole`: one piece, `ohl lidar vegetation`). It gives `Ended {
+  pieces, early }` (`Early::{Stopped, Limit}` and the check's words).
+  `Progress` (`share`, `points`, `estimate`), `PointSource::count_in(area,
+  classes)` (the points of the stored squares; none for a COPC file or
+  tiles). In the window `vegetation_run`: `Count` (the points before Run),
+  `Going` (the footer), `How::limit`, `Early` (kept in `Report::early`).
 - **Point rules a stretch at a time** (2026-12-27; derived, never stored):
   `ohl_clearance::stretches` — `PointRules::of(rules, case, wires, targets)`
   and `check(rules, wires, stretch)` for each `Stretch` (`feed`: its points
@@ -6202,8 +6214,15 @@ them; `vegetation::QUESTIONABLE_VERSION` 2, `BEFORE_QUESTIONABLE_VERSION` 1):
 grow-in is by a rectangle has `clearance_across` and `clearance_up` in its
 settings (as `clearance`; absent: radially), per span `required_up` and
 `nearest_gap` [across, up, margin], per worst point `gap` [across, up],
-and `results` `version` 3 (`vegetation::SAVED_VERSION`; refused by an
-older program, which would show it as radial). Also since 2026-12-25, for
+and `results` `version` 3 (`vegetation::RECTANGLE_VERSION`; refused by an
+older program, which would show it as radial). Since 2026-12-29 a run ended
+early, by Stop or its time limit, has `early` {`why` (words), `share` (0–1,
+of the points, about), `sections` (how many it was run on), `not_checked`
+[[section, points already found too near it]]} and `results` `version` 4
+(`vegetation::SAVED_VERSION`; refused by an older program, which would show
+it as one gone through; a version 4 without `early` is refused): nothing of
+those sections is in `spans` and the points; the `summary` begins with NOT
+ALL CHECKED. A run gone through is written as before, byte for byte. Also since 2026-12-25, for
 the work sites and passed over by an older program: `places` [[section,
 span]], and `grow_in_places` and `fall_in_places`, packed beside the
 points: the count, the margins in mm (rounded down) as differences, then

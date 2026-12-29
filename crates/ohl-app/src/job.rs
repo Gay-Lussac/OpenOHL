@@ -46,6 +46,11 @@ pub struct Job<T> {
     told: Option<Box<Told>>,
     /// How much the last answer computed (0: not counted).
     pub units: usize,
+    /// Its runs give what they have finished when they are stopped: Stop
+    /// asks for it and waits ([`Job::end_early`]).
+    pub gives_finished: bool,
+    /// Stop was pressed on such a run.
+    ending: bool,
 }
 
 impl<T> Job<T> {
@@ -76,6 +81,8 @@ impl<T> Default for Job<T> {
             run_units: 0,
             told: None,
             units: 0,
+            gives_finished: false,
+            ending: false,
         }
     }
 }
@@ -153,6 +160,12 @@ impl<T: Send + 'static> Job<T> {
     /// How far the run under way has got (none: nothing runs).
     pub fn progress(&self) -> Option<crate::check_ui::Progress> {
         let elapsed = self.elapsed()?;
+        if self.ending {
+            return Some(crate::check_ui::Progress {
+                fraction: None,
+                text: "stopping: what is finished is kept…".into(),
+            });
+        }
         let told = self.told.as_ref().and_then(|say| say(elapsed));
         Some(told.unwrap_or_else(|| crate::check_ui::Progress::elapsed(elapsed)))
     }
@@ -180,6 +193,18 @@ impl<T: Send + 'static> Job<T> {
         }
         self.running = None;
         self.told = None;
+        self.ending = false;
+    }
+
+    /// Stops a run that gives what it has finished
+    /// ([`Job::gives_finished`]): its token cancelled, its answer waited
+    /// for. One with nothing finished answers with an error: the previous
+    /// answer then stays.
+    pub fn end_early(&mut self) {
+        if let Some(t) = &self.cancel {
+            t.cancel();
+            self.ending = self.running.is_some();
+        }
     }
 
     /// Runs `work` on its own thread (unless it runs already).
@@ -210,6 +235,13 @@ impl<T: Send + 'static> Job<T> {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => Err("the computation stopped".into()),
         };
+        // (Stopped with nothing finished: as if it had not run.)
+        if std::mem::take(&mut self.ending) && r.is_err() && matches!(self.result, Some(Ok(_))) {
+            self.running = None;
+            self.told = None;
+            self.cancel = None;
+            return;
+        }
         self.took = Some(t.elapsed());
         self.units = self.run_units;
         self.stamp.arrived();

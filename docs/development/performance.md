@@ -3324,6 +3324,21 @@ The second reading is in the time (3.4 s for one of these). The memory
 does not grow with more points; what is left follows the length of the line and the
 points found too near. The tables written are the same byte for byte.
 
+The tree check in the window held every vegetation point of the sections
+chosen as well. It now goes through them 1 million at a time, with the
+same code. The synthetic line with 4.2 million invented vegetation points
+50 m to each side, 16 564 of them growing in and 34 954 falling in (the
+whole program with its window, `bench-fast`, two runs each):
+
+| | Time | Memory at the most |
+|---|---|---|
+| Before | 6.4–7.2 s | 573–579 MB |
+| After | 6.6–6.7 s | 524–534 MB |
+
+The table written is the same byte for byte. What is saved is some 16 bytes a
+point, so it grows with the points; a line with many more of them was not
+measured in the window.
+
 ## OHL-Server, the Routes and Branches pages (2026-12-24)
 
 The two pages (ROADMAP R6b, C9) on the 12 000-pylon synthetic country

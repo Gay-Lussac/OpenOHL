@@ -1646,6 +1646,7 @@ impl LoadsPage {
                     crate::check_ui::count(plan.order.len(), "structure"),
                     crate::check_ui::count(plan.solve.len(), "load case"),
                 )),
+                stop: None,
             };
             let effect = self.level_effect();
             let local = &mut self.local;

@@ -251,6 +251,7 @@ fn the_report_is_the_one_made_of_the_lists_held_before() {
         &params,
         Settings::default(),
         vec!["still".into()],
+        None,
     );
     let bits = |p: &FoundPoint| {
         (

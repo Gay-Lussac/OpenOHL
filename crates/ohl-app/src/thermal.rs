@@ -2028,6 +2028,7 @@ fn run_ui(
             "{what} of {}{estimate}{last}",
             check_ui::count(sections, "section"),
         )),
+        stop: None,
     };
     match check_ui::run_footer(ui, f, |_| {}) {
         check_ui::Action::Run => {

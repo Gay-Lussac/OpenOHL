@@ -2587,6 +2587,8 @@ pub struct RunFooter<'a> {
     /// Said after the last run (how long it took, what it solved), or
     /// what a run will do.
     pub info: Option<String>,
+    /// What Stop does, where the previous results do not simply stay.
+    pub stop: Option<&'a str>,
 }
 
 /// Where why the checks wait for the ground is kept for a frame.
@@ -2635,7 +2637,8 @@ pub fn run_footer(
                 }
             }
             ui.label(&p.text);
-            if help::stop_button(ui, "Stop this check: the previous results stay") {
+            let hover = (f.stop).unwrap_or("Stop this check: the previous results stay");
+            if help::stop_button(ui, hover) {
                 action = Action::Stop;
             }
             ui.ctx().request_repaint_after(Duration::from_millis(200));
@@ -2777,6 +2780,10 @@ pub fn job_footer<T: Send + 'static>(
                 .took
                 .map(|t| format!("computed in {:.1} s", t.as_secs_f64())),
         },
+        stop: (job.gives_finished).then_some(
+            "Stop this check: the sections finished are shown, the others are NOT CHECKED \
+             (none finished: the previous results stay)",
+        ),
     };
     match run_footer(ui, f, extra) {
         Action::Run => {
@@ -2784,7 +2791,11 @@ pub fn job_footer<T: Send + 'static>(
             true
         }
         Action::Stop => {
-            job.stop();
+            if job.gives_finished {
+                job.end_early();
+            } else {
+                job.stop();
+            }
             false
         }
         Action::None => false,

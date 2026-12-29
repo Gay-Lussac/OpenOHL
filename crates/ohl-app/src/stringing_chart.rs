@@ -420,6 +420,7 @@ impl StringingChartWindow {
                             true,
                         ),
                         info,
+                        stop: None,
                     };
                     match check_ui::run_footer(ui, f, |_| {}) {
                         check_ui::Action::Run => run = true,

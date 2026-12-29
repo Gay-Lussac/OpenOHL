@@ -1092,6 +1092,7 @@ impl MagneticFieldWindow {
                             Some(t) => format!("{} · last run {t:.1?}", self.summary(model)),
                             None => self.summary(model),
                         }),
+                        stop: None,
                     };
                     match check_ui::run_footer(ui, f, |_| {}) {
                         check_ui::Action::Run => run = true,

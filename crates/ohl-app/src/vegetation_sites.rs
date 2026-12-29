@@ -230,11 +230,14 @@ impl SitesView {
             .map(|q| (q.point, q.class, report.why(q)))
             .collect();
         let names = report.span_names(line);
+        let early = report.early.as_ref();
+        let unchecked = gis::Unchecked::of(line, early.map_or(&[], |e| &e.not_checked));
         let layers = gis::vegetation_layers(&gis::Vegetation {
             findings,
             sites,
             names: &names,
             questionable: &questionable,
+            unchecked: &unchecked,
         });
         Ok(match what {
             Map::Shapefiles => save("vegetation-shapefiles.zip", &|path| {
@@ -243,8 +246,12 @@ impl SitesView {
             Map::Kml => {
                 // (Said before a place is asked for.)
                 gis::to_wgs84(&line.crs)?;
+                let head = early.map_or(String::new(), |e| {
+                    let names: Vec<&str> = e.not_checked.iter().map(|u| u.0.as_str()).collect();
+                    format!("{} ({}: {}). ", e.words(), e.why, names.join(", "))
+                });
                 let words = format!(
-                    "Vegetation and danger trees: {} findings in {} work sites, {} questionable \
+                    "{head}Vegetation and danger trees: {} findings in {} work sites, {} questionable \
                      trees; weather cases: {}",
                     findings.count(),
                     sites.sites.len(),
@@ -406,7 +413,7 @@ impl SitesView {
         } else {
             let rows = self
                 .rows
-                .get_or_build(*key, || site_rows(&**list, sites, &names()));
+                .get_or_build(*key, || site_rows(&**list, sites, &names(), report));
             check_ui::ResultTable::new(
                 "vegetation-sites",
                 vec![
@@ -437,7 +444,15 @@ impl SitesView {
                 "work-site-points.csv",
                 "Every finding of every site: its site, span, structures, class, place and \
                  margins",
-                |out| work_sites::write_site_points_csv(out, sites, &**list, &names()),
+                |out| {
+                    work_sites::write_site_points_csv(out, sites, &**list, &names())?;
+                    // Ended early: the sections not checked last.
+                    for (section, _) in report.early.iter().flat_map(|e| &e.not_checked) {
+                        let section = ohl_core::text::csv_field(section);
+                        writeln!(out, "{},{section},,,,,,,,,", ohl_document::NOT_CHECKED)?;
+                    }
+                    Ok(())
+                },
             )
             .below(below)
             .ui(ui)
@@ -475,8 +490,20 @@ fn extent(s: &work_sites::WorkSite) -> [[f64; 3]; 2] {
     out
 }
 
-/// A row per site.
-fn site_rows(list: &dyn Findings, sites: &WorkSites, names: &[SpanName]) -> Vec<Row> {
+/// A row per site; after them, where the run ended early, one per section
+/// not checked.
+fn site_rows(
+    list: &dyn Findings,
+    sites: &WorkSites,
+    names: &[SpanName],
+    report: &Report,
+) -> Vec<Row> {
+    let not_checked = |(section, _): &(String, u64)| {
+        let mut cells = vec![Cell::text(ohl_document::NOT_CHECKED).bad(true)];
+        cells.extend((1..9).map(|_| Cell::text("-")));
+        cells.push(Cell::text(format!("section {section}")));
+        Row::new(cells, true)
+    };
     let count = |n: usize| Cell::sorted(n.to_string(), n as f64);
     let margin = |k: Option<usize>, of: fn(&Finding) -> Option<f64>| {
         Cell::margin(k.and_then(|k| of(&list.at(k))))
@@ -505,6 +532,13 @@ fn site_rows(list: &dyn Findings, sites: &WorkSites, names: &[SpanName]) -> Vec<
                 true,
             )
         })
+        .chain(
+            report
+                .early
+                .iter()
+                .flat_map(|e| &e.not_checked)
+                .map(not_checked),
+        )
         .collect()
 }
 

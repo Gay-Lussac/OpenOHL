@@ -16233,6 +16233,10 @@ of a route at 160 points a m²):
     routes checked (16 bytes each): checked as they are read since
     2026-12-29, with the same results (built, in active development, not
     approved yet);
+  - [x] its one hour, after which a run ended with nothing: the limit follows
+    the time estimated since 2026-12-29, and Stop or the limit keeps the
+    sections finished, the others NOT CHECKED by name (built, in active
+    development, not approved yet);
   - [ ] the coarsest level of detail has ten times the points, so the 3D
     view reaches less far with the same number: 124 squares of 256 m
     instead of 407 from 600 m up. One or two coarser levels more; a change

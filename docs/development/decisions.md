@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (the tree check in the window: its time estimated, what is finished kept)
+
+Built, in active development (not approved yet). Roadmap O52. [What the user sees](../user-guide/vegetation.md#a-run-ended-early).
+
+- **Before Run the points the run will read are counted** (from the list of stored squares, none read) and the time is estimated
+  from the last run's rate. During the run the footer says how many points are checked and about how long it still takes.
+- **The time limit follows the estimate**: three times the time estimated for the points, at least an hour. Before, it was one hour,
+  whatever the size: a survey ten times as dense would have ended there with nothing. The limit settles once a tenth of the points is
+  checked, so that a run slowing down more and more still ends.
+- **Stop and the limit keep the sections finished.** The others are NOT CHECKED by name, and the result says NOT ALL CHECKED, never
+  green: in the window, the CSV files, the danger tree report, the files for maps and the saved run. Stop without a finished section
+  leaves the previous result, as before.
+- **How a section is known to be finished.** The strip along the spans is read in pieces, each round the spans in one square of 2 km. A
+  point in the strips of several pieces belongs to the first of them, so each is checked once. A section is finished when the pieces of all
+  its spans are done: every point as near to its spans as the check looks then lies in a piece done. The strip is as wide as the check looks
+  from any wire of a section, in any position, measured from that section's own spans. A test goes through the strip point by point.
+- **What was found near a section not finished is not shown**, only how many points: a part of a result could be taken for the whole.
+- **The saved run has a new version (4) only when it ended early**, so that an older program refuses it instead of showing it as one gone
+  through. Every other run is saved as before.
+- **With every route worked on, a run reads the points along the whole line**, also with only some sections ticked, as before. The count says so
+  and the note names what does shorten a run: working on fewer routes.
+- **`ohl lidar vegetation` stays as it is**: at its time limit (`--time-limit`) it ends with an error and no result.
+
 ## 2026-12-29 (the tree check in the window: a batch of points at a time)
 
 Built, in active development (not approved yet). Roadmap O52.

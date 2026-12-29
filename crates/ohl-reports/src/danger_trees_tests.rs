@@ -115,6 +115,8 @@ impl Case {
             notes: &[],
             source: "Checks › Vegetation",
             stale: None,
+            unchecked: &[],
+            sections: 1,
         }
     }
 }
@@ -317,6 +319,7 @@ fn the_points_are_written_as_when_they_were_held() {
             sites: Arc::new(c.sites.clone()),
             names: Arc::new(c.names.clone()),
             classes: classes.clone(),
+            unchecked: Vec::new(),
         };
         let page = report(&inp, "Example", "2026-12-28");
         let made = page.clone().with_points(kept, &trees);
@@ -346,6 +349,7 @@ fn the_points_are_written_as_when_they_were_held() {
             sites: &c.sites,
             names: &c.names,
             questionable: &tuples,
+            unchecked: &[],
         });
         let layers: Vec<_> = layers.iter().map(|l| gis::held(&**l)).collect();
         assert_eq!(layers[0].flagged, vec![true; c.findings.len()]);
@@ -355,4 +359,62 @@ fn the_points_are_written_as_when_they_were_held() {
     c.findings.clear();
     c.sites = WorkSites::default();
     same(&c);
+}
+
+/// A run ended early (2026-12-29): the sections not checked first in the
+/// headline, in a table and a layer of their own; it never holds, and "none
+/// found" is said of the others only.
+#[test]
+fn a_run_ended_early_names_the_sections_it_left_out() {
+    let mut c = case(|_| {});
+    c.findings.clear();
+    c.sites = WorkSites::default();
+    let section = c.line.sections[0].id.clone();
+    let left = gis::Unchecked::of(&c.line, &[(section.clone(), 3), ("gone".into(), 0)]);
+    assert!(left[0].along.len() > 1 && left[1].along.is_empty());
+    let note = [format!(
+        "NOT ALL CHECKED, NOT ON THE SAFE SIDE: stopped: {section}"
+    )];
+    let inp = Inputs {
+        unchecked: &left,
+        sections: 5,
+        notes: &note,
+        ..c.inputs(&[])
+    };
+    let made = report(&inp, "Example", "2026-12-29");
+    assert!(
+        made.verdict
+            .starts_with("NOT ALL CHECKED: 2 of 5 sections NOT CHECKED. Of the others: "),
+        "{}",
+        made.verdict
+    );
+    assert!(made.not_safe.contains(&note[0]));
+    let page = made.document.html();
+    for words in [
+        ohl_document::Judgement::NotAllChecked.words(),
+        "Sections not checked",
+        "None in the sections checked.",
+        section.as_str(),
+    ] {
+        assert!(page.contains(words), "{words}");
+    }
+    for words in ["None: no finding", "None: every vegetation point"] {
+        assert!(!page.contains(words), "{words}");
+    }
+    let table = |r: &Report| (r.others.iter()).position(|o| o.0 == "sections not checked");
+    assert_eq!(table(&made), Some(1));
+    let whole = report(&c.inputs(&[]), "Example", "2026-12-29");
+    assert!(table(&whole).is_none() && !whole.verdict.contains("NOT ALL CHECKED"));
+    // The layer before the others: the one with places in the line.
+    let layers = gis::vegetation_layers(&gis::Vegetation {
+        findings: &c.findings,
+        sites: &c.sites,
+        names: &c.names,
+        questionable: &[],
+        unchecked: &left,
+    });
+    let first = gis::held(&*layers[0]);
+    assert_eq!(first.layer.name, "sections_not_checked");
+    assert_eq!((first.layer.features.len(), layers.len()), (1, 5));
+    assert_eq!(first.flagged, [true]);
 }

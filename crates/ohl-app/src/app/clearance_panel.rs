@@ -1134,6 +1134,7 @@ pub(super) fn clearance_panel(ui: &mut egui::Ui, r: &mut Ready) {
                         )),
                         _ => None,
                     },
+                    stop: None,
                 };
                 let auto = &mut c.auto;
                 if crate::check_ui::run_footer(ui, f, |ui| {

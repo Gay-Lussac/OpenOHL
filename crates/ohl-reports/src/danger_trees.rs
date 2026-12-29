@@ -330,6 +330,11 @@ pub struct Inputs<'a> {
     pub source: &'a str,
     /// What changed since it ran (none: nothing).
     pub stale: Option<&'a str>,
+    /// The sections it had not checked whole when it ended early, none of
+    /// them in the findings; its notes say why it ended.
+    pub unchecked: &'a [gis::Unchecked],
+    /// How many sections it was run on.
+    pub sections: usize,
 }
 
 impl Inputs<'_> {
@@ -409,6 +414,8 @@ pub struct Kept {
     pub names: Arc<Vec<SpanName>>,
     /// The classes' names.
     pub classes: Vec<(u8, String)>,
+    /// The sections not checked, where the run ended early.
+    pub unchecked: Vec<gis::Unchecked>,
 }
 
 impl Report {
@@ -426,6 +433,7 @@ impl Report {
             sites: Arc::clone(&kept.sites),
             names: Arc::clone(&kept.names),
             trees,
+            unchecked: kept.unchecked.clone(),
         })));
         self.others.insert(0, ("points", points_table(kept)));
         self
@@ -438,6 +446,7 @@ struct Places {
     sites: Arc<WorkSites>,
     names: Arc<Vec<SpanName>>,
     trees: Vec<(Point, u8, String)>,
+    unchecked: Vec<gis::Unchecked>,
 }
 
 impl gis::Source for Places {
@@ -447,6 +456,7 @@ impl gis::Source for Places {
             sites: &self.sites,
             names: &self.names,
             questionable: &self.trees,
+            unchecked: &self.unchecked,
         })
     }
 }
@@ -566,6 +576,37 @@ fn counted(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
+/// The sections not checked, by name.
+fn unchecked_table(inp: &Inputs<'_>) -> Table {
+    let mut t = Table::new(vec![
+        Column::text("Section"),
+        Column::text("Result"),
+        Column::num("Points found until then"),
+    ]);
+    for s in inp.unchecked {
+        t.row_flagged(
+            vec![
+                s.section.clone(),
+                ohl_document::NOT_CHECKED.into(),
+                s.found.to_string(),
+            ],
+            ohl_document::Flag::NotChecked,
+        );
+    }
+    t
+}
+
+/// How much a run ended early has not checked: "NOT ALL CHECKED: 2 of 5
+/// sections NOT CHECKED".
+pub fn unchecked_words(unchecked: usize, sections: usize) -> String {
+    format!(
+        "{}: {unchecked} of {} {}",
+        ohl_document::NOT_ALL_CHECKED,
+        counted(sections, "section", "sections"),
+        ohl_document::NOT_CHECKED
+    )
+}
+
 /// The report's verdict in one line.
 pub fn verdict(inp: &Inputs<'_>) -> String {
     let sites = &inp.sites.sites;
@@ -591,6 +632,10 @@ pub fn verdict(inp: &Inputs<'_>) -> String {
             margin(Some(sites[0].worst(inp.findings)))
         )
     };
+    if !inp.unchecked.is_empty() {
+        let head = unchecked_words(inp.unchecked.len(), inp.sections);
+        out = format!("{head}. Of the others: {out}");
+    }
     if inp.questionable_points > 0 {
         let _ = write!(
             out,
@@ -724,8 +769,19 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
     d.h2("What it holds");
     crate::head(&mut d, judged, words.clone(), &not_safe);
     d.list(notes.clone());
+    let unchecked = (!inp.unchecked.is_empty()).then(|| unchecked_table(inp));
+    if let Some(t) = &unchecked {
+        d.h2("Sections not checked");
+        d.para(
+            "The run ended before every point near these sections was checked: nothing of them is \
+             in this report, also not what was already found near them.",
+        );
+        d.table(t.clone());
+    }
     d.h2("Work sites");
-    if main.rows.is_empty() {
+    if main.rows.is_empty() && unchecked.is_some() {
+        d.para("None in the sections checked.");
+    } else if main.rows.is_empty() {
         d.para("None: no finding.");
     } else {
         d.para(
@@ -738,6 +794,8 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
     d.h2("Questionable trees");
     if !inp.falls() {
         d.para("Not looked for: falling trees were not checked at all.");
+    } else if inp.questionable_points == 0 && unchecked.is_some() {
+        d.para("None in the sections checked.");
     } else if inp.questionable_points == 0 {
         d.para("None: every vegetation point near a wire has the ground under it.");
     } else {
@@ -780,7 +838,9 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
     Report {
         document: d,
         table: main,
-        others: vec![("questionable trees", questionable.into())],
+        others: std::iter::once(("questionable trees", questionable.into()))
+            .chain(unchecked.map(|t| ("sections not checked", t.into())))
+            .collect(),
         layers: None,
         verdict: words,
         not_safe,

@@ -1655,6 +1655,7 @@ impl ReportsWindow {
                             })
                             .flatten(),
                         info,
+                        stop: None,
                     };
                     let solves = self.kind.solves();
                     let action = check_ui::run_footer(ui, f, |ui| {

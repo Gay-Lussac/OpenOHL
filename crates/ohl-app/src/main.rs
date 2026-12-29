@@ -209,6 +209,7 @@ mod tools;
 mod type_index;
 mod type_workspace;
 mod vegetation;
+mod vegetation_run;
 mod vegetation_sites;
 mod versions;
 mod versions_routes;

@@ -69,8 +69,9 @@ impl<'a> VegetationRun<'a> {
         } else {
             String::new()
         };
+        let head = (r.early.as_ref()).map_or(String::new(), |e| format!("{}; ", e.words()));
         format!(
-            "{} growing in, {} falling in{trees} — a cross-section for each work site",
+            "{head}{} growing in, {} falling in{trees} — a cross-section for each work site",
             check_ui::count(r.grow.len(), "point"),
             check_ui::count(r.fall.len(), "point")
         )
@@ -198,6 +199,9 @@ impl ReportsWindow {
                     why: report.why(q),
                 })
                 .collect();
+            let early = report.early.as_ref();
+            let unchecked =
+                ohl_reports::gis::Unchecked::of(&line, early.map_or(&[], |e| &e.not_checked));
             let inp = danger_trees::Inputs {
                 line: &line,
                 findings: &*findings,
@@ -214,6 +218,8 @@ impl ReportsWindow {
                 notes: &notes,
                 source: MENU,
                 stale: stale.as_deref(),
+                unchecked: &unchecked,
+                sections: early.map_or(0, |e| e.sections),
             };
             let title = ohl_reports::title_of(&line, "Line");
             let made = danger_trees::report(&inp, &title, &ohl_drawing::today());
@@ -223,6 +229,7 @@ impl ReportsWindow {
                 sites: Arc::clone(&sites),
                 names: Arc::clone(&names),
                 classes: classes.clone(),
+                unchecked: unchecked.clone(),
             };
             let made = made.with_points(kept, &questionable);
             Ok(Made::of(Kind::DangerTrees, &line.crs, made))

@@ -294,6 +294,13 @@ pub trait PointSource {
         })
     }
 
+    /// About how many points of `classes` there are inside `area`, without
+    /// reading them: all of the stored squares it reaches, so more than
+    /// inside; none where only a reading tells (a COPC file, tiles).
+    fn count_in(&self, _area: &Corridor, _classes: &[u8]) -> Result<Option<u64>, String> {
+        Ok(None)
+    }
+
     /// The places in `area` without points of any class but the classes
     /// `noise` ([`ohl_terrain::scan`]): not scanned, or water.
     fn gaps(&self, area: &Corridor, noise: &[u8], budget: &Budget) -> Result<Gaps, String>;
@@ -2209,6 +2216,21 @@ impl Store {
         area: Option<&Corridor>,
         wanted: &[bool; 256],
     ) -> Result<(Vec<Selected>, usize), StoreError> {
+        let total: usize = self.conn.query_row(
+            "SELECT COUNT(*) FROM pointcloud_block WHERE cloud = ?1",
+            params![cloud.id],
+            |r| r.get::<_, i64>(0),
+        )? as usize;
+        Ok((self.blocks_near(cloud, area, wanted)?, total))
+    }
+
+    /// The blocks of [`Store::blocks_in`].
+    fn blocks_near(
+        &self,
+        cloud: &CloudInfo,
+        area: Option<&Corridor>,
+        wanted: &[bool; 256],
+    ) -> Result<Vec<Selected>, StoreError> {
         let c = cloud.chunk_size;
         // Block list without the data, only the chunks of the area's
         // bounds (a range on the block index: large clouds are not
@@ -2221,11 +2243,6 @@ impl Store {
             None if area.is_some() => ([1, 0], [1, 0]), // empty corridor
             None => ([i64::MIN, i64::MAX], [i64::MIN, i64::MAX]),
         };
-        let total: usize = self.conn.query_row(
-            "SELECT COUNT(*) FROM pointcloud_block WHERE cloud = ?1",
-            params![cloud.id],
-            |r| r.get::<_, i64>(0),
-        )? as usize;
         let mut stmt = self.conn.prepare(
             "SELECT id, cx, cy, class, count, z0 FROM pointcloud_block
              WHERE cloud = ?1 AND cx BETWEEN ?2 AND ?3 AND cy BETWEEN ?4 AND ?5",
@@ -2289,7 +2306,7 @@ impl Store {
             }
             selected.push((id, cx, cy, class, count, z0, None));
         }
-        Ok((selected, total))
+        Ok(selected)
     }
 
     /// Calls `visit(x, y, z, class)` for every point of `cloud` in the
@@ -2834,6 +2851,16 @@ impl PointSource for CloudSource {
         self.store
             .visit_with(&self.cloud, area, classes, budget, progress, visit)
             .map_err(|e| e.to_string())
+    }
+
+    fn count_in(&self, area: &Corridor, classes: &[u8]) -> Result<Option<u64>, String> {
+        let _one = self.one_state()?;
+        let mut wanted = [false; 256];
+        classes.iter().for_each(|&c| wanted[c as usize] = true);
+        let blocks = (self.store)
+            .blocks_near(&self.cloud, Some(area), &wanted)
+            .map_err(|e| e.to_string())?;
+        Ok(Some(blocks.iter().map(|b| b.4 as u64).sum()))
     }
 
     fn gaps(&self, area: &Corridor, noise: &[u8], budget: &Budget) -> Result<Gaps, String> {

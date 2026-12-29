@@ -269,6 +269,8 @@ fn every_warning_a_report_is_given_is_counted_in_its_head_line() {
             notes: &given,
             source: "test",
             stale: None,
+            unchecked: &[],
+            sections: 0,
         };
         asked("danger trees", report(&inp, t, day), true);
     }
