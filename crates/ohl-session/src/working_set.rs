@@ -716,7 +716,7 @@ const KEPT_WHOLE: [Kind; 6] = [
     Kind::CircuitStart,
 ];
 
-/// Whether a replica keeps every object of `kind` ([`KEPT_WHOLE`]).
+/// Whether a replica keeps every object of `kind` (`KEPT_WHOLE`).
 pub fn kept_whole(kind: Kind) -> bool {
     KEPT_WHOLE.contains(&kind)
 }
