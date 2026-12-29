@@ -2790,7 +2790,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 "section", "circuit / phase", "spans", "max T (kN)", "max sag", "iter"
             );
             let before = failed.len();
-            let shapes = print_sections(&line, results, &mut failed);
+            let shapes = print_sections(&line, &library, case, results, &mut failed);
             println!(
                 "solved {} of {} sections in {elapsed:.1?}",
                 shapes.len(),
@@ -4026,6 +4026,8 @@ fn print_stations(line: &ohl_line::Line) -> Result<(), String> {
 /// in `failed`.
 fn print_sections(
     line: &ohl_line::Line,
+    library: &ohl_cables::Library,
+    case: &ohl_weather::WeatherCase,
     results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
     failed: &mut solved::Failed,
 ) -> Vec<ohl_line::solve::SectionShape> {
@@ -4063,7 +4065,8 @@ fn print_sections(
                 for flag in &shape.flags {
                     println!("  {:<12}   {flag}", "");
                 }
-                if let Some(why) = ohl_clearance::implausible::section(&shape) {
+                let why = ohl_clearance::implausible::section(line, section, library, case, &shape);
+                if let Some(why) = why {
                     println!("  {:<12} error: {why}", section.id);
                     failed.push((section.id.clone(), why));
                     continue;

@@ -5,7 +5,9 @@
 //! Solutions that are no real wire: [`ohl_loads::implausible`], which the loads
 //! need too (2026-12-29), and how the checks here say them.
 
-pub use ohl_loads::implausible::{ROOM, jumper, real_jumper, real_section, section};
+pub use ohl_loads::implausible::{
+    ROOM, Strung, jumper, real_jumper, real_section, real_sections, section,
+};
 
 #[cfg(test)]
 mod tests {
@@ -27,8 +29,9 @@ mod tests {
         let line = Line::load(&ex.join("synthetic-line.ohl.json")).unwrap();
         let cases = ohl_weather::WeatherCases::load(&ex.join("weather-cases.ohlwc")).unwrap();
         for c in &cases.cases {
-            for r in ohl_line::solve::solve_line(&line, &library, c) {
-                assert_eq!(section(&r.unwrap()), None, "{}", c.name);
+            let solved = ohl_line::solve::solve_line(&line, &library, c);
+            for r in real_sections(&line, &library, c, solved) {
+                assert!(r.is_ok(), "{}: {r:?}", c.name);
             }
         }
         let mut bad = line.clone();

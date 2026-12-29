@@ -317,7 +317,7 @@ pub fn solve_swaps(
             .into_iter()
             .zip(&part.sections)
             .filter_map(|(r, s)| {
-                crate::implausible::real_section(r)
+                crate::implausible::real_section(&part, s, library, &case, r)
                     .map_err(|e| failed.push(format!("section {} not solved: {e}", s.id)))
                     .ok()
             })

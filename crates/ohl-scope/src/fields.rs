@@ -160,7 +160,7 @@ pub(crate) fn solved(
         .into_iter()
         .enumerate()
     {
-        match ohl_clearance::implausible::real_section(r) {
+        match ohl_clearance::implausible::real_section(part, &part.sections[k], library, case, r) {
             Ok(s) => shapes.push(s),
             Err(e) => failed.push(format!("section {}: {e}", part.sections[k].id)),
         }

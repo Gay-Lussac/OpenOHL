@@ -1092,11 +1092,12 @@ pub fn check(
     // Other lines in this weather case.
     let mut other_wires: Vec<Wire> = Vec::new();
     for other in &p.other_lines {
-        let shapes: Vec<SectionShape> = ohl_line::solve::solve_line(other, library, case)
-            .into_iter()
-            .map(ohl_clearance::implausible::real_section)
-            .collect::<Result<_, _>>()
-            .map_err(|e| format!("{}: {e}", other.name))?;
+        let solved = ohl_line::solve::solve_line(other, library, case);
+        let shapes: Vec<SectionShape> =
+            ohl_clearance::implausible::real_sections(other, library, case, solved)
+                .into_iter()
+                .collect::<Result<_, _>>()
+                .map_err(|e| format!("{}: {e}", other.name))?;
         let jumpers: Vec<JumperShape> =
             ohl_loads::jumper_sets::solve_jumpers(other, library, case, &shapes)
                 .into_iter()

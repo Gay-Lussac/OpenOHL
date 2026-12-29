@@ -13,9 +13,24 @@
 //! is more than twice as long as its span. Up to [`ROOM`] nothing is said (a
 //! loop between two clamps close together hangs deeper than it is long, and
 //! widens no search).
+//!
+//! **A solution that lost wire** ([`section`], 2026-12-29) is none either. A
+//! section in the blocks rolls over its suspension clamps: the wire it was
+//! strung with is shared out between its spans in every weather case. Where a
+//! span hangs very slack (by more than a fifth of its length, on the lines
+//! measured), the solve can end with less wire than that and say nothing: the
+//! same wire for any smaller tension typed. It then hangs *higher* than
+//! strung, so its distances to the ground are too large: NOT ON THE SAFE
+//! SIDE. What tells it is the length of the wire, not its tension: over the
+//! sheaves the spans of a sound section differ from the tension typed too (up
+//! to 12 % on the lines measured), their wire only by rounding.
 
+use ohl_cables::Library;
+use ohl_line::condition::Method;
 use ohl_line::jumper::JumperShape;
-use ohl_line::solve::SectionShape;
+use ohl_line::solve::{SectionShape, clip_lengths};
+use ohl_line::{InTheBlocks, Line, Section, Stringing};
+use ohl_weather::WeatherCase;
 
 /// How far from the straight line between its clamps a wire may always
 /// hang, m.
@@ -34,9 +49,25 @@ fn from_segment(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
     dot(off, off).sqrt()
 }
 
+/// How far a wire hangs from the straight line between its clamps, over that
+/// line's length, from which on its section is looked at for lost wire
+/// ([`lost`]): half of the least at which any was lost (0.20), above what
+/// ordinary spans have (0.06 at most on the lines measured).
+const SLACK: f64 = 0.1;
+
+/// The share of its wire a section may miss in a weather case, by the length
+/// of its solved shape: the shape is a line of straight pieces, up to 5·10⁻⁵
+/// short on the lines measured. (0.02 % of a 330 m span that hangs 78 m deep
+/// is 5 cm of its sag.)
+const MISSING: f64 = 2e-4;
+
+/// The same at the stringing condition, where the lengths themselves are
+/// compared: rounding (under 10⁻¹³ measured).
+const MISSING_STRUNG: f64 = 1e-9;
+
 /// How far the wire `points` hangs from the straight line between its ends
-/// and how long that line is, m, where that is no real wire.
-fn off(points: &[[f64; 3]]) -> Option<(f64, f64)> {
+/// and how long that line is, m.
+fn hangs(points: &[[f64; 3]]) -> Option<(f64, f64)> {
     let (a, b) = (*points.first()?, *points.last()?);
     let far = points
         .iter()
@@ -46,8 +77,164 @@ fn off(points: &[[f64; 3]]) -> Option<(f64, f64)> {
             0.0,
             |m: f64, d| if d.is_nan() { f64::INFINITY } else { m.max(d) },
         );
-    let long = from_segment(a, b, b);
-    (far.is_nan() || long.is_nan() || far > long.max(ROOM)).then_some((far, long))
+    Some((far, from_segment(a, b, b)))
+}
+
+/// [`hangs`], where that is no real wire.
+fn off(points: &[[f64; 3]]) -> Option<(f64, f64)> {
+    hangs(points).filter(|&(far, long)| far.is_nan() || long.is_nan() || far > long.max(ROOM))
+}
+
+/// The wire the sections of a line are strung with, compared with what their
+/// solves at the stringing condition hold of it (module docs). One for a run:
+/// it copies the line once, when first asked of one of its sections.
+pub struct Strung<'l> {
+    line: &'l Line,
+    /// The line with the simplified model, which takes each section's length
+    /// as strung, unshared.
+    whole: std::sync::OnceLock<Line>,
+}
+
+impl<'l> Strung<'l> {
+    /// Of `line`.
+    pub fn of(line: &'l Line) -> Self {
+        Self {
+            line,
+            whole: std::sync::OnceLock::new(),
+        }
+    }
+
+    /// The unstressed wire `section` is strung with, m. None: it is clipped
+    /// in (its spans each keep their own length), of one span, or cannot be
+    /// strung at all.
+    ///
+    /// Expected cost: its stringing reference (kept from its solve).
+    fn whole(&self, section: &Section, library: &Library) -> Option<f64> {
+        if section.stringing.clipped() || section.points.len() < 3 {
+            return None;
+        }
+        let simplified = |line: &Line| {
+            let mut line = line.clone();
+            line.solver.blocks = InTheBlocks::EqualH;
+            // (A section asked of it is under the line's own parameters.)
+            for r in &mut line.routes {
+                r.parameters = None;
+            }
+            line
+        };
+        let own = self.line.for_section_alone(section);
+        let part;
+        let line = match &own {
+            // The part of the line the section reads.
+            Some(own) => {
+                part = simplified(own);
+                &part
+            }
+            None => self.whole.get_or_init(|| simplified(self.line)),
+        };
+        let cable = library.get(wire(line, section))?;
+        let (lengths, _) = clip_lengths(line, section, cable).ok()?;
+        Some(lengths.iter().sum())
+    }
+
+    /// Why `section` cannot be strung as typed: `held`, the unstressed length
+    /// of each of its spans at the stringing condition
+    /// ([`ohl_line::solve::clip_lengths`]), is less wire than that needs. None:
+    /// it is all there.
+    ///
+    /// Expected cost: the section's stringing reference (kept from its solve).
+    pub fn missing(&self, section: &Section, library: &Library, held: &[f64]) -> Option<String> {
+        let whole = self.whole(section, library)?;
+        let missing = whole - held.iter().sum::<f64>();
+        (missing > MISSING_STRUNG * whole).then(|| lost_words(section, (missing, whole), ""))
+    }
+}
+
+/// The wire of `section` as `line` reads it.
+fn wire<'a>(line: &'a Line, section: &'a Section) -> &'a str {
+    let there = line.sections.iter().find(|s| s.id == section.id);
+    there.map_or(&section.cable, |s| &s.cable)
+}
+
+/// How much wire the solution `shape` of `section` in `case` lost and how
+/// much the section is strung with, m; none: it has it all (module docs).
+///
+/// Expected cost: a pass over the shape's points; for a section with a very
+/// slack span ([`SLACK`]) a copy of the line and its solve at the stringing
+/// condition besides.
+fn lost(
+    line: &Line,
+    section: &Section,
+    library: &Library,
+    case: &WeatherCase,
+    shape: &SectionShape,
+) -> Option<(f64, f64)> {
+    let slack = |s: &ohl_line::solve::SpanShape| {
+        hangs(&s.points).is_some_and(|(far, long)| far > SLACK * long)
+    };
+    if section.points.len() < 3
+        || shape.spans.len() + 1 != section.points.len()
+        || !shape.spans.iter().any(slack)
+    {
+        return None;
+    }
+    let whole = Strung::of(line).whole(section, library)?;
+    let own = line.for_section_alone(section);
+    let line = own.as_deref().unwrap_or(line);
+    let cable = library.get(wire(line, section))?;
+    // (The ruling span's own solve does not share the length out so.)
+    if section.calculation.method() == Method::Fe
+        && let Ok((held, _)) = clip_lengths(line, section, cable)
+    {
+        let missing = whole - held.iter().sum::<f64>();
+        if missing > MISSING_STRUNG * whole {
+            return Some((missing, whole));
+        }
+    }
+    let cable = line.bimetallic.apply(cable);
+    let warmer = case.temperature.celsius() - section.stringing.temperature();
+    // Its least stretch: that of its horizontal tension.
+    let pull = (shape.spans.iter())
+        .map(|s| s.horizontal_tension)
+        .fold(f64::INFINITY, f64::min);
+    let stretch = cable.free_thermal_strain(warmer) + pull / cable.axial_stiffness().si();
+    let length: f64 = (shape.spans.iter())
+        .flat_map(|s| s.points.windows(2))
+        .map(|w| from_segment(w[0], w[1], w[1]))
+        .sum();
+    let missing = whole * (1.0 + stretch) - length;
+    (missing > MISSING * whole).then_some((missing, whole))
+}
+
+/// What a section is strung by, as typed.
+fn typed(stringing: &Stringing) -> String {
+    let t = stringing.temperature();
+    match stringing {
+        Stringing::Tension {
+            horizontal_tension, ..
+        } => format!("the {horizontal_tension:.0} N at {t:.0} °C typed"),
+        Stringing::CatenaryConstant { constant, .. } => {
+            format!("the catenary constant of {constant:.0} m at {t:.0} °C typed")
+        }
+        Stringing::Sag { sag, .. } => format!("the sag of {sag:.1} m at {t:.0} °C typed"),
+        Stringing::UnstressedLengths { .. } => "its lengths".into(),
+    }
+}
+
+/// The words for a section whose solution lost wire; `solved`: with what
+/// tension.
+fn lost_words(section: &Section, (missing, whole): (f64, f64), solved: &str) -> String {
+    let missing = match missing {
+        m if m < 10.0 => format!("{m:.1} m"),
+        m => length(m),
+    };
+    format!(
+        "no usable solution: {missing} of its {} of wire are missing in it. The wire solved hangs \
+         higher than with {}{solved}. So slack a wire cannot be solved rolling over its \
+         suspension clamps. Look at its tension first (its stringing)",
+        length(whole),
+        typed(&section.stringing),
+    )
 }
 
 fn length(m: f64) -> String {
@@ -67,15 +254,31 @@ fn words(what: &str, (far, long): (f64, f64), look: &str) -> String {
     )
 }
 
-/// Why the solved section `shape` is no real wire; none: it is one.
-pub fn section(shape: &SectionShape) -> Option<String> {
-    let (k, span) =
-        (shape.spans.iter().enumerate()).find_map(|(k, s)| Some((k, off(&s.points)?)))?;
-    Some(words(
-        &format!("the wire of its span {}", k + 1),
-        span,
-        "its tension first (its stringing), then its wire type",
-    ))
+/// Why the solution `shape` of `section` of `line` in `case` is no real wire,
+/// or lost some of it (module docs); none: it is one.
+pub fn section(
+    line: &Line,
+    section: &Section,
+    library: &Library,
+    case: &WeatherCase,
+    shape: &SectionShape,
+) -> Option<String> {
+    let far = (shape.spans.iter().enumerate()).find_map(|(k, s)| Some((k, off(&s.points)?)));
+    if let Some((k, span)) = far {
+        return Some(words(
+            &format!("the wire of its span {}", k + 1),
+            span,
+            "its tension first (its stringing), then its wire type",
+        ));
+    }
+    let gone = lost(line, section, library, case, shape)?;
+    let pulls = || shape.spans.iter().map(|s| s.horizontal_tension);
+    let solved = format!(
+        ": {:.0} to {:.0} N in this weather case",
+        pulls().fold(f64::INFINITY, f64::min),
+        pulls().fold(0.0, f64::max)
+    );
+    Some(lost_words(section, gone, &solved))
 }
 
 /// Why the solved jumper `shape` is no real wire; none: it is one.
@@ -87,12 +290,30 @@ pub fn jumper(shape: &JumperShape) -> Option<String> {
     ))
 }
 
-/// The solution of a section, one that is no real wire as not solved.
+/// The solution of section `of` of `line` in `case`, one that is no real wire
+/// or lost some of it as not solved ([`section`]).
 pub fn real_section<E: std::fmt::Display>(
+    line: &Line,
+    of: &Section,
+    library: &Library,
+    case: &WeatherCase,
     solved: Result<SectionShape, E>,
 ) -> Result<SectionShape, String> {
     let shape = solved.map_err(|e| e.to_string())?;
-    section(&shape).map_or(Ok(shape), Err)
+    section(line, of, library, case, &shape).map_or(Ok(shape), Err)
+}
+
+/// The solutions of every section of `line` in `case`, in its order, each by
+/// [`real_section`].
+pub fn real_sections<E: std::fmt::Display>(
+    line: &Line,
+    library: &Library,
+    case: &WeatherCase,
+    solved: Vec<Result<SectionShape, E>>,
+) -> Vec<Result<SectionShape, String>> {
+    (line.sections.iter().zip(solved))
+        .map(|(s, r)| real_section(line, s, library, case, r))
+        .collect()
 }
 
 /// The solution of a jumper, one that is no real wire as not solved.
@@ -106,6 +327,7 @@ pub fn real_jumper<E: std::fmt::Display>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ohl_core::units::Temperature;
 
     /// By hand: 90 m below a span of 80 m is within the room; 300 m of a
     /// span of 300 m is just one, 301 m none, nor is one without a number.
@@ -118,5 +340,170 @@ mod tests {
         assert!(v(f64::NAN, 300.0).is_some() && v(f64::INFINITY, 300.0).is_some());
         assert!(v(1.0, f64::NAN).is_some());
         assert_eq!(off(&[]), None);
+    }
+
+    fn example() -> (Line, Library) {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        (
+            Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap(),
+            Library::load(&root.join("libraries/cables")).unwrap(),
+        )
+    }
+
+    /// The solution of the line's section `k` in `case`, by [`real_section`].
+    fn solve(
+        line: &Line,
+        library: &Library,
+        k: usize,
+        case: &WeatherCase,
+    ) -> Result<SectionShape, String> {
+        let s = &line.sections[k];
+        let shape = ohl_line::solve::solve_one(line, s, library, case);
+        real_section(line, s, library, case, shape)
+    }
+
+    fn still(celsius: f64) -> WeatherCase {
+        WeatherCase::still("still", Temperature::from_celsius(celsius))
+    }
+
+    /// S1 of the example (four spans) strung with 150 to 3 200 N is solved
+    /// with the same wire, at some 3 300 N (2026-12-29): the section is not
+    /// solved, with what was typed and what was solved. From 3 300 N on, by
+    /// the simplified model, by ruling span and clipped in it has its wire,
+    /// however slack.
+    #[test]
+    fn a_solution_that_lost_wire_is_none() {
+        let (line, library) = example();
+        let strung = |stringing: Stringing| {
+            let mut line = line.clone();
+            line.sections[0].stringing = stringing;
+            line
+        };
+        let pull = |h: f64| strung(Stringing::tension(h, 15.0));
+        for h in [150.0, 1000.0, 2000.0, 3000.0, 3200.0] {
+            for t in [-20.0, 10.0, 80.0] {
+                let e = solve(&pull(h), &library, 0, &still(t)).expect_err("lost wire");
+                let typed = format!("than with the {h:.0} N at 15 °C typed: 3");
+                assert!(e.starts_with("no usable solution: "), "{e}");
+                assert!(
+                    e.contains(&typed) && e.contains(" of wire are missing"),
+                    "{e}"
+                );
+            }
+        }
+        let e = solve(&pull(1000.0), &library, 0, &still(15.0)).expect_err("lost wire");
+        // Its four catenaries of 1 000 N are 3 086 m long; 1 383 m are left.
+        assert!(e.contains("1703 m of its 308"), "{e}");
+        let sag = strung(Stringing::Sag {
+            sag: 90.0,
+            temperature: 15.0,
+            span: None,
+            condition: ohl_line::StrungAt::Initial,
+        });
+        let e = solve(&sag, &library, 0, &still(15.0)).expect_err("lost wire");
+        assert!(
+            e.contains("than with the sag of 90.0 m at 15 °C typed"),
+            "{e}"
+        );
+
+        for h in [3300.0, 4000.0, 8000.0, 25_000.0] {
+            for t in [-20.0, 10.0, 80.0, 150.0] {
+                let r = solve(&pull(h), &library, 0, &still(t));
+                assert!(r.is_ok(), "{h} N, {t} °C: {r:?}");
+            }
+        }
+        let mut simplified = pull(2000.0);
+        simplified.solver.blocks = InTheBlocks::EqualH;
+        let mut ruling = pull(2000.0);
+        ruling.sections[0].calculation.method = Method::Rs;
+        let mut clipped = pull(8000.0);
+        let (lengths, _) = clip_lengths(
+            &clipped,
+            &clipped.sections[0],
+            library.get(&clipped.sections[0].cable).unwrap(),
+        )
+        .unwrap();
+        clipped.sections[0].stringing = Stringing::UnstressedLengths {
+            lengths: lengths.iter().map(|l| 1.2 * l).collect(),
+            temperature: 15.0,
+            sagged: None,
+        };
+        for (what, line) in [
+            ("simplified", simplified),
+            ("ruling span", ruling),
+            ("clipped in", clipped),
+        ] {
+            for t in [-20.0, 10.0, 80.0] {
+                let shape =
+                    solve(&line, &library, 0, &still(t)).unwrap_or_else(|e| panic!("{what}: {e}"));
+                let slack = (shape.spans.iter()).map(|s| s.sag).fold(0.0, f64::max);
+                assert!(slack > 80.0, "{what}: {slack}");
+            }
+        }
+    }
+
+    /// Two spans of 60 and 500 m strung with 3 000 N have their wire in still
+    /// air; under ice it is lost (2026-12-29): not solved in that case alone.
+    #[test]
+    fn wire_lost_in_one_weather_case_alone_is_said() {
+        let (mut line, library) = example();
+        line.sections[2].stringing = Stringing::tension(3000.0, 15.0);
+        // T6, between the section's two spans of 280 m.
+        let t6 = (line.structures.iter_mut()).find(|s| s.id == "T6").unwrap();
+        let by = |p: &mut [f64; 3]| {
+            p[1] -= 220.0;
+            p[2] += 60.0;
+        };
+        by(&mut t6.position);
+        t6.points.iter_mut().for_each(|p| by(&mut p.position));
+        t6.wires.iter_mut().for_each(|p| by(&mut p.position));
+        for t in [-20.0, 10.0, 80.0] {
+            let r = solve(&line, &library, 2, &still(t));
+            assert!(r.is_ok(), "{t}: {r:?}");
+        }
+        let mut ice = still(-5.0);
+        ice.ice_thickness = ohl_core::units::Length::from_si(0.02);
+        let e = solve(&line, &library, 2, &ice).expect_err("lost wire");
+        assert!(e.contains(" of wire are missing"), "{e}");
+    }
+
+    /// No section of the example is taken as one that lost wire, though its
+    /// spans' tensions differ from the one typed (over the sheaves): none is
+    /// slack enough to be looked at closely.
+    #[test]
+    fn sound_sections_have_their_wire() {
+        let (line, library) = example();
+        let mut off = 0.0_f64;
+        for (k, s) in line.sections.iter().enumerate() {
+            for t in [-30.0, 15.0, 80.0, 200.0] {
+                let shape = solve(&line, &library, k, &still(t)).unwrap();
+                for p in &shape.spans {
+                    let (far, long) = hangs(&p.points).unwrap();
+                    assert!(far < SLACK * long, "{}: {far} of {long}", s.id);
+                }
+                if let (
+                    Stringing::Tension {
+                        horizontal_tension: h,
+                        ..
+                    },
+                    true,
+                ) = (&s.stringing, t == 15.0)
+                {
+                    for p in &shape.spans {
+                        off = off.max((p.horizontal_tension / h - 1.0).abs());
+                    }
+                }
+            }
+            if let Some(cable) = library.get(&s.cable) {
+                let (held, _) = clip_lengths(&line, s, cable).unwrap();
+                assert_eq!(
+                    Strung::of(&line).missing(s, &library, &held),
+                    None,
+                    "{}",
+                    s.id
+                );
+            }
+        }
+        assert!(off > 1e-3, "{off}");
     }
 }

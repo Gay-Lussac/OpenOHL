@@ -395,13 +395,24 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
         },
     };
     let stopped = || run.cancel.as_ref().is_some_and(|t| t.is_cancelled());
+    let strung = ohl_clearance::implausible::Strung::of(&read);
     let made: Vec<Option<SectionRow>> = ohl_construction::parallel(
         &sections,
         run.threads,
         &|f| ohl_line::lookups::indexed(line, Some(inputs.library), f),
         &|s: &&ohl_line::Section| {
-            (!stopped())
-                .then(|| section_row(line, &read, inputs.library, s, options, run, role(&s.id)))
+            (!stopped()).then(|| {
+                section_row(
+                    line,
+                    &read,
+                    &strung,
+                    inputs.library,
+                    s,
+                    options,
+                    run,
+                    role(&s.id),
+                )
+            })
         },
         run.progress,
     );
@@ -446,6 +457,11 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
             let Some(shape) = shapes.get(s.id.as_str()) else {
                 continue;
             };
+            let why = ohl_clearance::implausible::section(line, s, inputs.library, c.case, shape);
+            if let Some(why) = why {
+                not_solved.push((s.id.clone(), why));
+                continue;
+            }
             for (k, sp) in shape.spans.iter().enumerate() {
                 let (Some(&a), Some(&b)) = (sp.points.first(), sp.points.last()) else {
                     continue;
@@ -541,10 +557,22 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
     }
 }
 
-/// One section's row: its sagging data and its wire length as asked.
+/// How the reason begins why a section whose solve lost wire has neither
+/// sagging data nor a wire length.
+const NOT_ALL_WIRE: &str = ohl_clearance::not_checked::MARK;
+
+/// The sag over the span from which on a section's wire is compared with what
+/// it is strung with, where its length is not asked for: half of the least at
+/// which any was lost ([`ohl_clearance::implausible`]).
+const VERY_SLACK: f64 = 0.1;
+
+/// One section's row: its sagging data and its wire length as asked. Where
+/// its solve lost wire, neither: why in their place.
+#[allow(clippy::too_many_arguments)]
 fn section_row(
     line: &Line,
     read: &Line,
+    strung: &ohl_clearance::implausible::Strung<'_>,
     library: &Library,
     s: &ohl_line::Section,
     options: SummaryOptions,
@@ -613,7 +641,11 @@ fn section_row(
             }
         });
     }
-    if options.wire_lengths {
+    let slack = row
+        .sagging
+        .as_ref()
+        .is_some_and(|r| (r.as_ref()).is_ok_and(|r| r.iter().any(|s| s.sag > VERY_SLACK * s.span)));
+    if options.wire_lengths || slack {
         // As the bill of materials: the section as the route's wire
         // library reads it.
         let s = read.sections.iter().find(|x| x.id == s.id).unwrap_or(s);
@@ -627,18 +659,31 @@ fn section_row(
                 .get(&s.cable)
                 .ok_or_else(|| format!("wire type {} not in the wire library", s.cable))
                 .and_then(|c| ohl_line::solve::clip_lengths(read, s, c).map_err(|e| e.to_string()))
-                .map(|(l, t)| (l, t, "stringing")),
+                .map(|(l, t)| (l, t, "stringing"))
+                .and_then(|l| {
+                    strung
+                        .missing(s, library, &l.0)
+                        .map_or(Ok(l), |why| Err(format!("{NOT_ALL_WIRE}: {why}")))
+                }),
         };
-        row.length = Some(lengths.map(|(spans, temperature, method)| {
-            let per_wire: f64 = spans.iter().sum();
-            WireLength {
-                total: per_wire * f64::from(s.bundle.max(1)),
-                spans,
-                temperature,
-                method,
-                per_wire,
-            }
-        }));
+        if let Err(why) = &lengths
+            && why.starts_with(NOT_ALL_WIRE)
+            && row.sagging.is_some()
+        {
+            row.sagging = Some(Err(why.clone()));
+        }
+        row.length = options.wire_lengths.then(|| {
+            lengths.map(|(spans, temperature, method)| {
+                let per_wire: f64 = spans.iter().sum();
+                WireLength {
+                    total: per_wire * f64::from(s.bundle.max(1)),
+                    spans,
+                    temperature,
+                    method,
+                    per_wire,
+                }
+            })
+        });
     }
     row
 }

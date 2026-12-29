@@ -2664,11 +2664,12 @@ impl Solves {
         }
         let fe = ohl_wirefe::default_fe_budget();
         let solved = parallel(lines.len(), budget, |k| {
-            let results = ohl_line::solve::solve_line_memo(line, library, lines[k].1, &fe);
+            let case = lines[k].1;
+            let results = ohl_line::solve::solve_line_memo(line, library, case, &fe);
             let mut shapes = Vec::new();
             let mut failed = Vec::new();
             for (section, r) in line.sections.iter().zip(results) {
-                match crate::implausible::real_section(r) {
+                match crate::implausible::real_section(line, section, library, case, r) {
                     Ok(s) => shapes.push(s),
                     Err(e) => failed.push(format!("section {} not solved: {e}", section.id)),
                 }
@@ -3770,7 +3771,9 @@ pub fn add_unbalanced_ice(
         let span_cases = SpanCases::uniform(base).with_span(span.wire.span, own);
         let shape =
             ohl_line::solve::solve_section_span_cases(line, &section, cable, &span_cases, &fe);
-        Ok(Some(crate::implausible::real_section(shape)))
+        Ok(Some(crate::implausible::real_section(
+            line, &section, library, case, shape,
+        )))
     })?;
     let mut count = 0;
     let mut failed = Vec::new();

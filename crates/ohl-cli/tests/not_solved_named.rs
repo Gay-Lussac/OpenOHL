@@ -23,6 +23,12 @@ const WHY: &str = "rolling over the sheaves";
 /// A folder with the example line whose section S1 is strung so slack that
 /// it does not solve.
 fn bad_line(name: &str) -> (PathBuf, String) {
+    strung_with(name, 100.0)
+}
+
+/// A folder with the example line whose section S1 is strung with `tension`,
+/// N.
+fn strung_with(name: &str, tension: f64) -> (PathBuf, String) {
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-not-solved-{name}-{}", std::process::id())),
     );
@@ -30,7 +36,7 @@ fn bad_line(name: &str) -> (PathBuf, String) {
     let line = std::fs::read_to_string(example("synthetic-line.ohl.json")).unwrap();
     let mut line: serde_json::Value = serde_json::from_str(&line).unwrap();
     line["name"] = "beside".into();
-    line["sections"][0]["stringing"]["horizontal_tension"] = 100.0.into();
+    line["sections"][0]["stringing"]["horizontal_tension"] = tension.into();
     let file = dir.join("beside.ohl.json");
     std::fs::write(&file, line.to_string()).unwrap();
     let file = file.display().to_string();
@@ -244,5 +250,39 @@ fn the_summary_prints_what_the_solve_leaves_out() {
     ] {
         let n = notes.iter().filter(|l| l.contains(words)).count();
         assert_eq!(n, 1, "{words}: {said}");
+    }
+}
+
+/// S1 strung with 1 000 N solves, with some 3 300 N and without half of its
+/// wire (2026-12-29): `ohl line`, the heights and the summary name it as not
+/// solved, with what was typed; the summary gives neither its sags nor its
+/// wire length. The sections beside it are solved as before.
+#[test]
+fn a_section_that_lost_wire_is_named_by_the_line_and_its_reports() {
+    let (dir, line) = strung_with("lost-wire", 1000.0);
+    let cables = root().join("libraries/cables").display().to_string();
+    let weather = example("weather-cases.ohlwc").display().to_string();
+    let out = ohl(&["line", &line, "--library", &cables, "--weather", &weather]);
+    let said = text(&out);
+    let named = |l: &str| {
+        l.contains("S1")
+            && l.contains(" m of its 3")
+            && l.contains("hangs higher than with the 1000 N at 15 °C typed")
+    };
+    assert_eq!(out.status.code(), Some(2), "{said}");
+    assert!(said.lines().any(named), "{said}");
+    assert!(said.contains("solved 2 of 3 sections"), "{said}");
+    for kind in ["heights", "summary"] {
+        let html = dir.join(format!("{kind}.html"));
+        let said = run(&["report", kind, &line, "--html", &html.display().to_string()]);
+        let marked = "NOT CHECKED, NOT ON THE SAFE SIDE: section S1 not solved in";
+        assert!(
+            said.lines().any(|l| l.starts_with(marked) && named(l)),
+            "{kind}: {said}"
+        );
+        let page = std::fs::read_to_string(html).unwrap();
+        assert!(page.contains("1 section(s) not solved in"), "{kind}");
+        let not_made = "Not made: NOT CHECKED, NOT ON THE SAFE SIDE: no usable solution";
+        assert_eq!(page.contains(not_made), kind == "summary", "{kind}");
     }
 }

@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (a section that lost some of its wire in the solve counts as not solved)
+
+Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-section-too-slack-for-its-suspension-clamps). No file format
+changes. No result changes but for the sections named below.
+
+- **The fault, NOT ON THE SAFE SIDE:** a section in the blocks shares the wire it is strung with between its spans over the suspension clamps.
+  Where a span hangs by more than about a fifth of its length, that can end with less wire, and nothing said so. The example's first section is
+  solved with the same wire, at 3 050 to 3 400 N, for every tension typed from 150 to 3 200 N; with 1 000 N typed, 1 703 of its 3 086 m of wire
+  are missing. The wire hangs higher than strung, so its distances to the ground came out too large. No case was found where it hangs lower.
+- **It can be one weather case alone:** a section with spans of 60 and 500 m, the point between them 60 m higher, strung with 3 000 N has its wire in still air and misses 11 % of it
+  under 20 mm of ice.
+- **Now** such a section is *not solved* in that case, with how much wire is missing, what was typed and with what it was solved, wherever a wire
+  that hangs absurdly low is, and in the line summary (its sagging data, wire length and spans there).
+- **Measured by the length of the wire, not by its tension.** Over the clamps the tensions of sound sections differ from the one typed: on
+  three invented countries (436 sections) by 0.3, 0.7 and 2.6 % in the median, by up to 12 % at most. A limit of 1 % would name many of them. Their wire is all there
+  to 10⁻¹³, against 5·10⁻⁴ and more missing with the fault. Limits: 10⁻⁹ of the wire at the stringing condition, 2·10⁻⁴ in a weather case (from
+  the solved shape; on a span of 330 m some 5 cm of 78 m of sag).
+- **What it costs:** a pass over the solved points. Only a section with a span hanging more than a tenth of its length is looked at closely (the
+  least with the fault: 0.20; the most on the 436 sections: 0.064).
+- **Left out, NOT ON THE SAFE SIDE:** the 3D view, the Sections table, the bill of materials, the stringing charts, clipping in, the string and
+  tension checks and the loads for the structures take such a wire as solved and do not say so. The solver itself was not changed.
+
 ## 2026-12-29 (a jumper's own pull missing in the loads: said, with its size)
 
 Built, in active development (not approved yet). Words only: no load, no other result and no file format changes. Theory:
@@ -157,10 +179,8 @@ Built, in active development (not approved yet).
 - **The search has a limit of its own.** A corridor wider than 1.1 million km², or with more than 4 300 km² without points, is refused with its
   size, never cut. Stop and the time limit act within it. For ordinary corridors the squares are the same as before.
 - **Left out:** a section that hangs far too low but less than its span (1000 N typed for 10 000 N) is checked as it is.
-- **Left out, NOT ON THE SAFE SIDE:** a section of several spans over suspension strings. With up to 100 N its solve gives up on the example
-  line (*not solved*, as before). From 150 to 2 000 N typed it is solved with some 3 300 N, whatever was typed, and nothing says so: the wire
-  hangs higher than with the tension typed, so its distances to the ground are too large. 4 000 N typed is solved as
-  typed (between 2 000 and 4 000 N not measured). The solver was not changed.
+- **Found with it:** a section of several spans over suspension strings strung far too slack is solved with less wire than typed; see the entry
+  above it (*a section that lost some of its wire*).
 
 ## 2026-12-29 (parameters per route: the clearance checks hang a jumper as its route's parameters do)
 

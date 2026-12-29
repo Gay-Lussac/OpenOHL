@@ -936,11 +936,8 @@ pub fn solve_states(
     let sections_of: LineSolves = Mutex::new(vec![None; lines.len()]);
     spread(lines.len(), &|k| {
         let state = &states[lines[k]];
-        let solved: Vec<Result<SectionShape, String>> =
-            ohl_line::solve::solve_line_memo(line, library, &state.case, &fe)
-                .into_iter()
-                .map(crate::implausible::real_section)
-                .collect();
+        let solved = ohl_line::solve::solve_line_memo(line, library, &state.case, &fe);
+        let solved = crate::implausible::real_sections(line, library, &state.case, solved);
         sections_of.lock().expect("not poisoned")[k] = Some(solved);
     });
     let sections_of = sections_of.into_inner().expect("not poisoned");

@@ -85,6 +85,13 @@ The effect on the example line: the spans' horizontal tensions within
 about 0.6 %, sags within about 4 cm, clipping offsets within about 1 mm.
 Clipped-in sections are not affected.
 
+**NOT ON THE SAFE SIDE: over sheaves, a section too slack.** Where a span hangs
+by more than about a fifth of its length, the sharing over the sheaves can end
+with less wire than the section is strung with: it hangs higher than strung.
+The clearance checks and the line summary name such a section as [not
+solved](terrain.md#a-section-too-slack-for-its-suspension-clamps); *Simplified
+(equal H)* solves it as strung.
+
 ## Local conditions on the spans
 
 How a span takes the local conditions of its two structures (Structures

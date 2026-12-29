@@ -21,9 +21,8 @@ pub fn sections(
     library: &ohl_cables::Library,
     case: &WeatherCase,
 ) -> (Vec<SectionShape>, Failed) {
-    let results = ohl_line::solve::solve_line(line, library, case)
-        .into_iter()
-        .map(ohl_clearance::implausible::real_section);
+    let results = ohl_line::solve::solve_line(line, library, case);
+    let results = ohl_clearance::implausible::real_sections(line, library, case, results);
     split(line.sections.iter().map(|s| &s.id).zip(results))
 }
 

@@ -830,14 +830,37 @@ A search that would still reach too far (a distance of 1 000 km typed) stops
 at once and says how far. The measure is no limit of a standard: a section that
 hangs far too low, but less than its span, is checked as it is.
 
-**NOT ON THE SAFE SIDE: several spans over suspension strings.** Where the
-tension typed is so small that a span would sag by more than a quarter of its
-length or thereabouts, such a section is not solved, or it is solved with a
-larger tension than typed (on the example line some 3 300 N for anything from
-150 to 2 000 N; 4 000 N is solved as typed), and nothing says so. The wire then
-hangs higher than it would with the tension typed, and its distances to the
-ground come out too large. Compare the tension in the results with the one
-typed under **Project › Sections**.
+#### A section too slack for its suspension clamps
+
+Since 2026-12-29 (built, in active development, not approved yet) a section
+**in the blocks** whose solve lost some of its wire counts as **not solved**
+too. It happens where the tension typed is so small, or the sag typed so large,
+that a span hangs by more than about a fifth of its length: the wire can then
+no longer be shared out over the suspension clamps, and the solve ended with
+less wire than the section is strung with. It then hangs higher than strung, so
+its distances to the ground came out too large, and nothing said so. On the
+example line every tension from 150 to 3 200 N gave the same wire, at some
+3 300 N. The same can happen in one weather case alone, under ice for example.
+
+The check names the section, how much wire is missing, what was typed and the
+tensions it was solved with (*no usable solution: … of its … of wire are
+missing in it*). Look at the tension or sag typed first (**Project ›
+Sections**). If the section really hangs so slack, **Project › Criteria ›
+Calculation options › Sections in the blocks › Simplified (equal H)** solves
+it as strung ([what that leaves
+out](calculation-options.md#sections-in-the-blocks)).
+
+A tension other than the one typed is no error in itself: over the suspension
+clamps the spans' horizontal tensions differ from it by some percent on uneven
+ground.
+
+**NOT ON THE SAFE SIDE: what does not look at it yet.** The checks on ground,
+points and wires, the zones, the danger trees, the temperature limit, the
+internal clearances, the fields and checks on a network, `ohl line` and the
+line summary do. The 3D view, the Sections table, the bill of materials, the
+stringing charts, clipping in, the string and tension checks and the loads for
+the structures still take such a wire as solved, and do not say so. Run a
+clearance check or the line summary first.
 
 ## Survey files
 
