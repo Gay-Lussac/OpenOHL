@@ -241,6 +241,7 @@ Without any factor, by the calculator's own resistances. What is said:
 | *fails under this load case: by statics alone … its feet carry 0.72 of its loads* | However the structure shares its loads out, the feet do not hold it. A result, no missing one. | Larger or deeper footings; a test of the ground where its values are assumed |
 | *fails under this load case, already with the structure upright: the ground does not hold the foundation* | A pole or one block: no other foot can take over. | Set it deeper or wider, concrete round it, or a block; a test of the ground |
 | *no equilibrium found*, *not settled after … rounds* | No answer, so nothing is known, and no pass. | The same, or the member it names |
+| *no equilibrium found for the frame … equilibrium was found up to 83 % of them* | Footings tied by beams: a base lifts off or tips before all the loads are there. No answer for that load case, and no pass; it carries about that share of the loads of its leg. | More weight where the leg pulls: deeper or larger footings, wider beams; look at *The structure as a whole* |
 
 ![The same pylon in ground of which a quarter of the strength is left after a slip (invented): the members changed most, and under them each load case with a foot at its resistance, how far it moves on, in which states of the feet, and at what share of the loads it gets there](../images/foundations-app-limits.png)
 

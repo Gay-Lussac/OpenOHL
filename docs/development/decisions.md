@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: frames whose base is about to lift off are solved)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).
+
+- **Found:** in the 3200 load cases of the study on uneven water one load case had no answer in some states, in three of the frames. An equilibrium was there: the
+  base under the pulled leg presses with 0.1 to 2 kN of its 366 kN. Its friction and the moment it holds go with that, and the search from far away went past it.
+- **Now** the loads grow from nothing where the two ways before find nothing, each step from the last; where a base lets go at once, from a little more than
+  the loads back down. The limits are the same as before, and a case solved before is solved the same way.
+- **A case that still has none** says up to which share of its loads there was an equilibrium, and what can be done.
+- **Checked** on 60 000 invented load cases, scaled up to where frames fail: 262 are left without an answer. In 246 of them the frame moves by more than a metre
+  in the last rest found, in the other 16 a base is at the most it holds back and moves on by 0.25 m or more. Tests: a frame by hand, and the two kinds found.
+
 ## 2026-12-29 (foundations: what the buckling of a pile leaves out is said: heads that can turn)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#buckling-in-the-ground).

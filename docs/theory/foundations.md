@@ -1701,6 +1701,16 @@ which one state finds no equilibrium has no answer, unless another state is over
 one whose rounds end before it settles, and the result says which of the two it is. Where
 the first ground and beams find none, neither sliding nor holding, the other states are not calculated.
 
+**How the rest is found:** by Newton's steps from the state before; then with the pressing of each base held
+while the others move, by turns; then with the loads growing from nothing to all of them, each step from
+the last. A base about to leave the ground needs the last way: its friction and the moment it holds go
+together with its pressing. Where a base lets go at once just before all the loads are there, the rest is looked for
+at up to 5 % more and followed back down. The limits a rest has to meet are the same for all of them. Friction can leave more
+than one rest under the same loads, the one a way ends in counts. A case that still has none names the share of the loads
+up to which there was one: *with the loads growing, equilibrium was found up to 83 % of them*. The next share tried
+was about 0.01 % of the loads higher, so this is close to what the frame carries. By hand, two legs of one side
+pulled with 1.25 times what the ground holds back: 80 %.
+
 **Ground under the beams.** The largest pressure anywhere under a beam over what the ground carries
 under the whole beam pressed evenly, a strip after [Vesić](#ground-under-the-pad). *Conservative:*
 ground that gives way in one place hands its load on.

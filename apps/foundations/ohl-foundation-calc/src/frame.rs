@@ -72,6 +72,12 @@ const HOLDS: f64 = 1e2;
 const FEWEST: f64 = 24.0;
 /// The most.
 const MOST: f64 = 400.0;
+/// The loads grow by such a share of them at a time, and by no less than this.
+const GROWS: f64 = 1.0 / 8.0;
+const SMALLEST: f64 = 1.0 / 2048.0;
+/// The shares of the loads beyond all of them a rest is looked for under where
+/// the way up ends before.
+const BEYOND: [f64; 5] = [1.002, 1.005, 1.01, 1.02, 1.05];
 /// Rounds of finding which part of a beam presses.
 const LIFTS: usize = 60;
 /// How many times a change that creeps on is taken over at most.
@@ -1073,8 +1079,76 @@ fn by_turns(
     }
     Err(format!(
         "{NOT_FOUND}: {free} of its bases hardly press, as where it lifts off or tips over (whether \
-         it does is said by \"The structure as a whole\")"
+         it does is said by \"The structure as a whole\"); a way out is more weight where the leg \
+         pulls, by deeper or larger footings or by wider beams"
     ))
+}
+
+/// The loads grow from nothing to all of them, each step from the rest found
+/// before; one that finds none is halved. For what neither of the two above
+/// finds from far away: where a base is about to leave the ground, its friction
+/// and the moment it holds go with it, and Newton's steps only see that from
+/// near by. Where the way up ends just before all the loads, as where a base
+/// that slides lets go at once, the rest is looked for under a little more than
+/// the loads and followed back down to them ([`BEYOND`]). `look`: under this
+/// share of the loads. An error: the share up to which rests were found.
+fn as_the_loads_grow(
+    till: (f64, f64),
+    mut look: impl FnMut(&V, f64) -> Result<At, String>,
+) -> Result<(V, At), f64> {
+    let start = comes_to_rest(V::zeros(), till, |q| look(q, 0.0)).map_err(|_| 0.0)?;
+    let (q, now, at) = follows(start, (0.0, 1.0), till, &mut look);
+    if at >= 1.0 {
+        return Ok((q, now));
+    }
+    for more in BEYOND {
+        for from in [q, V::zeros()] {
+            let Ok(there) = comes_to_rest(from, till, |q| look(q, more)) else {
+                continue;
+            };
+            let (q, now, back) = follows(there, (more, 1.0), till, &mut look);
+            if back <= 1.0 {
+                return Ok((q, now));
+            }
+        }
+    }
+    Err(at)
+}
+
+/// How a rest found under the share `from` of the loads moves on till the share
+/// `to`, step by step: the last rest and its share.
+fn follows(
+    (mut q, mut now): (V, At),
+    (from, to): (f64, f64),
+    till: (f64, f64),
+    look: &mut impl FnMut(&V, f64) -> Result<At, String>,
+) -> (V, At, f64) {
+    let long = to - from;
+    let mut before = V::zeros();
+    // (Of the way from the one share to the other.)
+    let (mut gone, mut step, mut last) = (0.0, GROWS, 0.0);
+    while gone < 1.0 {
+        let next = f64::min(gone + step, 1.0);
+        let share = if next >= 1.0 { to } else { from + long * next };
+        // (On along the way it went before, else from where it stands.)
+        let on = if last > 0.0 {
+            q + (q - before) * ((next - gone) / last)
+        } else {
+            q
+        };
+        let found = comes_to_rest(on, till, |q| look(q, share))
+            .or_else(|_| comes_to_rest(q, till, |q| look(q, share)));
+        match found {
+            Ok((there, then)) => {
+                (before, last) = (q, next - gone);
+                (q, now, gone) = (there, then, next);
+                step = f64::min(2.0 * step, GROWS);
+            }
+            Err(_) if step <= SMALLEST => return (q, now, from + long * gone),
+            Err(_) => step *= 0.5,
+        }
+    }
+    (q, now, to)
 }
 
 /// A frame's beams made ready, and the movements of its corners to begin
@@ -1161,16 +1235,17 @@ impl Frame {
                 hangs[c] += w;
             }
         }
+        let mut hung = V::zeros();
         for (k, w) in hangs.iter().enumerate() {
-            f[6 * k + 2] -= w;
+            hung[6 * k + 2] = *w;
         }
+        f -= hung;
         let upright: f64 = self.corners.iter().map(|c| c.upright).sum();
         let lever = (self.corners.iter())
             .map(|c| c.sides[0].hypot(c.sides[1]) / 2.0)
             .fold(0.0, f64::max);
         let scale = V::from_fn(|i, _| if i % 6 < 3 { 1.0 } else { 1.0 / lever });
-        let hung: f64 = hangs.iter().sum();
-        let whole = f.component_mul(&scale).norm().max(hung);
+        let whole = f.component_mul(&scale).norm().max(hangs.iter().sum());
         let weak = V::from_fn(|i, _| {
             // (Sideways the base's own can be that soft.)
             let of = match i % 6 {
@@ -1188,7 +1263,21 @@ impl Frame {
         let till = (whole, NEAR * fine.near);
         let (q, now) = match comes_to_rest(*from, till, |q| look(q, None)) {
             Ok(done) => done,
-            Err(_) => by_turns(&self.corners, till, &mut look)?,
+            Err(_) => match by_turns(&self.corners, till, &mut look) {
+                Ok(done) => done,
+                Err(why) => as_the_loads_grow(till, |q, share| {
+                    let f = (f + hung) * share - hung;
+                    let mut a = self.at(q, &f, &weak, (upright, base), None, beams)?;
+                    a.size = a.left.component_mul(&scale).norm();
+                    Ok(a)
+                })
+                .map_err(|share| {
+                    let of = (share * 1000.0).floor() / 10.0;
+                    format!(
+                        "{why} (with the loads growing, equilibrium was found up to {of} % of them)"
+                    )
+                })?,
+            },
         };
         *from = q;
         self.solved(&q, &now, &weak, &scale, whole, beams)
@@ -1330,7 +1419,8 @@ impl Frame {
 const NOT_FOUND: &str = "no equilibrium found for the frame";
 /// The turns ended before the answer.
 const NOT_SETTLED: &str = "the calculation of the frame did not settle within its rounds, though \
-     every base presses: no answer, which says nothing of whether the ground holds it";
+     every base presses: no answer, which says nothing of whether the ground holds it; a way out is \
+     a frame a little stiffer or heavier, or the load case with loads a little larger";
 
 #[cfg(test)]
 mod tests {
@@ -1439,6 +1529,20 @@ mod tests {
             }
         }
         sum
+    }
+
+    /// All the loads on the corners, about the middle.
+    fn from_the_loads(f: &Frame, loads: &[Load; 4]) -> [f64; 6] {
+        let mut on = [0.0; 6];
+        for (c, l) in f.corners.iter().zip(loads) {
+            for (i, v) in [l.force[0], l.force[1], l.down].into_iter().enumerate() {
+                on[i] += v;
+            }
+            on[3] += l.moment[0] - c.at[1] * l.down;
+            on[4] += l.moment[1] + c.at[0] * l.down;
+            on[5] += l.moment[2] + c.at[0] * l.force[1] - c.at[1] * l.force[0];
+        }
+        on
     }
 
     /// Two parts of its bed all but on each other, with nothing changing
@@ -1653,15 +1757,7 @@ mod tests {
                 }
             };
             held += 1;
-            let mut on = [0.0; 6];
-            for (c, l) in f.corners.iter().zip(&loads) {
-                for (i, v) in [l.force[0], l.force[1], l.down].into_iter().enumerate() {
-                    on[i] += v;
-                }
-                on[3] += l.moment[0] - c.at[1] * l.down;
-                on[4] += l.moment[1] + c.at[0] * l.down;
-                on[5] += l.moment[2] + c.at[0] * l.force[1] - c.at[1] * l.force[0];
-            }
+            let mut on = from_the_loads(&f, &loads);
             // (What hangs on the beams is in the corners' weights.)
             let lies = if on_ground {
                 4.0 * 25e3 * (L - SIDE)
@@ -1675,6 +1771,208 @@ mod tests {
             }
         }
         assert!(held > 390 && lifted > 0, "{held} held, {lifted} not");
+    }
+
+    /// Pads of 3.2 m in gravel, 6 m apart, each tied to the next by beams 1.3 m
+    /// high: ground soft or three times as stiff, water high or low.
+    fn pads_in_gravel(stiff: [bool; 4], high: [bool; 4], beams: [&[(f64, f64)]; 4]) -> Frame {
+        let at = [[-3.0, -3.0], [3.0, -3.0], [3.0, 3.0], [-3.0, 3.0]];
+        let ends = [
+            ([0, 1], false),
+            ([1, 2], true),
+            ([3, 2], false),
+            ([0, 3], true),
+        ];
+        let corner = |k: usize| {
+            let by = if stiff[k] { 3.0 } else { 1.0 };
+            let (weight, holds) = if high[k] {
+                (299e3, 440e3)
+            } else {
+                (413e3, 606e3)
+            };
+            Corner {
+                at: at[k],
+                sides: [3.2; 2],
+                upright: 1.410_612e8 * by,
+                turning: [3.343_673e8 * by; 2],
+                weight,
+                holds,
+                carries: f64::INFINITY,
+                depth: 2.5,
+                pulled: if stiff[k] {
+                    Pulled::AsPressed
+                } else {
+                    Pulled::Measured
+                },
+                rough: 0.6494,
+                along: [1.236_975e8 * by; 2],
+            }
+        };
+        // (What hangs over the pads, and between them the half at either end.)
+        let over = |high: bool| if high { 1014.0 } else { 1714.0 };
+        let between = |k: usize| if high[k] { 11_140.0 } else { 16_524.0 };
+        let beam = |k: usize| {
+            let ([a, b], ahead) = ends[k];
+            let mut from = 0.0;
+            let springs = beams[k];
+            let parts = [
+                (1.25, 0.0, over(high[a])),
+                (2.65, springs[0].0, between(a)),
+                (4.05, springs[0].1, between(b)),
+                (5.3, 0.0, over(high[b])),
+            ];
+            Beam {
+                ends: [a, b],
+                ahead,
+                stiff: 0.35,
+                height: 1.3,
+                beds: (parts.into_iter())
+                    .map(|(to, springs, weight)| Bed {
+                        from: std::mem::replace(&mut from, to),
+                        to,
+                        springs,
+                        weight,
+                    })
+                    .collect(),
+                differ: high[a] != high[b] || stiff[a] != stiff[b],
+                bending: [2.56e8, 1e8],
+                axial: 4.8e9,
+                twist: 0.0,
+            }
+        };
+        Frame {
+            corners: std::array::from_fn(corner),
+            beams: (0..4).map(beam).collect(),
+        }
+    }
+
+    /// What the loads are the ground is, and no base holds more by friction.
+    fn is_carried(frame: &Frame, loads: &[Load; 4], s: &Solved) {
+        // (What hangs on a beam is in the corners' weights, as if it were there.)
+        let mut on = from_the_loads(frame, loads);
+        for b in &frame.beams {
+            let there: f64 = (b.beds.iter())
+                .filter(|b| b.springs == 0.0)
+                .map(|p| {
+                    let middle = f64::midpoint(p.from, p.to) - b.length() / 2.0;
+                    p.weight * (p.to - p.from) * middle
+                })
+                .sum();
+            let [first, last] = b.hangs();
+            let off = there - (last - first) * (b.length() / 2.0 + b.stiff);
+            if b.ahead {
+                on[3] -= off;
+            } else {
+                on[4] += off;
+            }
+        }
+        for (g, w) in from_the_ground(frame, s).iter().zip(on) {
+            near(*g, w, 2.0);
+        }
+        for (c, share) in frame.corners.iter().zip(&s.corners) {
+            let presses = (c.weight + share.load.down).max(0.0);
+            let [x, y] = share.load.force;
+            assert!(x.hypot(y) <= c.rough * presses * (1.0 + 1e-6) + 1.0);
+        }
+    }
+
+    /// `down`, `force` right and ahead, `moment` about right and ahead.
+    fn foot(force: [f64; 2], down: f64, [x, y]: [f64; 2]) -> Load {
+        Load {
+            force,
+            down,
+            moment: [x, y, 0.0],
+        }
+    }
+
+    /// A leg pulled nearly out: the base there presses with next to nothing, and
+    /// friction and the moment it holds go with that. Neither Newton's steps from
+    /// the start nor turns find that; growing loads do.
+    #[test]
+    fn a_base_about_to_leave_the_ground_comes_to_rest_too() {
+        let hangs: [&[(f64, f64)]; 4] = [&[(0.0, 0.0)]; 4];
+        let mut frame = pads_in_gravel(
+            [true, false, false, false],
+            [true, false, false, false],
+            hangs,
+        );
+        let own = [365_956.0, 479_885.0, 479_885.0, 479_885.0];
+        for (c, w) in frame.corners.iter_mut().zip(own) {
+            c.holds += w - c.weight;
+            c.weight = w;
+        }
+        // The pull on the first foot, a little more and a little less of it.
+        for pull in [-360_900.0, -360_000.0, -355_000.0, -350_000.0, -365_000.0] {
+            let loads = [
+                foot([3220.7, 6717.7], pull, [-18_809.4, 9018.0]),
+                foot([11_753.7, -1838.1], 150_812.3, [5146.7, 32_910.4]),
+                foot([9522.0, 4440.6], 506_405.0, [-12_433.6, 26_661.7]),
+                foot([13_090.8, 14_936.8], -5307.2, [-41_823.0, 36_654.1]),
+            ];
+            let s = (frame.solve(&loads, Base::Holds)).unwrap_or_else(|e| panic!("{pull}: {e}"));
+            is_carried(&frame, &loads, &s);
+        }
+    }
+
+    /// A base that lets go at once as the loads grow: at 99.97 % of them it still
+    /// presses with 15 kN, at all of them with nothing. Found from beyond.
+    #[test]
+    fn a_base_that_lets_go_at_once_comes_to_rest_too() {
+        let (stiff, soft) = (2.2e8, 7.4e7);
+        let frame = pads_in_gravel(
+            [true, true, true, false],
+            [false, false, true, false],
+            [
+                &[(stiff, stiff)],
+                &[(stiff, stiff)],
+                &[(soft, stiff)],
+                &[(stiff, soft)],
+            ],
+        );
+        let loads = [
+            foot(
+                [-19_233.197, 13_476.142],
+                199_049.707,
+                [-37_733.196, -53_852.953],
+            ),
+            foot(
+                [-16_485.117, -3677.900],
+                -434_815.978,
+                [10_298.121, -46_158.328],
+            ),
+            foot([-8827.582, 3098.258], -23_621.487, [-8675.122, -24_717.229]),
+            foot(
+                [-17_746.427, 16_683.209],
+                610_244.197,
+                [-46_712.986, -49_689.997],
+            ),
+        ];
+        let s = frame.solve(&loads, Base::Holds).unwrap();
+        // (The two beams beside it lie on the ground: only what is held sideways.)
+        assert!(frame.corners[1].weight + s.corners[1].load.down < 1.0);
+    }
+
+    /// Two feet of one side pulled: what they carry at most is their hold and what
+    /// tips the other two about their outer edge. Above it there is no equilibrium,
+    /// and the result names the share of the loads up to which there is.
+    #[test]
+    fn without_equilibrium_the_share_that_is_carried_is_named() {
+        let frame = pads_in_gravel([false; 4], [false; 4], [&[(0.0, 0.0)]; 4]);
+        let c = &frame.corners[0];
+        // (The edge 1.6 m beyond the middle, the pulled feet 7.6 m from it.)
+        let most = c.holds + c.weight * 1.6 / 7.6;
+        let pulls = |p: f64| {
+            let up = |down| foot([0.0; 2], down, [0.0; 2]);
+            [up(-p), up(0.0), up(0.0), up(-p)]
+        };
+        assert!(frame.solve(&pulls(0.97 * most), Base::Holds).is_ok());
+        let why = frame.solve(&pulls(1.25 * most), Base::Holds).unwrap_err();
+        let named = why
+            .split("found up to ")
+            .nth(1)
+            .and_then(|t| t.split(' ').next());
+        let named: f64 = named.unwrap_or_else(|| panic!("{why}")).parse().unwrap();
+        assert!((78.0..=80.0).contains(&named), "{why}");
     }
 
     /// Beams whose one half lies on ground and whose other hangs, another
