@@ -419,6 +419,17 @@ modelled for), the envelope may miss the mixed state.
   distances were too large, **not on the safe side**, where the route's jumpers hang lower or
   further out than the line's, and too small where they hang higher.
 
+  **The jumper of a fixed post in the string check** (since 2026-12-29,
+  `ohl_loads::post_sets`): its force, and the moment it puts into the clamp, are
+  computed under each set of the routes of its two ends. A post whose
+  jumpers may be under several sets is checked for every combination of them
+  and the largest usage is kept (Conservative assumption: as for a jumper's own load);
+  the notes name these posts. Before, the check took every jumper at a post
+  under the line's own parameters, too small (**not on the safe side**: 141 N
+  across a post's axis where it is 832 N on an invented line, the jumper leaving
+  its ends at 90° on its route, 30° on the line) or too large (553 N where it is
+  293 N on another).
+
   **A hinged post holding nothing** (its wire not strung yet) with more braces
   than hold it: a post or brace without a stiffness of its own takes that of
   its structure's routes (since 2026-12-28; before, the line's). It only shares

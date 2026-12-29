@@ -394,23 +394,31 @@ fn under<'l>(
         by_set.entry(set).or_default().push(k);
     }
     (by_set.into_iter())
-        .map(|(i, on)| {
-            let mut under = match i {
-                0 => Cow::Borrowed(line),
-                i => Cow::Owned(line.preferring(sets, i)),
-            };
-            // The wires in the versions of that set.
-            let library = sets.sets[i].0.library;
-            for &k in &on {
-                let cable = &line.jumpers[k].cable;
-                let read = line.route_libraries.wire_in(library, cable);
-                if read != cable {
-                    under.to_mut().jumpers[k].cable = read.to_owned();
-                }
-            }
-            (under, on)
-        })
+        .map(|(i, on)| (under_set(line, sets, i, &on), on))
         .collect()
+}
+
+/// `line` with set `i` of `sets` preferred ([`Line::preferring`]), the wires of
+/// its jumpers `on` in the versions of that set.
+pub(crate) fn under_set<'l>(
+    line: &'l Line,
+    sets: &ParameterSets,
+    i: usize,
+    on: &[usize],
+) -> Cow<'l, Line> {
+    let mut under = match i {
+        0 => Cow::Borrowed(line),
+        i => Cow::Owned(line.preferring(sets, i)),
+    };
+    let library = sets.sets[i].0.library;
+    for &k in on {
+        let cable = &line.jumpers[k].cable;
+        let read = line.route_libraries.wire_in(library, cable);
+        if read != cable {
+            under.to_mut().jumpers[k].cable = read.to_owned();
+        }
+    }
+    under
 }
 
 /// `line` with the calculation option `how` for its jumpers' loads and only

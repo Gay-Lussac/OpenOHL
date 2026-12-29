@@ -677,3 +677,83 @@ fn a_jumper_between_two_routes_is_checked_both_ways_round() {
         }
     }
 }
+
+/// The string checks take the jumper in a post's clamp as its route's
+/// parameters hang it (2026-12-29; before, as the line's); between two routes,
+/// one of parameters of its own, as either does, the worse kept and said.
+#[test]
+fn a_posts_jumper_is_checked_as_its_parameters_hang_it() {
+    use ohl_clearance::strings::StringRule;
+    let post = |line: &ohl_line::Line| {
+        let mut m = synthetic();
+        m.line = line.clone().into();
+        let ctx = egui::Context::default();
+        let mut w: crate::string_checks::StringChecksWindow =
+            crate::check_ui::with_rules(vec![StringRule::blank("own limits")]);
+        w.start(&m, &ctx);
+        let report = super::calculation_level::wait(&mut w.job).unwrap().report;
+        let rows = report.rows.iter().filter(|r| r.string == "P90");
+        let mut of: Vec<(String, f64)> = rows.map(|r| (r.case.clone(), r.value)).collect();
+        of.sort_by(|a, b| a.0.cmp(&b.0));
+        assert!(of.len() > 1, "{of:?}");
+        let said = |n: &&String| n.starts_with("post insulators with a jumper on routes of");
+        (
+            of,
+            report.notes.iter().find(said).cloned().unwrap_or_default(),
+        )
+    };
+    let mut wrong = Vec::new();
+    for all in [true, false] {
+        let on: &[&str] = if all {
+            &["T1", "T2", "T3", "T4", "T5", "T6", "T7"]
+        } else {
+            &["T6", "T7"]
+        };
+        let mut line = leaving_at(90.0, on);
+        let t3 = line.structures.iter_mut().find(|s| s.id == "T3").unwrap();
+        t3.points.push(ohl_line::StructurePoint {
+            label: "PB".into(),
+            position: [640.0, 0.0, 522.5],
+            ..Default::default()
+        });
+        t3.wires.push(ohl_line::WirePoint {
+            description: Default::default(),
+            label: "PW".into(),
+            position: [640.0, 0.0, 524.0],
+            set: None,
+            weight: 0.0,
+        });
+        t3.strings.push(ohl_line::InsulatorString {
+            label: "P90".into(),
+            top: "PB".into(),
+            wire: "PW".into(),
+            weight: 300.0,
+            post: true,
+            cantilever_load: Some(4000.0),
+            ..Default::default()
+        });
+        // Through its clamp, from the branch's section to the main route's.
+        let j = &mut line.jumpers[0];
+        (j.sag, j.length) = (None, Some(14.0));
+        j.edit_supports(|c| c.push(ohl_line::JumperClamp::new("PW", 0.5)));
+        line.validate().unwrap();
+        let p = line.routes[1].parameters.clone().unwrap();
+        let (got, notes) = post(&line);
+        let (route, _) = post(&line.with_parameters(&p));
+        let (lines, _) = post(&line.with_parameters(&line.parameters()));
+        assert_eq!(notes.contains("P90 on T3"), !all, "{notes}");
+        for ((g, r), l) in got.iter().zip(&route).zip(&lines) {
+            println!(
+                "every structure on the route {all}, {}: {:.1} N; by the route's parameters \
+                 {:.1} N, by the line's {:.1} N",
+                g.0, g.1, r.1, l.1
+            );
+            let right = if all { r.1 } else { r.1.max(l.1) };
+            if (g.1 - right).abs() > 1e-6 * right {
+                wrong.push(format!("{all} {g:?}, not {right}"));
+            }
+        }
+        assert!(got.iter().zip(&lines).any(|(g, l)| g.1 != l.1) || !all);
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

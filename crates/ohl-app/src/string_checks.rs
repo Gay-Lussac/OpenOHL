@@ -200,7 +200,8 @@ impl StringChecksWindow {
                         if !on.reads_targets() {
                             shapes.retain(|s| on.checks(&s.section));
                         }
-                        let mut posts = ohl_line::post::post_loads(&line, &library, case, &shapes);
+                        let mut posts =
+                            ohl_loads::post_sets::post_loads(&line, &library, case, &shapes);
                         if on.reads_targets() {
                             // The strings and posts of the sections checked,
                             // with what the others put on them.

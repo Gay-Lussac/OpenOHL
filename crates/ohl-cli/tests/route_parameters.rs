@@ -468,3 +468,69 @@ fn the_internal_clearances_take_a_routes_jumper_as_it_hangs() {
     }
     assert_eq!(wrong, 0);
 }
+
+/// `ohl strings`: a post's ratings with the jumper that ends in its clamp as
+/// the route's parameters hang it (2026-12-29; before, as the line's).
+#[test]
+fn the_string_check_takes_a_posts_jumper_as_it_hangs() {
+    let dir = folder("strings");
+    std::fs::write(
+        dir.join("rules.ohlr"),
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"invented\"\n\
+         [[string_rule]]\nname = \"own limits\"\n",
+    )
+    .unwrap();
+    // At T3 a post (INVENTED) up from the pylon, and a jumper to its clamp from
+    // the end of the branch's section.
+    let edit = |v: &mut serde_json::Value| {
+        let t3 = &mut v["structures"][2];
+        assert_eq!(t3["id"], "T3");
+        for (list, one) in [
+            (
+                "points",
+                serde_json::json!({"label": "PB", "position": [640.0, 3.5, 521.0]}),
+            ),
+            (
+                "wires",
+                serde_json::json!({"label": "PW", "set": 90, "position": [640.0, 3.5, 522.5]}),
+            ),
+            (
+                "strings",
+                serde_json::json!({"label": "P90", "top": "PB", "wire": "PW", "post": true,
+                    "length": 1.5, "weight": 300.0, "cantilever_load": 4000.0}),
+            ),
+        ] {
+            t3[list].as_array_mut().unwrap().push(one);
+        }
+        let mut j = v["jumpers"][0].clone();
+        j["id"] = "J-P90".into();
+        j["to"] = serde_json::json!({"structure": "T3", "set": 90});
+        j["sag"] = 0.8.into();
+        v["jumpers"].as_array_mut().unwrap().push(j);
+    };
+    let files = own_and_route(&dir, "synthetic-line.ohl.json", "", &edit, &|p| {
+        p.defaults.jumper_exit_angle_deg = 90.0;
+    });
+    let [own, route] = files.map(|file| {
+        let csv = file.with_extension("csv");
+        let (_, out, err) = common::ohl_status(&[
+            "strings".as_ref(),
+            file.as_os_str(),
+            "--weather".as_ref(),
+            dir.join("cases.ohlwc").as_os_str(),
+            "--rules".as_ref(),
+            dir.join("rules.ohlr").as_os_str(),
+            "--csv".as_ref(),
+            csv.as_os_str(),
+        ]);
+        assert!(!err.contains("error:"), "{out}{err}");
+        let table = std::fs::read_to_string(&csv).unwrap();
+        let rows: Vec<String> = (table.lines().filter(|r| r.contains("P90")))
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(rows.len(), 1, "{table}{out}");
+        rows
+    });
+    println!("ohl strings: {route:?}\n  by the route's parameters: {own:?}");
+    assert_eq!(route, own);
+}

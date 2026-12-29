@@ -127,7 +127,7 @@ fn calculation_options_choose_the_linear_stiffness() {
 }
 
 /// Waits for a check window's job.
-fn wait<T: Send + 'static>(job: &mut crate::job::Job<T>) -> Result<T, String> {
+pub(super) fn wait<T: Send + 'static>(job: &mut crate::job::Job<T>) -> Result<T, String> {
     let started = std::time::Instant::now();
     loop {
         job.poll();

@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (parameters per route: the string check takes a post's jumper as its route's parameters hang it)
+
+Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). No file format changes. A line without parameters per
+route: the same results to the last bit.
+
+- **What was wrong.** The string check of OHL-Design and `ohl strings` took what a jumper puts on a **fixed post insulator** (a jumper ending
+  in its clamp or passing through it) under the line's parameters, whatever the jumper's route: its stiffness, the angle it leaves its clamps
+  at, the law of an oblique wind, and whether its load is estimated or its own pull.
+- **In which direction.** Either. On invented lines, across a post's axis: 141 N where it is 832 N (rime ice and wind, a jumper through the post's clamp, leaving
+  its ends at 90° on its route and at 30° on the line; **not on the safe side**), and 15.6 N where it is 38.9 N in still air. The other way:
+  553 N where it is 293 N, and on a short jumper of 3 m to a post's clamp 2 766 N where it is 73 N. The string check of such lines has to be run again.
+- **Now** each jumper at a post is solved under every set of the routes of its ends, and a post whose jumpers may be under several is checked for
+  **every combination** of them: the largest usage is kept, and the notes name these posts. The structure loads
+  have taken a jumper under each set of its routes since 2026-12-28.
+- **The note on the clamp's moment** (estimated jumper loads: **not on the safe side**) goes by the jumper's own route everywhere now. Before, where no
+  section ends at the post, by the line's own option, which the check took there.
+- **What it costs:** nothing on a line without parameters per route; else the few jumpers at posts are solved once for each set they may be under. The
+  combinations double with each jumper between two routes at the same post.
+
 ## 2026-12-29 (parameters per route: only a set's own jumpers are solved for it)
 
 Built, in active development (not approved yet). [Measured](performance.md#jumpers-of-routes-with-parameters-of-their-own-2026-12-29). No result

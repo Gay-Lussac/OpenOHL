@@ -84,7 +84,11 @@ pub(crate) fn checked(
             .filter_map(|(n, c, s)| {
                 let case = chosen.iter().find(|w| &w.name == n)?;
                 let l = ohl_clearance::calculation::line_for(line, *c);
-                Some((*n, *c, ohl_line::post::post_loads(&l, library, case, s)))
+                Some((
+                    *n,
+                    *c,
+                    ohl_loads::post_sets::post_loads(&l, library, case, s),
+                ))
             })
             .collect();
         let post_views: Vec<strings::PostCase> = posts

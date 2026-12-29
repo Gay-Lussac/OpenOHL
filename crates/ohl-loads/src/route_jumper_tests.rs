@@ -616,3 +616,119 @@ fn a_sets_jumpers_alone_are_as_among_all() {
         }
     }
 }
+
+/// The loads on a fixed post with a jumper (one ending in its clamp, one
+/// passing through it) on a route with parameters of its own are those of the
+/// line with these parameters, to the bit (2026-12-29; before, the string check
+/// took them under the line's).
+#[test]
+fn a_posts_jumpers_are_under_their_routes_parameters() {
+    let library = library();
+    for (what, mut line) in [
+        ("ending", super::post_tests::with_a_jumper(true)),
+        (
+            "through",
+            super::post_tests::with_a_jumper_through_a_post(true),
+        ),
+    ] {
+        line.jumpers[0].bending_stiffness = None;
+        line.routes = vec![
+            ohl_line::Route::new("main", "main"),
+            ohl_line::Route::new("branch", "branch"),
+        ];
+        let mut p = line.parameters();
+        p.defaults.jumper_exit_angle_deg = 80.0;
+        p.defaults.jumper_stiffness_factor *= 0.3;
+        line.routes[1].parameters = Some(p.clone());
+        on_routes(&mut line, |_| vec!["branch"]);
+        for case in weather() {
+            let shapes: Vec<_> = ohl_line::solve::solve_line(&line, &library, &case)
+                .into_iter()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            let of = |l: &Line| ohl_line::post::post_loads(l, &library, &case, &shapes);
+            let got = crate::post_sets::post_loads(&line, &library, &case, &shapes);
+            let (right, before) = (of(&line.with_parameters(&p)), of(&line));
+            for ((g, r), b) in got.iter().zip(&right).zip(&before) {
+                println!(
+                    "{what} {}: {} across its axis {:.1} N, by the route's parameters {:.1} N, \
+                     by the line's {:.1} N",
+                    case.name,
+                    g.label,
+                    g.cantilever(),
+                    r.cantilever(),
+                    b.cantilever()
+                );
+            }
+            assert_eq!(format!("{got:?}"), format!("{right:?}"));
+            assert_ne!(format!("{got:?}"), format!("{before:?}"));
+        }
+        // One set: the plain function's.
+        line.routes[1].parameters = None;
+        let case = &weather()[1];
+        let shapes: Vec<_> = ohl_line::solve::solve_line(&line, &library, case)
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            crate::post_sets::post_loads(&line, &library, case, &shapes),
+            ohl_line::post::post_loads(&line, &library, case, &shapes)
+        );
+    }
+}
+
+/// Two jumpers between two routes through one post: its loads for every
+/// combination of the sets they may be under, those with both under one set as
+/// the line with it gives them.
+#[test]
+fn a_post_with_jumpers_between_two_routes_is_loaded_under_each_combination() {
+    let library = library();
+    let mut line = held(|p| p.defaults.jumper_exit_angle_deg = 80.0);
+    line.jumpers.retain(|j| j.id != "J-fixed");
+    let t3 = line.structures.iter_mut().find(|s| s.id == "T3").unwrap();
+    let post = t3.strings.iter_mut().find(|s| s.label == "JI").unwrap();
+    post.post = true;
+    on_routes(&mut line, |s| match s {
+        "T3" => vec!["main", "branch"],
+        "T6" | "T7" => vec!["branch"],
+        _ => vec!["main"],
+    });
+    let sets = line.parameter_sets();
+    let case = &weather()[1];
+    let shapes: Vec<_> = ohl_line::solve::solve_line(&line, &library, case)
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let top = |l: &ohl_line::post::PostLoad| {
+        assert!(l.missing.is_empty(), "{:?}", l.missing);
+        l.top_force
+    };
+    let near = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| (a[k] - b[k]).abs() < 1e-6);
+    for jumpers in [1, 2] {
+        if jumpers == 2 {
+            let mut second = line.jumpers[0].clone();
+            second.id = "J2".into();
+            std::mem::swap(&mut second.from, &mut second.to);
+            second.length = second.length.map(|l| l + 0.5);
+            line.jumpers.push(second);
+        }
+        line.validate().unwrap();
+        let of = |k: usize| {
+            let l = line.preferring(&sets, k);
+            top(&ohl_line::post::post_loads(&l, &library, case, &shapes)[0])
+        };
+        let (first, second) = (of(0), of(1));
+        assert!(!near(first, second), "{first:?} {second:?}");
+        let got = crate::post_sets::post_loads(&line, &library, case, &shapes);
+        let got: Vec<[f64; 3]> = got.iter().map(top).collect();
+        println!("{jumpers} jumper(s): {got:.1?}; both under one set {first:.1?}, {second:.1?}");
+        assert_eq!(got.len(), 1 << jumpers);
+        assert!(near(got[0], first) && near(got[got.len() - 1], second));
+        if jumpers == 2 {
+            // One under each: what the two share is counted once.
+            let sum = |a: [f64; 3], b: [f64; 3]| [0, 1, 2].map(|k| a[k] + b[k]);
+            assert!(!near(got[1], first) && !near(got[1], got[2]));
+            assert!(near(sum(got[1], got[2]), sum(first, second)));
+        }
+    }
+}

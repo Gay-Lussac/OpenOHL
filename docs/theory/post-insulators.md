@@ -244,8 +244,7 @@ so the two are not one state, and the error can go either way. The
 structure loads and the string check say so, naming the jumpers — those of the
 routes that take the estimate, where routes have
 [parameters of their own](route-parameters.md) (the string check since
-2026-12-28; where no section ends at the post it goes by the line's own option,
-which it takes there). Exact:
+2026-12-28, and since 2026-12-29 also where no section ends at the post). Exact:
 the jumpers' own pull (calculation options, `jumper_loads = "pull"`):
 force and moment both from the solved rod. A jumper given no bending
 stiffness (`bending_stiffness` 0) is hinged: no moment. On a **hinged**

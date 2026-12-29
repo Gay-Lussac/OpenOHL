@@ -104,6 +104,12 @@ first, then the routes' in their order), and:
   structures minutes per load case (about a minute with one set, 1½ to 4 with two,
   [measured](../development/performance.md#several-versions-of-wires-and-towers-on-a-country-2026-12-27)):
   tick the routes you need in **Versions › Working on…** first;
+- the **string check** takes a jumper on a **fixed post insulator** under the
+  parameters of its route, and where its two ends are on routes of different
+  parameters under each, the largest usage kept; the notes name these posts
+  (since 2026-12-29; before, under the line's: **run the string check again** on a line
+  whose routes carry another angle, stiffness or way of loading for the jumpers and
+  that has jumpers on fixed posts);
 - the **electric and magnetic fields** are computed as before and again
   under each other set of the routes (the line preferring that set: its
   wires where its routes carry it, its **electrical settings** for every

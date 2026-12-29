@@ -751,7 +751,7 @@ impl StringReport {
 }
 
 /// The fixed posts' loads of one weather case (its name) solved by one
-/// calculation ([`ohl_line::post::post_loads`]), for [`check`].
+/// calculation ([`ohl_loads::post_sets::post_loads`]), for [`check`].
 pub type PostCase<'a> = (
     &'a str,
     crate::calculation::Calc,
@@ -759,44 +759,33 @@ pub type PostCase<'a> = (
 );
 
 /// The jumpers held in a fixed post's clamp whose force there is estimated, in
-/// words ([`ohl_line::post::moment_with_estimate_note`]): where a section ends
-/// at the clamp by their routes' option, under which it is solved with their
-/// load; where none does by the line's own, which
-/// [`ohl_line::post::post_loads`] takes.
+/// words ([`ohl_line::post::moment_with_estimate_note`]): by the options of
+/// their routes, under which [`ohl_loads::post_sets::post_loads`] and the
+/// sections take them.
 fn clamp_moment_note(line: &Line) -> Option<String> {
-    use ohl_line::JumperLoads::Estimate;
-    if !line.has_route_parameters() {
-        return ohl_line::post::moment_with_estimate_note(line);
-    }
-    let by_route = ohl_loads::jumper_sets::with_loads(line, Estimate);
-    let mut named: std::collections::BTreeSet<&str> = (by_route.iter())
-        .flat_map(|l| l.jumpers.iter().map(|j| j.id.as_str()))
-        .collect();
-    if line.solver.jumper_loads == Estimate {
-        let held: std::collections::HashSet<&ohl_line::SectionPoint> =
-            line.sections.iter().flat_map(|s| &s.points).collect();
-        let alone = |p: &ohl_line::SectionPoint| {
-            let on_post = line.structure(&p.structure).and_then(|s| {
-                let w = s.wire_at_set(p.set)?;
-                s.post_at(&w.label)
-            });
-            on_post.is_some() && !held.contains(p)
-        };
-        named.extend(
-            (line.jumpers.iter())
-                .filter(|j| {
-                    [&j.from, &j.to]
-                        .into_iter()
-                        .filter_map(|e| e.point())
-                        .any(alone)
-                })
-                .map(|j| j.id.as_str()),
+    let estimated = ohl_loads::jumper_sets::with_loads(line, ohl_line::JumperLoads::Estimate)?;
+    ohl_line::post::moment_with_estimate_note(&estimated)
+}
+
+/// The posts whose loads are given under several parameter sets
+/// ([`ohl_loads::post_sets::post_loads`]), in words.
+fn several_sets_note(posts: &[PostCase]) -> Option<String> {
+    let mut several: BTreeSet<String> = BTreeSet::new();
+    for (_, _, of) in posts {
+        let mut seen = BTreeSet::new();
+        several.extend(
+            (of.iter())
+                .filter(|p| !seen.insert((&p.structure, &p.label)))
+                .map(|p| format!("{} on {}", p.label, p.structure)),
         );
     }
-    let mut estimated = line.clone();
-    estimated.solver.jumper_loads = Estimate;
-    estimated.jumpers.retain(|j| named.contains(j.id.as_str()));
-    ohl_line::post::moment_with_estimate_note(&estimated)
+    (!several.is_empty()).then(|| {
+        format!(
+            "post insulators with a jumper on routes of different parameters, checked with it \
+             under each route's, the larger usage kept: {}",
+            several.into_iter().collect::<Vec<_>>().join(", ")
+        )
+    })
 }
 
 /// Checks `solved` — per weather case (its name), the line's sections
@@ -821,6 +810,7 @@ pub fn check(
     };
     if posts.iter().any(|(_, _, p)| !p.is_empty()) {
         report.notes.extend(clamp_moment_note(line));
+        report.notes.extend(several_sets_note(posts));
         report
             .notes
             .extend(ohl_line::post::turning_clamp_note(line));
@@ -1683,8 +1673,8 @@ mod tests {
     }
 
     /// The remark on the moment in a post's clamp under estimated jumper
-    /// forces follows the option of the jumper's route, not the line's; where
-    /// no section ends at the post, the line's, which its load takes.
+    /// forces follows the option of the jumper's route, not the line's, whether
+    /// a section ends at the post or not (2026-12-29; before, there the line's).
     #[test]
     fn the_clamp_moment_note_follows_the_routes_option() {
         use ohl_line::JumperLoads::{Estimate, Pull};
@@ -1749,8 +1739,8 @@ mod tests {
         assert!(right.as_ref().unwrap().contains("J1"), "{right:?}");
         assert_eq!(note(&with(1, Pull, Estimate)), right);
         assert_eq!(note(&with(1, Estimate, Pull)), None);
-        assert_eq!(note(&with(2, Estimate, Pull)), right);
-        assert_eq!(note(&with(2, Pull, Pull)), None);
+        assert_eq!(note(&with(2, Pull, Estimate)), right);
+        assert_eq!(note(&with(2, Estimate, Pull)), None);
     }
 
     /// A post's own ice (2026-12-26): with its ice diameter its weight is in

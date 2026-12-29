@@ -347,7 +347,7 @@ fn a_typed_post_loads_as_one_made_by_hand() {
 /// fixed to T2 3 m to the side and 1.5 m lower (W2, no section ends
 /// there), stiff (400 N·m²; else none: hinged), held level at the post's
 /// clamp.
-fn with_a_jumper(stiff: bool) -> Line {
+pub(super) fn with_a_jumper(stiff: bool) -> Line {
     let t2 = r#""wires": [{"label": "W1", "position": [300, 0, 30], "set": 1}]}"#;
     assert!(POST_LINE.contains(t2));
     let json = POST_LINE
@@ -683,7 +683,7 @@ fn a_jumper_holds_a_pivoting_post() {
 /// bending stiffness, passing at its middle through the clamp of a second
 /// post: P4, 1.5 m, 300 N, 0.2 m², its top W4 at (300, 2, 28.5) without a
 /// set, standing upright on A4 — or level, out from A4 (`level`).
-fn with_a_jumper_through_a_post(level: bool) -> Line {
+pub(super) fn with_a_jumper_through_a_post(level: bool) -> Line {
     let t2 = r#""wires": [{"label": "W1", "position": [300, 0, 30], "set": 1}]}"#;
     let json = POST_LINE
         .replace(
