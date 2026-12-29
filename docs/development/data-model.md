@@ -1297,6 +1297,7 @@ an EPSG system).
 | `LineSummary.spans` | `[SpanRow]` | m, N | per span `section`, `span` (1 = first), `from`, `to`, `circuit`, `phase`, `state` (`Calculation::label`), `attachments` (the clamps as solved), `mid`, `low` (`SpanShape::mid_point`, `low_point`), `ground` (under back, ahead, mid, low), `sag`, `horizontal_tension`, `max_tension`, `wire` (the solved points) |
 | `LineSummary.sections` | `[SectionRow]` | — | `id`, `circuit`, `phase`, `wire`, `role`, `bundle`, `from`, `to`, `spans`, `state`, `stringing` (words), `temperature` (°C), `ruling_span` (m), `sagging` (per span `SagRow { from, to, span, sag, horizontal_tension, catenary_constant, waves }`, or why not), `warnings`, `length` (`WireLength { spans, temperature, method, per_wire, total }`, or why not) |
 | `LineSummary.not_solved` | `[(string, string)]` | — | sections not solved in the case, why |
+| `LineSummary.solve_notes` | `[string]` | — | what the wires' solve leaves out or says of itself in the case, of the sections taken |
 | `LineSummary.circuits` | `[CircuitRow]` | kV | `name`, `system`, `voltage_kv`, `sections`, `description` |
 | `LineSummary.cables` | `[(string, string, f64, usize)]` | m | wire type, role, cut length of all wires, sections |
 | `LineSummary.stopped` | bool | — | stopped before every section was made |

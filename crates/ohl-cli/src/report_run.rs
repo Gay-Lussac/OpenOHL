@@ -1080,19 +1080,14 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             if let Some(c) = case {
                 say_not_solved(&s.not_solved, &c.name);
             }
-            for n in &local {
+            s.solve_notes.splice(0..0, local);
+            let warned = ohl_reports::summary::not_safe(&s);
+            let quiet = s.solve_notes.iter().filter(|n| !warned.contains(n));
+            // (The sections not solved, its first note, are said above.)
+            let said = usize::from(!s.not_solved.is_empty());
+            for n in warned.iter().skip(said).chain(quiet) {
                 println!("note: {n}");
             }
-            s.lifted.splice(0..0, local);
-            ohl_clearance::solve_notes::add(
-                &mut s.lifted,
-                ohl_clearance::solve_notes::of(
-                    line,
-                    None,
-                    &shapes,
-                    ohl_clearance::solve_notes::Check::FORCES,
-                ),
-            );
             println!(
                 "summary: {} structures, {} sections, {} spans in the case",
                 s.structures.len(),

@@ -111,8 +111,7 @@ fn every_warning_a_report_is_given_is_counted_in_its_head_line() {
             },
             &Run::default(),
         );
-        // (What the solves say: only warnings are given here.)
-        s.lifted.extend([UNSAFE.to_owned(), OPEN.to_owned()]);
+        s.solve_notes.extend(given.clone());
         let shown = Shown {
             document: document(&s, t, day),
             verdict: verdict(&s),

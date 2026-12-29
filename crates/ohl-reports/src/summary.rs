@@ -285,10 +285,12 @@ pub struct LineSummary {
     pub spans: Vec<SpanRow>,
     /// Sections of the summary not solved in that case: id, why.
     pub not_solved: Vec<(String, String)>,
-    /// What is said of the suspension strings the wire lifts in that case
-    /// ([`ohl_line::solve::LiftedStrings`]), and of the clamps whose jumpers'
+    /// What the wires' solve leaves out or says of itself in that case, of the
+    /// sections of the summary ([`ohl_clearance::solve_notes::of`]): with the
+    /// suspension strings the wire lifts
+    /// ([`ohl_line::solve::LiftedStrings`]) and the clamps whose jumpers'
     /// loads are estimated ([`ohl_loads::jumper_notes`]).
-    pub lifted: Vec<String>,
+    pub solve_notes: Vec<String>,
     /// The circuits.
     pub circuits: Vec<CircuitRow>,
     /// Wire lengths by wire type and role: type, role, total m, sections.
@@ -326,6 +328,37 @@ pub fn stringing_words(s: &Stringing) -> String {
 /// Horizontal distance of two points.
 fn plan(a: Point, b: Point) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+/// What the solve of the sections `wanted` in the case of `solved` leaves out
+/// or says of itself, each once: what the points and the sags of the summary
+/// rest on.
+fn solve_notes(
+    line: &ohl_line::Line,
+    library: &ohl_cables::Library,
+    wanted: &std::collections::HashSet<&str>,
+    solved: CaseShapes<'_>,
+) -> Vec<String> {
+    use ohl_clearance::solve_notes::{Check, Computed, add, of, wire_note};
+    let on = |id: &str| wanted.contains(id);
+    let shapes: Vec<&SectionShape> = (solved.shapes.iter()).filter(|s| on(&s.section)).collect();
+    let mut lifted = ohl_line::solve::LiftedStrings::default();
+    for s in &shapes {
+        lifted.add(&solved.case.name, s);
+    }
+    let every = line.sections.iter().all(|s| on(&s.id));
+    let part = (!every).then(|| crate::only(line, &on));
+    let taken = part.as_ref().unwrap_or(line);
+    let mut out = lifted.notes();
+    // (The clamps whose jumpers' loads are estimated: where the points hang.
+    // Of the whole line: a jumper of the sections taken can also hang on
+    // another one.)
+    out.extend(wire_note(line, Computed::Wires, &|s, _| on(s)));
+    add(
+        &mut out,
+        of(taken, Some(library), shapes.iter().copied(), Check::FORCES),
+    );
+    out
 }
 
 /// The summary of `inputs`. Sections side by side on `run.threads`
@@ -401,22 +434,10 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
     // The spans in the case of the points.
     let mut spans = Vec::new();
     let mut not_solved: Vec<(String, String)> = Vec::new();
-    let mut lifted = ohl_line::solve::LiftedStrings::default();
-    for c in inputs.case.iter() {
-        for s in c.shapes {
-            if inputs.sections.contains(&s.section) {
-                lifted.add(&c.case.name, s);
-            }
-        }
-    }
-    let mut lifted = lifted.notes();
-    if inputs.case.is_some() {
-        // (The clamps whose jumpers' loads are estimated: where the points
-        // hang.)
-        let of = ohl_loads::jumper_notes::Computed::Wires;
-        let on = |s: &str, _: &str| wanted.contains(s);
-        lifted.extend(ohl_loads::jumper_notes::wire_note(line, of, &on));
-    }
+    let solve_notes = inputs
+        .case
+        .map(|c| solve_notes(line, inputs.library, &wanted, c))
+        .unwrap_or_default();
     if let Some(c) = inputs.case {
         not_solved = c.not_solved(sections.iter().map(|s| s.id.as_str()));
         let shapes: std::collections::HashMap<&str, &SectionShape> =
@@ -512,7 +533,7 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
         sections: section_rows,
         spans,
         not_solved,
-        lifted,
+        solve_notes,
         circuits,
         cables,
         options,
@@ -766,6 +787,8 @@ pub fn definitions(s: &LineSummary) -> Vec<String> {
         },
         "Span length (statistics): horizontal, between the structures' centres.".into(),
     ];
+    // (Those that warn: `not_safe`.)
+    out.extend(s.solve_notes.iter().filter(|n| !crate::warns(n)).cloned());
     if s.options.sagging {
         out.push(format!(
             "Sagging data: the section window's Sagging panel at the section's stringing \
@@ -817,7 +840,7 @@ pub fn not_safe(s: &LineSummary) -> Vec<String> {
             );
         }
     }
-    out.extend(s.lifted.iter().cloned());
+    out.extend(s.solve_notes.iter().filter(|n| crate::warns(n)).cloned());
     if s.options.sagging {
         out.push(ohl_construction::report::FRICTION.to_owned());
     }
@@ -1104,6 +1127,43 @@ mod tests {
     use super::*;
     use crate::tests::{example, survey};
 
+    /// What the solve of the sections taken says of itself is in the summary,
+    /// each once; not what another section says.
+    #[test]
+    fn what_the_solve_leaves_out_is_said_of_the_sections_taken() {
+        let (line, library, cases) = example();
+        let mut shapes: Vec<SectionShape> = ohl_line::solve::solve_line(&line, &library, &cases[0])
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        shapes[0].flags = vec!["span 1: invented A, NOT ON THE SAFE SIDE".into(); 2];
+        shapes[1].flags = vec!["invented B, NOT ON THE SAFE SIDE".into()];
+        let of = |sections: &[String]| {
+            let options = SummaryOptions {
+                sagging: false,
+                wire_lengths: false,
+            };
+            let case = CaseShapes {
+                case: &cases[0],
+                shapes: &shapes,
+                failed: &[],
+            };
+            let inputs = Inputs {
+                line: &line,
+                library: &library,
+                sections,
+                case: Some(case),
+                ground: None,
+            };
+            let s = summary(&inputs, options, &Run::default());
+            let said = |w: &str| not_safe(&s).iter().filter(|n| n.contains(w)).count();
+            [said("invented A"), said("invented B")]
+        };
+        let ids: Vec<String> = line.sections.iter().map(|s| s.id.clone()).collect();
+        assert_eq!(of(&ids), [1, 1]);
+        assert_eq!(of(&ids[..1]), [1, 0]);
+    }
+
     /// A section not solved is named with why, and the summary is not all
     /// there.
     #[test]
@@ -1137,7 +1197,7 @@ mod tests {
         assert!(
             (not_safe(&s).iter()).any(|n| n.contains(clamps) && n.contains("T3 set 1")),
             "{:?}",
-            s.lifted
+            s.solve_notes
         );
         assert_eq!(judged(&s), Judgement::NotAllChecked);
         let words = &not_safe(&s)[0];

@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (the line summary says what the wires' solve leaves out; the departure angles in their own words)
+
+Built, in active development (not approved yet). No file format and no result changes.
+
+- **Line summary:** what the solve of the wires leaves out was added to the page by `ohl report summary` alone: the window
+  did not say it, and the command did not print it. The summary itself takes the notes now, of its sections only, so both have
+  the same; the command prints every note that is not on the safe side.
+- **Departure angles and blowout:** the note on clamps whose jumpers' loads are estimated spoke of *a distance to the wires*.
+  It speaks of the angles and the blowout, with sizes measured on the invented line of the other reports: up to 0.02° and
+  1 cm, on a slack span of 1 kN 1.4° and 6 cm
+  ([table](../theory/clearances.md#what-it-changes-of-the-fields-the-tensions-and-a-measurement)).
+- **How much more a string carries** with the jumper's own pull was given in % of that larger force: too small a number for what is
+  added to the force shown. It is in % of the force shown now: up to 28 % on a slack span (before, 22 %), 3.4 % and
+  2.2 % on tight ones (3.2 % and 1.9 %). Only the texts were wrong, no result.
+
 ## 2026-12-29 (ice shedding: one span alone does not stand for every span)
 
 Built, in active development (not approved yet). Theory: [The factor 2 is no upper

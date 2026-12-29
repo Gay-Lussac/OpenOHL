@@ -260,6 +260,7 @@ fn every_result_says_it_in_its_own_words() {
         (Computed::Stringing, "harder than the rules allow"),
         (Computed::TemperatureLimit, "the real limit be lower"),
         (Computed::Wires, "the sags, heights and tensions"),
+        (Computed::Angles, "a wire can leave its point steeper"),
         (
             Computed::Spans,
             "the least smaller, with its strings lifted",

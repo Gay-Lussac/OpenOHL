@@ -999,6 +999,11 @@ makes it safe:
   much](../theory/clearances.md#what-it-changes-of-the-fields-the-tensions-and-a-measurement)).
   Choose *The jumper's own pull* ([Calculation
   options](calculation-options.md#jumpers-on-the-clamps)).
+- **Line summary, what the wires' solve leaves out** (since 2026-12-28 also in
+  the window; before, only on the page of `ohl report summary`): strings without
+  a weight or a wind area, a local wind or ice factor below 1, a bimetallic wire
+  past its knee point, what a section says of its own solve. Of the
+  sections taken only; the command prints every note.
 - **Line summary, sheave friction** (sagging data): the sheaves are
   taken frictionless; sag on control spans near both ends of the
   section and check the sags after clipping in.
@@ -1055,7 +1060,12 @@ makes it safe:
   how much the wire can lie further out between two of them; without an
   alignment there is no blowout (NOT CHECKED). The structures are taken as
   rigid: one that bends under the wires' pull changes the angles at it and
-  carries the wires further out than shown.
+  carries the wires further out than shown. With the jumpers' loads **estimated**
+  (the default) a wire can leave a clamp with a jumper on it steeper, less
+  steep or further to a side, and be blown out further: by 0.02° and 1 cm in
+  trials, on a slack span by 1.4° and 6 cm; the clamps are named (since
+  2026-12-28 in these words; before, in those of a distance). Choose *The
+  jumper's own pull*.
 - **Wire data**: a wire type that gives no creep data for its model is
   computed after creep as before it: with the years it hangs lower than
   computed (put the maker's creep data into the wire file); a bimetallic wire computed as a bird cage, with limited

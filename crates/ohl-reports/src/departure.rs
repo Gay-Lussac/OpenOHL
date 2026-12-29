@@ -674,9 +674,11 @@ pub fn definitions(d: &Departure) -> Vec<String> {
 
 /// What the solves say here: every note of theirs but the clearance checks'
 /// on the structures (its words are of a clearance: [`RIGID`] says what it
-/// means for an angle and the blowout).
+/// means for an angle and the blowout); of the jumpers' estimated loads what
+/// they change of the angles.
 const NOTES: ohl_clearance::solve_notes::Check<'static> = ohl_clearance::solve_notes::Check {
     rigid: false,
+    finds: ohl_clearance::solve_notes::Computed::Angles,
     ..ohl_clearance::solve_notes::Check::BETWEEN
 };
 

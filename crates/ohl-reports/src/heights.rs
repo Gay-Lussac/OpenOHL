@@ -209,14 +209,7 @@ pub fn add_wires(
     h.solve_notes = if sections.is_none() {
         solve_notes(line, solved, &taken)
     } else {
-        // (Not what other sections and their strings leave out.)
-        let mut part = line.clone();
-        part.sections.retain(|s| wanted(&s.id));
-        let at: std::collections::HashSet<&str> = (part.sections.iter())
-            .flat_map(|s| s.points.iter().map(|p| p.structure.as_str()))
-            .collect();
-        part.structures.retain(|s| at.contains(s.id.as_str()));
-        solve_notes(&part, solved, &taken)
+        solve_notes(&crate::only(line, &wanted), solved, &taken)
     };
     let limit = h.limit;
     let made = ohl_construction::parallel(

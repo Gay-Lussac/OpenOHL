@@ -176,6 +176,9 @@ pub enum Computed {
     TemperatureLimit,
     /// The wires as solved, listed: their sags, heights and tensions.
     Wires,
+    /// The angles the wires leave their points by, and how far they are blown
+    /// out.
+    Angles,
     /// The wind and weight spans ([`span_note`]).
     Spans,
     /// The parameters of the line (impedances, capacitances).
@@ -273,6 +276,15 @@ impl Computed {
                              larger",
                 tension: "the wire up to 3 cm lower and its tension 0.4 % larger at 20 kN; on a \
                           slack span of 1 kN 26 cm lower, its sag 10 % larger and its tension 1 %",
+            },
+            Self::Angles => Words {
+                of: "the departure angles and the blowout of the wires at the clamps below",
+                unsafe_for: "a wire can leave its point steeper, less steep or further to a \
+                             side, and be blown out further, than shown",
+                suspension: "an angle up to 0.02° and the blowout 1 cm larger",
+                tension: "an angle up to 0.02° and the blowout 1 cm larger at 20 kN; on a slack \
+                          span of 1 kN an angle 1.4° and the blowout 6 cm larger, the least \
+                          angle 0.2° smaller",
             },
             Self::Spans => Words {
                 of: "the weight spans at the clamps below",
@@ -463,7 +475,7 @@ pub fn estimate_note(line: &Line, at: &dyn Fn(&str) -> bool) -> Option<String> {
         ("on suspension strings", "8 cm and 3 %", suspension),
         (
             "on tension strings",
-            "2 cm and 2 % at 20 kN, 45 cm and 22 % on a slack span of 1 kN",
+            "3 cm and 2 % at 20 kN, 46 cm and 28 % on a slack span of 1 kN",
             tension,
         ),
     ];

@@ -188,3 +188,19 @@ fn the_written_results_name_the_section_not_solved() {
         }
     }
 }
+
+/// `ohl report summary` prints what the solve of the wires leaves out, each
+/// note once, as they stand on its page.
+#[test]
+fn the_summary_prints_what_the_solve_leaves_out() {
+    let line = example("synthetic-line.ohl.json").display().to_string();
+    let said = run(&["report", "summary", &line]);
+    let notes: Vec<&str> = said.lines().filter(|l| l.starts_with("note: ")).collect();
+    for words in [
+        "NOT ON THE SAFE SIDE for the sags, heights and tensions of the wires",
+        "NOT ON THE SAFE SIDE — one weather case",
+    ] {
+        let n = notes.iter().filter(|l| l.contains(words)).count();
+        assert_eq!(n, 1, "{words}: {said}");
+    }
+}

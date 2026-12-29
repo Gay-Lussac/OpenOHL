@@ -140,6 +140,7 @@ one (the line parameters have none: a **Simplification** there, either way):
 | the [temperature limit](thermal.md#maximum-operating-temperature-from-clearance) | a wire can hang lower, or nearer to what it crosses, than in the trials: the real limit is lower | those of the sections searched |
 | the wires as solved, listed (`ohl line`, the [line summary](../user-guide/reports.md)) | the wire or jumper can hang lower, higher or further to a side, or pull harder, than shown | every one; those of the sections of the summary |
 | the [wind and weight spans](../user-guide/reports.md#wind-and-weight-spans) | the largest weight span can be larger, with more load on the structure, and the least smaller, with its strings lifted sooner; also what the ends of a jumper through a string or post lack | those of the sections taken |
+| the [departure angles and the blowout](../user-guide/reports.md#departure-angles-and-blowout) | a wire can leave its point steeper, less steep or further to a side, and be blown out further, than shown | those of the sections taken |
 | the [line parameters](line-parameters.md) | a little larger or smaller than shown | those of the sections solved |
 | a [measurement](measurements.md) | the wire or jumper can hang lower, higher or further to a side than where it was measured, and a distance to it be smaller | those at the ends of the spans picked, and those a jumper picked hangs on |
 
@@ -201,6 +202,28 @@ The wind spans do not change. On the line modelled from open data the sag grows
 by at most 1.4 % (5 cm) on a span between tension strings and 0.1 % in a section
 with suspension strings, a weight span by 4.2 m or falls by 2.6 m, and the line
 parameters change by less than 0.1 %.
+
+The departure angles and the blowout (`ohl report departure`, the same line and
+six cases, every wind from both sides): how much the largest and the least
+angle of a wire at its point and the largest blowout of a span change:
+
+| The jumper hangs from | Vertical, largest, larger by | Vertical, least, smaller by | Horizontal, larger by | Blowout, larger by |
+|---|---|---|---|---|
+| a suspension clamp, to a fixed point | 0 | 0.01° | 0.01° | 1 cm |
+| the same, through a string | 0 | 0.01° | 0.02° | 1 cm |
+| a string below the conductor's suspension clamp | 0 | 0 | 0.01° | 0 |
+| two tension strings, spans of 300 m at 20 kN | 0 | 0 | 0 | 1 cm |
+| the same, through a string | 0.02° | 0 | 0.01° | 0 |
+| spans of 100 m at 5 kN, through a string | 0.25° | 0.02° | 0.12° | 1 cm |
+| a slack span, 50 m at 2 kN | 0.13° | 0.07° | 0.07° | 0 |
+| the same, through a string | 0.86° | 0.07° | 0.65° | 2 cm |
+| a slack span, 50 m at 1 kN | 0.16° | 0.19° | 0.28° | 3 cm |
+| the same, through a string | 1.36° | 0.11° | 1.42° | 6 cm |
+| a tap on a span, or on another jumper | 0 | 0 | 0 | 0 |
+
+The angle turned at a suspension clamp does not change (less than 0.01°). On the
+line modelled from open data the largest vertical angle grows by at most 0.09°,
+a horizontal one by 0.06°, the angle turned by 0.01° and the blowout by 1 cm.
 
 ### The structures rigid, by check
 

@@ -9,21 +9,22 @@ Implemented in `crates/ohl-line` (`jumper.rs`, `jumper/riser.rs`, `rod.rs`). A j
 
 **Simplification:** the estimate shares the jumper's weight, ice and wind between its ends by length only. The real pull also has a part along the jumper (its tension), which pulls the clamps together, and its share depends on the jumper's shape; the estimate can be higher or lower at an end. Exact: the jumper's own pull (`pull`), at about 3–5× the cost, more where jumpers pass through strings.
 
-**NOT ON THE SAFE SIDE with the estimate, where the clamp hangs on strings** (said since 2026-12-28 with the string check, the structure loads every check of a distance to the wires, the fields, the wire tensions, sag to limits and the measuring tools, which name the clamps; [what these change by](clearances.md#the-jumpers-loads-estimated)). *What is left out:* the jumper's tension and, for a stiff jumper, the bending that holds it: its real force on the clamp. *Why it can be unsafe:* the clamp can swing further and its strings carry more than computed. *What makes it safe:* the jumper's own pull (`pull`). How much, on an invented line (Drake 26/7, 500 Pa or 20 N/m of ice, the worst of six weather cases, the estimate against the pull):
+**NOT ON THE SAFE SIDE with the estimate, where the clamp hangs on strings** (said since 2026-12-28 with the string check, the structure loads every check of a distance to the wires, the fields, the wire tensions, sag to limits and the measuring tools, which name the clamps; [what these change by](clearances.md#the-jumpers-loads-estimated)). *What is left out:* the jumper's tension and, for a stiff jumper, the bending that holds it: its real force on the clamp. *Why it can be unsafe:* the clamp can swing further and its strings carry more than computed. *What makes it safe:* the jumper's own pull (`pull`). How much, on an invented line (Drake 26/7, 500 Pa or 20 N/m of ice, the worst of six weather cases, the pull against the estimate):
 
 | The jumper hangs from | Clamp elsewhere by up to | Force in its strings up to |
 |---|---|---|
 | a suspension clamp, 11 m to a fixed point | 5 cm | 0.4 % larger |
-| the same, 12.5 m, through a string | 8 cm | 0.7 % larger |
-| a string below the conductor's suspension clamp | 4 cm | 3.2 % larger |
-| two tension strings, spans of 300 m at 20 kN | 2 mm | 0.4 % larger |
-| the same, through a string | 2 cm | 1.9 % larger |
-| tension strings of a slack span, 50 m at 2 kN | 2 cm | 3.5 % larger |
-| the same, through a string | 18 cm | 11 % larger |
-| tension strings of a slack span, 50 m at 1 kN | 10 cm | 8 % larger |
-| the same, through a string | 45 cm | 22 % larger |
+| the same, 12.5 m, through a string | 8 cm | 0.8 % larger |
+| a string below the conductor's suspension clamp | 4 cm | 3.4 % larger |
+| two tension strings, spans of 300 m at 20 kN | 3 mm | 0.5 % larger |
+| the same, through a string | 3 cm | 2.2 % larger |
+| spans of 100 m at 5 kN, through a string | 10 cm | 7.1 % larger |
+| tension strings of a slack span, 50 m at 2 kN | 3 cm | 4.1 % larger |
+| the same, through a string | 20 cm | 13 % larger |
+| tension strings of a slack span, 50 m at 1 kN | 11 cm | 9.6 % larger |
+| the same, through a string | 46 cm | 28 % larger |
 
-The jumpers of the last six rows are 9.2 m long with their estimated bending stiffness; without stiffness none of the forces is more than 1.6 % larger. A stiff jumper held by a string between two tension strings pushes and pulls on their clamps, and a slack span gives way to it: take the jumper's own pull there.
+The jumpers of the last seven rows are 9.2 m long with their estimated bending stiffness; without stiffness none of the forces is larger by more than 0.1 %. A stiff jumper held by a string between two tension strings pushes and pulls on their clamps, and a slack span gives way to it: take the jumper's own pull there.
 
 **NOT ON THE SAFE SIDE with the estimate, at the ends of a jumper that passes through a string or a post** (said since 2026-12-28 in the same note). *What is left out:* what that string or post does not take of the jumper's weight, ice and wind, and of the wind on the string itself; it goes through the jumper to its two ends. *Why it can be unsafe:* it is in no load there: on the invented line 40 N of a string with 400 N of wind on it, and all a slack string should hold. *What makes it safe:* the jumper's own pull.
 

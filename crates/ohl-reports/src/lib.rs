@@ -170,6 +170,19 @@ pub(crate) fn opt(v: Option<f64>, d: usize) -> String {
     v.map_or(String::new(), |v| fmt(v, d))
 }
 
+/// `line` with its sections `wanted` and the structures that hold them only:
+/// for what the solve says of itself, without what other sections and their
+/// strings leave out.
+pub(crate) fn only(line: &ohl_line::Line, wanted: &dyn Fn(&str) -> bool) -> ohl_line::Line {
+    let mut part = line.clone();
+    part.sections.retain(|s| wanted(&s.id));
+    let at: std::collections::HashSet<&str> = (part.sections.iter())
+        .flat_map(|s| s.points.iter().map(|p| p.structure.as_str()))
+        .collect();
+    part.structures.retain(|s| at.contains(s.id.as_str()));
+    part
+}
+
 /// The line's name, else `fallback`.
 pub fn title_of(line: &ohl_line::Line, fallback: &str) -> String {
     if line.name.trim().is_empty() {
