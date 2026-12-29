@@ -667,7 +667,8 @@ impl FoundationPanel {
         // (One not whole yet has stand-ins in it, for its steel too.)
         let found = (p.shown().filter(|_| !p.drawn_early()))
             .and_then(|f| SteelInside::of(f, &host.feet, ground.as_deref(), host.profiles));
-        p.found = (found.as_ref()).map_or(Vec::new(), |f| Words::default().at_fields(&f.said));
+        let words = (p.shown()).map_or_else(Words::default, Words::of_foundation);
+        p.found = (found.as_ref()).map_or(Vec::new(), |f| words.at_fields(&f.said));
         self.found = (of, found);
     }
 
@@ -1729,7 +1730,7 @@ fn inside_rows(
         })
         .collect();
     ui.add_space(8.0);
-    ohl_ui::tool_window::heading(ui, of.heading, of.help);
+    ohl_ui::tool_window::heading(ui, of.heading, &s.words.places.said(of.help));
     let kind = Of::Inside(of.title);
     let one = table(ui, of.salt, &s.rows, &first, kind, current, picked);
     if first.len() == all.len() {

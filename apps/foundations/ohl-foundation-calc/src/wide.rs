@@ -4,7 +4,11 @@
 
 //! Beams that are the footing: where feet are tied by beams as deep and high
 //! as the corners under the legs and wider than the chimneys, no pad spreads
-//! the load. The beam does it, across its width.
+//! the load ([`FoundationType::by_its_beams`]). The beam does it, across its
+//! width.
+//!
+//! [`FoundationType::by_its_beams`]:
+//!     ohl_foundation_model::foundation::FoundationType::by_its_beams
 //!
 //! The frame ([`crate::frame`]) has each beam as a line. What its width does is
 //! added here from what the frame finds, each on the safe side:
@@ -17,24 +21,8 @@
 //!   chimneys, along the beam and across it: [`across`], used by
 //!   `sections/pad.rs`.
 
-use ohl_foundation_model::foundation::FoundationType;
-
 use crate::frame::{Beam, Forces, Solved};
 use crate::result::BeamEnd;
-
-/// Whether the beams of `f` are its footings: on the ground, as deep and as
-/// high as the corners, and wider than the chimneys.
-pub fn is_footing(f: &FoundationType) -> bool {
-    let (Some(beam), Some(foot)) = (&f.frame, &f.footing) else {
-        return false;
-    };
-    let same = |a: f64, b: f64| (a - b).abs() < 1e-6;
-    let chimney = foot.chimney_width.or(foot.chimney_diameter);
-    beam.on_ground
-        && same(beam.underside.si(), foot.depth.si())
-        && same(beam.height.si(), foot.pad_height.si())
-        && chimney.is_some_and(|c| beam.width.si() > c.si() + 1e-6)
-}
 
 /// A metre of a beam that tilts about its axis on the ground.
 #[derive(Debug, Clone, Copy, PartialEq)]

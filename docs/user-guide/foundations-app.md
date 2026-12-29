@@ -387,6 +387,26 @@ deep, a bond longer than its pile. The 3D view then shows the foundation as it
 was before. What only shows under this structure (beams between four feet under a pole) is
 said too, before Run.
 
+#### A foundation of beams
+
+![The page Measures of an invented foundation, feet tied two by two: the beams first with the feet they tie, their width, height and underside, then the chimney and the tick Wider corner; the two wide beams under the pylon in the 3D view](../images/foundations-app-beams.png)
+
+Where feet are tied two by two or all four, the wide beams are the foundation. So the page begins with
+**Beams from foot to foot** and has no pad.
+
+| Control | What it does |
+|---|---|
+| **The beams tie** | Which feet: all four, two along the line, two across it. |
+| **Width of a beam**, **Its height**, **Its underside** | The beam's own, and with them the corner's under each leg. |
+| **Its side** or **Its diameter**, **Above ground** | The chimney on each corner. |
+| **Wider corner** | Not ticked, a corner is as wide as the beam. Ticked, it has its own **Corner across the line** and **Corner along the line**. Taking the tick away makes it as wide as the beam again. |
+
+- A file whose corners are wider opens with the tick set.
+- What stands under a leg is called a **corner** here, in the results, the report and the notes. The file keeps it under
+  `[footing]`, and design codes know it as the pad, as for every other foundation.
+- Beams narrower than the chimney, less high or not as deep as what they tie are beams between pads: the page then
+  shows **Pad under each leg** first.
+
 ### Add a foundation
 
 ![The window Add a foundation over the 3D view: the shapes to pick from, the measures given so far, and the new pads in blue under the pylon's feet, their depth going with the pointer](../images/foundations-app-add.png)
@@ -401,8 +421,8 @@ said too, before Run.
 3. Move the pointer in the 3D view: the first measure goes with it. Click to set it; the next one follows.
    Or type any of them in the window. The heads of micropiles and the diameter of their holes are typed; or start with **One footing for each foot** and use
    [Add micropiles](#add-micropiles) after.
-   **Feet tied** ask for the beam and the chimney alone: the feet are as wide, as high and as deep as the beam. Make them wider on the page
-   Measures, if they are.
+   **Feet tied** ask for the beam and the chimney alone: the feet are as wide, as high and as deep as the beam. Where they are
+   wider, tick **Wider corner** [on the page Measures](#a-foundation-of-beams).
 4. **Add**. The page **Measures** opens and lists what is still needed: its id, what its concrete
    weighs, the fill of the pit.
 
@@ -528,7 +548,7 @@ beginning of a new one. It is always a copy: the other file stays as it is.
 
 | Control | What it does |
 |---|---|
-| **Chimney**, **Pad, below**, … | What the fields are for. Only what the foundation has. |
+| **Chimney**, **Pad, below**, … | What the fields are for. Only what the foundation has. In a foundation of beams **Corner, below**. |
 | The fields | As on the page Measures ([the steel inside](#the-steel-inside)). |
 | **Across as along**, **Above as below** | Copies one layer of the pad to the other. |
 | **Apply** (Enter) | Writes the bars of all faces set. Greyed until all is there that they need; its hover says what is not. |
@@ -563,7 +583,7 @@ instead of looked for among the fields.
 | Pad, slab, block: along and across the line, depth, height of the pad | Its sides, its underside, its top |
 | Above ground | At the surface under the foot |
 | Chimney, pole, hole of a pole | Its side. A pole as thick as the structure's has no size of its own here |
-| Beams: width, height, underside | Their faces |
+| Beams: width, height, underside | Their faces. Where [the beams are the foundation](#a-foundation-of-beams) the corners go along, and only wider ones have squares of their own |
 | Micropiles: length, and the lean where **Leans towards** is given | The toe, and a point on the first pile of the row |
 
 | Key, option | What it does |
@@ -724,9 +744,9 @@ The report has a table of the forces along chimney and pad for the governing loa
 [How it is calculated and what it leaves
 out](../theory/foundations.md#what-the-concrete-and-its-bars-take). To try it with beams:
 `examples/foundations/tie-beams-with-bars.ohlfo` and `closed-frame-with-bars.ohlfo`, invented. In the closed frame the beams' bars go through the corners (**Into the footings**: up to the
-far side), and the uprights stand on the lower ones (**Into the pad**).
+far side), and the uprights stand on the lower ones (**Into the corner**).
 
-**A wide beam has no pad below it.** Then *Inside the concrete, pad* is the corner under the leg: how it bends at the chimney's face, with what the beams' ends bring and with their bars that run
+**A wide beam has no pad below it.** The rows then say **Corner: …** in place of **Pad: …**. It is the corner under the leg: how it bends at the chimney's face, with what the beams' ends bring and with their bars that run
 through it. Across a pair of feet no bars of the beams go; the pull of the concrete is given there. [Theory](../theory/foundations.md#beams-that-are-the-footing).
 
 #### The ends of the bars

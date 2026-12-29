@@ -166,7 +166,7 @@ fn needed<T: Kept>(p: &Picked<T>) -> String {
     let all = &p.looked.missing;
     let more = all.len().saturating_sub(SOME);
     let shown = &all[..all.len() - more];
-    let of = |k: usize| shown.get(k).and_then(|m| forms::part_of(T::FORM, &m.0));
+    let of = |k: usize| (shown.get(k)).and_then(|m| forms::part_of(T::FORM, &m.0, p.by_beams));
     let mut names = Vec::new();
     for (k, (way, name)) in shown.iter().enumerate() {
         let mut text = match row_of(way) {

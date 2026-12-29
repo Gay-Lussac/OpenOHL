@@ -539,10 +539,95 @@ fn the_corner_of_a_frame_has_the_bars_of_its_beams() {
     pick(&mut h, PICK, "gravel");
     look_at_the_feet(&mut h, 1.0);
     run(&mut h);
-    click_row(&mut h, "Pad: its lower bars");
+    click_row(&mut h, "Corner: its lower bars");
+    assert!(!has(&h, "Pad: "));
     assert!(has(&h, "largest pull of a lower bar"));
     assert!(has(&h, "pull in it by the beams"));
     // Marked in the 3D view as a bar of a beam.
     assert!(h.state().panel.beams_bars_marked() > 0);
     screen_shot(&mut h, "foundation-usual-corner");
+}
+
+/// A foundation of beams on its page: the beams first, then the chimney, and
+/// the corner as wide, as high and as deep as they, until it is made wider.
+#[test]
+fn a_foundation_of_beams_begins_with_its_beams() {
+    const WIDTH: &str = "Width of a beam";
+    const WIDER: &str = "Wider corner";
+    const ACROSS: &str = "Corner across the line";
+    let dir = folder("beams-first");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "paired-feet");
+    edit(&mut h, 0);
+    let tops = [
+        "Beams from foot to foot",
+        "Its underside",
+        "Chimney and corner on each foot",
+        "Its side",
+        WIDER,
+    ]
+    .map(|label| (h.query_all_by_label(label).next()).map(|n| n.rect().top()));
+    assert!(
+        tops.iter().all(Option::is_some) && tops.is_sorted(),
+        "{tops:?}"
+    );
+    let pads = [
+        "Pad under each leg",
+        "Pad across the line",
+        "Height of the pad",
+    ];
+    assert!(!pads.iter().any(|p| has(&h, p)) && !has(&h, ACROSS));
+    assert!(!is_ticked(&h, WIDER));
+    look_at_the_feet(&mut h, 3.0);
+    screen_shot(&mut h, "foundation-usual-measures");
+    let mut all = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut all, PICK, "closed-frame");
+    edit(&mut all, 0);
+    assert!(has(&all, "Beams from foot to foot") && !has(&all, "Pad under each leg"));
+    assert!(!is_ticked(&all, WIDER));
+    look_at_the_feet(&mut all, 3.0);
+    screen_shot(&mut all, "foundation-usual-measures-frame");
+
+    // The beam is typed once.
+    typed(&mut h, WIDTH, 0, "2.8");
+    typed(&mut h, "Its height", 0, "1.2");
+    typed(&mut h, "Its underside", 0, "3.2");
+    let as_wide = written(&mut h, &dir);
+    for (key, v) in [
+        ("width", "2.8 m"),
+        ("length", "2.8 m"),
+        ("pad_height", "1.2 m"),
+        ("depth", "3.2 m"),
+    ] {
+        assert!(
+            as_wide.contains(&format!("\n{key} = \"{v}\"")),
+            "{key}: {as_wide}"
+        );
+    }
+    assert!(problems(&as_wide).is_empty() && !has(&h, "Cannot be: "));
+
+    // A wider corner has its own sides, and the file says so when it is
+    // opened again.
+    click(&mut h, WIDER);
+    assert!(is_ticked(&h, WIDER));
+    typed(&mut h, ACROSS, 0, "3.2");
+    screen_shot(&mut h, "foundation-usual-wider");
+    let wider = written(&mut h, &dir);
+    assert!(wider.contains("\nwidth = \"3.2 m\"") && wider.contains("\nlength = \"2.8 m\""));
+    std::fs::write(dir.join("Foundations/wider.ohlfo"), &wider).unwrap();
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "wider");
+    edit(&mut h, 0);
+    assert!(is_ticked(&h, WIDER) && has(&h, "Beams from foot to foot"));
+    assert_eq!(says(&h, ACROSS, 0), "3.2 m");
+    // Taken back in one step: as wide as the beam again.
+    click(&mut h, WIDER);
+    assert!(!is_ticked(&h, WIDER) && !has(&h, ACROSS));
+    assert!(!written(&mut h, &dir).contains("\nwidth = \"3.2 m\""));
+
+    // Pads with beams between them stay pads.
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-with-tie-beams");
+    edit(&mut h, 0);
+    assert!(has(&h, "Pad under each leg") && !has(&h, WIDER));
 }

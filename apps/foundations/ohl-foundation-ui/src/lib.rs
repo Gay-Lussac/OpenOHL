@@ -31,6 +31,7 @@ mod brief;
 mod carry;
 mod choose;
 mod copying;
+mod corner;
 mod doc;
 mod edit;
 mod files;

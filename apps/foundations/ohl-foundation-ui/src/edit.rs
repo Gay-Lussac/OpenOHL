@@ -6,9 +6,11 @@
 //! [`crate::forms`], each change written into the text ([`crate::doc`]) as it
 //! is made.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use eframe::egui;
+use ohl_foundation_model::corner::Corners;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::parts::{self, List, Own};
 use ohl_ui::messages::{error_label, message};
@@ -16,9 +18,10 @@ use ohl_ui::rows::Table;
 use ohl_ui::tool_window;
 use toml_edit::{DocumentMut, Value};
 
+use crate::corner;
 use crate::forms::{
-    self, BOREHOLE, Either, Field, Kind, ORIGINS, Part, Rows, SHAPES, Same, Sub, TO_CONFIRM,
-    UNSHOWN, origin_words, to_confirm,
+    self, AS_THE_BEAM, BOREHOLE, Either, Field, Kind, ORIGINS, Part, Rows, SHAPES, Same, Sub,
+    TO_CONFIRM, UNSHOWN, origin_words, to_confirm,
 };
 use crate::inside_forms::USUAL_DENSITY;
 use crate::picked::{Kept, Picked, bare, below, option_of};
@@ -65,6 +68,8 @@ pub(crate) struct Editing {
     either: BTreeMap<String, usize>,
     /// The row looked at.
     row: BTreeMap<String, usize>,
+    /// The corner's own sides are shown, though it is as wide as its beam.
+    wider: bool,
     /// What the program round the fields is asked for.
     pub wants: Option<Wants>,
 }
@@ -85,6 +90,11 @@ impl Editing {
     pub fn forget(&mut self) {
         self.typing = None;
         self.unread.clear();
+    }
+
+    /// Whether somebody types in one of its fields.
+    pub fn is_typing(&self) -> bool {
+        self.typing.is_some()
     }
 
     /// The option of `e` in the table `t` at `way`: the one it has keys of,
@@ -236,6 +246,7 @@ fn fields_of<T: Kept>(p: &mut Picked<T>, show: impl FnOnce(&mut Form<'_, T>)) ->
     for a in acts {
         if matches!(a.does, Does::Leave) {
             p.doc.end();
+            p.shape_again();
             continue;
         }
         // (What cannot be written leaves the text as it was.)
@@ -256,9 +267,35 @@ struct Form<'a, T> {
 }
 
 impl<T: Kept> Form<'_, T> {
+    /// The program's own `text` as it is shown: with corners for pads where
+    /// beams are the foundation.
+    fn say<'t>(&self, text: &'t str) -> Cow<'t, str> {
+        match self.p.by_beams {
+            true => Corners::when(true).said(text).into(),
+            false => text.into(),
+        }
+    }
+
+    /// Whether the corner's own sides are shown.
+    fn wider(&self) -> bool {
+        self.state.wider || (self.p.values.as_ref()).is_some_and(corner::is_wider)
+    }
+
+    /// The ways to what goes with the beam's value at `here` and is not shown.
+    fn with_it(&self, here: &str) -> Vec<&'static str> {
+        if !self.p.by_beams {
+            return Vec::new();
+        }
+        let sides = if self.wider() { 2 } else { 0 };
+        (AS_THE_BEAM[sides..].iter())
+            .filter(|[_, beam]| *beam == here)
+            .map(|[foot, _]| *foot)
+            .collect()
+    }
+
     fn act(&mut self, what: &str, field: Option<&str>, does: Does) {
         self.acts.push(Act {
-            what: what.to_owned(),
+            what: self.say(what).into_owned(),
             field: field.map(str::to_owned),
             does,
         });
@@ -267,11 +304,18 @@ impl<T: Kept> Form<'_, T> {
     /// The table `t` at `way`: its keys in a grid, then what it holds.
     fn table(&mut self, ui: &mut egui::Ui, parts: &'static [Part], t: &toml::Table, way: &str) {
         self.problems(ui, way);
+        // (Where beams are the foundation they come first, and of the corner
+        // only what is not theirs.)
+        let by_beams = self.p.by_beams;
+        let corner = by_beams && way == "footing" && field(parts, "length");
         egui::Grid::new(("foundation-form", T::EXTENSION, way))
             .num_columns(4)
             .spacing([8.0, 4.0])
             .show(ui, |ui| {
-                for part in parts {
+                if corner {
+                    self.corner(ui, parts, t);
+                }
+                for part in parts.iter().filter(|p| !(corner && of_the_corner(p))) {
                     match part {
                         Part::One(f)
                             if !UNSHOWN.contains(&f.key)
@@ -290,8 +334,12 @@ impl<T: Kept> Form<'_, T> {
                     }
                 }
             });
-        for part in parts {
+        let is_beams = |p: &&Part| matches!(p, Part::Sub(s) if s.key == "frame");
+        let first = parts.iter().filter(|p| by_beams && is_beams(p));
+        for part in first.chain(parts.iter().filter(|p| !(by_beams && is_beams(p)))) {
             match part {
+                // (Not calculated with beams.)
+                Part::Rows(r) if corner && !t.contains_key(r.key) => {}
                 Part::Sub(s) => self.sub(ui, s, t, way),
                 Part::Rows(r) if t.contains_key(r.key) || offered(way, r.key, t) => {
                     self.rows(ui, r, t, way);
@@ -299,6 +347,63 @@ impl<T: Kept> Form<'_, T> {
                 Part::Same(all) => self.same(ui, all, t, way),
                 _ => {}
             }
+        }
+    }
+
+    /// The chimney of the footing `t`, and whether its corner is wider than the
+    /// beam, with its sides then.
+    fn corner(&mut self, ui: &mut egui::Ui, parts: &'static [Part], t: &toml::Table) {
+        const FOOT: &str = "footing";
+        const WIDER: &str = "Wider corner";
+        for p in parts {
+            match p {
+                Part::Either(e) => self.either(ui, e, t, FOOT),
+                Part::One(f) if f.key == "above_ground" => self.field(ui, f, t, FOOT),
+                _ => {}
+            }
+        }
+        let was = self.wider();
+        let mut on = was;
+        ui.scope(|ui| {
+            ui.set_min_width(NAMES);
+            tool_window::label(
+                ui,
+                WIDER,
+                "Not ticked, the corner under each leg is as wide as the beam and goes with it. \
+                 Ticked, it has sides of its own; those that are still the beam's go with it on",
+            )
+        });
+        let r = ui.checkbox(&mut on, "");
+        r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, WIDER));
+        ui.end_row();
+        if on {
+            for p in parts {
+                match p {
+                    Part::One(f) if ["length", "width"].contains(&f.key) => {
+                        self.field(ui, f, t, FOOT);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if on == was {
+            return;
+        }
+        self.state.wider = on;
+        let [side, other] = [AS_THE_BEAM[0], AS_THE_BEAM[1]];
+        for [foot, _] in [side, other] {
+            self.state.unread.remove(foot);
+        }
+        if !on && (self.p.values.as_ref()).is_some_and(corner::is_wider) {
+            let does = match self.p.value(side[1]) {
+                Some(_) => Does::Same(
+                    [side, other]
+                        .map(|[foot, beam]| (beam.to_owned(), foot.to_owned()))
+                        .into(),
+                ),
+                None => Does::Remove([side, other].map(|p| p[0].to_owned()).into()),
+            };
+            self.act("Corner as wide as the beam", None, does);
         }
     }
 
@@ -338,7 +443,7 @@ impl<T: Kept> Form<'_, T> {
         let of_entry = self.of_entry(&here);
         ui.scope(|ui| {
             ui.set_min_width(NAMES);
-            tool_window::label(ui, f.label, f.help)
+            tool_window::label(ui, &self.say(f.label), &self.say(f.help))
         });
         let id = self.id(&here);
         match f.kind {
@@ -351,12 +456,14 @@ impl<T: Kept> Form<'_, T> {
                 let now = (value.and_then(bare)).map_or(String::new(), |v| forms::shown(f.kind, v));
                 let lacks = self.p.looked.missing.iter().any(|m| m.0 == here);
                 let without = f.without.filter(|_| !lacks).unwrap_or("needed");
-                let empty = of_entry.as_deref().unwrap_or(without);
+                let without = self.say(without);
+                let empty = of_entry.as_deref().unwrap_or(&without);
                 let wide = match f.kind {
                     Kind::Points(_) => POINTS,
                     _ => VALUES,
                 };
-                if let Some(text) = self.typed(ui, id, &here, f.label, &now, empty, wide) {
+                if let Some(text) = self.typed(ui, id, &here, &self.say(f.label), &now, empty, wide)
+                {
                     self.write(f, &here, &text);
                 }
             }
@@ -370,8 +477,14 @@ impl<T: Kept> Form<'_, T> {
         }
         ui.end_row();
         let unread = self.state.unread.get(&here).map(|u| u.why.clone());
-        let wrong = self.p.looked.problems.iter().filter(|p| p.at == here);
-        for text in unread.into_iter().chain(wrong.map(|p| p.text.clone())) {
+        let with_it = self.with_it(&here);
+        let mut wrong: Vec<String> = (self.p.looked.problems.iter())
+            .filter(|p| p.at == here || with_it.contains(&p.at.as_str()))
+            .map(|p| p.text.clone())
+            .collect();
+        // (Said of both sides of a corner.)
+        wrong.dedup();
+        for text in unread.into_iter().chain(wrong) {
             ui.label("");
             wrong_ui(ui, text);
             ui.end_row();
@@ -763,13 +876,13 @@ impl<T: Kept> Form<'_, T> {
             words.unwrap_or(v)
         });
         let shown = match (&now, f.without) {
-            (Some(v), _) => {
-                egui::RichText::new((all.iter().find(|c| c.0 == v)).map_or(v.as_str(), |c| c.1))
-            }
+            (Some(v), _) => egui::RichText::new(
+                (all.iter().find(|c| c.0 == v)).map_or(Cow::from(v.as_str()), |c| self.say(c.1)),
+            ),
             (None, _) if of_entry.is_some() => {
                 egui::RichText::new(of_entry.unwrap_or_default()).weak()
             }
-            (None, Some(w)) => egui::RichText::new(w).weak(),
+            (None, Some(w)) => egui::RichText::new(self.say(w)).weak(),
             (None, None) => egui::RichText::new("needed").color(ui.visuals().warn_fg_color),
         };
         let mut pick = None;
@@ -779,19 +892,20 @@ impl<T: Kept> Form<'_, T> {
             .truncate()
             .show_ui(ui, |ui| {
                 if let Some(w) = f.without
-                    && ui.selectable_label(now.is_none(), w).clicked()
+                    && ui.selectable_label(now.is_none(), self.say(w)).clicked()
                 {
                     pick = Some(None);
                 }
                 for (key, words) in all {
                     let on = now.as_deref() == Some(*key);
-                    if ui.selectable_label(on, *words).clicked() {
+                    if ui.selectable_label(on, self.say(words)).clicked() {
                         pick = Some(Some((*key).to_owned()));
                     }
                 }
             });
-        r.response
-            .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, f.label));
+        r.response.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, self.say(f.label))
+        });
         match pick {
             Some(None) => self.act(f.label, None, Does::Remove(vec![here.to_owned()])),
             Some(Some(v)) => {
@@ -904,7 +1018,7 @@ impl<T: Kept> Form<'_, T> {
             .unwrap_or(0);
         ui.scope(|ui| {
             ui.set_min_width(NAMES);
-            tool_window::label(ui, e.label, e.help)
+            tool_window::label(ui, &self.say(e.label), &self.say(e.help))
         });
         ui.horizontal(|ui| {
             for (k, (name, _)) in e.options.iter().enumerate() {
@@ -941,15 +1055,17 @@ impl<T: Kept> Form<'_, T> {
     fn sub(&mut self, ui: &mut egui::Ui, s: &'static Sub, t: &toml::Table, way: &str) {
         let here = below(way, s.key);
         let is_shape = way.is_empty() && SHAPES.iter().any(|(k, _)| *k == s.key);
+        let (title, help) = forms::heading_of(s, way.is_empty() && self.p.by_beams);
+        let (title, help) = (self.say(title), self.say(help));
         match t.get(s.key) {
             Some(toml::Value::Table(inner)) => {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    tool_window::heading(ui, s.title, s.help);
+                    tool_window::heading(ui, &title, &help);
                     if !is_shape
                         && ui
                             .small_button("Remove")
-                            .on_hover_text(format!("{}: out of the file", s.title))
+                            .on_hover_text(format!("{title}: out of the file"))
                             .clicked()
                     {
                         self.gone(&here);
@@ -966,7 +1082,7 @@ impl<T: Kept> Form<'_, T> {
             }
             None if offered(way, s.key, t) => {
                 self.problems(ui, &here);
-                let r = ui.button(format!("Add: {}", s.title)).on_hover_text(s.help);
+                let r = ui.button(format!("Add: {title}")).on_hover_text(help);
                 if r.clicked() {
                     let does = Does::Table(here, s.inline);
                     self.act(&format!("{} added", s.title), None, does);
@@ -991,7 +1107,12 @@ impl<T: Kept> Form<'_, T> {
                     })
                     .map(|(from, to)| (below(way, from), below(way, to)))
                     .collect();
-                if !pairs.is_empty() && ui.button(s.label).on_hover_text(s.help).clicked() {
+                if !pairs.is_empty()
+                    && ui
+                        .button(self.say(s.label))
+                        .on_hover_text(self.say(s.help))
+                        .clicked()
+                {
                     asked = Some((s.label, pairs));
                 }
             }
@@ -1411,6 +1532,23 @@ fn names_of(rows: Option<&toml::Value>) -> Vec<String> {
     (rows.and_then(toml::Value::as_array).into_iter().flatten())
         .map(|r| name(r).unwrap_or_default())
         .collect()
+}
+
+/// Whether one of `parts` is the field `key`.
+fn field(parts: &[Part], key: &str) -> bool {
+    parts
+        .iter()
+        .any(|p| matches!(p, Part::One(f) if f.key == key))
+}
+
+/// Whether `p` of a footing is shown with its corner, or by its beam.
+fn of_the_corner(p: &Part) -> bool {
+    const ITS: [&str; 5] = ["length", "width", "pad_height", "depth", "above_ground"];
+    match p {
+        Part::One(f) => ITS.contains(&f.key),
+        Part::Either(_) => true,
+        _ => false,
+    }
 }
 
 /// Whether a key that is not there is offered in the table `t` at `way`: what

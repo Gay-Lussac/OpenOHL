@@ -12,7 +12,7 @@ use ohl_document::{Column, Document, Flag, Table, Typed};
 use ohl_foundation_calc::Input;
 use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::report::{
-    LoadCases, NOT_CHECKED, begin, calculation, shown, summary, with_places,
+    LoadCases, NOT_CHECKED, begin, calculation, places_of, shown, summary, with_places,
 };
 use ohl_foundation_calc::result::{Results, Value};
 
@@ -425,7 +425,7 @@ pub fn report_headed(
     } else {
         CALCULATOR
     });
-    let places = Places::of(&input.loads.feet);
+    let places = (checks.iter()).fold(places_of(input), |p, c| p.keeping(&c.verdicts));
     places.line().into_iter().for_each(|l| doc.para(l));
     // (Before the verdicts: "kept" does not stand alone over a slope that
     // moves.)

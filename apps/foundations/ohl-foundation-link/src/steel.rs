@@ -11,8 +11,11 @@ use std::collections::HashSet;
 
 use ohl_document::{Column, Document, Table};
 pub use ohl_foundation_calc::column::feet_higher;
+use ohl_foundation_calc::feet::Places;
+use ohl_foundation_calc::report::with_places;
 use ohl_foundation_model::bodies::Body;
 use ohl_foundation_model::clash::{Clash, Clashes, Cover, alike};
+use ohl_foundation_model::corner::Corners;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::{Inside, Profiles, What};
@@ -39,6 +42,8 @@ pub struct SteelInside {
     pub quantities: Quantities,
     /// What is said at a field or a table.
     pub said: Vec<Problem>,
+    /// How its concrete is called.
+    pub called: Corners,
     /// What clashes.
     parts: HashSet<(Option<usize>, What, usize)>,
 }
@@ -230,6 +235,7 @@ impl SteelInside {
             covers,
             quantities,
             said,
+            called: Corners::of(f),
             parts,
         })
     }
@@ -341,7 +347,7 @@ impl SteelInside {
         ]);
         for c in &q.concrete {
             concrete.row(vec![
-                c.part.words().to_owned(),
+                self.called.said(c.part.words()),
                 c.number.to_string(),
                 metres(c.volume),
                 metres(c.formwork),
@@ -404,6 +410,7 @@ pub fn in_report(
     let Some(s) = SteelInside::of(f, feet, Some(ground), profiles) else {
         return;
     };
+    let from = doc.blocks.len();
     doc.h2("The steel inside and what the foundation takes");
     doc.para(HOW);
     let n = s.quantities.feet;
@@ -455,4 +462,5 @@ pub fn in_report(
                 .collect(),
         );
     }
+    with_places(&mut doc.blocks[from..], &Places::of_foundation(f));
 }

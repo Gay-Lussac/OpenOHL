@@ -77,6 +77,10 @@ draws the `Scene` the panel gives. OHL-Foundations is that program ([below](#the
   taken without it. A test compares it with the keys the model reads, so a new key cannot
   be left without its field. `edit.rs` draws it, `pages.rs` has saving, leaving and their
   questions.
+- **A foundation of beams** (`corner.rs`, `FoundationType::by_its_beams`): `Form` draws the beams first and hides what
+  goes with them (`AS_THE_BEAM`); `corner::follow` takes the corner along in the same change of the file. The words come from the
+  same table: `ohl_foundation_model::corner::Corners` says corner for pad where something is *shown* (`Places` in the
+  results, the report and the command line). Never on what is written, sent to a plugin or found by its id.
 - **Nothing assumed looks like the user's own:** a new file has headers and no value, a test
   holds that.
 - **What cannot be is said by the model** (`FoundationType::problems`,

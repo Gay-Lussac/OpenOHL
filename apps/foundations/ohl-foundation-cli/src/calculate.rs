@@ -179,7 +179,7 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         results.with_slope(slope::calculate(&input, run), &input)?;
         told.store(0, Ordering::Relaxed);
     }
-    let places = Places::of(&loads.feet);
+    let places = Places::on(&foundation, &ground, &loads);
     let own = summary(&results).into_iter();
     for line in own.chain(giving.iter().flat_map(OnGiving::lines)) {
         println!("{}", places.said(&line));
@@ -211,8 +211,9 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
     if checks.is_empty() {
         println!("{NOT_CHECKED}");
     }
-    for line in checks.iter().flat_map(lines) {
-        println!("{line}");
+    for c in &checks {
+        let places = places.clone().keeping(&c.verdicts);
+        lines(c).iter().for_each(|l| println!("{}", places.said(l)));
     }
     if let Some(p) = &args.output {
         let text = serde_json::to_string_pretty(&Written {

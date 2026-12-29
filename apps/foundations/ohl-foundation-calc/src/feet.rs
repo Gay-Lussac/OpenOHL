@@ -7,7 +7,10 @@
 
 use std::collections::BTreeMap;
 
-use ohl_foundation_model::loads::Foot;
+use ohl_foundation_model::corner::Corners;
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::loads::{Foot, SupportLoads};
 
 /// Nearer than this to the structure's middle is neither side, m.
 const MIDDLE: f64 = 0.001;
@@ -49,6 +52,8 @@ pub struct Places {
     of: BTreeMap<String, String>,
     /// The same by [`short_names`].
     short: BTreeMap<String, String>,
+    /// How what stands under them is called.
+    under: Corners,
 }
 
 /// The words the names of feet stand after.
@@ -106,6 +111,38 @@ impl Places {
         Self {
             of: by(feet.iter().map(|f| f.id.as_str()).collect()),
             short: by(short_names(feet)),
+            under: Corners::default(),
+        }
+    }
+
+    /// Those of the feet of `loads` on `foundation`, whose pads are called
+    /// corners where beams are the foundation. What somebody typed stays.
+    pub fn on(foundation: &FoundationType, ground: &GroundProfile, loads: &SupportLoads) -> Self {
+        let mut under = Corners::of(foundation);
+        if under.any() {
+            under = under.keeping(ground).keeping(&loads.structure);
+            for c in &loads.cases {
+                under = under.keeping(&(&c.case, &c.solve, &c.clause));
+            }
+        }
+        Self {
+            under,
+            ..Self::of(&loads.feet)
+        }
+    }
+
+    /// The same with the words within `value` (a design code's) as they are.
+    #[must_use]
+    pub fn keeping(mut self, value: &(impl std::fmt::Debug + ?Sized)) -> Self {
+        self.under = self.under.keeping(value);
+        self
+    }
+
+    /// Of no feet, for words of `foundation` alone.
+    pub fn of_foundation(foundation: &FoundationType) -> Self {
+        Self {
+            under: Corners::of(foundation),
+            ..Self::default()
         }
     }
 
@@ -124,10 +161,15 @@ impl Places {
 
     /// `text` with where it stands after each foot it names: "foot body-L0-2
     /// (ahead, left): pulled up", "feet A (…), B (…) too", "between two feet, A
-    /// (…) and B (…)", "beam A (…)–B (…), 2.10 m from A", "soft: L0-2 (…)".
+    /// (…) and B (…)", "beam A (…)–B (…), 2.10 m from A", "soft: L0-2 (…)"; and
+    /// with corners for pads where the feet stand on such ([`Self::on`]).
     ///
     /// Expected cost: the length of `text` times the number of feet.
     pub fn said(&self, text: &str) -> String {
+        self.with_places(&self.under.said(text))
+    }
+
+    fn with_places(&self, text: &str) -> String {
         if self.of.is_empty() {
             return text.to_owned();
         }

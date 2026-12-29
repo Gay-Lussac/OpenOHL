@@ -492,7 +492,7 @@ impl FoundationPanel {
             if b.on != Some(m.on) {
                 let weak = ui.visuals().weak_text_color();
                 let lines = [
-                    (format!("Bars: {}", m.on.name()), None),
+                    (format!("Bars: {}", b.p.corners().said(m.on.name())), None),
                     ("Click to set them".to_owned(), Some(weak)),
                 ];
                 words_beside(ui, r.rect, at, &lines);
@@ -512,8 +512,8 @@ impl FoundationPanel {
             let whole = b.p.read.as_ref().ok();
             let steel =
                 whole.and_then(|f| SteelInside::of(f, feet, ground.as_deref(), host.profiles));
-            b.p.found =
-                (steel.as_ref()).map_or(Vec::new(), |s| Words::default().at_fields(&s.said));
+            let words = whole.map_or_else(Words::default, Words::of_foundation);
+            b.p.found = (steel.as_ref()).map_or(Vec::new(), |s| words.at_fields(&s.said));
             b.inside = (of, steel);
             ui.ctx().request_repaint();
         }
@@ -540,12 +540,16 @@ impl FoundationPanel {
             .default_width(WIDE)
             .show(ctx, |ui| {
                 ui.set_max_width(WIDE);
-                tool_window::intro(ui, INTRO, MORE, "foundation-barring", || {
+                let more = b.p.corners().said(MORE);
+                tool_window::intro(ui, INTRO, &more, "foundation-barring", || {
                     (host.guide)(BARS_GUIDE)
                 });
                 ui.horizontal_wrapped(|ui| {
                     for on in ALL.into_iter().filter(|on| on.table(&b.had).is_some()) {
-                        if ui.radio(b.on == Some(on), on.name()).clicked() {
+                        if ui
+                            .radio(b.on == Some(on), b.p.corners().said(on.name()))
+                            .clicked()
+                        {
                             pick = Some(on);
                         }
                     }

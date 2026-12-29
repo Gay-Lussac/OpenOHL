@@ -487,6 +487,10 @@ fn foundation_table(input: &Input) -> Table {
     }
     if let Some(p) = f.footing.as_ref().or(f.slab.as_ref()) {
         let kind = match (&f.slab, &f.frame) {
+            (None, Some(b)) if f.by_its_beams() => match b.tied() {
+                TiedFeet::All => "wide beams from foot to foot, a chimney on each of the corners",
+                _ => "wide beams that tie the feet two by two, a chimney on each of the corners",
+            },
             (Some(_), _) => "one slab under all legs, a chimney under each",
             (None, Some(b)) if b.tied() != TiedFeet::All => {
                 "footing under each leg, a pad with a chimney, tied two by two by beams"
@@ -1530,7 +1534,7 @@ pub fn calculation(
     which: LoadCases,
     also: &[&str],
 ) {
-    let (from, places) = (doc.blocks.len(), Places::of(&input.loads.feet));
+    let (from, places) = (doc.blocks.len(), places_of(input));
     let methods = || {
         (r.feet.iter().flat_map(|f| &f.methods))
             .chain(r.together())
@@ -1648,6 +1652,11 @@ pub fn calculation(
     with_places(&mut doc.blocks[from..], &places);
 }
 
+/// How the words about `input` are shown.
+pub fn places_of(input: &Input) -> Places {
+    Places::on(input.foundation, input.ground, input.loads)
+}
+
 /// Every foot named in `blocks` of a report with where it stands, in the words
 /// and in the columns of feet: the results have the ids alone.
 ///
@@ -1663,6 +1672,7 @@ pub fn with_places(blocks: &mut [Block], places: &Places) {
                 let feet: Vec<bool> = (t.columns.iter())
                     .map(|c| [FOOT, BEAM].contains(&c.name.as_str()))
                     .collect();
+                t.columns.iter_mut().for_each(|c| say(&mut c.name));
                 for (cell, of_feet) in t.rows.iter_mut().flat_map(|r| r.0.iter_mut().zip(&feet)) {
                     match of_feet {
                         true => *cell = places.cell(cell),

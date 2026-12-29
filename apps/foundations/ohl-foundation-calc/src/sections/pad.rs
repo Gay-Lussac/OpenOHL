@@ -108,7 +108,7 @@ pub(super) fn methods(of: &Of, foot: usize, found: &FootResult) -> Vec<MethodRes
         }
     });
     let middle = f64::midpoint(bottom, top);
-    let corner = wide::is_footing(of.input.foundation);
+    let corner = of.input.foundation.by_its_beams();
     let through = |above: bool| {
         SIDES.map(|(axis, sign, _)| {
             let what = match (axis, above) {
@@ -1016,7 +1016,7 @@ const NO_BASE: &str = "the ground's methods have no answer for this load: what p
 fn corner() -> [Assumption; 3] {
     [
         safe(
-            "the pad is the corner where the beams meet, and what their ends bring is in its \
+            "what the ends of the beams bring to the corner where they meet is in its \
              sections: on the side a beam leaves its bending, shear, pull and largest twist all at \
              once; beside a beam what of its push and twist is beyond the section, the push spread \
              evenly over the beam's width though more of it goes straight to the chimney",

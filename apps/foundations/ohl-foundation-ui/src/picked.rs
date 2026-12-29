@@ -11,12 +11,14 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use ohl_foundation_link::{FootMovements, library};
+use ohl_foundation_model::corner::Corners;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::parts::{self, Filled, Library, List, Parts, Taken};
 use ohl_foundation_model::problem::Problem;
 use toml_edit::DocumentMut;
 
+use crate::corner;
 use crate::doc::Doc;
 use crate::edit::Editing;
 use crate::files::{FOUNDATIONS, GROUNDS, MOVEMENTS, name, written};
@@ -50,6 +52,11 @@ pub(crate) trait Kept: Clone + serde::de::DeserializeOwned {
     /// Lays the values of the entries named in `values` into them.
     fn fill(_values: &mut toml::Table, _parts: &Parts) -> Filled {
         Filled::default()
+    }
+    /// Whether `values` are of a foundation its beams alone bear: what stands
+    /// under a leg is called a corner then, and goes with the beam.
+    fn by_beams(_values: &toml::Table) -> bool {
+        false
     }
     /// One change of its text, with what else in it follows from that.
     fn change(
@@ -104,13 +111,19 @@ impl Kept for FoundationType {
         parts::fill(values, parts)
     }
 
-    /// (Its version is that of what it holds.)
+    fn by_beams(values: &toml::Table) -> bool {
+        corner::by_beams(values)
+    }
+
+    /// (Its version is that of what it holds; a corner goes with its beam.)
     fn change(
         d: &mut DocumentMut,
         change: impl FnOnce(&mut DocumentMut) -> Result<(), String>,
     ) -> Result<(), String> {
         let before = inside_forms::version_of(d);
+        let values = d.to_string().parse::<toml::Table>().unwrap_or_default();
         change(d)?;
+        corner::follow(d, &values)?;
         inside_forms::keep_version(d, before);
         Ok(())
     }
@@ -223,6 +236,9 @@ pub(crate) struct Picked<T> {
     to_draw: Option<T>,
     /// What is drawn is what its text says now, not what it said before.
     pub drawn_now: bool,
+    /// Its fields are those of a foundation its beams alone bear. It stays as
+    /// it is while one is typed in.
+    pub by_beams: bool,
     /// Its text's values (none: it is no TOML).
     pub values: Option<toml::Table>,
     pub looked: Looked,
@@ -278,6 +294,7 @@ impl<T: Kept> Picked<T> {
             last: None,
             to_draw: None,
             drawn_now: false,
+            by_beams: false,
             values: None,
             looked: Looked::default(),
             editing: Editing::default(),
@@ -314,6 +331,7 @@ impl<T: Kept> Picked<T> {
             None => e,
         });
         self.values = self.doc.plain().parse().ok();
+        self.shape_again();
         if let (Ok(t), Some(v)) = (&self.read, &self.values) {
             self.last = Some((t.clone(), v.clone()));
         }
@@ -331,6 +349,18 @@ impl<T: Kept> Picked<T> {
             self.to_draw = filled;
             self.drawn_now = self.to_draw.is_some();
         }
+    }
+
+    /// Whose fields it has, unless one is being typed in.
+    pub fn shape_again(&mut self) {
+        if !self.editing.is_typing() {
+            self.by_beams = self.values.as_ref().is_some_and(T::by_beams);
+        }
+    }
+
+    /// How its words are shown.
+    pub fn corners(&self) -> Corners {
+        Corners::when(self.by_beams).keeping(&self.values)
     }
 
     /// Its libraries read anew with the next look, whenever they were written.
@@ -605,6 +635,9 @@ pub(crate) fn look<T: Kept>(values: &toml::Table, parts: &Parts) -> (Looked, Opt
             |p: &Problem| filled.contains(&p.at) || p.with.iter().any(|w| filled.contains(w));
         out.problems
             .extend(t.found().into_iter().filter(|p| !of_a_stand_in(p)));
+    }
+    if T::by_beams(values) {
+        corner::in_words(&mut out, values);
     }
     (out, read)
 }

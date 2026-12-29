@@ -54,7 +54,8 @@ pub(crate) fn show(f: &SteelInside, ui: &mut egui::Ui) -> Option<String> {
     if f.clashes.is_empty() {
         ui.weak("No clash found.");
     }
-    let clashes = (f.clashes.iter()).map(|c| Words::default().of(&clash_words(c, feet)));
+    let clashes =
+        (f.clashes.iter()).map(|c| Words::default().of(&f.called.said(&clash_words(c, feet))));
     notes::show(ui, "foundation-clashes", 160.0, clashes, Tone::Warning);
     for (k, o) in f.inside.open.iter().enumerate() {
         if k == SOME {
@@ -108,7 +109,8 @@ pub(crate) fn show(f: &SteelInside, ui: &mut egui::Ui) -> Option<String> {
             for (name, t) in f.tables() {
                 small_table(ui, name, &t);
             }
-            let not = (f.quantities.not_counted.iter()).map(|n| format!("Not counted: {n}"));
+            let not = (f.quantities.not_counted.iter())
+                .map(|n| f.called.said(&format!("Not counted: {n}")));
             notes::show(ui, "foundation-not-counted", 120.0, not, Tone::Warning);
             if ui
                 .button("Quantities (CSV)\u{2026}")

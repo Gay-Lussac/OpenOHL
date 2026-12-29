@@ -697,7 +697,7 @@ impl<'s, 'a> Tied<'s, 'a> {
             names: std::array::from_fn(|k| loads.feet[k].id.as_str()),
             feet,
             tied: f.tied(),
-            wide: wide::is_footing(input.foundation).then_some(width),
+            wide: input.foundation.by_its_beams().then_some(width),
             frames,
             ties: (loads.cases.iter().any(|c| c.stands.is_some()))
                 .then(|| Ties::new(sites, None, input)),
@@ -1227,7 +1227,7 @@ pub(crate) fn all(sites: &[Site], input: &Input) -> Results {
                 .to_owned(),
         );
     }
-    if on_ground && !wide::is_footing(input.foundation) {
+    if on_ground && !input.foundation.by_its_beams() {
         left_out.push(
             "NOT ON THE SAFE SIDE: the twist the ground puts into a beam that tilts is not \
              calculated; its springs hold it up and not against a tilt, and the feet take all of \
@@ -1305,12 +1305,12 @@ fn missing(sites: &[Site], input: &Input, m: &Missing, not_calculated: Vec<Strin
         })
         .collect();
     let mut frame = vec![said(
-        forces_method(Differs::Nowhere, wide::is_footing(input.foundation))
+        forces_method(Differs::Nowhere, input.foundation.by_its_beams())
             .run(|_| 0.0, || Err(m.clone())),
     )];
     if input.foundation.frame.as_ref().is_some_and(|f| f.on_ground) {
         frame.push(said(
-            bearing_method(wide::is_footing(input.foundation)).run(|_| 0.0, || Err(m.clone())),
+            bearing_method(input.foundation.by_its_beams()).run(|_| 0.0, || Err(m.clone())),
         ));
     }
     Results {

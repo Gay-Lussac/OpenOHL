@@ -92,7 +92,10 @@ impl Shown {
         let (r, loads) = (&answer.results, &answer.loads);
         let words = Words {
             typed: answer.typed.clone(),
-            places: Places::of(&loads.feet),
+            places: (answer.checked.iter()).fold(
+                Places::on(&answer.foundation, &answer.ground, loads),
+                |p, c| p.keeping(&c.verdicts),
+            ),
         };
         let say = |t: &str| words.of(t);
         let mut rows: Vec<Row> = rows(&answer).into_iter().chain(inside(&answer)).collect();

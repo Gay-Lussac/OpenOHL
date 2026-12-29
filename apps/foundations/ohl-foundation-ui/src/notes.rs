@@ -15,6 +15,7 @@
 use eframe::egui;
 use ohl_document::{Typed, without_marks};
 use ohl_foundation_calc::feet::Places;
+use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::problem::Problem;
 pub use ohl_ui::notes::Tone;
 
@@ -34,6 +35,14 @@ impl Words {
         Self {
             typed,
             places: Places::default(),
+        }
+    }
+
+    /// Of a text about `f` that names no foot.
+    pub fn of_foundation(f: &FoundationType) -> Self {
+        Self {
+            typed: Typed::default(),
+            places: Places::of_foundation(f),
         }
     }
 

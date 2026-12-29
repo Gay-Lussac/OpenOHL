@@ -7,8 +7,10 @@
 //! chimneys 1 m wide, the legs 6 m apart, on gravel.
 
 use ohl_foundation_calc::framed::FORCES;
+use ohl_foundation_calc::report::document;
 use ohl_foundation_calc::result::{BeamEnd, CaseResult, OnBase, Results};
 use ohl_foundation_calc::{Input, calculate, sections};
+use ohl_foundation_model::corner::Corners;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
@@ -38,6 +40,11 @@ fn pairs() -> String {
 }
 
 fn run(text: &str, feet: [[f64; 3]; 4]) -> Results {
+    calculated(text, feet).0
+}
+
+/// The results and their report.
+fn calculated(text: &str, feet: [[f64; 3]; 4]) -> (Results, String) {
     let foundation = FoundationType::parse(text).unwrap();
     let loads = SupportLoads {
         format: "ohl-support-loads".into(),
@@ -80,7 +87,8 @@ fn run(text: &str, feet: [[f64; 3]; 4]) -> Results {
     };
     let mut r = calculate(&input).unwrap();
     sections::add(&mut r, &input, &Profiles::default());
-    r
+    let html = document(&input, &r, "2026-12-29").html();
+    (r, html)
 }
 
 /// What stands on the base of `foot` in each state.
@@ -308,4 +316,27 @@ fn with_bars_only_the_punching_is_left() {
         assert!(said("punches through a wide beam"));
         assert!(!said("that tilts") && !said("across its width"));
     }
+}
+
+/// The report says corner of what stands under a leg; the results keep the
+/// names and ids files and design codes know. On pads with beams between them
+/// it stays a pad.
+#[test]
+fn the_report_calls_it_a_corner() {
+    for text in [FRAME.to_owned(), pairs()] {
+        let (r, html) = calculated(&text, WIND);
+        assert!(html.contains("Inside the concrete, corner: its lower bars"));
+        assert!(html.contains("corner across the line"));
+        // (No pad is left in it.)
+        for said in html.split('>') {
+            assert_eq!(Corners::when(true).said(said), said);
+        }
+        let methods = || r.inside[1].methods.iter();
+        assert!(methods().any(|m| m.title == "Inside the concrete, pad: its lower bars"));
+        assert!(methods().any(|m| m.id == sections::PAD_BELOW));
+    }
+    let pads = include_str!("../../../../examples/foundations/tie-beams-with-bars.ohlfo");
+    let (_, html) = calculated(pads, WIND);
+    assert!(html.contains("Inside the concrete, pad: its lower bars"));
+    assert!(!html.contains("concrete, corner"));
 }

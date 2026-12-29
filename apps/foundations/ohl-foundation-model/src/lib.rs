@@ -21,6 +21,7 @@ pub mod bodies;
 pub mod boreholes;
 pub mod choice;
 pub mod clash;
+pub mod corner;
 pub mod foundation;
 pub mod ground;
 pub mod inside;

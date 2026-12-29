@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: the page of a foundation of beams)
+
+Built, in active development (not approved yet). [Guide](../user-guide/foundations-app.md#a-foundation-of-beams).
+
+- **Why:** where feet are tied two by two or all four, there is usually no pad. The page Measures still began with *Pad under each leg* and had the beams far below; the results said *Pad: …*.
+- **Now** the beams come first (which feet, width, height, underside), then the chimney; the corner has sides of its own only with the tick **Wider corner**, set by itself where a file has them. The corner goes with its beam,
+  typed or dragged, in one step of Undo.
+- **Only the words shown change:** page, results, report, notes and the command line say *corner*. Files, keys, ids, the results' names and what design codes are asked stay. A name somebody typed with *pad* in it stays, and so do a
+  design code's own words.
+- **Which foundations:** beams on the ground, as deep and as high as the footings and wider than the chimneys (`FoundationType::by_its_beams`). Pads with beams between them stay pads.
+
 ## 2026-12-29 (foundations: the plate a slab will bend as)
 
 In active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).

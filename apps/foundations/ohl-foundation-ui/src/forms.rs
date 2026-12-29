@@ -1755,7 +1755,8 @@ pub(crate) fn field(parts: &'static [Part], way: &str) -> Option<&'static Field>
 /// The title of the part the field at `way` stands in, where that is a part of
 /// its own below the file's or the shape's (none: it is one of theirs, or in a
 /// row, which has its number).
-pub(crate) fn part_of(parts: &'static [Part], way: &str) -> Option<&'static str> {
+/// `by_beams`: as [`heading_of`].
+pub(crate) fn part_of(parts: &'static [Part], way: &str, by_beams: bool) -> Option<&'static str> {
     let steps: Vec<&str> = way.split('.').collect();
     let (_, tables) = steps.split_last()?;
     let mut parts = parts;
@@ -1767,7 +1768,7 @@ pub(crate) fn part_of(parts: &'static [Part], way: &str) -> Option<&'static str>
         })?;
         parts = sub.parts;
         let shape = k == 0 && NEW.iter().any(|n| n.shape == *key);
-        title = (!shape && !sub.title.is_empty()).then_some(sub.title);
+        title = (!shape && !sub.title.is_empty()).then_some(heading_of(sub, by_beams).0);
     }
     title
 }
@@ -1901,6 +1902,30 @@ impl New {
     }
 }
 
+/// The two parts of a foundation its beams alone bear, as its page shows them:
+/// key, title and help.
+const BY_BEAMS: [(&str, &str, &str); 2] = [
+    (
+        "frame",
+        "Beams from foot to foot",
+        "The foundation itself: wide beams on the ground that tie the feet and hold the concrete. \
+         What their width is on one side of a chimney stands out as a cantilever",
+    ),
+    (
+        "footing",
+        "Chimney and corner on each foot",
+        "The chimney under each leg, and the corner below it where the beams meet, as wide, as \
+         high and as deep as they are",
+    ),
+];
+
+/// Title and help of `s`; `by_beams`: in a foundation its beams alone bear.
+pub(crate) fn heading_of(s: &Sub, by_beams: bool) -> (&'static str, &'static str) {
+    (BY_BEAMS.iter())
+        .find(|b| by_beams && b.0 == s.key)
+        .map_or((s.title, s.help), |b| (b.1, b.2))
+}
+
 /// The measures of a foot that bears by its beams, and those of the beam they
 /// are the same as.
 pub(crate) const AS_THE_BEAM: [[&str; 2]; 4] = [
@@ -1949,7 +1974,7 @@ pub(crate) fn sizes(k: usize) -> Vec<Sizes> {
             &PAIR_SIZES[1..]
         };
         return vec![
-            ("frame", Some("Beams from foot to foot"), beams),
+            ("frame", Some(BY_BEAMS[0].1), beams),
             ("footing", Some("Chimney on each foot"), CHIMNEY_SIZES),
         ];
     }

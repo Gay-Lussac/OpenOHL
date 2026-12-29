@@ -135,7 +135,7 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
         on_a_slab: (input.foundation.slab.as_ref()).and_then(|_| r.from_uphill.first().cloned()),
     };
     // (The bars of beams that are the footing are those of its corners.)
-    let corner = parts.beams.is_some() && crate::wide::is_footing(input.foundation);
+    let corner = parts.beams.is_some() && input.foundation.by_its_beams();
     if parts.cage.is_some() || parts.pad.is_some() || corner {
         for (k, foot) in input.loads.feet.iter().enumerate() {
             // (A slab is one footing in the ground's results.)
