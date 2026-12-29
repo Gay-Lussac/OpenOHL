@@ -48,8 +48,20 @@ impl Terrain {
         let lo = |k: usize| key(a[k].min(b[k]) - radius);
         let hi = |k: usize| key(a[k].max(b[k]) + radius);
         let mut best: Option<(f64, f64)> = None;
-        for i in lo(0)..=hi(0) {
-            for j in lo(1)..=hi(1) {
+        let mut from = [lo(0), lo(1)];
+        let mut to = [hi(0), hi(1)];
+        // Looking kilometres away: only where there is ground (2026-12-29: a
+        // typed distance of 1 000 km kept 1 000 million squares).
+        let steps = |k: usize| to[k] as f64 - from[k] as f64 + 1.0;
+        if steps(0) * steps(1) > 4096.0 {
+            let (low, high) = self.reaches()?;
+            for k in 0..2 {
+                from[k] = from[k].max(key(low[k]).saturating_sub(1));
+                to[k] = to[k].min(key(high[k]).saturating_add(1));
+            }
+        }
+        for i in from[0]..=to[0] {
+            for j in from[1]..=to[1] {
                 let square = {
                     let mut all = self.rims.0.lock().expect("not poisoned");
                     Arc::clone(all.entry((i, j)).or_default())
@@ -221,6 +233,12 @@ mod tests {
             // Across it: 0; all outside, far from any edge: none.
             assert_eq!(near([20.0, 100.0], [220.0, 100.0], 5.0).unwrap().0, 0.0);
             assert_eq!(near([900.0, 0.0], [990.0, 0.0], 50.0), None);
+            // However far is looked.
+            let far = near([20.0, 68.0], [220.0, 68.0], 1000.0);
+            assert!(far.is_some());
+            for r in [3000.0, 1e6, 1e12, 1e300] {
+                assert_eq!(near([20.0, 68.0], [220.0, 68.0], r), far, "{r}");
+            }
         }
     }
 

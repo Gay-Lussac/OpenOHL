@@ -41,8 +41,8 @@ use ohl_terrain::Terrain;
 use ohl_weather::WindSide;
 
 use crate::checks::{
-    GroundMax, Hit, PointCheck, PointEvent, Tally, Wire, WireResult, checked_parts, ground_wire,
-    wires_of,
+    GroundMax, Hit, PointCheck, PointEvent, Tally, Wire, WireResult, cell_for, cell_of,
+    checked_parts, ground_wire, wires_of,
 };
 use crate::geometry::P3;
 use crate::positions::{SwingArc, WireShape, jumper_band_levels, span_axis};
@@ -52,9 +52,6 @@ use crate::zone::WindState;
 /// How close the wires swung to angles every Δφ come to every point of
 /// a swing arc, for the ground check, m (taken off their clearances).
 pub const ARC_TOLERANCE: f64 = 0.02;
-
-/// Plan grid cell of the arcs' index, m.
-const CELL: f64 = 10.0;
 
 /// The swing arc of a windy case: the wind positions it is built from.
 #[derive(Debug, Clone, PartialEq)]
@@ -390,6 +387,8 @@ pub(crate) struct ArcPointCheck {
     pub groups: Vec<usize>,
     /// One result per arc.
     pub results: Vec<WireResult>,
+    /// The cells' side, m ([`cell_for`]).
+    cell: f64,
     cells: HashMap<(i64, i64), Vec<u32>>,
     reach: f64,
     band: f64,
@@ -404,10 +403,6 @@ pub(crate) struct ArcPointCheck {
     measures: [bool; 2],
 }
 
-fn cell_of(v: f64) -> i64 {
-    (v / CELL).floor() as i64
-}
-
 impl ArcPointCheck {
     /// The check of rule `def` on `items` of `arcs` (groups `groups`), up
     /// to `reach` m.
@@ -420,9 +415,7 @@ impl ArcPointCheck {
     ) -> Self {
         let mut cells: HashMap<(i64, i64), Vec<u32>> = HashMap::new();
         let mut results = Vec::new();
-        for (i, &k) in items.iter().enumerate() {
-            let a = &arcs[k];
-            results.push(WireResult::with(a.wire.required(def)));
+        let grow_of = |a: &ZoneArc| {
             // In plan the band lies within its radius of the attachment
             // axis: a vertical clearance counts within the zone's width
             // (and half a slice) of it, a radial one within the reach —
@@ -437,8 +430,15 @@ impl ArcPointCheck {
             } else {
                 0.0
             };
-            let grow =
-                a.radius + a.arc.vertical_outer() + radial + def.vertical_band + def.vertical_depth;
+            a.radius + a.arc.vertical_outer() + radial + def.vertical_band + def.vertical_depth
+        };
+        let grows: Vec<f64> = items.iter().map(|&k| grow_of(&arcs[k])).collect();
+        let cell = cell_for(grows.iter().copied().fold(0.0, f64::max));
+        let cell_of = |v: f64| cell_of(v, cell);
+        for (i, &k) in items.iter().enumerate() {
+            let a = &arcs[k];
+            results.push(WireResult::with(a.wire.required(def)));
+            let grow = grows[i];
             let mut mine: HashSet<(i64, i64)> = HashSet::new();
             let centres: Vec<P3> = a
                 .arc
@@ -464,6 +464,7 @@ impl ArcPointCheck {
             items,
             groups,
             results,
+            cell,
             cells,
             reach,
             band: def.vertical_band,
@@ -491,7 +492,8 @@ impl ArcPointCheck {
         out: &mut Vec<PointEvent>,
     ) {
         let [x, y, _] = q;
-        let Some(list) = self.cells.get(&(cell_of(x), cell_of(y))) else {
+        let at = |v: f64| cell_of(v, self.cell);
+        let Some(list) = self.cells.get(&(at(x), at(y))) else {
             return;
         };
         for &i in list {

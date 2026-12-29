@@ -1145,6 +1145,7 @@ fn run_on(
     if !(settings.step > 0.0 && settings.width >= 0.0 && settings.height.is_finite()) {
         return Err("a step above 0 m and a width of at least 0 m".into());
     }
+    magnetic::check_across(settings.width, settings.step)?;
     if let Some(l) = settings.limit_kv_m
         && !(l.is_finite() && l > 0.0)
     {

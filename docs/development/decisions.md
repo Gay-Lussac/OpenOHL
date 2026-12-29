@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (a distance typed far too large takes no memory without end)
+
+Built, in active development (not approved yet).
+
+The searches sized by a typed distance were looked through after the fault below. Three more had no limit, and one took a list as long as typed:
+
+- **The wires' cells** of the checks on points, ground and swing arcs (10 m wide) grow with a reach above 500 m: 12 000 m typed for 12 m listed
+  each piece of wire in 6 million cells. What is found is the same.
+- **The highest ground** within a reach is looked for among the squares that have ground, and **the ground's edge** only where there is ground.
+- **The electric and the magnetic field** refuse more than a million places across the line, with the number, before they are listed.
+
 ## 2026-12-29 (a wire that hangs absurdly low widens no search)
 
 Built, in active development (not approved yet).

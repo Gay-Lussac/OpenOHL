@@ -2656,6 +2656,22 @@ pub fn run_keeping(
     Ok((field, kept))
 }
 
+/// The places across the line of a profile or a grid's row at most.
+const MOST_ACROSS: f64 = 1e6;
+
+/// Refuses a width and step of more places than [`MOST_ACROSS`], before they
+/// are listed (2026-12-29: 1 000 km typed at 1 cm took gigabytes).
+pub(crate) fn check_across(width: f64, step: f64) -> Result<(), String> {
+    let n = 2.0 * width / step;
+    if n <= MOST_ACROSS {
+        return Ok(());
+    }
+    Err(format!(
+        "{n:.0} places across the line, {width} m either side every {step} m: at most \
+         {MOST_ACROSS:.0} (a smaller width or a larger step)"
+    ))
+}
+
 /// [`run_keeping`] on the ground as it is asked for.
 fn run_on(
     src: &Sources<'_>,
@@ -2675,6 +2691,7 @@ fn run_on(
     if grid_step.is_nan() || grid_step <= 0.0 {
         return Err(format!("a grid step above 0 m, not {grid_step}"));
     }
+    check_across(settings.width, settings.step.min(grid_step))?;
     if settings.model == Model::TwoD && !(settings.cuts.is_empty() && settings.volumes.is_empty()) {
         return Err("cuts and volumes are computed in 3D".into());
     }
@@ -3803,6 +3820,16 @@ pub fn obj(m: &MagneticField) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Refused before they are listed: 1 000 km either side every cm.
+    #[test]
+    fn places_across_without_end_are_refused() {
+        assert_eq!(check_across(100.0, 0.1), Ok(()));
+        for (width, step) in [(1e6, 0.01), (f64::INFINITY, 1.0), (1e300, 1e-300)] {
+            let e = check_across(width, step).unwrap_err();
+            assert!(e.contains("a smaller width or a larger step"), "{e}");
+        }
+    }
 
     /// A run of spans goes on past another line's spans listed among its
     /// own (a crossing line placed along the route between them), and

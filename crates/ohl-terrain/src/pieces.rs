@@ -940,6 +940,23 @@ impl Set {
         Ok(())
     }
 
+    /// The box in plan no triangle of any piece lies outside of.
+    pub(crate) fn reaches(&self) -> Option<([f64; 2], [f64; 2])> {
+        let mut keys = self.keys.iter().map(|k| [k.0, k.1]);
+        let first = keys.next()?;
+        let (lo, hi) = keys.fold((first, first), |(lo, hi), k| {
+            (
+                [0, 1].map(|i| lo[i].min(k[i])),
+                [0, 1].map(|i| hi[i].max(k[i])),
+            )
+        });
+        let b = self.beyond;
+        Some((
+            lo.map(|k| k as f64 * SIDE - b),
+            hi.map(|k| (k + 1) as f64 * SIDE + b),
+        ))
+    }
+
     /// The pieces whose triangles may come within the box `lo`–`hi`, in
     /// order.
     pub(crate) fn near(&self, lo: [f64; 2], hi: [f64; 2]) -> Vec<usize> {

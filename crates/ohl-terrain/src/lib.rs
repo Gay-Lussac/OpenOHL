@@ -987,6 +987,15 @@ impl Terrain {
         }
     }
 
+    /// The box in plan no triangle lies outside of, without making a piece;
+    /// none: no ground.
+    fn reaches(&self) -> Option<([f64; 2], [f64; 2])> {
+        match &self.parts {
+            Parts::One(p) => Some(p.extent),
+            Parts::Pieces(s) => s.reaches(),
+        }
+    }
+
     /// The triangles of part `i`: the number of the first, then each
     /// triangle's corners.
     pub fn part_triangles(

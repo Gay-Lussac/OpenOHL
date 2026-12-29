@@ -63,7 +63,14 @@ pub fn sampled_floor(d: f64, spacing: f64) -> f64 {
 }
 
 /// Plan grid cell size of the wire index, m.
-const CELL: f64 = 10.0;
+pub(crate) const CELL: f64 = 10.0;
+
+/// The cells for wires asked up to `reach` m away in plan: wider ones above
+/// 500 m, some 10 000 at most for a piece of wire (2026-12-29: 12 000 m typed
+/// for 12 m listed each piece in 6 million). Only the speed changes.
+pub(crate) fn cell_for(reach: f64) -> f64 {
+    CELL.max(reach / 50.0)
+}
 
 /// One wire: a span of a section, or a jumper.
 #[derive(Debug, Clone, PartialEq)]
@@ -531,6 +538,8 @@ pub struct WireSet {
     extents: Vec<(f64, f64)>,
     reach: f64,
     segments: Vec<(u32, u32)>,
+    /// The cells' side, m ([`cell_for`]).
+    cell: f64,
     cells: HashMap<(i64, i64), Cell>,
 }
 
@@ -630,8 +639,9 @@ impl Block {
     }
 }
 
-fn cell_of(v: f64) -> i64 {
-    (v / CELL).floor() as i64
+/// The cell of side `cell` a coordinate lies in.
+pub(crate) fn cell_of(v: f64, cell: f64) -> i64 {
+    (v / cell).floor() as i64
 }
 
 /// Tests: the cells as wide as before 2026-10-27 (every segment within
@@ -703,6 +713,19 @@ impl WireSet {
         let radii: Vec<f64> = wires.iter().map(Wire::bundle_radius).collect();
         let allowances: Vec<f64> = wires.iter().map(Wire::allowance).collect();
         let extents: Vec<(f64, f64)> = wires.iter().map(Wire::vertical_extent).collect();
+        // Subconductors reach out by the bundle radius, their surface by the
+        // allowance.
+        let reaches: Vec<f64> = (wires.iter().enumerate())
+            .map(|(w, wire)| {
+                let full = reach + wire.outer_radius();
+                match plan.and_then(|p| p.get(w)) {
+                    Some(&p) if p >= 0.0 => p.min(full),
+                    _ => full,
+                }
+            })
+            .collect();
+        let side = cell_for(reaches.iter().copied().fold(0.0, f64::max));
+        let cell_of = |v: f64| cell_of(v, side);
         let mut segments = Vec::new();
         let mut cells: HashMap<(i64, i64), Cell> = HashMap::new();
         // With groups: per cell, per group (in the order first met) its
@@ -711,13 +734,7 @@ impl WireSet {
         let mut lists: HashMap<(i64, i64), Lists> = HashMap::new();
         for (w, wire) in wires.iter().enumerate() {
             let g = group.map(|g| g.get(w).copied().unwrap_or(usize::MAX - w));
-            // Subconductors reach out by the bundle radius, their surface
-            // by the allowance.
-            let full = reach + wire.outer_radius();
-            let reach = match plan.and_then(|p| p.get(w)) {
-                Some(&p) if p >= 0.0 => p.min(full),
-                _ => full,
-            };
+            let reach = reaches[w];
             for (k, s) in wire.points.windows(2).enumerate() {
                 let id = segments.len() as u32;
                 segments.push((w as u32, k as u32));
@@ -773,6 +790,7 @@ impl WireSet {
             wires,
             reach,
             segments,
+            cell: side,
             cells,
         }
     }
@@ -786,7 +804,7 @@ impl WireSet {
     /// the plan position (x, y).
     pub(crate) fn near(&self, x: f64, y: f64) -> impl Iterator<Item = (usize, usize)> + '_ {
         self.cells
-            .get(&(cell_of(x), cell_of(y)))
+            .get(&(cell_of(x, self.cell), cell_of(y, self.cell)))
             .into_iter()
             .flat_map(|c| &c.ids)
             .map(|&id| {
@@ -1220,7 +1238,8 @@ impl PointCheck {
         }
         let p = [x, y, z];
         let widest = self.band;
-        let Some(cell) = wires.cells.get(&(cell_of(x), cell_of(y))) else {
+        let side = wires.cell;
+        let Some(cell) = (wires.cells).get(&(cell_of(x, side), cell_of(y, side))) else {
             return true;
         };
         let depth = self.rule.vertical_depth;
@@ -1529,7 +1548,8 @@ pub struct GroundMax {
 type Tops = HashMap<(i64, i64), Box<[f64]>>;
 
 fn ground_cell(v: f64) -> i64 {
-    (v / GROUND_CELL).floor() as i64
+    // (A reach without end: a thousand million km.)
+    (v / GROUND_CELL).floor().clamp(-1e12, 1e12) as i64
 }
 
 impl GroundMax {
@@ -1585,8 +1605,19 @@ impl GroundMax {
         );
         for part in self.terrain.parts_at(lo, hi) {
             let tiles = self.tops(part);
-            for tj in j0.div_euclid(TILE)..=j1.div_euclid(TILE) {
-                for ti in i0.div_euclid(TILE)..=i1.div_euclid(TILE) {
+            let (t0, t1) = (i0.div_euclid(TILE), i1.div_euclid(TILE));
+            let (u0, u1) = (j0.div_euclid(TILE), j1.div_euclid(TILE));
+            // (Never more looks than there are tiles.)
+            let keys: Box<dyn Iterator<Item = (i64, i64)>> =
+                if (t1 - t0 + 1).saturating_mul(u1 - u0 + 1) > tiles.len() as i64 {
+                    let within =
+                        |k: &(i64, i64)| (t0..=t1).contains(&k.0) && (u0..=u1).contains(&k.1);
+                    Box::new(tiles.keys().copied().filter(within))
+                } else {
+                    Box::new((u0..=u1).flat_map(move |u| (t0..=t1).map(move |t| (t, u))))
+                };
+            {
+                for (ti, tj) in keys {
                     let Some(tile) = tiles.get(&(ti, tj)) else {
                         continue;
                     };
@@ -2635,6 +2666,33 @@ mod tests {
             }
         }
         assert_eq!(top.max_in(-500.0, -400.0, 0.0, 1.0), f64::NEG_INFINITY);
+        let all = top.max_in(-1e3, 1e3, -1e3, 1e3);
+        for r in [1e5, 1e9, 1e300, f64::INFINITY] {
+            assert_eq!(top.max_in(-r, r, -r, r), all, "{r}");
+        }
+    }
+
+    /// Twelve thousand metres typed for twelve: the wires are listed in few
+    /// cells, and what is near is found as with the cells of an ordinary
+    /// reach.
+    #[test]
+    fn a_typed_reach_lists_the_wires_in_few_cells() {
+        let wires = || vec![straight("S", "L1", [10.0, 0.0, 10.0], [310.0, 0.0, 10.0])];
+        for reach in [12.0, 490.0, 12e3, 1e6, 1e300, f64::INFINITY] {
+            let set = WireSet::new(wires(), reach);
+            assert_eq!(set.cell == CELL, reach <= 500.0);
+            let pieces = set.segments.len();
+            assert!(set.cells.len() < 12_000 + 20 * pieces, "{reach}");
+            for k in 0..200 {
+                let (x, y) = (f64::from(k * 7 % 320), f64::from(k * 5 % 23) - 11.0);
+                let near: Vec<_> = set.near(x, y).collect();
+                for at in 0..pieces {
+                    let (a, b) = set.segment(0, at);
+                    let far = distance([x, y, 10.0], closest_on_segment([x, y, 10.0], a, b).0);
+                    assert!(far > reach || near.contains(&(0, at)), "{reach}: {x} {y}");
+                }
+            }
+        }
     }
 
     /// [`box_distance`] never exceeds the distance to the segment.
