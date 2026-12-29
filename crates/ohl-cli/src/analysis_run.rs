@@ -198,6 +198,10 @@ pub struct VegetationArgs {
     /// Role of the ground classes (heights above the ground).
     #[arg(long, default_value = "ground")]
     pub ground_role: String,
+    /// The most vegetation points held in memory (16 bytes each): more are
+    /// read a second time, a batch at a time, with the same results.
+    #[arg(long, hide = true, default_value_t = 1 << 24)]
+    pub held_points: usize,
     /// Required clearance from the wires: a distance (`5`, `"5 m"`), or by
     /// the voltage of each wire's system as a rule file writes it
     /// (`'{ by_voltage = [[220, 7], [380, 9]] }'`: up to kV, m;
@@ -1042,9 +1046,15 @@ fn classes_of(
 }
 
 /// Exit clause of point reading: ~1 min per 10⁸ points from LAZ.
+const READING_LIMIT: Duration = Duration::from_secs(1800);
+
 fn reading_budget() -> Budget {
-    Budget::new().time_limit(Duration::from_secs(1800))
+    Budget::new().time_limit(READING_LIMIT)
 }
+
+/// The vegetation points checked at a time when they are more than are held
+/// (16 bytes each).
+const VEGETATION_BATCH: usize = 1 << 22;
 
 /// Runs `ohl lidar classify`.
 pub fn classify(a: ClassifyArgs) -> Result<(), String> {
@@ -1326,9 +1336,22 @@ fn work_sites(
     Ok(())
 }
 
-/// The vegetation points read (whole millimetres from the first structure,
-/// and their class) and the ground made of the ground points.
-type Read = (Vec<([i32; 3], u8)>, Option<ohl_terrain::Terrain>);
+/// A vegetation point: whole millimetres from the first structure, and its
+/// class.
+type VegetationPoint = ([i32; 3], u8);
+
+/// What the vegetation check goes through.
+struct VegetationRead {
+    /// The vegetation points, held while they are few
+    /// ([`VegetationArgs::held_points`]); none: more, read again when they
+    /// are checked, a batch at a time (2026-12-28: held, their memory grew
+    /// with the survey).
+    points: Option<Vec<VegetationPoint>>,
+    /// The ground made of the ground points.
+    terrain: Option<ohl_terrain::Terrain>,
+    /// How far from the spans they were read, m.
+    width: f64,
+}
 
 /// Runs `ohl lidar vegetation`.
 pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
@@ -1438,8 +1461,9 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     // the check looks from any wire in any position, by the largest
     // distances required at the wires' voltages (2026-12-25; before, the
     // search distance alone).
-    let read = |width: f64| -> Result<Read, String> {
-        let mut veg: Vec<([i32; 3], u8)> = Vec::new();
+    let at = |v: i32, k: usize| v as f64 / 1000.0 + origin[k];
+    let read = |width: f64, near: &mut dyn FnMut([f64; 2])| -> Result<VegetationRead, String> {
+        let (mut points, mut count) = (Some(Vec::new()), 0usize);
         let mut ground = ohl_lidar::LowestPerCell::new(Some(1.0));
         let started = Instant::now();
         source.visit(
@@ -1451,7 +1475,13 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
                     ground.add(x, y, z);
                 }
                 if is_veg[c as usize] {
-                    veg.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
+                    let p = [mm(x, 0), mm(y, 1), mm(z, 2)];
+                    near([at(p[0], 0), at(p[1], 1)]);
+                    count += 1;
+                    match &mut points {
+                        Some(held) if held.len() < a.held_points => held.push((p, c)),
+                        more => *more = None,
+                    }
                 }
             },
         )?;
@@ -1463,7 +1493,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         println!(
             "points: {} — {} vegetation points of classes {classes:?}, ground {} points ({:.1?})",
             source.describe(),
-            veg.len(),
+            count,
             ground.points().len(),
             started.elapsed()
         );
@@ -1474,22 +1504,27 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         ) {
             println!("  {n}");
         }
-        Ok((veg, terrain))
+        Ok(VegetationRead {
+            points,
+            terrain,
+            width,
+        })
     };
     let width = a.corridor.max(params.read_width(&positions, &line));
-    let (mut veg, mut terrain) = read(width)?;
-    if a.fall_in && terrain.is_none() {
+    let reach = params.reach(&positions.voltages());
+    let mut near =
+        (a.unbalanced_ice).map(|_| ohl_clearance::vegetation::SpansNear::new(&positions, reach));
+    let mut found = read(width, &mut |p| {
+        if let Some(n) = &mut near {
+            n.add(p);
+        }
+    })?;
+    let spans = near.map(|n| n.spans());
+    if a.fall_in && found.terrain.is_none() {
         println!("  no ground points: the fall-in check is left out");
     }
-    let at = |v: i32, k: usize| v as f64 / 1000.0 + origin[k];
     let t = Instant::now();
-    if let Some(mode) = a.unbalanced_ice {
-        let reach = params.reach(&positions.voltages());
-        let spans = ohl_clearance::vegetation::spans_near(
-            &positions,
-            reach,
-            veg.iter().map(|(p, _)| [at(p[0], 0), at(p[1], 1)]),
-        );
+    if let Some((mode, spans)) = a.unbalanced_ice.zip(spans) {
         let solves = ohl_clearance::positions::add_unbalanced_ice(
             &mut positions,
             &line,
@@ -1507,7 +1542,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         // A wire with more ice on its own span swings further out.
         let wider = params.read_width(&positions, &line);
         if wider > width {
-            (veg, terrain) = read(wider)?;
+            found = read(wider, &mut |_| {})?;
         }
     }
     let solved = solved + t.elapsed();
@@ -1568,12 +1603,59 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     let t = Instant::now();
     let mut check =
         VegetationCheck::with_positions(Arc::clone(&positions), &classes, params.clone());
-    check.visit_parallel(
-        terrain.as_ref(),
-        &veg,
-        |(p, c)| (at(p[0], 0), at(p[1], 1), at(p[2], 2), *c),
-        &budget,
-    )?;
+    let VegetationRead {
+        points: held,
+        terrain,
+        width,
+    } = found;
+    let mut go = |points: &[VegetationPoint], budget: &Budget| {
+        let point = |(p, c): &VegetationPoint| (at(p[0], 0), at(p[1], 1), at(p[2], 2), *c);
+        check.visit_parallel(terrain.as_ref(), points, point, budget)
+    };
+    match held {
+        Some(points) => go(&points, &budget)?,
+        None => {
+            // The exit clause of the run holds for the checks together, and
+            // one that fails ends the reading.
+            let limit = Duration::from_secs(a.time_limit);
+            let stop = ohl_core::budget::CancelToken::new();
+            let mut spent = Duration::ZERO;
+            let mut failed = None;
+            let mut check_batch = |batch: &mut Vec<VegetationPoint>| {
+                let started = Instant::now();
+                let left = Budget::new().time_limit(limit.saturating_sub(spent));
+                if let Err(e) = go(batch, &left) {
+                    failed.get_or_insert(e);
+                    stop.cancel();
+                }
+                spent += started.elapsed();
+                batch.clear();
+            };
+            let size = VEGETATION_BATCH.min(a.held_points.max(1));
+            let mut batch = Vec::with_capacity(size);
+            let read = source.visit(
+                Some(&ohl_lidar::Corridor::along_spans(&line, width)),
+                Some(&classes),
+                // (The checks run between the points read.)
+                &Budget::new()
+                    .time_limit(READING_LIMIT + limit)
+                    .cancel_token(stop.clone()),
+                &mut |x, y, z, c| {
+                    batch.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
+                    if batch.len() == size {
+                        check_batch(&mut batch);
+                    }
+                },
+            );
+            if read.is_ok() {
+                check_batch(&mut batch);
+            }
+            if let Some(e) = failed {
+                return Err(e);
+            }
+            read?;
+        }
+    }
     let (points, work) = (check.points, check.work);
     for w in check.warnings() {
         println!("  warning: {w}");

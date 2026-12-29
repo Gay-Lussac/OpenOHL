@@ -385,3 +385,122 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
     );
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// More vegetation points than are held are read again and checked a batch
+/// at a time (2026-12-28): everything said and every file is the same to
+/// the letter, but for the times — an invented forest of 9 000 points on
+/// and beside S1's first span, over ground with a hole in it, with the
+/// unbalanced ice that reads the points a second time.
+#[test]
+fn points_checked_a_batch_at_a_time_give_the_same() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-danger-batches-{}", std::process::id())),
+    );
+    std::fs::remove_dir_all(&dir).ok();
+    std::fs::create_dir_all(&dir).unwrap();
+    let line = ohl_line::Line::load(&example("synthetic-line.ohl.json")).unwrap();
+    let survey = ohl_terrain::Terrain::load(&example("synthetic-survey.csv")).unwrap();
+    let place = |id: &str| {
+        line.structures
+            .iter()
+            .find(|s| s.id == id)
+            .unwrap()
+            .position
+    };
+    let (a, b) = (place("T1"), place("T2"));
+    let mut points = Vec::new();
+    for k in 0..12_000usize {
+        let (s, o) = (
+            (k * 7919 % 12_007) as f64 / 12_007.0,
+            (k * 104_729 % 6_007) as f64 / 6_007.0 * 60.0 - 30.0,
+        );
+        let (x, y) = (a[0] + s * (b[0] - a[0]), a[1] + s * (b[1] - a[1]) + o);
+        let Some(z) = survey.height(x, y) else {
+            continue;
+        };
+        let (class, up) = if k % 4 == 0 {
+            (2, 0.0)
+        } else {
+            (5, (k * 31 % 997) as f64 / 997.0 * 25.0)
+        };
+        if class == 2 && (0.6..0.75).contains(&s) {
+            continue;
+        }
+        points.push(ohl_lidar::LidarPoint {
+            x,
+            y,
+            z: z + up,
+            class,
+            intensity: 0,
+            return_number: 1,
+            number_of_returns: 1,
+        });
+    }
+    let file = dir.join("scan.ohl");
+    ohl_pointcloud::Store::open(&file)
+        .unwrap()
+        .import_points("scan", "", None, 64.0, 0.001, points, &Budget::new())
+        .unwrap();
+    let files = ["d.csv", "s.csv", "p.csv", "r.html", "z.zip"].map(|n| dir.join(n));
+    let run = |more: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .args(["lidar", "vegetation"])
+            .arg(example("synthetic-line.ohl.json"))
+            .args(["--pointcloud", &format!("{}#scan", file.display())])
+            .arg("--weather")
+            .arg(example("weather-cases.ohlwc"))
+            .args(["--case", "high wind", "--case", "glaze ice", "--swing-arc"])
+            .args(["--unbalanced-ice", "case", "--fall-in", "--csv"])
+            .arg(&files[0])
+            .arg("--sites")
+            .arg(&files[1])
+            .arg("--site-points")
+            .arg(&files[2])
+            .arg("--report")
+            .arg(&files[3])
+            .arg("--shapefile")
+            .arg(&files[4])
+            .args(more)
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8(out.stdout).unwrap();
+        assert!(
+            out.status.success(),
+            "{stdout}\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        // Without the times ("12.3ms", "0.42 µs a point") and the work done,
+        // which depends on which core takes which points, run by run.
+        let time = |w: &str| {
+            let w = w.trim_matches(|c| "(),".contains(c));
+            w.starts_with(|c: char| c.is_ascii_digit()) && w.ends_with('s')
+        };
+        let lines = || (stdout.lines()).filter(|l| !l.starts_with("  work: "));
+        let words: Vec<String> = lines()
+            .map(|l| {
+                let l = l.rsplit_once(", ").filter(|l| l.1.contains("µs a point"));
+                l.map_or("", |l| l.0).to_owned()
+            })
+            .zip(lines())
+            .flat_map(|(cut, l)| {
+                let l = if cut.is_empty() { l } else { &cut };
+                (l.split_whitespace().filter(|w| !time(w)).map(str::to_owned))
+                    .chain(["\n".to_owned()])
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        (
+            words.join(" "),
+            files.clone().map(|f| std::fs::read(f).unwrap()),
+        )
+    };
+    let (held, whole) = run(&[]);
+    assert!(held.contains("unbalanced ice:"), "{held}");
+    assert!(held.contains("questionable: class 5"), "{held}");
+    assert!(whole[2].iter().filter(|&&b| b == b'\n').count() > 1000);
+    let (batches, written) = run(&["--held-points", "1000"]);
+    assert_eq!(held, batches);
+    for ((a, b), f) in whole.iter().zip(&written).zip(&files) {
+        assert!(a == b, "{}", f.display());
+    }
+}

@@ -587,24 +587,51 @@ pub fn spans_near(
     reach: f64,
     points: impl IntoIterator<Item = [f64; 2]>,
 ) -> Vec<usize> {
-    let index = SpanIndex::new(positions, reach, 10f64.max(reach / 4.0));
-    let mut near = vec![false; positions.spans.len()];
-    for p in points {
-        for s in index.near(p[0], p[1]) {
+    let mut near = SpansNear::new(positions, reach);
+    points.into_iter().for_each(|p| near.add(p));
+    near.spans()
+}
+
+/// [`spans_near`] of points given one after the other, not held.
+pub struct SpansNear<'a> {
+    positions: &'a Positions,
+    reach: f64,
+    index: SpanIndex,
+    near: Vec<bool>,
+}
+
+impl<'a> SpansNear<'a> {
+    /// None of them near yet.
+    pub fn new(positions: &'a Positions, reach: f64) -> Self {
+        Self {
+            positions,
+            reach,
+            index: SpanIndex::new(positions, reach, 10f64.max(reach / 4.0)),
+            near: vec![false; positions.spans.len()],
+        }
+    }
+
+    /// Takes a point (plan) into account.
+    pub fn add(&mut self, p: [f64; 2]) {
+        for s in self.index.near(p[0], p[1]) {
             let s = s as usize;
-            if near[s] {
+            if self.near[s] {
                 continue;
             }
-            let sp = &positions.spans[s];
+            let sp = &self.positions.spans[s];
             let (a, b) = (sp.axis.a1, sp.axis.a2);
             let (q, _) =
                 closest_on_segment([p[0], p[1], 0.0], [a[0], a[1], 0.0], [b[0], b[1], 0.0]);
-            if (q[0] - p[0]).hypot(q[1] - p[1]) - sp.capsule <= reach {
-                near[s] = true;
+            if (q[0] - p[0]).hypot(q[1] - p[1]) - sp.capsule <= self.reach {
+                self.near[s] = true;
             }
         }
     }
-    (0..near.len()).filter(|&s| near[s]).collect()
+
+    /// The spans with a point near, in order.
+    pub fn spans(&self) -> Vec<usize> {
+        (0..self.near.len()).filter(|&s| self.near[s]).collect()
+    }
 }
 
 /// The span nearest to (x, y) in plan among those of the point's cell:
