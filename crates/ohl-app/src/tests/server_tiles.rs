@@ -697,6 +697,11 @@ fn the_tiles_kept_are_emptied_and_limited_in_the_settings() {
     some(&mut h);
     let room = || ohl_background::cache::on_disk(&folder);
     let all = kept(&folder).len();
+    // (The setting's window closed: its field would set the least it takes in
+    // the next frame, and the limit here is gone before a late disk thread
+    // has seen it.)
+    h.state_mut().ready().unwrap().solver_window = None;
+    h.run_steps(2);
     tiles(&mut h).set_limit(1);
     until(&mut h, "the limit", |_| kept(&folder).len() < all.min(4));
     assert!(room() > 0);
