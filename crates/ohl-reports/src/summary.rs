@@ -382,6 +382,7 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
     // The wires as the bill of materials reads them (each route's own
     // wire library).
     let read = line.reading_wires();
+    let wires = ohl_construction::pick::wires_of(line);
     let roles = if line.systems.is_empty() {
         None
     } else {
@@ -403,8 +404,7 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
         &|s: &&ohl_line::Section| {
             (!stopped()).then(|| {
                 section_row(
-                    line,
-                    &read,
+                    (line, &read, &wires),
                     &strung,
                     inputs.library,
                     s,
@@ -567,11 +567,10 @@ const NOT_ALL_WIRE: &str = ohl_clearance::not_checked::MARK;
 const VERY_SLACK: f64 = 0.1;
 
 /// One section's row: its sagging data and its wire length as asked. Where
-/// its solve lost wire, neither: why in their place.
-#[allow(clippy::too_many_arguments)]
+/// its solve lost wire, neither: why in their place. The line, the line with
+/// its routes' wires, and these by section.
 fn section_row(
-    line: &Line,
-    read: &Line,
+    (line, read, wires): (&Line, &Line, &std::collections::HashMap<&str, String>),
     strung: &ohl_clearance::implausible::Strung<'_>,
     library: &Library,
     s: &ohl_line::Section,
@@ -585,7 +584,7 @@ fn section_row(
         id: s.id.clone(),
         circuit: s.circuit_name.clone(),
         phase: s.phase_label.clone(),
-        wire: ohl_construction::pick::wire_of(line, s),
+        wire: wires[s.id.as_str()].clone(),
         role: role.to_owned(),
         bundle: s.bundle.max(1),
         from: end(s.points.first()),
@@ -603,6 +602,7 @@ fn section_row(
         let chart = section_chart(
             line,
             library,
+            wires,
             &s.id,
             &ChartOptions {
                 temperatures: vec![t],

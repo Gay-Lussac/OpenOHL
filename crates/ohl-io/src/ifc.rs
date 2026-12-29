@@ -281,6 +281,12 @@ pub fn document(model: &ExportModel, options: &Options) -> Result<String, String
         elements.push(e);
     }
     let identity = f.add("IFCLOCALPLACEMENT", &format!("{site_place},{world}"));
+    // C3's question 24: each section's wire as its route's library set reads
+    // it, made once.
+    let mut wires: std::collections::HashMap<&str, String> = std::collections::HashMap::new();
+    for (s, wire) in line.sections.iter().zip(line.route_wires().sections) {
+        wires.entry(s.id.as_str()).or_insert(wire);
+    }
     for case in cases {
         for w in &case.wires {
             if w.points.len() < 2 {
@@ -311,9 +317,7 @@ pub fn document(model: &ExportModel, options: &Options) -> Result<String, String
                     string(&format!("{} {}", w.circuit, w.phase))
                 ),
             );
-            // C3's question 24: the wire as its route's library set reads it.
-            let wire = line.section_wire(&w.section);
-            let cable = wire.as_deref();
+            let cable = wires.get(w.section.as_str()).map(String::as_str);
             f.properties(
                 &e,
                 "OHL_Wire",

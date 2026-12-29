@@ -170,14 +170,76 @@ fn with_jumpers(n: usize) -> ohl_line::Line {
     line
 }
 
+/// `line` with half of its routes under a library set of their own, that reads
+/// the jumpers' wire type as `other`.
+fn with_wire_libraries(line: &ohl_line::Line, other: &str) -> ohl_line::Line {
+    use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+    let mut line = line.clone();
+    let own = line.jumpers[0].cable.clone();
+    line.route_libraries = Arc::new(RouteLibraries {
+        sets: vec![RouteLibrary {
+            routes: (0..10).map(|r| format!("R{r}")).collect(),
+            entries: [("cables".to_owned(), [(own, other.to_owned())].into())].into(),
+            words: String::new(),
+        }],
+        ..RouteLibraries::default()
+    });
+    line
+}
+
+/// The stiffness in each row of the Jumpers table is of the wire type its
+/// route's library set reads for the jumper.
+#[test]
+fn a_jumpers_row_is_of_its_routes_wire_type() {
+    let other = "us-acsr-hawk";
+    let mut m = crate::tests::synthetic();
+    m.line = with_wire_libraries(&with_jumpers(40), other).into();
+    let rows = TableKind::Jumpers.rows(&m, 0);
+    let ei = TableKind::Jumpers.column("EI N·m²");
+    let mut of_other = 0;
+    for (row, j) in rows.iter().zip(&m.line.jumpers) {
+        let wire = m.line.jumper_wire(&j.id).unwrap();
+        of_other += usize::from(wire == other);
+        let cable = m.library.get(&wire).unwrap();
+        let (own, _) = m.jumper_defaults(j);
+        let right = ohl_line::jumper::jumper_bending_stiffness(j, cable, &own);
+        assert_eq!(row.cells[ei], format!("{right:.1}"), "{}", j.id);
+    }
+    assert!(of_other > 10 && of_other < 30, "{of_other}");
+}
+
+/// The numbers of jumpers in the environment variable `name`, else `or`.
+fn sizes(name: &str, or: &str) -> Vec<usize> {
+    let given = std::env::var(name).unwrap_or_else(|_| or.to_owned());
+    given
+        .split(',')
+        .filter_map(|n| n.trim().parse().ok())
+        .collect()
+}
+
 /// How long the Jumpers table's rows take on a line with parameters per route,
 /// and the parts that look a jumper up: `cargo test --profile bench-fast
-/// -p ohl-app --bin ohl-design jumpers_table_rows -- --ignored --nocapture`.
+/// -p ohl-app --bin ohl-design jumpers_table_rows -- --ignored --nocapture`
+/// (JUMPERS: how many, 5000,15000,45000; LIBRARIES: how many where half of the
+/// routes have a wire library of their own, 15000).
 #[test]
 #[ignore = "measurement: run optimised with --ignored --nocapture"]
 fn jumpers_table_rows() {
     let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1e3;
-    for n in [5_000, 15_000, 45_000] {
+    for n in sizes("LIBRARIES", "15000") {
+        let mut m = crate::tests::synthetic();
+        m.line = with_wire_libraries(&with_jumpers(n), "us-acsr-hawk").into();
+        let t = std::time::Instant::now();
+        std::hint::black_box(m.line.route_wires());
+        let once = ms(t);
+        let t = std::time::Instant::now();
+        assert_eq!(TableKind::Jumpers.rows(&m, 0).len(), n);
+        println!(
+            "{n} jumpers, wire libraries per route: the rows {:.0} ms; the line's wires once {once:.1} ms",
+            ms(t)
+        );
+    }
+    for n in sizes("JUMPERS", "5000,15000,45000") {
         let mut m = crate::tests::synthetic();
         m.line = with_jumpers(n).into();
         let t = std::time::Instant::now();

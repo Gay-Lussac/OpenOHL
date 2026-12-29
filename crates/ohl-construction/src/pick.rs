@@ -46,11 +46,16 @@ pub fn sections_between(line: &Line, from: &str, to: &str) -> Result<Vec<String>
         .collect())
 }
 
-/// The wire a section is strung with, as its route's library set reads
-/// it ([`Line::section_wire`]).
-pub fn wire_of(line: &Line, section: &ohl_line::Section) -> String {
-    line.section_wire(&section.id)
-        .unwrap_or_else(|| section.cable.clone())
+/// The wire each section is strung with, as its route's library set reads
+/// it ([`Line::route_wires`]), by the section's id: made once for a reader of
+/// many sections ([`Line::section_wire`] passes over the whole line for each).
+pub fn wires_of(line: &Line) -> HashMap<&str, String> {
+    let mut out = HashMap::with_capacity(line.sections.len());
+    for (s, wire) in line.sections.iter().zip(line.route_wires().sections) {
+        // (The first of an id, as a search finds it.)
+        out.entry(s.id.as_str()).or_insert(wire);
+    }
+    out
 }
 
 /// The section continuing a pull ahead of section `id`: of the same
@@ -58,8 +63,7 @@ pub fn wire_of(line: &Line, section: &ohl_line::Section) -> String {
 /// `id`'s last point (the wire runs on through the blocks there). None at
 /// the pull's end; refused when several could.
 pub fn pull_ahead(line: &Line, id: &str) -> Result<Option<String>, String> {
-    let paths = path_of(line);
-    pull_ahead_in(line, id, &paths)
+    pull_ahead_in(line, id, &path_of(line), &wires_of(line))
 }
 
 /// Each section's conductor path (its index in
@@ -77,6 +81,7 @@ fn pull_ahead_in(
     line: &Line,
     id: &str,
     paths: &HashMap<String, usize>,
+    wires: &HashMap<&str, String>,
 ) -> Result<Option<String>, String> {
     let section = line
         .sections
@@ -86,7 +91,7 @@ fn pull_ahead_in(
     let Some(end) = section.points.last() else {
         return Ok(None);
     };
-    let wire = wire_of(line, section);
+    let wire = wires.get(id);
     let path = paths.get(id);
     let next: Vec<&ohl_line::Section> = line
         .sections
@@ -98,7 +103,7 @@ fn pull_ahead_in(
                 .is_some_and(|p| p.structure == end.structure)
         })
         .filter(|s| paths.get(&s.id) == path)
-        .filter(|s| wire_of(line, s) == wire)
+        .filter(|s| wires.get(s.id.as_str()) == wire)
         .collect();
     match next.as_slice() {
         [] => Ok(None),
@@ -120,14 +125,14 @@ fn pull_ahead_in(
 /// included), following [`pull_ahead`]. Refused when `last` is not
 /// reached.
 pub fn pull_chain(line: &Line, first: &str, last: &str) -> Result<Vec<String>, String> {
-    let paths = path_of(line);
+    let (paths, wires) = (path_of(line), wires_of(line));
     let mut chain = vec![first.to_owned()];
     if !line.sections.iter().any(|s| s.id == first) {
         return Err(format!("no section {first}"));
     }
     while chain.last().is_some_and(|c| c != last) {
         let here = chain.last().expect("one at least").clone();
-        match pull_ahead_in(line, &here, &paths)? {
+        match pull_ahead_in(line, &here, &paths, &wires)? {
             Some(next) if !chain.contains(&next) => chain.push(next),
             _ => {
                 return Err(format!(
@@ -144,11 +149,11 @@ pub fn pull_chain(line: &Line, first: &str, last: &str) -> Result<Vec<String>, S
 /// as the pull goes (at most `most`); where it could go on into several
 /// sections it stops and says why.
 pub fn pull_sections(line: &Line, first: &str, most: usize) -> (Vec<String>, Option<String>) {
-    let paths = path_of(line);
+    let (paths, wires) = (path_of(line), wires_of(line));
     let mut chain = vec![first.to_owned()];
     while chain.len() < most {
         let here = chain.last().expect("one at least").clone();
-        match pull_ahead_in(line, &here, &paths) {
+        match pull_ahead_in(line, &here, &paths, &wires) {
             Ok(Some(next)) if !chain.contains(&next) => chain.push(next),
             Ok(_) => return (chain, None),
             Err(e) => return (chain, Some(e)),
@@ -193,7 +198,8 @@ mod tests {
             b.points[0].structure,
             "joined at one structure"
         );
-        assert_eq!(wire_of(&line, a), wire_of(&line, b));
+        let wires = wires_of(&line);
+        assert_eq!(wires[a.id.as_str()], wires[b.id.as_str()]);
         assert_eq!(
             pull_chain(&line, &first, &next).unwrap(),
             vec![first.clone(), next.clone()]

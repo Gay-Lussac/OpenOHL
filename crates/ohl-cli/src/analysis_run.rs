@@ -2022,6 +2022,8 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
         "span", "points", "rms m", "sag m", "model m", "Δsag m", "Δmid m", "°C"
     );
     let (mut fitted, mut temps) = (0, Vec::new());
+    // C3's question 24: the wires as their routes' library sets read them.
+    let read = ohl_construction::pick::wires_of(&line);
     for (w, f) in collector.wires().iter().zip(&fits) {
         let Some(f) = f else { continue };
         let f = match f {
@@ -2041,12 +2043,9 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
                 .iter()
                 .find(|s| s.id == w.section)
                 .ok_or("section not found")?;
-            // C3's question 24: the wire as its route's library set reads it.
-            let wire = line
-                .section_wire(&section.id)
-                .unwrap_or_else(|| section.cable.clone());
+            let wire = &read[section.id.as_str()];
             let cable = library
-                .get(&wire)
+                .get(wire)
                 .ok_or_else(|| format!("wire type {wire} not in the library"))?;
             // Exit clause: about 6 section solves are usual.
             let budget = Budget::new().max_iterations(60);

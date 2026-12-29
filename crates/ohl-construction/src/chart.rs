@@ -343,6 +343,7 @@ pub fn chart(
     run: &Run<'_>,
 ) -> Chart {
     let stopped = || run.cancel.as_ref().is_some_and(|t| t.is_cancelled());
+    let wires = crate::pick::wires_of(line);
     let made: Vec<Option<SectionChart>> = crate::parallel(
         ids,
         run.threads,
@@ -350,7 +351,9 @@ pub fn chart(
         // thread: the same answers bit for bit, without searching the
         // whole line for every section and temperature.
         &|f| ohl_line::lookups::indexed(line, Some(library), f),
-        &|id: &String| (!stopped()).then(|| section_chart(line, library, id, options, &run.cancel)),
+        &|id: &String| {
+            (!stopped()).then(|| section_chart(line, library, &wires, id, options, &run.cancel))
+        },
         run.progress,
     );
     let all = made.len();
@@ -363,10 +366,11 @@ pub fn chart(
     }
 }
 
-/// The chart of section `id`.
+/// The chart of section `id`, `wires` the line's ([`crate::pick::wires_of`]).
 pub fn section_chart(
     line: &Line,
     library: &Library,
+    wires: &std::collections::HashMap<&str, String>,
     id: &str,
     options: &ChartOptions,
     cancel: &Option<CancelToken>,
@@ -376,9 +380,7 @@ pub fn section_chart(
         section: id.to_owned(),
         circuit: section.map(|s| s.circuit_name.clone()).unwrap_or_default(),
         phase: section.map(|s| s.phase_label.clone()).unwrap_or_default(),
-        wire: section
-            .map(|s| crate::pick::wire_of(line, s))
-            .unwrap_or_default(),
+        wire: wires.get(id).cloned().unwrap_or_default(),
         weight: 0.0,
         ruling_span: None,
         spans: Vec::new(),

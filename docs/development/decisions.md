@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (wires read per route: the line's wires worked out once, not for each row)
+
+Built, in active development (not approved yet). [Measured](performance.md#the-rows-of-the-jumpers-table-2026-12-29). No result and no file format
+changes.
+
+- **What was slow.** Where routes have a wire library of their own, asking for one section's or one jumper's wire type works out those of the whole
+  line. The Jumpers table asked for every row: 11 minutes at 15 000 jumpers, at every change of the line; 0.3 s now.
+- **Asked for once now** also in the sagging charts and the line summary (per section), the pulls and clipping offsets, the IFC export (per span and
+  weather case) and the wires fitted to LiDAR points (per span). A measurement held on a wire asks once per change of the line, not at every frame.
+
 ## 2026-12-29 (the notes of a result: red headings that open to short lines, and they to the long text)
 
 Built, in active development (not approved yet). Guide:

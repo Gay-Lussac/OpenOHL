@@ -137,13 +137,14 @@ fn pull_in(
         warnings: Vec::new(),
     };
     let mut tensions: Vec<(String, f64)> = Vec::new();
+    let wires = crate::pick::wires_of(line);
     for (k, id) in sections.iter().enumerate() {
         let section = line
             .sections
             .iter()
             .find(|s| &s.id == id)
             .ok_or_else(|| format!("no section {id}"))?;
-        let wire = crate::pick::wire_of(line, section);
+        let wire = wires[section.id.as_str()].clone();
         if k == 0 {
             out.wire = wire.clone();
         } else if wire != out.wire {

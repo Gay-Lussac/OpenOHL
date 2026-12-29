@@ -149,6 +149,15 @@ pub(super) fn defaults(kind: TableKind, model: &Model, case: usize, rows: &mut [
             }
         }
         TableKind::Jumpers => {
+            // C3's question 24: the wires as their routes' library sets read
+            // them, by jumper; made once (2026-12-29; before, for each row).
+            let mut wires: std::collections::HashMap<&str, String> =
+                std::collections::HashMap::new();
+            if line.route_libraries.has_wires() {
+                for (j, wire) in line.jumpers.iter().zip(line.route_wires().jumpers) {
+                    wires.entry(j.id.as_str()).or_insert(wire);
+                }
+            }
             for row in rows.iter_mut() {
                 let Some(j) = line.jumper_by_id(&row.key) else {
                     continue;
@@ -158,12 +167,10 @@ pub(super) fn defaults(kind: TableKind, model: &Model, case: usize, rows: &mut [
                 if b.count > 1 {
                     set(row, 8, b.spacing.map_or(String::new(), |v| f(v, 3)));
                 }
-                // C3's question 24: its wire as its route's library set
-                // reads it.
-                let wire = line.jumper_wire(&j.id).unwrap_or_else(|| j.cable.clone());
+                let wire = wires.get(j.id.as_str()).unwrap_or(&j.cable);
                 // Its route's default values, where that has its own.
                 let (own, _) = model.jumper_defaults(j);
-                if let Some(c) = model.library.get(&wire) {
+                if let Some(c) = model.library.get(wire) {
                     set(
                         row,
                         9,

@@ -479,13 +479,14 @@ impl WireFitWindow {
                     .cancel_token(cancel.clone()),
             );
             let mut rows = Vec::new();
+            let wires = ohl_construction::pick::wires_of(&line);
             for (w, fit) in c.wires().iter().zip(fits) {
                 let mut temperature = None;
                 if estimate
                     && let Some(Ok(f)) = &fit
                     && let Some(section) = line.sections.iter().find(|s| s.id == w.section)
-                    && let Some(id) = line.section_wire(&section.id)
-                    && let Some(cable) = library.get(&id)
+                    && let Some(id) = wires.get(section.id.as_str())
+                    && let Some(cable) = library.get(id)
                 {
                     // Exit clause: about 6 section solves are usual.
                     let budget = ohl_core::budget::Budget::new()

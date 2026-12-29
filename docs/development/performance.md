@@ -7161,5 +7161,14 @@ builds running, load 10 to 40):
 | 15 000 | 225 ms | 3.1 ms | 166 ms | 100 ms |
 | 45 000 | 2 876 ms | 10 ms | 2 616 ms | 323 ms |
 
-The routes' values grow with the number of jumpers. The wire types grow with its square: each row looks its jumper up from the first on
-(`Line::jumper_wire`); not changed yet.
+The routes' values grow with the number of jumpers. The wire types grew with its square: each row looked its jumper up from the first on
+(`Line::jumper_wire`), and where routes have a wire library of their own it worked out the wires of the whole line. Now they are worked out once for the
+table (the same rows). Half of the 20 routes with a wire library of their own (`LIBRARIES=1500,5000,15000`):
+
+| Jumpers | Wire libraries per route | The rows before | The rows now |
+|---|---|---|---|
+| 1 500 | yes | 5.6 s | 0.02 s |
+| 5 000 | yes | 65 s | 0.10 s |
+| 15 000 | yes | 653 s | 0.31 s |
+| 15 000 | no | 0.21 s | 0.08 s |
+| 45 000 | no | 2.9 s (the run above) | 0.24 s |

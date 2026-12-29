@@ -712,7 +712,8 @@ pub fn pick_of(model: &Model, case: usize, anchor: &Anchor) -> Option<Pick> {
             axes = vec![at];
         }
         // C3's question 24: the wire as its route's library set reads it.
-        let id = model.line.section_wire(&sec.id)?;
+        // (Kept per version of the line: asked for at every frame.)
+        let id = model.panel_facts().section_wire(&model.line, &sec.id)?;
         let radius = model
             .library
             .get(&id)
