@@ -126,7 +126,7 @@ What a command prints can be read by another program. One that stops reading ear
 
 ### What a check's exit status says
 
-The commands that check the line — `ohl zones`, `ohl line` with rules (`--rules`, `--clearance`), `ohl tensions`, `ohl strings`, `ohl internal`, `ohl lightning`, `ohl ice-shedding`, `ohl thermal clearance-limit` and `clearance-check`, `ohl lidar vegetation` (a tree too near, or one that could fall onto a wire: 1; since 2026-12-28), `ohl clearance galloping` and `row` (a pair below the required clearance, a wire beyond the right of way: 1; since 2026-12-28), and `ohl electrical magnetic`, `electric` and `fields` with a limit (above it on a profile or at a given point: 1; a wire without a solution left out: 3) — end with the same four codes (since 2026-12-24, in active development, not approved yet):
+The commands that check the line — `ohl zones`, `ohl line` with rules (`--rules`, `--clearance`), `ohl tensions`, `ohl strings`, `ohl internal`, `ohl lightning`, `ohl ice-shedding`, `ohl thermal clearance-limit` and `clearance-check`, `ohl lidar vegetation` (a tree too near, or one that could fall onto a wire: 1; since 2026-12-28), `ohl clearance galloping` and `row` (a pair below the required clearance, a wire beyond the right of way: 1; since 2026-12-28), `ohl electrical magnetic`, `electric` and `fields` with a limit (above it on a profile or at a given point: 1; a wire without a solution left out: 3), `ohl structures fe` and `pole` (a member or a load case over 100 %: 1; a member without a capacity, or with part of its check not done: 3; since 2026-12-29), and `ohl stringing` (a section or a state that could not be made: 3; since 2026-12-29) — end with the same four codes (since 2026-12-24, in active development, not approved yet):
 
 | Status | Meaning |
 |---|---|
@@ -138,6 +138,8 @@ The commands that check the line — `ohl zones`, `ohl line` with rules (`--rule
 With 3 the output says what was left out, in lines that begin with *NOT CHECKED, NOT ON THE SAFE SIDE*: spans without ground under them or with too little beside them, a rule none of whose weather cases was run, a surface that is not there, a rule to LiDAR points without points, a section that could not be solved, the calculation method a rule file's `[check]` asks for in a check that does not take it. Before, such a run ended with 0, and `ohl line` with rules and the two thermal commands with 0 also where a rule was broken. A script that lets 0 and 1 through now stops at 3: give what is missing, or read the lines and decide.
 
 **Scripts that run `ohl lidar vegetation`, `ohl clearance galloping` or `ohl clearance row` have to change** (2026-12-28): these ended with 0 also with trees too near, pairs below the required clearance or wires beyond the right of way, and with 1 only for an error. Now a finding gives 1 and an error 2. A script that takes 1 for a failed run must take 2 for it.
+
+**The same for scripts that run `ohl structures fe`, `ohl structures pole` or `ohl stringing`** (2026-12-29): these ended with 0 also with members at 500 % or sections not made, and with 1 only for an error. Now 1 is a member or a load case over 100 %, 3 something not checked or not made, and 2 an error. Many structures end with 3, because part of a member's check is not done (*NOT ON THE SAFE SIDE: part of their check not done …*): the lines above the last one say what.
 
 | Command | What it does | See |
 |---|---|---|

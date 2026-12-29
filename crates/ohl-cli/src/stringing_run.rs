@@ -17,6 +17,7 @@ use ohl_construction::pull::{PullOptions, pull};
 use ohl_construction::{pick, report};
 
 use crate::analysis_run::{ModelArgs, load_with_structures};
+use crate::verdict::Verdict;
 
 /// `ohl stringing`.
 #[derive(Args)]
@@ -131,8 +132,9 @@ fn write(path: &Option<PathBuf>, text: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `ohl stringing`.
-pub fn run(a: &StringingArgs) -> Result<(), String> {
+/// `ohl stringing`. Its [`Verdict`] (2026-12-29): a section or state that
+/// could not be made is left out.
+pub fn run(a: &StringingArgs) -> Result<Verdict, String> {
     let mut l = load_with_structures(&a.model)?;
     if let Some(w) = &a.weather {
         let set = ohl_weather::WeatherCases::load(w)?;
@@ -170,7 +172,7 @@ pub fn run(a: &StringingArgs) -> Result<(), String> {
         print!("{}", report::pull_text(&p));
         write(&a.csv, &report::pull_csv(&p))?;
         write(&a.html, &report::pull_html(&p, &title, &date))?;
-        return Ok(());
+        return Ok(Verdict::Kept);
     }
     let states: Vec<ChartState> = a
         .state
@@ -222,18 +224,20 @@ pub fn run(a: &StringingArgs) -> Result<(), String> {
         print!("{}", report::chart_text(&c));
     }
     let failures = c.failures();
+    let made = (c.sections.iter())
+        .filter(|s| s.error.is_none() && s.states.iter().all(|p| p.values.is_ok()))
+        .count();
     println!(
-        "\n{} sections made in {:.1} s; {} not made",
-        c.sections.len(),
+        "\n{made} sections made in {:.1} s; {} not made or not in every state",
         t.elapsed().as_secs_f64(),
-        failures.len()
+        c.sections.len() - made
     );
     for f in &failures {
-        println!("  {f}");
+        println!("  NOT MADE: {f}");
     }
     write(&a.csv, &report::chart_csv(&c))?;
     write(&a.html, &report::chart_html(&c, &title, &date))?;
-    Ok(())
+    Ok(Verdict::of(0, failures.len()))
 }
 
 #[cfg(test)]

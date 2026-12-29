@@ -61,7 +61,7 @@ force = ["10 kN", "0 kN", "0 kN"]
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(
-        out.status.success(),
+        out.status.code().is_some_and(|c| c != 2),
         "{text}\n{}",
         String::from_utf8_lossy(&out.stderr)
     );

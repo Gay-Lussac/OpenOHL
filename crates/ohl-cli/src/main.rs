@@ -1505,7 +1505,7 @@ fn command() -> ExitCode {
         Some(Command::Parts(args)) => report(parts_run::parts(&args)),
         Some(Command::Spot(args)) => report(cost_run::spot(&args)),
         Some(Command::Staking(args)) => report(staking_run::run(&args)),
-        Some(Command::Stringing(args)) => report(stringing_run::run(&args)),
+        Some(Command::Stringing(args)) => verdict::exit(stringing_run::run(&args)),
         Some(Command::Report(args)) => report(report_run::run(&args)),
         Some(Command::Drawing(args)) => drawing_command(&args),
         Some(Command::SheetTemplates {
@@ -1523,10 +1523,10 @@ fn command() -> ExitCode {
         }) => structures_derive(&file, &out, inline_strings),
         Some(Command::Structures {
             command: StructuresCommand::Fe(args),
-        }) => report(structure_fe::fe(&args)),
+        }) => verdict::exit(structure_fe::fe(&args)),
         Some(Command::Structures {
             command: StructuresCommand::Pole(args),
-        }) => report(structure_fe::pole(&args)),
+        }) => verdict::exit(structure_fe::pole(&args)),
         Some(Command::Structures {
             command: StructuresCommand::Points(args),
         }) => report(links_run::points(&args)),

@@ -96,7 +96,7 @@ fn fe(path: &std::path::Path) -> String {
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(
-        out.status.success(),
+        out.status.code().is_some_and(|c| c != 2),
         "{text}\n{}",
         String::from_utf8_lossy(&out.stderr)
     );

@@ -171,6 +171,11 @@ states), or with `--pull` the clipping offsets of one pull; text on the
 screen, `--csv` and `--html` to files. `ohl sagtension` keeps its own
 chart of one section given by its spans.
 
+A section or a state that could not be made is named under the chart (*NOT
+MADE: …*), and the command ends with [status
+3](getting-started.md#what-a-checks-exit-status-says), 2 for an error (since
+2026-12-29).
+
 ```sh
 ohl stringing examples/synthetic-line/synthetic-line.ohl.json \
   --library libraries/cables --weather examples/synthetic-line/weather-cases.ohlwc \

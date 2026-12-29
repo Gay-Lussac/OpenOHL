@@ -61,7 +61,10 @@ fn run(name: &str, extra: &[&str]) -> String {
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&out.stderr);
     std::fs::remove_dir_all(&dir).ok();
-    assert!(out.status.success(), "{stdout}\n{stderr}");
+    assert!(
+        out.status.code().is_some_and(|c| c != 2),
+        "{stdout}\n{stderr}"
+    );
     stdout
 }
 
@@ -130,7 +133,7 @@ fn the_files_plugin_method_is_run() {
             .output()
             .unwrap();
         (
-            out.status.success(),
+            out.status.code().is_some_and(|c| c != 2),
             String::from_utf8_lossy(&out.stdout).into_owned(),
             String::from_utf8_lossy(&out.stderr).into_owned(),
         )

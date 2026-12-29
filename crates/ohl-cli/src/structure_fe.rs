@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 use ohl_structures::LibraryItem;
 use ohl_structures_fe::{Loads, Model, NodalLoad, Pole, PoleLoad};
 
+use crate::verdict::{Verdict, left_out_words};
+
 /// Arguments of `ohl structures fe`.
 #[derive(clap::Args)]
 pub struct FeArgs {
@@ -269,7 +271,11 @@ fn read_loads(path: &Path, structure: &str, cases: &[String]) -> Result<CaseLoad
 }
 
 /// `ohl structures fe`.
-pub fn fe(args: &FeArgs) -> Result<(), String> {
+///
+/// Its [`Verdict`] (2026-12-29): a member over 100 % in a load case or by
+/// the climbing load is not kept; members without a capacity or with part of
+/// their check not done are not checked.
+pub fn fe(args: &FeArgs) -> Result<Verdict, String> {
     let sections = match &args.sections {
         Some(p) => ohl_sections::SectionLibrary::load(p)?,
         None => ohl_sections::SectionLibrary::default(),
@@ -574,6 +580,9 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
             run.2 = usage;
         }
     }
+    // Members over 100 %, and the lines that say something was not checked,
+    // over the cases.
+    let (mut broken, mut left_out) = (0, 0);
     for (n, (case, s, mut usage, took)) in solved.into_iter().enumerate() {
         if let Some((host, dir, method)) = &plugin {
             let given = plugin_capacities(host, dir, method, args.strength, &model, &s)
@@ -707,9 +716,7 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
         let mut sorted: Vec<&ohl_structures_fe::MemberUsage> =
             usage.iter().filter(|u| u.usage.is_some()).collect();
         sorted.sort_by(|a, b| b.usage.unwrap_or(0.0).total_cmp(&a.usage.unwrap_or(0.0)));
-        if sorted.is_empty() {
-            println!("  no member has a capacity");
-        }
+        let before = left_out;
         // Members without a result of the plugin's check: never passing,
         // said with how many (each is in the CSV).
         let unchecked: Vec<&str> = usage
@@ -718,6 +725,7 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
             .map(|u| model.members[u.member].id.as_str())
             .collect();
         if !unchecked.is_empty() {
+            left_out += 1;
             println!(
                 "  {}: {} member(s) without a result of the member check, so an overload there \
                  would not be found (each member's line says why): {}{}",
@@ -746,6 +754,7 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
             })
         };
         if let Some(w) = of(&|u| ohl_member_check::marked(&u.governs)) {
+            left_out += 1;
             println!(
                 "  NOT ON THE SAFE SIDE: part of their check not done or a limit of the code \
                  exceeded (what governs each says which): {w}"
@@ -756,7 +765,15 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
                 && u.governs != ohl_structures_fe::check::NOT_CHECKED
                 && !u.governs.starts_with(ohl_member_check::NOT_CHECKED)
         }) {
+            left_out += 1;
             println!("  NOT ON THE SAFE SIDE: no capacity known, not checked: {w}");
+        }
+        if sorted.is_empty() && left_out == before {
+            left_out += 1;
+            println!(
+                "  {}: no member has a capacity, so an overload would not be found",
+                ohl_member_check::NOT_CHECKED
+            );
         }
         for u in sorted.iter().take(args.top) {
             let m = &model.members[u.member];
@@ -769,6 +786,7 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
             );
         }
         let over = sorted.iter().filter(|u| u.usage > Some(1.0)).count();
+        broken += over;
         if over > 0 {
             println!("  {over} members over 100 %");
         }
@@ -801,6 +819,14 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
     // The climbing check: its own list, apart from the load cases.
     if let Some(note) = ohl_structures_fe::check::climbing_note(&model, &climbing) {
         println!("climbing: {note}");
+        let over = |c: &&ohl_structures_fe::check::Climbing| {
+            c.usage.is_some_and(|u| {
+                ohl_structures_fe::check::classify_usage(u)
+                    == ohl_structures_fe::check::UsageClass::Over
+            })
+        };
+        broken += climbing.iter().filter(over).count();
+        left_out += usize::from(climbing.iter().any(|c| c.usage.is_none()));
         let mut worst: Vec<&ohl_structures_fe::check::Climbing> = climbing.iter().collect();
         worst.sort_by(|a, b| {
             ohl_structures_fe::check::usage_order(
@@ -822,7 +848,15 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
         std::fs::write(out, csv).map_err(|e| format!("{}: {e}", out.display()))?;
         println!("written to {}", out.display());
     }
-    Ok(())
+    println!(
+        "{}{}",
+        match broken {
+            0 => "no member over 100 %".to_owned(),
+            n => format!("NOT KEPT: {n} time(s) a member over 100 %"),
+        },
+        left_out_words(left_out)
+    );
+    Ok(Verdict::of(broken, left_out))
 }
 
 /// The capacities of `model`'s members in solution `s` by `method` of the
@@ -878,8 +912,10 @@ fn plugin_capacities(
         .collect())
 }
 
-/// `ohl structures pole`.
-pub fn pole(args: &PoleArgs) -> Result<(), String> {
+/// `ohl structures pole`. Its [`Verdict`] (2026-12-29): a load case over
+/// 100 % is not kept; one whose check says it was not all done is not
+/// checked.
+pub fn pole(args: &PoleArgs) -> Result<Verdict, String> {
     let text = std::fs::read_to_string(&args.structure_type)
         .map_err(|e| format!("{}: {e}", args.structure_type.display()))?;
     let t = ohl_structures::StructureType::parse(&args.structure_type, &text)
@@ -957,8 +993,12 @@ pub fn pole(args: &PoleArgs) -> Result<(), String> {
         &code,
         &ohl_structures_fe::default_budget(),
     );
+    let (mut broken, mut left_out) = (0, 0);
     for ((case, _), c) in by_case.iter().zip(checked) {
         let c = c?;
+        // (No number is over too.)
+        broken += usize::from(c.usage.is_nan() || c.usage > 1.0);
+        left_out += ohl_clearance::not_checked::left_out(std::slice::from_ref(&c.governs));
         println!(
             "{case}: {:.1} %  {}; ground line {:.1} kN m (wind on the pole {:.1})",
             c.usage * 100.0,
@@ -967,7 +1007,15 @@ pub fn pole(args: &PoleArgs) -> Result<(), String> {
             c.wind_moment / 1000.0
         );
     }
-    Ok(())
+    println!(
+        "{}{}",
+        match broken {
+            0 => "no load case over 100 %".to_owned(),
+            n => format!("NOT KEPT: {n} load case(s) over 100 %"),
+        },
+        left_out_words(left_out)
+    );
+    Ok(Verdict::of(broken, left_out))
 }
 
 #[cfg(test)]

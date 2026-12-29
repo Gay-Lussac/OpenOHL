@@ -10,7 +10,17 @@
 use std::path::PathBuf;
 
 mod common;
-use common::ohl_status as ohl;
+
+/// `ohl` run: whether it went through (0, 1 and 3 say what the check found;
+/// 2: an error), and what it says.
+fn ohl(args: &[&std::ffi::OsStr]) -> (bool, String, String) {
+    let out = common::ohl(args);
+    (
+        out.status.code().is_some_and(|c| c != 2),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
 #[path = "../../../tools/test_temp_dirs.rs"]
 mod temp_dirs;
 

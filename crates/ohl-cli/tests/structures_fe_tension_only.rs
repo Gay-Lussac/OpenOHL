@@ -102,7 +102,8 @@ fn output(model: &str, name: &str, extra: &[&str]) -> Result<(String, String), S
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     let text = std::fs::read_to_string(&csv).unwrap_or_default();
     std::fs::remove_dir_all(&dir).ok();
-    if out.status.success() {
+    // (2: an error; 0, 1 and 3 say what the check found.)
+    if out.status.code().is_some_and(|c| c != 2) {
         Ok((stdout, text))
     } else {
         Err(format!("{stdout}\n{stderr}"))

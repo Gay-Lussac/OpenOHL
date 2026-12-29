@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (structures fe, structures pole and stringing end with a status)
+
+Built, in active development (not approved yet). No result changes. [Guide](../user-guide/getting-started.md#what-a-checks-exit-status-says).
+
+- **Before**, these three ended with 0 whatever they found: a member at 500 %, a pole that breaks, a section missing in the chart. They ended with 1 for an error.
+- **Now** as the other checks: 1 something over 100 %, 3 something not checked or not made, 2 an error. By the same function; the last line says it in words. **Scripts that take 1 for a failed run have
+  to take 2 for it.**
+- **What is not checked:** members without a capacity, and those with part of their check not done. The text of such a member already said so. A limit of the code exceeded is over 100 %, as in the windows.
+- `ohl stringing` counted the sections it could not make as made; it counts those made alone.
+
 ## 2026-12-29 (isoclearance lines on a drawing: the wires they leave out are named)
 
 Built, in active development (not approved yet). Words only: no line changes. [Guide](../user-guide/drawings.md#isoclearance-lines).
