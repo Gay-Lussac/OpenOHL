@@ -1701,6 +1701,10 @@ which one state finds no equilibrium has no answer, unless another state is over
 one whose rounds end before it settles, and the result says which of the two it is. Where
 the first ground and beams find none, neither sliding nor holding, the other states are not calculated.
 
+**Beams with hardly a length between wide feet** are so stiff that the last digit of the frame's movement is worth more than the unbalance
+allowed (a billionth of the loads). Where three steps in a row take nothing off, what is left is taken for that rounding, up to a hundred thousandth
+of the loads, and the forces are checked against each other after it. With less than about 0.1 m between the feet there can be no answer, and that is said.
+
 **How the rest is found:** by Newton's steps from the state before; then with the pressing of each base held
 while the others move, by turns; then with the loads growing from nothing to all of them, each step from
 the last. A base about to leave the ground needs the last way: its friction and the moment it holds go

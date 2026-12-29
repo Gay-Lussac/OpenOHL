@@ -60,6 +60,11 @@ const TURNS: usize = 60;
 const STANDS: usize = 12;
 /// The unbalance left, over the loads.
 const NEAR: f64 = 1e-9;
+/// The most of it, over the loads, that is taken for what rounding leaves
+/// ([`At::rounds`]).
+const ROUNDED: f64 = 1e-5;
+/// After so many steps in a row that take nothing off.
+const IDLE: usize = 3;
 /// What springs that stand for nothing may hold, over the loads.
 const HELD: f64 = 1e-6;
 /// Those springs, over the corners' own.
@@ -946,16 +951,35 @@ struct At {
     /// What the base holds sideways and against twist, per corner.
     sideways: [[f64; 3]; 4],
     size: f64,
+    /// What of `size` the last digits of the movements alone make: between
+    /// feet that nearly touch a beam is so stiff that they are worth more than
+    /// the unbalance asked for.
+    rounds: f64,
+}
+
+impl At {
+    /// With its sizes, the moments over a lever: `scale`; no rounding counts
+    /// where the springs that stand for nothing, `weak`, hold more than `most`.
+    fn sized(mut self, q: &V, (weak, most): (&V, f64), scale: &V) -> Self {
+        self.size = self.left.component_mul(scale).norm();
+        if weak.component_mul(q).component_mul(scale).norm() <= most {
+            let held = self.grows.abs() * q.abs();
+            self.rounds = 4.0 * f64::EPSILON * held.component_mul(scale).norm();
+        }
+        self
+    }
 }
 
 /// Newton's steps from `q` until nothing is left over, each shortened while
-/// that grows.
+/// that grows; or until no step takes anything more off what rounding leaves.
 fn comes_to_rest(
     mut q: V,
     (whole, near): (f64, f64),
     mut look: impl FnMut(&V) -> Result<At, String>,
 ) -> Result<(V, At), String> {
     let mut now = look(&q)?;
+    // Steps in a row that took nothing off.
+    let mut idle = 0;
     for _ in 0..ROUNDS {
         if now.size <= near * whole {
             return Ok((q, now));
@@ -965,6 +989,7 @@ fn comes_to_rest(
             .ok_or(NOT_FOUND)?;
         let mut share = 1.0;
         let mut best: Option<(V, At)> = None;
+        let mut falls = false;
         for _ in 0..HALVINGS {
             let to = q + step * share;
             let there = look(&to)?;
@@ -973,9 +998,14 @@ fn comes_to_rest(
                 best = Some((to, there));
             }
             if less {
+                falls = true;
                 break;
             }
             share *= 0.5;
+        }
+        idle = if falls { 0 } else { idle + 1 };
+        if idle >= IDLE && now.size <= now.rounds.min(ROUNDED * whole) {
+            return Ok((q, now));
         }
         // (The smallest unbalance found, a larger one than before where
         // nothing else is left: a kink is stepped over so.)
@@ -1256,9 +1286,8 @@ impl Frame {
             WEAK * upright * of
         });
         let mut look = |q: &V, taken: Option<&[f64; 4]>| -> Result<At, String> {
-            let mut a = self.at(q, &f, &weak, (upright, base), taken, beams)?;
-            a.size = a.left.component_mul(&scale).norm();
-            Ok(a)
+            let a = self.at(q, &f, &weak, (upright, base), taken, beams)?;
+            Ok(a.sized(q, (&weak, HELD * whole), &scale))
         };
         let till = (whole, NEAR * fine.near);
         let (q, now) = match comes_to_rest(*from, till, |q| look(q, None)) {
@@ -1267,9 +1296,8 @@ impl Frame {
                 Ok(done) => done,
                 Err(why) => as_the_loads_grow(till, |q, share| {
                     let f = (f + hung) * share - hung;
-                    let mut a = self.at(q, &f, &weak, (upright, base), None, beams)?;
-                    a.size = a.left.component_mul(&scale).norm();
-                    Ok(a)
+                    let a = self.at(q, &f, &weak, (upright, base), None, beams)?;
+                    Ok(a.sized(q, (&weak, HELD * whole), &scale))
                 })
                 .map_err(|share| {
                     let of = (share * 1000.0).floor() / 10.0;
@@ -1358,6 +1386,7 @@ impl Frame {
             answers,
             sideways,
             size: 0.0,
+            rounds: 0.0,
         })
     }
 
@@ -1882,6 +1911,57 @@ mod tests {
             force,
             down,
             moment: [x, y, 0.0],
+        }
+    }
+
+    /// Beams as wide as the feet nearly touch between them: 0.3 and
+    /// 0.1 m free, 3 m wide, the frame pushed along while it slides. So stiff
+    /// that the last digit of its movement alone is worth more than the
+    /// unbalance asked for. It moves as one body, by hand (the loads do not warp
+    /// it: beams without a twist would let it).
+    #[test]
+    fn beams_with_hardly_a_length_come_to_rest() {
+        for free in [0.3, 0.1] {
+            let mut f = frame(
+                [6.5e9, 6.0e10],
+                0.0,
+                9.0e10,
+                Bed {
+                    from: 0.0,
+                    to: free,
+                    springs: 0.0,
+                    weight: 0.0,
+                },
+            );
+            for b in &mut f.beams {
+                b.stiff = (L - free) / 2.0;
+            }
+            let loads = [200e3, 500e3, 600e3, 300e3].map(|down| Load {
+                force: [60e3, 25e3],
+                down,
+                ..Load::default()
+            });
+            let s = f
+                .solve(&loads, Base::Slides)
+                .unwrap_or_else(|e| panic!("{free}: {e}"));
+            // Settles by the mean, tips by the moments about the middle.
+            let h = L / 2.0;
+            let (k, turns) = (2.0e8, 1.8e8);
+            let all: f64 = loads.iter().map(|l| l.down).sum();
+            let about = |i: usize| -> f64 {
+                f.corners
+                    .iter()
+                    .zip(&loads)
+                    .map(|(c, l)| c.at[i] * l.down)
+                    .sum()
+            };
+            let stiff = 4.0 * (k * h * h + turns);
+            for (c, is) in f.corners.iter().zip(&s.corners) {
+                let down = all / 4.0 / k + (0..2).map(|i| about(i) / stiff * c.at[i]).sum::<f64>();
+                near(is.load.down, k * down, 2e-3 * all);
+            }
+            let sum: f64 = s.corners.iter().map(|c| c.load.down).sum();
+            near(sum, all, 1e-4 * all);
         }
     }
 

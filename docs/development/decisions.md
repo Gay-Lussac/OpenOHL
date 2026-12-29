@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: wide beams between feet close together are solved)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).
+
+- **Fault:** beams with less than about half a metre between the feet gave no answer: *did not settle*, "a way out is a frame a little stiffer", which made it worse. The equilibrium was there; the
+  last digit of the movements alone was worth more than the unbalance allowed. Seen with legs 3.5 m apart on beams 3.2 m wide and more.
+- **Now** such a rest is found down to 0.05 to 0.1 m between the feet. All results there were are the same to the bit (16 runs of the examples).
+
 ## 2026-12-30 (ice shedding: the default factor with one span alone is 2.25)
 
 Built, in active development (not approved yet). [Theory](../theory/ice-shedding.md#the-default-factor-with-one-span-alone),
