@@ -79,7 +79,9 @@ first, then the routes' in their order), and:
   route's parameters too (since 2026-12-29; before, under the line's in the
   wire clearances, the clearance zones, the safety volumes and in the checks of
   the command line: **run these checks again** on a line whose routes carry another angle or
-  stiffness for the jumpers, or another law for the oblique wind);
+  stiffness for the jumpers, or another law for the oblique wind). Properties, the
+  Jumpers table (the cell's hover) and the jumper's window show the stiffness and angles a
+  jumper is solved with and whose they are ("route B's parameters");
 - the **structure loads** (Compute structure loads) compute each
   structure where such a section hangs again under each other set of its
   routes (every such section under it), and keep the **larger usage**,

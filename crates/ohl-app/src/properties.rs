@@ -1425,30 +1425,12 @@ fn jumper_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
             ),
             (
                 "bending stiffness",
-                match (j.bending_stiffness, model.library.get(&wire)) {
-                    (Some(0.0), _) => "0 (hinged ends)".into(),
-                    (Some(e), _) => format!("{e:.1} N·m² (set on the jumper)"),
-                    (None, Some(c)) => format!(
-                        "{:.1} N·m² (estimated: {:.2} × the wire's solid-bar {:.0} N·m²{})",
-                        ohl_line::jumper::jumper_bending_stiffness(j, c, &line.defaults),
-                        j.stiffness_factor
-                            .unwrap_or(line.defaults.jumper_stiffness_factor),
-                        c.bending_stiffness_max(),
-                        c.bending_stiffness_min().map_or(String::new(), |m| format!(
-                            ", not below its strands slipping, {m:.0} N·m²"
-                        ))
-                    ),
-                    (None, None) => "—".into(),
-                },
+                crate::jumper_defaults::stiffness_words(model, j, &wire),
             ),
-            ("leaves its clamps", {
-                let d = line.defaults.jumper_exit_angle_deg;
-                format!(
-                    "{:.0}° / {:.0}° below the conductor",
-                    j.angle_from_deg.unwrap_or(d),
-                    j.angle_to_deg.unwrap_or(d)
-                )
-            }),
+            (
+                "leaves its clamps",
+                crate::jumper_defaults::exit_words(model, j),
+            ),
             (
                 "support string",
                 j.support().map_or("none".into(), |s| {

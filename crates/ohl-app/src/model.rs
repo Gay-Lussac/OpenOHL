@@ -2239,6 +2239,9 @@ pub struct ModelKept {
     /// structure, the ground and the reveals (2026-12-18: worked out in
     /// every frame, 9 ms of each with a lattice tower selected).
     pub legs: crate::properties::KeptLegs,
+    /// The parameters each jumper hangs under, by the line's version
+    /// ([`Model::jumper_defaults`]).
+    pub jumper_sets: crate::jumper_defaults::KeptJumperSets,
     /// What solves the line's sections together, by the line's version
     /// ([`crate::worked_part::Joined`]).
     pub worked_joined: crate::kept::Kept<u64, std::sync::Arc<crate::worked_part::Joined>>,

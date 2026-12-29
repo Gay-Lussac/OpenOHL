@@ -161,18 +161,17 @@ pub(super) fn defaults(kind: TableKind, model: &Model, case: usize, rows: &mut [
                 // C3's question 24: its wire as its route's library set
                 // reads it.
                 let wire = line.jumper_wire(&j.id).unwrap_or_else(|| j.cable.clone());
+                // Its route's default values, where that has its own.
+                let (own, _) = model.jumper_defaults(j);
                 if let Some(c) = model.library.get(&wire) {
                     set(
                         row,
                         9,
-                        f(
-                            ohl_line::jumper::jumper_bending_stiffness(j, c, &line.defaults),
-                            1,
-                        ),
+                        f(ohl_line::jumper::jumper_bending_stiffness(j, c, &own), 1),
                     );
                 }
-                set(row, 10, f(line.defaults.jumper_stiffness_factor, 2));
-                let angle = f(line.defaults.jumper_exit_angle_deg, 1);
+                set(row, 10, f(own.jumper_stiffness_factor, 2));
+                let angle = f(own.jumper_exit_angle_deg, 1);
                 set(row, 11, angle.clone());
                 set(row, 12, angle);
             }

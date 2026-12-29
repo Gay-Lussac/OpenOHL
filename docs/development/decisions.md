@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (parameters per route: a jumper's stiffness and angles shown are those it is solved with)
+
+Built, in active development (not approved yet). [Guide](../user-guide/route-parameters.md). No result and no file format changes.
+
+- **What was wrong.** Properties, the Jumpers table and the jumper window showed the line's stiffness factor and exit angle for a jumper that
+  gives none, also on a route with its own: 30° shown where the jumper is solved at the route's 80°.
+- **Now** they show the values of the route it is drawn and checked under, the bending stiffness worked out with them, and **where each comes from**: "the
+  line's default", "route B's parameters" or "set on the jumper" (in the table in the cell's hover).
+- A jumper between two routes shows those of its first end, which it is drawn by; the checks also take the other's, as before.
+
 ## 2026-12-29 (parameters per route: the string check takes a post's jumper as its route's parameters hang it)
 
 Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). No file format changes. A line without parameters per

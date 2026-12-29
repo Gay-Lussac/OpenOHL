@@ -757,3 +757,70 @@ fn a_posts_jumper_is_checked_as_its_parameters_hang_it() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// Properties, the Jumpers table and the jumper window show the stiffness factor
+/// and the angles a jumper is solved with, its route's where that has its own,
+/// and whose they are (2026-12-29; before, the line's).
+#[test]
+fn a_jumpers_default_values_are_its_routes() {
+    use crate::tables::TableKind;
+    let mut m = synthetic();
+    let mut line = leaving_at(80.0, &["T1", "T2", "T3", "T4", "T5", "T6", "T7"]);
+    let route = line.routes[1].id.clone();
+    let p = line.routes[1].parameters.as_mut().unwrap();
+    p.defaults.jumper_stiffness_factor = 0.07;
+    m.line = line.clone().into();
+    let j = m.line.jumpers[0].clone();
+    assert!(j.angle_from_deg.is_none() && j.stiffness_factor.is_none());
+    let whose = format!("route {route}'s parameters");
+    let of_wire = m.library.get(&j.cable).unwrap().bending_stiffness_max();
+    let rows = TableKind::Jumpers.rows(&m, 0);
+    let c = |name| rows[0].cells[TableKind::Jumpers.column(name)].as_str();
+    assert_eq!((c("EI factor"), c("angle from °")), ("0.07", "80.0"));
+    assert_eq!(c("angle to °"), "80.0");
+    let ei: f64 = c("EI N·m²").parse().unwrap();
+    assert!((ei - 0.07 * of_wire).abs() < 0.06, "{ei}, {of_wire}");
+    let words = |m: &model::Model, j: &ohl_line::Jumper| {
+        [
+            crate::jumper_defaults::exit_words(m, j),
+            crate::jumper_defaults::stiffness_words(m, j, &j.cable),
+        ]
+    };
+    let [angles, stiffness] = words(&m, &j);
+    assert_eq!(angles, format!("80° / 80° below the conductor ({whose})"));
+    assert!(stiffness.contains(&format!("0.07, {whose}")), "{stiffness}");
+    // One angle of its own; one not in the line yet, between the same ends.
+    let mut own = j.clone();
+    own.id = "new".into();
+    (own.angle_to_deg, own.stiffness_factor) = (Some(20.0), Some(0.3));
+    let [angles, stiffness] = words(&m, &own);
+    let both = format!("80° ({whose}) / 20° (set on the jumper)");
+    assert!(angles.starts_with(&both), "{angles}");
+    assert!(stiffness.contains("0.30, set on the jumper"), "{stiffness}");
+    // The windows.
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1600.0, 1000.0))
+        .build_eframe(|_| App::with_model(m, None));
+    harness.run();
+    {
+        let r = harness.state_mut().ready().unwrap();
+        r.select(Selection::Jumper(j.id.clone()));
+        r.editor = crate::editors::JumperForm::of(&r.model, &j.id)
+            .map(|f| crate::editors::Form::Jumper(Box::new(f)));
+    }
+    harness.run_steps(4);
+    let shown = harness.query_all_by_label_contains(&whose).count();
+    // Properties: the stiffness and the angles; the window: the factor and the
+    // two angles.
+    assert!(shown >= 5, "{shown}");
+    // No route with parameters of its own: the line's.
+    line.routes[1].parameters = None;
+    let mut m = synthetic();
+    m.line = line.into();
+    let [angles, _] = words(&m, &j);
+    let d = m.line.defaults.jumper_exit_angle_deg;
+    assert_eq!(
+        angles,
+        format!("{d:.0}° / {d:.0}° below the conductor (the line's default)")
+    );
+}

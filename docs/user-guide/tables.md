@@ -368,8 +368,8 @@ also holds its suspension strings.
 | **Bundle** | — | its section's (dimmed) | 1 – 8 | Its own subconductors. |
 | **Spacing [m]** | m | its section's (dimmed) | above 0 | Its subconductor spacing. |
 | **EI [N·m²]** | N·m² | estimated from the wire with the factor (dimmed) | 0 or more (0: hinged ends) | Its bending stiffness: stiffer, a rounder loop that sags less between its clamps ([theory](../theory/jumpers.md#clamped-jumper-an-elastic-rod); 0: [one catenary element](../theory/jumpers.md#hinged-jumper-one-catenary-element)). |
-| **EI factor** | — | 0.2 (the project's) | 0.01 – 1 | The estimated EI as this share of the wire's solid-bar stiffness ([default](default-values.md#jumper)). |
-| **Angle from [°]**, **Angle to [°]** | ° | 30 (the project's) | any (0 – 45 usual; 0: along the string) | The angle it leaves each clamp at, from the strain string's line, turned towards the load (drawing above): larger, steeper out of the clamps, a deeper loop, other clearances to the structure. |
+| **EI factor** | — | its [route's](route-parameters.md), else the project's (0.2); the cell's hover says whose | 0.01 – 1 | The estimated EI as this share of the wire's solid-bar stiffness ([default](default-values.md#jumper)). |
+| **Angle from [°]**, **Angle to [°]** | ° | its [route's](route-parameters.md), else the project's (30); the cell's hover says whose | any (0 – 45 usual; 0: along the string) | The angle it leaves each clamp at, from the strain string's line, turned towards the load (drawing above): larger, steeper out of the clamps, a deeper loop, other clearances to the structure. |
 | **Rigid** | — | no | yes, no | Yes: a tube or bar, straight between its clamps, no length or sag ([theory](../theory/jumpers.md#rigid-jumpers)). |
 | **Helping strings** | — | — | derived | The suspension strings and posts holding it: structure, wire point, where along, clamp length (edited in its window; [theory](../theory/jumpers.md#support-clamps-a-rod-with-rigid-pieces)). |
 | **Description** | — | none | free text | |

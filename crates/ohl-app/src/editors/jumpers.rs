@@ -187,6 +187,8 @@ pub(super) fn jumper_ui(ui: &mut egui::Ui, f: &mut JumperForm, model: &Model) {
             }
             // A taut riser has no bending stiffness or exit angles.
             if !matches!(by, JumperBy::Rigid | JumperBy::Tension) {
+                let (defaults, whose) = model.jumper_defaults(j);
+                let whose = || egui::RichText::new(whose.as_str()).weak();
                 ui.label("stiffness EI");
                 let mut given = j.bending_stiffness.is_some();
                 ui.horizontal(|ui| {
@@ -200,7 +202,7 @@ pub(super) fn jumper_ui(ui: &mut egui::Ui, f: &mut JumperForm, model: &Model) {
                         None => {
                             let mut k = j
                                 .stiffness_factor
-                                .unwrap_or(model.line.defaults.jumper_stiffness_factor);
+                                .unwrap_or(defaults.jumper_stiffness_factor);
                             ui.label("factor");
                             if ui
                                 .add(egui::DragValue::new(&mut k).speed(0.01).range(0.01..=1.0))
@@ -215,29 +217,33 @@ pub(super) fn jumper_ui(ui: &mut egui::Ui, f: &mut JumperForm, model: &Model) {
                                 ui.label(
                                     egui::RichText::new(format!(
                                         "{:.0} N·m²",
-                                        ohl_line::jumper::jumper_bending_stiffness(
-                                            j,
-                                            c,
-                                            &model.line.defaults
-                                        )
+                                        ohl_line::jumper::jumper_bending_stiffness(j, c, &defaults)
                                     ))
                                     .weak(),
                                 );
+                            }
+                            if j.stiffness_factor.is_none() {
+                                ui.label(whose());
                             }
                         }
                     }
                 });
                 ui.end_row();
-                let d = model.line.defaults.jumper_exit_angle_deg;
+                let d = defaults.jumper_exit_angle_deg;
                 for (name, angle) in [
                     ("leaves from at", &mut j.angle_from_deg),
                     ("leaves to at", &mut j.angle_to_deg),
                 ] {
                     ui.label(name);
                     let mut a = angle.unwrap_or(d);
-                    if value(ui, &mut a, 1.0, "° from its tension string").changed() {
-                        *angle = Some(a);
-                    }
+                    ui.horizontal(|ui| {
+                        if value(ui, &mut a, 1.0, "° from its tension string").changed() {
+                            *angle = Some(a);
+                        }
+                        if angle.is_none() {
+                            ui.label(whose());
+                        }
+                    });
                     ui.end_row();
                 }
             }

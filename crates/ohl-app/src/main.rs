@@ -88,6 +88,7 @@ mod internal_clearances;
 mod job;
 mod join_routes;
 mod joined_copy;
+mod jumper_defaults;
 mod kept;
 mod left_behind;
 mod library;

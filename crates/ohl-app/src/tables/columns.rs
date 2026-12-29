@@ -765,19 +765,19 @@ pub(super) const JUMPERS: &[Column] = &[
         "EI factor",
         65.0,
         Yes,
-        "estimated EI: this share of the wire's solid-bar stiffness, 0–1 (empty: 0.2)",
+        "estimated EI: this share of the wire's solid-bar stiffness, 0–1 (empty: its route's, else the line's default)",
     ),
     (
         "angle from °",
         75.0,
         Yes,
-        "leaves the clamp at from at this angle from its tension string, turned towards the load (empty: 30)",
+        "leaves the clamp at from at this angle from its tension string, turned towards the load (empty: its route's, else the line's default)",
     ),
     (
         "angle to °",
         75.0,
         Yes,
-        "leaves the clamp at to at this angle from its tension string, turned towards the load (empty: 30)",
+        "leaves the clamp at to at this angle from its tension string, turned towards the load (empty: its route's, else the line's default)",
     ),
     (
         "rigid",

@@ -2141,6 +2141,9 @@ impl TablePage {
                     "default (not set on it; type to set it) — {}",
                     col.3
                 ));
+                if let Some(whose) = whose_default(cx.model, kind, &row.key, &col.0) {
+                    ui.label(format!("This one: {whose}."));
+                }
             } else {
                 ui.label(col.3.as_ref());
             }
@@ -2219,6 +2222,17 @@ struct Table<'a> {
     extension_column: Option<usize>,
     row_height: f32,
     buttons: f32,
+}
+
+/// Whose the default in column `name` of row `key` is, where a route may have
+/// its own: a jumper's stiffness factor and angles.
+fn whose_default(model: &Model, kind: TableKind, key: &str, name: &str) -> Option<String> {
+    let of_route = ["EI N·m²", "EI factor", "angle from °", "angle to °"];
+    if kind != TableKind::Jumpers || !of_route.contains(&name) {
+        return None;
+    }
+    let jumper = model.line.jumper_by_id(key)?;
+    Some(model.jumper_defaults(jumper).1)
 }
 
 /// What the page's parts ask for.
