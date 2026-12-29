@@ -1668,7 +1668,7 @@ for each result the worst counts, named with it:
 
 | | One end | The other |
 |---|---|---|
-| Ground | `stiffness`, the lowest; a pulled footing rises by the softest measured curve | `stiffness_upper`, the highest \\(G\\) and \\(K\\) of any layer (between boreholes: that can be there); a pulled footing rises as stiffly as it settles |
+| Ground | `stiffness`, the lowest; a pulled footing rises by the softest measured curve | `stiffness_upper`, the highest \\(G\\) and \\(K\\) of any layer (between boreholes: that can be there); a pulled footing rises as stiffly as it settles. Soft under some footings and stiff under the others too |
 | Beams | uncracked: \\(EI\\) whole, against twist half of \\(E\\) times the torsion constant | cracked: `cracked_share` of \\(EI\\) and \\(EA\\), nothing against twist |
 | Base sideways | the frame slides, and its beams share the horizontal force out by what presses on each base | no base moves, each holds its own as far as its friction does |
 | Water | at its highest | down at the underside; seven levels between too |
@@ -1713,12 +1713,21 @@ ground that gives way in one place hands its load on.
   `on_ground = false` is calculated too.
 - **NOT ON THE SAFE SIDE:** pads and beams stand on springs that do not know of each other. Safe with a
   soft and a stiff value far enough apart.
-- **NOT ON THE SAFE SIDE:** the ground under all four is soft in one state and stiff in the other, never soft
-  under one alone, though boreholes may give each its own layers. One that settles more than the others
-  bends the beams with no load on the structure. Safe once the structure is solved on feet that give: those solves
-  have the frame on [the ground each footing stood on](#tied-feet), soft under one and stiff under another.
+- **Soft under some footings and stiff under the others:** one that settles more than the next bends the beams with no load
+  on the structure. Where both values are given and the water stands as high over all four, or the ground is dry, all 16 ways round are
+  taken, and a load case names the feet: *soft under … and stiff under …*. Tried on an invented frame on gravel and on clay, the water 0.1 and 1 m down
+  and dry, under 100 invented load cases: against soft or stiff under all, the largest of all cases grew by up to 95 % for the bending moment, 110 % for the twist, 58 % for
+  the shear and 75 % for a push along the beams, 139 % for the pressure on the ground (from 0.54 to 1.29 of what it carries), 158 % for sliding, 18 % for a pull
+  up and 15 % for tipping. *Conservative:* the two values are the ends of what is not known, and need not both be there a few metres apart.
+- **NOT ON THE SAFE SIDE,** and said with the forces in the beams: at the levels of the water between its two ends the ground is soft under all four or stiff
+  under all. With both at once, the largest of 100 cases was up to 8 % higher for a pull along the beams, 4 % for tipping and 1 %
+  for the bending moment; in a single case up to 9 %, 8 % and 4 %, the pressure on the ground 24 %. Safe with a margin of a tenth on the forces.
+- **NOT ON THE SAFE SIDE,** where the water does not stand as high over each underside: there the ground is soft under all four
+  or stiff under all, and the beams' moments can be half of what they are with one soft corner. So a frame can look better there than with the
+  water level under it. The structure solved on feet that give has the frame on [the ground each footing stood on](#tied-feet), soft
+  under one and stiff under another.
 - **Water that stands higher over one footing's underside than over another's** (5 cm and more) is taken at its highest under some of them
-  and down at the underside under the others, each way round: 16 ways with all four in the water, so 128 states instead of 16. High
+  and down at the underside under the others, each way round: 16 ways with all four in the water, so 128 states. High
   under some only takes the weight of the water off one footing and not off the next, and bends and twists the beams more. The
   worst counts, and a load case names the feet it came from. Tried on an invented
   frame with the water 1.7 m higher under one side, on gravel and on clay, under 100 invented load cases: against high or low under all the
@@ -1726,7 +1735,7 @@ ground that gives way in one place hands its load on.
   by up to 50 %, 25 % and 33 %. *Conservative:* not all 16
   ways need be possible. *The feet give* has it too: its loads go through the same ways.
 - **Where the water stands as high over all four** (within 5 cm), it rises and falls under all of them together: at its highest, down
-  at the underside, and at seven levels evenly between, so 72 states. The forces change evenly with the water until a base starts to
+  at the underside, and at seven levels evenly between, with the ground soft or stiff under all: 184 states with those of the soft corners, 64 where all is dry. The forces change evenly with the water until a base starts to
   gape, to come up or to slip, so the worst can lie between. Against the two ends alone, on an invented frame under 100 invented load
   cases with the ground as it is and feet that give, on gravel and on clay: the largest of all cases grew by up to 9 % for tipping and 24 % for the
   pressure on the ground; in a single case the beams' moments by up to 10 %, their shear by 7 %, a push along them by 18 %. *Why nine:* with one, two, three, four
@@ -1737,7 +1746,7 @@ ground that gives way in one place hands its load on.
   largest of 100 cases was still up to 8 % higher for both, in a single case up to 12 % and 36 %. The forces in the beams were
   within 3 %. Safe with a margin of a tenth on the two ratios.
 - **NOT ON THE SAFE SIDE,** and said for a frame where the water **does not stand as high** over each underside: levels in between are not calculated there. Safe
-  once it is calculated with the water at some levels in between too.
+  once they are.
 - **NOT ON THE SAFE SIDE:** shrinkage and creep of the beams.
 - The ground beside the footings, which beams partly take the place of, is not counted. *Conservative:*
   against a pull no friction on the pad's sides over the width of the beams, at any depth.

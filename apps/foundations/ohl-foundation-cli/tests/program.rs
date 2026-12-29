@@ -481,7 +481,13 @@ fn a_tower_on_a_frame_of_beams() {
         for m in frame {
             assert!(m["missing"].as_array().is_none_or(Vec::is_empty), "{m}");
             for c in m["cases"].as_array().unwrap() {
-                assert!(c["open"].is_null(), "{c}");
+                // (The closed frame does not stand on a corner three times as soft
+                // as the next: said with the feet.)
+                let open = c["open"].as_str();
+                assert!(
+                    open.is_none_or(|o| on_ground && o.contains(" and stiff under ")),
+                    "{c}"
+                );
             }
         }
         assert_eq!(frame[0]["kind"], "forces");

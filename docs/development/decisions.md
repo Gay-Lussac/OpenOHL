@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: the ground soft under some feet of a frame and stiff under others)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).
+
+- **Calculated instead of said:** with both values of the ground given, a frame is calculated with it soft under some footings and stiff under the
+  others, all 16 ways, the water at its two ends. The worst counts, with the feet it came from.
+- **The results go up.** On an invented frame the largest bending moment of the beams by 9 to 95 %, the pressure on the ground
+  by up to 139 %. Frames that were calculated before have to be looked at again. The example `closed-frame.ohlfo` on `gravel.ohlgr` (stiff three
+  times soft) under the tutorial's pylon: the pressure under a footing from 0.77 to 1.6 of what the ground carries, and two of four load cases have no answer
+  any more. `pad-with-tie-beams.ohlfo` stands: 0.35 to 0.78, its beams' moment 286 to 341 kNm.
+- **Only where the water stands as high over every underside,** or the ground is dry. Elsewhere the note stays, and says that such a
+  frame can look better than one with the water level under it.
+- **Not with the levels in between at once:** up to 8 % on the largest force along the beams, 1 % on their moments. That is said, with a margin that covers it.
+- **On by default, no switch.** 184 states, 64 where all is dry.
+- **Time:** 100 load cases on 10 cores in 0.32 to 0.38 s, before 2026-12-28 0.33 to 0.35 s; with other work on the computer both 0.55 s
+  (measured side by side).
+
 ## 2026-12-29 (foundations: levels of the water in between under a frame)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).

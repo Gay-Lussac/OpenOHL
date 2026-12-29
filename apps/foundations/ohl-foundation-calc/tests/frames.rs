@@ -58,6 +58,12 @@ const SAND: &str = r#"
     poisson_ratio = 0.3
 "#;
 
+/// The ground with its one stiffness: nothing of it stiffer than elsewhere, and
+/// no footing on softer ground than the next.
+fn known(ground: &str) -> String {
+    ground.replace("    stiffness_upper = \"150 MPa\"\n", "")
+}
+
 const AT: [[f64; 2]; 4] = [[-3.0, -3.0], [3.0, -3.0], [3.0, 3.0], [-3.0, 3.0]];
 const TIP: [[f64; 3]; 4] = [
     [30e3, 4e3, 250e3],
@@ -257,11 +263,12 @@ fn beams_without_stiffness_leave_separate_footings() {
 fn stiff_beams_make_one_body() {
     // (Cracked beams hold no twist, and four beams without it let one foot out
     // of the plane of the others however stiff they are.)
+    let sand = &known(SAND);
     let stiff = TIED
         .replace("30 GPa", "30000 GPa")
         .replace("cracked_share = 0.4", "");
-    let r = run(&format!("{PAD}{stiff}"), SAND, &[UPRIGHT]);
-    let apart = run(PAD, SAND, &[UPRIGHT]);
+    let r = run(&format!("{PAD}{stiff}"), sand, &[UPRIGHT]);
+    let apart = run(PAD, sand, &[UPRIGHT]);
     let out = |r: &Results| {
         let of = whole(r, "structure-movement");
         let named = |v: &&ohl_foundation_calc::result::Value| v.name.contains("plane through");
@@ -272,7 +279,7 @@ fn stiff_beams_make_one_body() {
     assert!(up(&r) < 0.8 * up(&apart), "{} {}", up(&r), up(&apart));
     // The structure as a whole: only the beams' weight more.
     let of = |r: &Results| whole(r, "whole-uplift").ratio.unwrap();
-    let soft = run(&format!("{PAD}{TIED}"), SAND, &[UPRIGHT]);
+    let soft = run(&format!("{PAD}{TIED}"), sand, &[UPRIGHT]);
     near(of(&r), of(&soft), 1e-12);
     assert!(of(&r) < of(&apart));
 }
@@ -280,7 +287,7 @@ fn stiff_beams_make_one_body() {
 /// What a footing is held against is its share, not its leg's load.
 #[test]
 fn each_part_says_which_forces_it_is_held_against() {
-    let r = run(&format!("{PAD}{TIED}"), SAND, &[UPRIGHT]);
+    let r = run(&format!("{PAD}{TIED}"), &known(SAND), &[UPRIGHT]);
     let m = method(&r, 0, "uplift");
     assert!(m.assumptions[0].text.contains("this footing's share"));
     let share = -m.cases[0].demand.vertical;
@@ -389,8 +396,9 @@ fn a_footing_at_its_resistance_says_so() {
 /// get more than where the ground carries anything.
 #[test]
 fn beams_take_what_the_ground_does_not_carry() {
+    let sand = known(SAND);
     let tied = format!("{PAD}{TIED}");
-    let firm = SAND.replace(
+    let firm = sand.replace(
         "friction_angle = \"33 deg\"",
         "friction_angle = \"33 deg\"\n    cohesion = \"500 kPa\"",
     );
@@ -402,14 +410,14 @@ fn beams_take_what_the_ground_does_not_carry() {
     let ratio = |r: &Results| method(r, 1, "footing-bearing").cases[0].ratio.unwrap();
     let bends = |r: &Results| whole(r, FORCES).value("M").unwrap();
     let says = |r: &Results| (whole(r, FORCES).notes.iter()).any(|n| n.contains("handing on"));
-    let below = [SAND, &firm].map(|g| run(&tied, g, &[pressed(400e3)]));
+    let below = [&sand, &firm].map(|g| run(&tied, g, &[pressed(400e3)]));
     assert!(ratio(&below[0]) < 1.0 && !says(&below[0]));
     assert_eq!(bends(&below[0]), bends(&below[1]));
     let over = (2..60)
         .map(|k| pressed(200e3 * f64::from(k)))
-        .find(|on| ratio(&run(&tied, SAND, &[*on])) > 1.1)
+        .find(|on| ratio(&run(&tied, &sand, &[*on])) > 1.1)
         .unwrap();
-    let [weak, strong] = [SAND, &firm].map(|g| run(&tied, g, &[over]));
+    let [weak, strong] = [&sand, &firm].map(|g| run(&tied, g, &[over]));
     assert!(ratio(&weak) > 1.1 && ratio(&strong) < 1.0);
     assert!(says(&weak) && !says(&strong));
     assert!(
@@ -420,7 +428,7 @@ fn beams_take_what_the_ground_does_not_carry() {
     );
     // Four such: nothing takes over. They fail, and with the beams it is said
     // that theirs is not calculated; how far all goes down has no answer.
-    let all = run(&tied, SAND, &[[over[1].map(|f| 1.5 * f); 4]]);
+    let all = run(&tied, &sand, &[[over[1].map(|f| 1.5 * f); 4]]);
     assert!(ratio(&all) > 1.0);
     let notes = &whole(&all, FORCES).notes;
     let said = |n: &&String| n.starts_with("NOT ON THE SAFE SIDE") && n.contains("do not bring");

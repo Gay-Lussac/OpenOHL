@@ -25,9 +25,10 @@ pub(crate) fn in_between(sites: &[Site]) -> Option<String> {
          footing; the frame is calculated with it at its highest and down at the underside under \
          each, and with no level in between: there a footing can be about to come up while \
          the beams still get most of its load, and they are twisted more or a footing tips sooner \
-         than at either end; safe once it is calculated too with the water at some levels in \
-         between (page Ground layers, *Its depth*: `[water] depth`, *Groundwater at*: \
-         `water` of the boreholes)"
+         than at either end. Nor is the ground taken as soft under one footing and stiff under \
+         the next, which can double what bends the beams; safe once both are calculated too \
+         where the water differs from footing to footing (page Ground layers, *Its depth*: \
+         `[water] depth`, *Groundwater at*: `water` of the boreholes)"
             .into()
     })
 }

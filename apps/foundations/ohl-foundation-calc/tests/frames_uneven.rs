@@ -62,6 +62,11 @@ const TIP: [[f64; 3]; 4] = [
     [25e3, 3e3, 120e3],
 ];
 
+/// The ground with its one stiffness: nothing of it stiffer than elsewhere.
+fn known(ground: &str) -> String {
+    ground.replace("    stiffness_upper = \"150 MPa\"\n", "")
+}
+
 /// Beams as good as not there.
 fn thin() -> String {
     TIED.replace("0.5 m", "0.0000001 m")
@@ -90,6 +95,17 @@ fn stood(
     of: &[usize],
     stands: Option<StandsOn>,
 ) -> Result<Results, String> {
+    loaded(foundation, ground, of, stands, TIP)
+}
+
+/// The same under `loads`.
+fn loaded(
+    foundation: &str,
+    ground: &str,
+    of: &[usize],
+    stands: Option<StandsOn>,
+    on: [[f64; 3]; 4],
+) -> Result<Results, String> {
     let foundation = FoundationType::parse(foundation).unwrap();
     let ground = GroundProfile::parse(ground).unwrap();
     let loads = SupportLoads {
@@ -113,7 +129,7 @@ fn stood(
             own_factor: None,
             feet: (of.iter())
                 .map(|k| FootLoad {
-                    force: TIP[*k],
+                    force: on[*k],
                     moment: [0.0; 3],
                 })
                 .collect(),
@@ -269,7 +285,7 @@ fn largest(r: &Results) -> std::collections::BTreeMap<String, f64> {
 fn a_frame_has_the_water_high_under_some_feet_alone() {
     const SOME: &str = "water at its highest under F";
     let tied = format!("{PAD}{TIED}");
-    let of = |water, stands| stood(&tied, &wet(water), &[0, 1, 2, 3], stands).unwrap();
+    let of = |water, stands| stood(&tied, &known(&wet(water)), &[0, 1, 2, 3], stands).unwrap();
     let levels = [Some(0.5), Some(0.5), Some(2.2), Some(2.2)];
     for soft in [None, Some(true)] {
         let stands = || {
@@ -414,11 +430,16 @@ fn water_on_a_slope_that_falls_some_way_is_said() {
 fn a_frame_is_calculated_with_the_water_between_its_two_ends() {
     const TIPPING: &str = "footing-tipping";
     let tied = format!("{PAD}{TIED}");
-    let of = |water: f64| run(&tied, &wet([Some(water); 4]), &[0, 1, 2, 3]).unwrap();
+    let mut on = TIP;
+    (on[0][2], on[3][2]) = (195e3, 156e3);
+    let of = |water: f64| {
+        let ground = known(&wet([Some(water); 4]));
+        loaded(&tied, &ground, &[0, 1, 2, 3], None, on).unwrap()
+    };
     let r = of(0.5);
     let now = largest(&r)[TIPPING];
-    let (ends, level) = (0.778_188_7, 0.815_117_3);
-    assert!(now > 1.04 * ends && (now - level).abs() < 1e-6, "{now}");
+    let (ends, level) = (0.867_287, 0.894_930_6);
+    assert!(now > 1.03 * ends && (now - level).abs() < 1e-6, "{now}");
     // It says at which level, and with the water no higher than that it is the
     // same.
     let feet = r.feet.iter().flat_map(|f| &f.methods);
@@ -427,6 +448,49 @@ fn a_frame_is_calculated_with_the_water_between_its_two_ends() {
         .any(|m| (m.cases[0].notes.iter()).any(|n| n.contains("water 1.75 m over the undersides")));
     let there = largest(&of(0.75))[TIPPING];
     assert!(named && (there - level).abs() < 1e-6, "{named} {there}");
+}
+
+/// The ground can be soft under some footings of a frame and stiff under the
+/// others: every ratio and every force is the largest of the frame on each of
+/// these grounds, by the calculation for a structure that says what it stood
+/// on, cracked and not, and names the feet it came from.
+#[test]
+fn a_frame_stands_soft_under_some_feet_and_stiff_under_others() {
+    let tied = format!("{PAD}{TIED}");
+    let dry = wet([None; 4]);
+    let now = run(&tied, &dry, &[0, 1, 2, 3]).unwrap();
+    let text = serde_json::to_string(&now).unwrap();
+    assert!(text.contains("ground soft under F") && text.contains(" and stiff under F"));
+    let now = largest(&now);
+    let on = |of: &dyn Fn(usize) -> bool, cracked| {
+        let soft: Vec<bool> = (0..4).map(of).collect();
+        let stands = StandsOn {
+            settles: soft.clone(),
+            tilts: soft.clone(),
+            shifts: soft.clone(),
+            beams: soft,
+            cracked,
+        };
+        largest(&stood(&tied, &dry, &[0, 1, 2, 3], Some(stands)).unwrap())
+    };
+    let mut most = std::collections::BTreeMap::new();
+    let mut alike = most.clone();
+    for ways in 0..16 {
+        for cracked in [false, true] {
+            for (of, v) in on(&|k| ways >> k & 1 == 1, cracked) {
+                let ends = (ways % 15 == 0).then_some(&mut alike);
+                for into in [&mut most].into_iter().chain(ends) {
+                    let m = into.entry(of.clone()).or_insert(v);
+                    *m = f64::max(*m, v);
+                }
+            }
+        }
+    }
+    for (of, v) in &now {
+        let other = most.get(of).unwrap();
+        assert!((v - other).abs() <= 1e-5 * other.abs(), "{of}: {v} {other}");
+    }
+    assert!(now["M"] > 1.2 * alike["M"], "{} {}", now["M"], alike["M"]);
 }
 
 /// Levels between the highest and the underside are not calculated where the
@@ -492,7 +556,9 @@ fn water_under_pressure_below_a_tight_layer_is_said() {
 #[test]
 fn a_frame_on_a_slope_is_never_better() {
     let of = |ground: &str| run(&format!("{PAD}{TIED}"), ground, &[0, 1, 2, 3]).unwrap();
-    let (level, slope) = (of(SAND), of(&falling()));
+    // (On the slope the water does not stand as high over each underside: there
+    // it is not soft under one and stiff under the next.)
+    let (level, slope) = (of(&known(SAND)), of(&known(&falling())));
     let ratio = |r: &Results, k: usize, m: usize| r.feet[k].methods[m].cases[0].ratio;
     for m in 0..4 {
         let worst = |r: &Results| (0..4).filter_map(|k| ratio(r, k, m)).fold(0.0, f64::max);
@@ -505,9 +571,9 @@ fn a_frame_on_a_slope_is_never_better() {
 }
 
 /// A frame under loads that say what each footing stood on has them on that
-/// ground alone: with all of it at one end nothing more than in all the states
-/// of the ground at one end, with one footing on soft ground among stiff ones
-/// a larger moment in the beams than in any of those.
+/// ground alone: with all of it at one end no more than in all the states there
+/// are, with one footing on soft ground among stiff ones a larger moment in the
+/// beams than with all of it at one end.
 #[test]
 fn a_frame_on_the_ground_the_structure_stood_on() {
     let foundation = format!("{PAD}{TIED}");
@@ -534,9 +600,9 @@ fn a_frame_on_the_ground_the_structure_stood_on() {
         .map(|(soft, cracked)| on([soft; 4], cracked));
     let every = moment(None);
     let most = ends.into_iter().fold(0.0, f64::max);
-    assert!((most - every).abs() < 1e-6 * every, "{ends:?} {every}");
+    assert!(most <= every * (1.0 + 1e-6), "{ends:?} {every}");
     let one = on([false, true, false, false], false);
-    assert!(one > 1.1 * every, "{one} {every}");
+    assert!(one > 1.1 * most, "{one} {most}");
 }
 
 /// Clay over gravel in two boreholes, the right one ended in the clay

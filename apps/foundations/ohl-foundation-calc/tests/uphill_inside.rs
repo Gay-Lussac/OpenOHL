@@ -29,7 +29,14 @@ const SLOPE: &str = "slope = \"6 deg\"\nslope_direction = \"90 deg\"";
 fn ground(slope: &str) -> GroundProfile {
     let flat = "slope = \"0 deg\"";
     assert_eq!(GRAVEL.matches(flat).count(), 1);
-    GroundProfile::parse(&GRAVEL.replace(flat, slope)).unwrap()
+    // (One stiffness: soft under one foot and stiff under the next bends the
+    // beams too.)
+    let known: String = (GRAVEL.lines())
+        .filter(|l| !l.starts_with("stiffness_upper"))
+        .flat_map(|l| [l, "\n"])
+        .collect();
+    assert!(known.len() < GRAVEL.len());
+    GroundProfile::parse(&known.replace(flat, slope)).unwrap()
 }
 
 /// Under four feet, or one; the same load on each.

@@ -221,14 +221,16 @@ same gravel.
 - *Forces in the frame's beams*: the moments, shear, axial force and twist the beams have to be
   designed for, with the place of each, and the moments drawn round the frame. **Whether the beams
   hold is not calculated.** The footings' shares are right only with beams that do.
-- *The worst of 72 states* on a load case: ground soft and stiff, beams cracked and uncracked, the
-  base sliding or holding, water at nine levels from its highest down to the underside ([why](../theory/foundations.md#footings-tied-by-beams)); 8
-  where all is dry. Up to 128 where the water does
+- *The worst of 184 states* on a load case: ground soft and stiff, also soft under some footings and stiff under the others, beams cracked and uncracked, the
+  base sliding or holding, water at nine levels from its highest down to the underside ([why](../theory/foundations.md#footings-tied-by-beams)); 64
+  where all is dry. Without the stiffest value of the ground there are fewer, and the report says what is missing. Up to 128 where the water does
   not stand as high over the underside of each footing: it is then high under some and low under the others, each way round, and the load
   case names the feet: *water at its highest under …, down at the underside under …*.
+- *How far apart* `stiffness` and `stiffness_upper` are counts for much: a foot on the soft end beside one on the stiff end can nearly double what
+  bends the beams, or leave no equilibrium at all, and the load case names the feet. A borehole at every foot can bring the two values nearer together.
 - *With no level in between*, only where the water does not stand as high over each underside: these states know it only at its highest and
   down at the underside. A footing about to come up can make a level between them the worst. Calculate again with the water at some
-  levels in between.
+  levels in between. Nor is the ground soft under one footing and stiff under the next there.
 - A norm plugin that does not know frames gives no pass: the beams are listed as not judged.
 
 **Not calculated** names the value a method misses. Lines starting with **NOT
