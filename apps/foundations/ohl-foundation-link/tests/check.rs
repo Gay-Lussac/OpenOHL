@@ -662,11 +662,14 @@ fn a_block_is_judged_on_failure_and_rotation() {
 }
 
 /// A pole that holds by Broms' formula and by nothing that is in
-/// equilibrium: the plugin's failure methods have it, so it is not kept.
+/// equilibrium, the example's set too shallow: the plugin's failure methods have it, so it is not kept.
 #[test]
 fn a_pole_without_equilibrium_is_no_pass() {
     let Some(dir) = folder("pole") else { return };
-    let site = Site::new(&example("pole-in-ground.ohlfo"), &example("gravel.ohlgr"));
+    let site = Site::new(
+        &example("pole-in-ground.ohlfo").replace("3.4 m", "2.4 m"),
+        &example("gravel.ohlgr"),
+    );
     let mut l = loads();
     l.feet.truncate(1);
     l.feet[0].diameter = Some(0.43);

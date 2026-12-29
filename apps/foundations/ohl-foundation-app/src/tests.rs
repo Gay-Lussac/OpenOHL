@@ -638,6 +638,9 @@ fn a_pole_the_ground_does_not_hold() {
         return;
     }
     let dir = folder("falls");
+    let pole = dir.join("Foundations/pole-in-ground.ohlfo");
+    let shallow = (std::fs::read_to_string(&pole).unwrap()).replace("3.4 m", "2.4 m");
+    std::fs::write(&pole, shallow).unwrap();
     let mut h = open(&dir.join("tutorial-pole.ohls"));
     pick(&mut h, PICK, "pole-in-ground");
     pick(&mut h, PICK, "gravel");

@@ -701,7 +701,10 @@ fn a_pole_that_was_measured_to_lean() {
 /// agree; the ground answers the loads found with the lean found.
 #[test]
 fn a_pole_and_its_ground_settle() {
-    let site = Site::new(&example("pole-in-ground.ohlfo"), &example("gravel.ohlgr"));
+    let site = Site::new(
+        &example("pole-in-ground.ohlfo").replace("3.4 m", "2.4 m"),
+        &example("gravel.ohlgr"),
+    );
     let (l, on) = solve(POLE, None, None, Some(&site)).unwrap();
     let on = on.unwrap();
     assert_eq!((on.states.len(), l.cases.len()), (1, 2), "{:?}", l.failed);
@@ -1000,10 +1003,13 @@ fn a_foot_at_its_resistance_on_a_slope() {
     }
 }
 
-/// The pole overturns in its ground: no result, and what can be done.
+/// The example's pole set too shallow overturns in its ground: no result, and what can be done.
 #[test]
 fn a_pole_its_ground_does_not_hold() {
-    let site = Site::new(&example("pole-in-ground.ohlfo"), &example("gravel.ohlgr"));
+    let site = Site::new(
+        &example("pole-in-ground.ohlfo").replace("3.4 m", "2.4 m"),
+        &example("gravel.ohlgr"),
+    );
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/tutorial-structures");
     let text = std::fs::read_to_string(dir.join("tutorial-pole.ohls")).unwrap();
     let lib = SectionLibrary::load(&dir.join("Sections")).unwrap();

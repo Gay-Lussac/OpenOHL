@@ -121,7 +121,7 @@ fn a_pole_from_its_structure_to_the_report() {
             r["foundation"],
             match foundation {
                 "block" => "block-1.6",
-                "pole-in-ground" => "pole-2.4",
+                "pole-in-ground" => "pole-3.4",
                 _ => "block-1.8-bolts",
             }
         );
@@ -455,7 +455,11 @@ fn a_tower_on_a_frame_of_beams() {
     ]);
     assert!(o.status.success(), "{}", text(&o));
     let g = example("foundations/gravel.ohlgr");
-    for (name, on_ground) in [("pad-with-tie-beams", false), ("closed-frame", true)] {
+    for (name, on_ground) in [
+        ("pad-with-tie-beams", false),
+        ("tie-beams-with-bars", false),
+        ("closed-frame", true),
+    ] {
         let f = example(&format!("foundations/{name}.ohlfo"));
         let o = run(&[
             "calculate".as_ref(),
@@ -473,21 +477,30 @@ fn a_tower_on_a_frame_of_beams() {
         let said = text(&o);
         assert!(o.status.success(), "{said}");
         assert!(said.contains("Forces in the frame's beams"), "{said}");
-        assert!(said.contains("strength of the frame's beams"), "{said}");
         let r: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
         let frame = r["frame"].as_array().unwrap();
-        assert_eq!(frame.len(), 1 + usize::from(on_ground));
+        // (With bars, the stresses in them, and no note that nothing is known of them.)
+        let more = name.ends_with("bars");
+        assert!(
+            more != said.contains("strength of the frame's beams"),
+            "{said}"
+        );
+        assert!(more || frame.len() == 1 + usize::from(on_ground));
         for m in frame {
             assert!(m["missing"].as_array().is_none_or(Vec::is_empty), "{m}");
             for c in m["cases"].as_array().unwrap() {
-                // (The closed frame does not stand on a corner three times as soft
-                // as the next: said with the feet.)
-                let open = c["open"].as_str();
-                assert!(
-                    open.is_none_or(|o| on_ground && o.contains(" and stiff under ")),
-                    "{c}"
-                );
+                assert!(c["open"].is_null(), "{c}");
+            }
+        }
+        // (An example stands: every footing has an answer, under what holds it.)
+        for m in (r["feet"].as_array().unwrap().iter())
+            .flat_map(|f| f["methods"].as_array().unwrap())
+            .chain(frame)
+        {
+            for c in m["cases"].as_array().unwrap() {
+                let ratio = c["ratio"].as_f64();
+                assert!(c["open"].is_null() && ratio.is_none_or(|r| r < 0.95), "{c}");
             }
         }
         assert_eq!(frame[0]["kind"], "forces");

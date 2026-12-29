@@ -1,23 +1,23 @@
 # A closed frame of beams on the ground, a leg on each corner (invented).
 format = "ohl-foundation"
 version = 1
-id = "frame-1.6"
-name = "Closed frame of beams 1.6 × 1.0 m, 3 m deep (invented)"
+id = "frame-2.4"
+name = "Closed frame of beams 2.4 × 1.0 m, 3.5 m deep (invented)"
 
 [footing]                         # the corners: as wide as the beams
-length = "1.6 m"
-width = "1.6 m"
+length = "2.4 m"
+width = "2.4 m"
 pad_height = "1.0 m"
 chimney_width = "0.7 m"
-depth = "3 m"
+depth = "3.5 m"
 above_ground = "0.3 m"
 contact = "cast_against_ground"
 anchorage = "stub"
 
 [frame]
-width = "1.6 m"
+width = "2.4 m"
 height = "1.0 m"
-underside = "3 m"
+underside = "3.5 m"
 on_ground = true                  # cast on ground that carries
 origin = "records"
 source = "invented"

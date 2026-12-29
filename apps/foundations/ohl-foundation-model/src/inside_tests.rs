@@ -345,7 +345,7 @@ diameter = "20 mm"
 }
 
 /// Four beams that meet: at one height their bars run into each other; with
-/// those along the line higher each lies on the other's, 20 mm apart, and all
+/// those along the line higher each lies on the other's, 25 mm apart, and all
 /// keep their cover.
 #[test]
 fn bars_of_beams_that_meet_lie_over_each_other() {
@@ -376,12 +376,12 @@ fn bars_of_beams_that_meet_lie_over_each_other() {
     let is = [What::BeamAbove, What::BeamBelow].map(|w| heights(&along, w));
     // Above those across go down, below those along go up.
     near(is[0][0], was[0][0]);
-    near(is[0][1], was[0][1] - 0.02);
-    near(is[1][0], was[1][0] + 0.02);
+    near(is[0][1], was[0][1] - 0.025);
+    near(is[1][0], was[1][0] + 0.025);
     near(is[1][1], was[1][1]);
     let across = of(&TIED.replace("higher = \"along\"", "higher = \"across\""));
     assert!(across.clashes().is_empty());
-    near(heights(&across, What::BeamAbove)[0], was[0][0] - 0.02);
+    near(heights(&across, What::BeamAbove)[0], was[0][0] - 0.025);
 }
 
 /// The uprights' feet bent round 40 mm (48 to the middle of a 16 mm bar) and

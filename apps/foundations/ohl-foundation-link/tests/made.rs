@@ -329,7 +329,7 @@ fn example(name: &str) -> String {
     std::fs::read_to_string(dir.join(name)).unwrap()
 }
 
-/// The pole of `examples/foundations` in gravel under `loads`, judged by
+/// The pole of `examples/foundations`, 2.4 m deep, in gravel under `loads`, judged by
 /// `method` of the example plugin.
 fn judged(
     dir: &Path,
@@ -338,7 +338,10 @@ fn judged(
     structure: Option<&Structure>,
 ) -> Checked {
     let input = Input {
-        foundation: &FoundationType::parse(&example("pole-in-ground.ohlfo")).unwrap(),
+        foundation: &FoundationType::parse(
+            &example("pole-in-ground.ohlfo").replace("3.4 m", "2.4 m"),
+        )
+        .unwrap(),
         ground: &GroundProfile::parse(&example("gravel.ohlgr")).unwrap(),
         loads,
         rotation_limit: None,

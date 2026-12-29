@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: every example stands on the ground it is shown on)
+
+Built, in active development (not approved yet). No calculation and no file format changes.
+
+- **Why:** since a frame is calculated with the ground soft under one footing and stiff under the next, three examples were at or over their end, and a
+  look through the others found two that never had. The calculation stays; the examples are designed stronger.
+
+| Example (invented) under the tutorial's structure | Before | Now |
+|---|---|---|
+| `closed-frame.ohlfo` on `gravel.ohlgr` | 1.6 m wide, 3 m deep: 1.60, two of four load cases without an answer | 2.4 m wide, 3.5 m deep: 0.84 |
+| `pad-with-tie-beams.ohlfo` on `gravel.ohlgr` | 2.5 m deep: 1.00, two footings holding all they can | 3.2 m deep: 0.93 |
+| `tie-beams-with-bars.ohlfo` on `gravel.ohlgr` | 2.5 m deep: 1.00; its bars up to 672 MPa, its links 682 MPa | 3.2 m deep, chimneys 0.9 m, more bars: 0.92; 314 and 322 MPa |
+| `pole-in-ground.ohlfo` on gravel, clay, clay over gravel | 2.4 m deep: no equilibrium, 1.49, no equilibrium | 3.4 m deep: 0.41, 0.52, 0.78 |
+| `block.ohlfo` on `stream-bank.ohlgr` | 2.2 m deep: 1.05 | 2.35 m deep: 0.88 |
+
+- The numbers are demand over resistance without any factor, and no verdict.
+- **Not changed:** the legs that pull on a pad without beams still have ratios above 1 for sliding and tipping: the base alone hardly takes anything there
+  ([why](../theory/foundations.md#a-leg-that-pulls-and-hardly-presses)).
+
 ## 2026-12-29 (structure loads: only the jumpers whose load is taken there are solved)
 
 Built, in active development (not approved yet). [Measured](performance.md#structure-loads-with-jumpers-of-their-own-2026-12-29). No result changes,
@@ -125,7 +144,8 @@ Built, in active development (not approved yet). [Theory](../theory/foundations.
 - **The results go up.** On an invented frame the largest bending moment of the beams by 9 to 95 %, the pressure on the ground
   by up to 139 %. Frames that were calculated before have to be looked at again. The example `closed-frame.ohlfo` on `gravel.ohlgr` (stiff three
   times soft) under the tutorial's pylon: the pressure under a footing from 0.77 to 1.6 of what the ground carries, and two of four load cases have no answer
-  any more. `pad-with-tie-beams.ohlfo` stands: 0.35 to 0.78, its beams' moment 286 to 341 kNm.
+  any more. `pad-with-tie-beams.ohlfo` stands: 0.35 to 0.78, its beams' moment 286 to 341 kNm. (Both are
+  designed stronger since: see above.)
 - **Only where the water stands as high over every underside,** or the ground is dry. Elsewhere the note stays, and says that such a
   frame can look better than one with the water level under it.
 - **Not with the levels in between at once:** up to 8 % on the largest force along the beams, 1 % on their moments. That is said, with a margin that covers it.

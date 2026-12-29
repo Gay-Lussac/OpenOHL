@@ -462,9 +462,19 @@ fn the_beams_of_a_frame_are_judged_like_the_rest() {
         of.iter()
             .all(|v| v.place == "the whole structure" && v.usage.is_some())
     );
-    let r = c.situations.last().unwrap().results.as_ref().unwrap();
-    let beam = r.frame.iter().find(|m| m.id == "section-beam").unwrap();
-    near(of[0].usage.unwrap(), beam.cases[0].values[0].value / 391e6);
+    // What uses the most of its limit, in the worst of the situations: a bar,
+    // or the concrete that is pressed.
+    let used = |symbol: &str, limit: f64| {
+        (c.situations.iter().filter_map(|s| s.results.as_ref()))
+            .flat_map(|r| r.frame.iter().filter(|m| m.id == "section-beam"))
+            .flat_map(|m| m.cases.iter().flat_map(|c| &c.values))
+            .filter(|v| v.symbol == symbol)
+            .fold(0.0, |most: f64, v| most.max(v.value / limit))
+    };
+    let (bar, concrete) = (used("\u{3c3}_s", 391e6), used("\u{3c3}_c", 17.9e6));
+    assert!(bar > 0.0 && concrete > 0.0);
+    let bars = of.iter().find(|v| v.title.ends_with("their bars")).unwrap();
+    near(bars.usage.unwrap(), bar.max(concrete));
 }
 
 /// A pole's block on anchor bolts: the plate opens on one side, and bolts,

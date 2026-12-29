@@ -300,7 +300,7 @@ fn passes_in(
 #[test]
 fn a_border_that_passes_a_poles_own_depths() {
     // 1.5 widths and the toe.
-    let at = [1.2, 2.4];
+    let at = [1.2, 3.4];
     passes(("pole", "bending-pole"), POLE, &at, Passes::Nothing, 1e-3);
     passes(("pole", "bending-pole"), POLE, &at, Passes::Layer, 1e-2);
     passes(("pole", "bending-pole"), POLE, &at, Passes::Water, 1e-2);
@@ -362,14 +362,14 @@ fn a_border_that_passes_a_frames_underside() {
     passes(
         ("frame", "frame-forces"),
         FRAME,
-        &[3.0],
+        &[3.5],
         Passes::Nothing,
         1e-3,
     );
     passes(
         ("frame", "frame-forces"),
         FRAME,
-        &[3.0],
+        &[3.5],
         Passes::Layer,
         1e-2,
     );
@@ -404,6 +404,6 @@ fn a_border_between_boreholes_that_passes_a_poles_own_depths() {
         (Passes::Water, 1e-2),
     ] {
         let named = ("pole between boreholes", "bending-pole");
-        passes_in(drilled, named, POLE, &[1.2, 2.4], what, most);
+        passes_in(drilled, named, POLE, &[1.2, 3.4], what, most);
     }
 }

@@ -717,8 +717,8 @@ mod tests {
         sent(
             "tie-beams-with-bars.ohlfo",
             &[
-                ("frame.bars.into", 0.5, "m"),
-                ("frame.bars.above.number", 4.0, ""),
+                ("frame.bars.into", 0.75, "m"),
+                ("frame.bars.above.number", 5.0, ""),
             ],
             &[("frame.bars.higher", "along")],
         );

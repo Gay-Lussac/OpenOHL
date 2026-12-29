@@ -482,7 +482,11 @@ fn a_frame_that_settles_slowly_has_its_answer() {
     for (f, [x, y]) in l.feet.iter_mut().zip(at) {
         f.position = [x, y, 0.0];
     }
-    let r = result(&read("closed-frame.ohlfo"), &read("gravel.ohlgr"), &l).unwrap();
+    // (The example as it was then, 1.6 m wide and 3 m deep.)
+    let frame = read("closed-frame.ohlfo")
+        .replace("2.4 m", "1.6 m")
+        .replace("3.5 m", "3 m");
+    let r = result(&frame, &read("gravel.ohlgr"), &l).unwrap();
     for m in &r.frame {
         assert!(m.missing.is_empty() && m.cases[0].open.is_none(), "{m:?}");
     }

@@ -694,7 +694,7 @@ mod tests {
             .collect()
     }
 
-    /// By hand from the measures in the file: pads 2.4 m, 2.5 m deep, 0.6 m
+    /// By hand from the measures in the file: pads 2.4 m, 3.2 m deep, 0.6 m
     /// high, their tops 0.3 m above the ground.
     #[test]
     fn a_cut_goes_through_two_pads_and_the_beam_between() {
@@ -703,7 +703,7 @@ mod tests {
         pads.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
         assert_eq!(
             pads,
-            [([-4.2, -2.8], [-1.8, -2.2]), ([1.8, -2.8], [4.2, -2.2])]
+            [([-4.2, -3.5], [-1.8, -2.9]), ([1.8, -3.5], [4.2, -2.9])]
         );
         let beams = rects(&all, Of::Beam);
         assert!(!beams.is_empty());
