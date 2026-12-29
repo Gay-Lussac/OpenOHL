@@ -111,7 +111,8 @@ impl CheckLevel {
     /// alone (level 2, or refused: [`CheckLevel::refuses`]), or the
     /// interface loop with the structures flexible, its pass 0 the rigid
     /// solve (level 3; level 4 from level 3's solution with the structures'
-    /// full models). `budget`: each section's.
+    /// full models). `budget`: each section's. A section that lost some of
+    /// its wire counts as not solved ([`crate::implausible`]).
     ///
     /// Expected cost: level 2 one line solve; level 3 2–5 (the loop's
     /// passes); level 4 2–5 more, each with a full solve per flexible
@@ -123,9 +124,15 @@ impl CheckLevel {
         case: &WeatherCase,
         budget: &Budget,
     ) -> LevelSolve {
+        // Under the line each is solved on: as drawn with its reference state
+        // at level 2, as strung above it.
+        let real = |line: &Line, solved| crate::implausible::as_solved(line, library, case, solved);
         let rigid = |why: Option<String>| LevelSolve {
             case: case.name.clone(),
-            rigid: ohl_line::solve::solve_line_with(line, library, case, budget),
+            rigid: real(
+                line,
+                ohl_line::solve::solve_line_with(line, library, case, budget),
+            ),
             level: why.map(Err),
         };
         let Some(setup) = &self.setup else {
@@ -137,7 +144,10 @@ impl CheckLevel {
         let line = &*drawn;
         let rigid = |why: Option<String>| LevelSolve {
             case: case.name.clone(),
-            rigid: ohl_line::solve::solve_line_with(line, library, case, budget),
+            rigid: real(
+                line,
+                ohl_line::solve::solve_line_with(line, library, case, budget),
+            ),
             level: why.map(Err),
         };
         if let Some(why) = self.refuses(line) {
@@ -152,16 +162,20 @@ impl CheckLevel {
             &structures,
             &FlexibleOptions::default(),
         ) {
-            Ok(s) => LevelSolve {
-                case: case.name.clone(),
-                rigid: s.rigid.clone(),
-                level: Some(Ok(s)),
-            },
+            Ok(mut s) => {
+                s.rigid = real(line, std::mem::take(&mut s.rigid));
+                s.sections = real(line, std::mem::take(&mut s.sections));
+                LevelSolve {
+                    case: case.name.clone(),
+                    rigid: s.rigid.clone(),
+                    level: Some(Ok(s)),
+                }
+            }
             Err(f) if f.rigid.is_empty() => rigid(Some(f.to_string())),
             Err(f) => LevelSolve {
                 case: case.name.clone(),
-                rigid: f.rigid.clone(),
                 level: Some(Err(f.to_string())),
+                rigid: real(line, f.rigid),
             },
         }
     }

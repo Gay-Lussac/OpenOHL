@@ -973,7 +973,9 @@ pub fn solve_reference(
         fingerprint: fingerprint(line, library, types, sections, w),
         points,
         rigid,
-        notes: flexible.notes.clone(),
+        notes: (flexible.notes.iter().cloned())
+            .chain(lost_notes(line, &flexible.sections))
+            .collect(),
         passes: flexible.passes.len(),
         seconds: 0.0,
         sections: BTreeMap::new(),
@@ -994,6 +996,26 @@ pub fn solve_reference(
         jumpers: Vec::new(),
         jumpers_time: Duration::ZERO,
     })
+}
+
+/// The notes of a reference state whose solve lost some of the wire of a
+/// section ([`crate::implausible`]): the structures' deflection has its forces.
+fn lost_notes(
+    line: &Line,
+    sections: &[Result<ohl_line::solve::SectionShape, ohl_line::LineError>],
+) -> Vec<String> {
+    (line.sections.iter().zip(sections))
+        .filter_map(|(s, r)| {
+            let why = r.as_ref().err()?.to_string();
+            let (_, why) = why.split_once(crate::implausible::NO_SOLUTION)?;
+            Some(format!(
+                "The structures' deflection with section {} short of wire: NOT ON THE SAFE SIDE. \
+                 Its solve{why}. Its structures are deflected by the pull and the weight of the \
+                 shorter wire, so the other wires on them can hang lower or nearer than shown",
+                s.id
+            ))
+        })
+        .collect()
 }
 
 /// The name a reference solve with each section in its own case reports
@@ -1156,7 +1178,7 @@ pub fn solve_reference_each_section(
         line_cases = line_cases.with_section(k, shown[own[&s.id].as_str()].clone());
     }
     let solving = Instant::now();
-    let flexible = ohl_line::solve::flexible::solve_line_flexible_cases(
+    let mut flexible = ohl_line::solve::flexible::solve_line_flexible_cases(
         line,
         library,
         &line_cases,
@@ -1166,6 +1188,15 @@ pub fn solve_reference_each_section(
     )
     .map_err(|f| f.to_string())?;
     let solve_time = solving.elapsed();
+    // A section that lost some of its wire is not drawn as solved.
+    flexible.sections = (line.sections.iter().enumerate())
+        .zip(std::mem::take(&mut flexible.sections))
+        .map(|((k, of), r)| {
+            let (shape, case) = (r?, line_cases.of(k));
+            crate::implausible::section(line, of, library, case, &shape)
+                .map_or(Ok(shape), |why| Err(ohl_line::LineError::Invalid(why)))
+        })
+        .collect();
     let strung = &setup.setup.reference.forces;
     let points: Vec<ReferencePoint> = flexible
         .points
@@ -1192,6 +1223,7 @@ pub fn solve_reference_each_section(
         })
         .collect();
     let mut notes = flexible.notes.clone();
+    notes.extend(lost_notes(line, &flexible.sections));
     notes.push(format!(
         "each section's wires in its own case ({} different case(s) over {} sections); each \
          structure's own wind and ice of the case, of those of the sections it holds, that \

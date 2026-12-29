@@ -3202,6 +3202,8 @@ fn case_loads(
     let relieved = std::cell::RefCell::new(post_ice::Relieved::default());
     let own_pull = std::cell::RefCell::new(own_pull::OwnPull::default());
     let loads_of = |results: Vec<Result<ohl_line::solve::SectionShape, _>>| {
+        // (A section that lost some of its wire gives no loads: 2026-12-29.)
+        let results = implausible::as_solved(&solving, library, w, results);
         for shape in results.iter().flatten() {
             lifted.borrow_mut().add(&case.name, shape);
         }

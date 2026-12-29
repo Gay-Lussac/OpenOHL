@@ -71,6 +71,30 @@ fn own() -> BTreeMap<String, String> {
     .collect()
 }
 
+/// A section too slack for its suspension clamps (S1 with 2 000 N, 2026-12-29)
+/// is not drawn as solved in the state, in one case and in its own; the state
+/// says that the structures are deflected by the forces of less wire.
+#[test]
+fn a_section_that_lost_wire_is_not_solved_in_the_state() {
+    let (mut line, library, types, sections, weather) = example();
+    line.sections[0].stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+    let budget = ohl_wirefe::default_fe_budget();
+    let rest = (&line, &library, &types, &sections, &weather[..], &budget);
+    let (l, w, t, s, c, b) = rest;
+    let one = solve_reference(l, w, t, s, c, "everyday", b, None, None).unwrap();
+    let each = solve_reference_each_section(l, w, t, s, c, &own(), b, None, None).unwrap();
+    for r in [one, each] {
+        let solved: Vec<bool> = r.sections.iter().map(Result::is_ok).collect();
+        assert_eq!(solved, [false, true, true]);
+        let said = |n: &&String| {
+            n.contains("section S1 short of wire: NOT ON THE SAFE SIDE")
+                && n.contains("of wire are missing in it")
+        };
+        let notes = &r.state.notes;
+        assert_eq!(notes.iter().filter(said).count(), 1, "{notes:?}");
+    }
+}
+
 /// The reference state's jumpers, solved side by side with the line's
 /// lookups opened once and taken by each thread (O17, item 14's question
 /// 31, 2026-12-11), are those solved with every lookup searched as before,
