@@ -45,13 +45,16 @@ pub struct Tried {
     pub side: Option<f64>,
     /// Ended once this share is checked: by Stop, or by the time limit.
     pub ends: Option<(f64, bool)>,
+    /// The points along the whole line read, also with some sections ticked
+    /// (as before 2026-12-29): the findings have to be the same.
+    pub whole_line: bool,
 }
 
 #[cfg(test)]
 thread_local! {
     /// What the runs started from this thread are tried with.
     pub static TRIED: Cell<Tried> = const {
-        Cell::new(Tried { batch: None, side: None, ends: None })
+        Cell::new(Tried { batch: None, side: None, ends: None, whole_line: false })
     };
 }
 
@@ -64,6 +67,8 @@ pub struct How {
     pub side: f64,
     /// (Set by a test only: ended at this share.)
     ends: Option<(f64, bool)>,
+    /// (Set by a test only: the points along the whole line read.)
+    pub whole_line: bool,
 }
 
 impl How {
@@ -76,6 +81,7 @@ impl How {
                 batch: t.batch.unwrap_or(BATCH),
                 side: t.side.unwrap_or(PIECE),
                 ends: t.ends,
+                whole_line: t.whole_line,
             }
         }
         #[cfg(not(test))]
@@ -83,6 +89,7 @@ impl How {
             batch: BATCH,
             side: PIECE,
             ends: None,
+            whole_line: false,
         }
     }
 
@@ -186,7 +193,6 @@ impl Early {
         ended: &Ended,
         pieces: &Pieces,
         line: &ohl_line::Line,
-        checked: Option<&BTreeSet<String>>,
         share: f64,
     ) -> Result<Option<Self>, String> {
         use ohl_io::vegetation_batches::Early as Why;
@@ -202,21 +208,15 @@ impl Early {
                 check_ui::left_text(l.as_secs_f64())
             ),
         };
-        // (Those the run was asked for: the others are in no result.)
-        let asked = || {
-            let ids = line.sections.iter().map(|s| &s.id);
-            ids.filter(|id| checked.is_none_or(|c| c.contains(*id)))
-        };
-        let sections = asked().count();
-        let not_checked: Vec<(String, u64)> = asked()
-            .filter(|id| !pieces.finished(id, ended.pieces))
-            .map(|id| (id.clone(), 0))
+        let sections = line.sections.len();
+        let not_checked: Vec<(String, u64)> = (line.sections.iter())
+            .filter(|s| !pieces.finished(&s.id, ended.pieces))
+            .map(|s| (s.id.clone(), 0))
             .collect();
         if not_checked.len() == sections {
             return Err(format!(
                 "NOT CHECKED: {why} before every point near any one section was checked, so \
-                 there is no result. Run it to its end, or work on fewer routes (Versions › \
-                 Working on…)"
+                 there is no result. Run it to its end, or on fewer sections (2 Scope)"
             ));
         }
         Ok(Some(Self {
@@ -246,9 +246,8 @@ impl Early {
         format!(
             "{}, {}: {} with about {:.0} % of the points checked. Sections NOT CHECKED: \
              {}{more}. A tree near their wires is not in these results, also not one already \
-             found when the run ended. Safe: run the check to its end, or with only the routes \
-             of these sections worked on (Versions › Working on…). With every route worked on, \
-             ticking sections alone makes a run no shorter.",
+             found when the run ended. Safe: run the check to its end, or on these sections \
+             alone (2 Scope).",
             ohl_document::NOT_ALL_CHECKED,
             ohl_document::NOT_SAFE,
             self.why,
@@ -318,12 +317,7 @@ impl Count {
             return Ok(*n);
         }
         if self.counting.is_none() {
-            // (As the run reads them, [`crate::run_on::RunOn::along`]: with
-            // every route worked on along the whole line, whatever is
-            // ticked.)
-            let some = model.working_on().is_some();
-            let keeps = scope.keeps_on(model).filter(|_| some);
-            let line = model.line.clone();
+            let (line, keeps) = (model.line.clone(), scope.keeps_on(model));
             self.counting = Some(Piece::start(ctx, of.clone(), move |_| {
                 let mut chords = ohl_lidar::Corridor::chords(&line);
                 if let Some(keeps) = keeps {
@@ -362,7 +356,7 @@ impl Count {
             Ok(n) => n,
             Err(()) => {
                 // (As long as the words after it: Run stays in its place.)
-                plan.what += ", counting the vegetation points";
+                plan.what += ", counting the vegetation points along them";
                 let known = self.ran_counted && rate(1).is_some();
                 let time = if known {
                     "estimated once counted, at the last run's rate"
@@ -374,7 +368,7 @@ impl Count {
             }
         };
         if let Some(n) = n {
-            plan.what += &format!(", about {} vegetation points", rough(n));
+            plan.what += &format!(", about {} vegetation points along them", rough(n));
             plan.units = usize::try_from(n).unwrap_or(usize::MAX / 1000).max(1) * cases.max(1);
         }
         let known = (self.ran_counted == n.is_some())

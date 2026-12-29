@@ -1377,7 +1377,7 @@ impl VegetationWindow {
         // their solution reads, the others' spans left out of the check.
         let scope_note = (!self.scope.whole()).then(|| {
             format!(
-                "scope: {}",
+                "scope: {}; only the points along these sections are read",
                 check_ui::scope_words(&model.line, &self.scope, true)
             )
         });
@@ -1414,7 +1414,14 @@ impl VegetationWindow {
                 positions.retain_spans(|s| keep.contains(&s.wire.section));
             }
             on.exact_notes(&line, &mut positions.notes);
-            let covered = on.along(&line);
+            // The points along the sections asked for alone, whatever routes
+            // are worked on (2026-12-29): each span's vegetation is its own,
+            // and the strip is as wide as the check looks from its wires.
+            let covered = if how.whole_line {
+                on.along(&line)
+            } else {
+                on.along_checked(&line)
+            };
             let source = ohl_pointcloud::of_spec::open_whole(&spec)?;
             // As far as the check looks from any wire in any position, by
             // the largest distances required at the wires' voltages.
@@ -1512,7 +1519,7 @@ impl VegetationWindow {
                 },
             )?;
             // Ended early (2026-12-29): the sections checked whole stay.
-            let early = Early::of(&ended, &pieces, &covered, on.checked(), going.points.share())?;
+            let early = Early::of(&ended, &pieces, &covered, going.points.share())?;
             if let Some(e) = &early {
                 notes.insert(0, e.note());
             }
@@ -2867,7 +2874,7 @@ fn report_ui(
         }
         ui.label(
             egui::RichText::new(format!(
-                "{} vegetation points, {} positions; {} grow-in points, {} danger trees and {} \
+                "{} vegetation points along the sections checked, {} positions; {} grow-in points, {} danger trees and {} \
                  questionable trees drawn",
                 report.points,
                 report.positions,

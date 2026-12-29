@@ -356,6 +356,15 @@ impl RunOn {
         out
     }
 
+    /// `line` (the one solved) with the sections checked alone, also with
+    /// every route worked on: what a check of each section by itself reads
+    /// the points along ([`RunOn::along`]: then the whole line's).
+    pub fn along_checked(&self, line: &Line) -> Line {
+        let mut out = line.clone();
+        out.sections.retain(|s| self.checks(&s.id));
+        out
+    }
+
     /// The first wire outside the bound its section was picked by, in
     /// words ([`outside_bound`]).
     pub fn outside<'a>(

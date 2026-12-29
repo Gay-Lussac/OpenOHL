@@ -1810,6 +1810,16 @@ const COVERS: [Covers; 5] = {
 /// What a run gives: its CSV and its saved results, as text, and the
 /// sections something was found at.
 fn outcome(file: &std::path::Path, covers: Covers, ice: bool) -> (String, Vec<String>) {
+    let (csv, results, sections) = outcome_in_parts(file, covers, ice);
+    (format!("{csv}\n{results}"), sections)
+}
+
+/// [`outcome`], its CSV and its saved results apart.
+fn outcome_in_parts(
+    file: &std::path::Path,
+    covers: Covers,
+    ice: bool,
+) -> (String, serde_json::Value, Vec<String>) {
     use crate::vegetation::Ice;
     let named = |r: &[&str]| r.iter().map(|r| (*r).to_owned()).collect::<Vec<_>>();
     let mut m = load(file);
@@ -1845,10 +1855,7 @@ fn outcome(file: &std::path::Path, covers: Covers, ice: bool) -> (String, Vec<St
     sections.dedup();
     let iced = report.notes.iter().any(|n| n.contains("unbalanced ice"));
     assert_eq!(iced, ice, "{:?}", report.notes);
-    (
-        format!("{}\n{results}", report.csv(&r.model.line)),
-        sections,
-    )
+    (report.csv(&r.model.line), results, sections)
 }
 
 /// The runs started from here go on as they are.
@@ -1863,7 +1870,83 @@ impl Drop for Untried {
 /// How the next runs go through the points, and where they end.
 fn tried(batch: Option<usize>, side: Option<f64>, ends: Option<(f64, bool)>) {
     use crate::vegetation_run::{TRIED, Tried};
-    TRIED.set(Tried { batch, side, ends });
+    TRIED.set(Tried {
+        batch,
+        side,
+        ends,
+        whole_line: false,
+    });
+}
+
+/// The rows of a CSV of trees that are questionable, and the others.
+fn questionable_apart(csv: &str) -> (Vec<&str>, Vec<&str>) {
+    csv.lines().partition(|l| l.contains(",questionable: "))
+}
+
+/// Some sections ticked: only the points along them are read (2026-12-29).
+/// What is found, written and saved is the same to the bit as with those
+/// along the whole line read, with and without unbalanced ice; the number
+/// of points read is smaller. Of the trees without a base only those too
+/// far from the sections to reach their wires are no longer listed.
+#[test]
+fn ticked_sections_read_the_points_along_them_alone() {
+    use crate::vegetation_run::{TRIED, Tried};
+    let _reset = Untried;
+    let file = forest_everywhere("veg-ticked");
+    let line = load(&file).line.clone();
+    let chords = ohl_clearance::reach::Chords::of(&line);
+    let mut farther = 0;
+    for on in COVERS.into_iter().filter(|c| !c.ticked.is_empty()) {
+        // How far from the spans of the sections ticked a row's tree is.
+        let off = |row: &&str| {
+            let of: Vec<f64> = (row.split(',').skip(6).take(3))
+                .map(|v| v.parse().unwrap())
+                .collect();
+            (line.sections.iter())
+                .filter(|s| on.ticked.contains(&s.id.as_str()))
+                .flat_map(|s| (1..s.points.len()).map(|k| (&s.id, k - 1)))
+                .map(|(id, k)| chords.off(id, k)([of[0], of[1], of[2]]))
+                .fold(f64::INFINITY, f64::min)
+        };
+        for ice in [false, true] {
+            let run = |whole_line| {
+                TRIED.set(Tried {
+                    whole_line,
+                    ..Tried::default()
+                });
+                let (csv, mut results, sections) = outcome_in_parts(&file, on, ice);
+                let points = results["points"].take().as_u64().unwrap();
+                // (They count the points without a base.)
+                let notes = results["notes"].as_array_mut().unwrap();
+                let counts = [" points without a tree base ", " with no tree base "];
+                notes.retain(|n| !counts.iter().any(|c| n.as_str().unwrap().contains(c)));
+                (points, csv, results, sections)
+            };
+            let (all, along) = (run(true), run(false));
+            println!(
+                "{:?}, ice {ice}: {} points of {}",
+                on.ticked, along.0, all.0
+            );
+            assert_eq!(along.3, on.found);
+            let ((far, rows), (near, own)) =
+                (questionable_apart(&all.1), questionable_apart(&along.1));
+            assert!(own.len() > 20 && own == rows, "{on:?} {ice}: the CSV");
+            for (what, was) in all.2.as_object().unwrap() {
+                if !what.starts_with("questionable") {
+                    assert_eq!(&along.2[what], was, "{on:?} {ice}: {what}");
+                }
+            }
+            assert!(near.iter().all(|l| far.contains(l)), "{on:?} {ice}");
+            let widest = near.iter().map(off).fold(0.0, f64::max);
+            for l in far.iter().filter(|l| !near.contains(l)) {
+                assert!(off(l) > widest, "{on:?} {ice}: {l}, {widest} m");
+                farther += 1;
+            }
+            assert!(0 < along.0 && along.0 < all.0, "{on:?} {ice}");
+        }
+    }
+    assert!(farther > 0);
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
 /// The points are checked a batch at a time, never all held (2026-12-29):
@@ -2085,10 +2168,9 @@ fn the_points_are_counted_and_the_time_estimated_before_a_run() {
     }
     shown(
         &mut h,
-        "vegetation points — the time is estimated once the first points",
+        "vegetation points along them — the time is estimated once the first points",
     );
-    // The run reads the points along the whole line also with a section
-    // ticked (every route worked on): the same number.
+    // With a section ticked those along it: fewer.
     let number = |h: &mut Harness<'_, App>| {
         // (Not the words while they are counted.)
         shown(h, ", about ");
@@ -2097,14 +2179,22 @@ fn the_points_are_counted_and_the_time_estimated_before_a_run() {
             .accesskit_node()
             .value()
             .unwrap();
-        words.split(", about ").nth(1).unwrap().to_owned()
+        let words = words.split(", about ").nth(1).unwrap();
+        let mut words = words.split(' ');
+        let n: f64 = words.next().unwrap().parse().unwrap();
+        n * if words.next() == Some("thousand") {
+            1e3
+        } else {
+            1.0
+        }
     };
     let whole = number(&mut h);
     let r = h.state_mut().ready().unwrap();
     r.vegetation.scope.sections = Some(vec!["S3".to_owned()]);
     h.step();
     shown(&mut h, "1 section (");
-    assert_eq!(number(&mut h), whole);
+    let some = number(&mut h);
+    assert!(0.0 < some && some < whole, "{some} of {whole}");
     run(&mut h);
     shown(&mut h, "at the last run's rate");
     std::fs::remove_dir_all(file.parent().unwrap()).ok();

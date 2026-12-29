@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (the tree check in the window: only the points along the sections ticked are read)
+
+Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/vegetation.md).
+
+- **A run on some sections reads the points along them alone**, also with every route worked on. Before, it then read those along the whole line and
+  checked them against the wires of the sections ticked: one section of a country took as long as all of them.
+- **What is found is the same to the last bit**, with and without unbalanced ice: a test compares the CSV and the saved run with those of the whole
+  line's points. The strip is as wide as the check looks from any wire of the sections, so no point that could count is left out.
+- **Trees without a base** (questionable, no finding) were also listed a little farther out where another section's strip happened to hold them. They stand
+  too far away for a tree of the tallest height to reach a wire, and are not listed any more.
+- **The number of points read is smaller**, and the words say so: *along the sections checked*, and in the note on the scope.
+- The isoclearance lines are drawn along the sections ticked, no longer along the whole line. The grid they are worked out on is the same.
+
 ## 2026-12-30 (foundations: the examples with a thicker pad)
 
 Built, in active development (not approved yet).
@@ -283,8 +296,6 @@ Built, in active development (not approved yet). Roadmap O52. [What the user see
 - **What was found near a section not finished is not shown**, only how many points: a part of a result could be taken for the whole.
 - **The saved run has a new version (4) only when it ended early**, so that an older program refuses it instead of showing it as one gone
   through. Every other run is saved as before.
-- **With every route worked on, a run reads the points along the whole line**, also with only some sections ticked, as before. The count says so
-  and the note names what does shorten a run: working on fewer routes.
 - **`ohl lidar vegetation` stays as it is**: at its time limit (`--time-limit`) it ends with an error and no result.
 
 ## 2026-12-29 (the tree check in the window: a batch of points at a time)

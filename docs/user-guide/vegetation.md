@@ -172,10 +172,8 @@ nothing is shown, also not what was already found near them, and each is
   (`sections_not_checked`), and the run saved in the project holds them.
 
 Why it can be unsafe: a tree near a wire of such a section is not in the
-results. Safe: run the check to its end, or with only the routes of these
-sections worked on (*Versions › Working on…*). With every route worked on,
-ticking sections in *2 Scope* makes a run no shorter: it reads the points
-along the whole line and checks them against the sections ticked. Isoclearance lines are not drawn for a run ended early. A run ended
+results. Safe: run the check to its end, or on these sections alone (*2
+Scope*). Isoclearance lines are not drawn for a run ended early. A run ended
 before any section was finished gives no result: the previous one stays
 after **Stop**; after the time limit the window says so.
 
@@ -369,10 +367,8 @@ danger trees*, *Vegetation: questionable trees*.
 - **Use local conditions**: the line with its structures' local wind,
   snow and ice factors on the spans; said in the notes.
 - Before **Run**, one line says what a run will do (the sections and
-  cases, and about how many vegetation points are read: with only some
-  routes worked on those along the sections in scope, else those along the
-  whole line; whole stored squares of 64 m, so a few more than are checked)
-  and the time
+  cases, and about how many vegetation points lie along them: whole stored
+  squares of 64 m, so a few more than are checked) and the time
   estimated from the last run on this computer since the program started.
   Before a first run there is none: it is estimated once the first points
   are checked. What blocks Run is said instead: no point cloud, no vegetation class,
