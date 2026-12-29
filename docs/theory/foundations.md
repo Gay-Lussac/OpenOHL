@@ -2594,7 +2594,7 @@ answer, none is given for the pad.
   it nothing says: of two behind each other the first can take it for both. Each gets **half** of it. *Conservative:* together
   twice what there is.
 
-On 6° the worst values in the bars of a pad 2.8 m wide and 2.5 m deep rise by up to 9 %, the shear round its chimney by 18 %.
+On 6° the worst values in the bars of a pad 2.8 m wide, 0.5 m high and 2.5 m deep rise by up to 9 %, the shear round its chimney by 18 %.
 
 ### What is left
 

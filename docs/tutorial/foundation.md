@@ -123,10 +123,10 @@ under each foot the loam is a little different.
 
    | Field | Type |
    |---|---|
-   | **Pad across the line** | 2.4 m |
-   | **Pad along the line** | 2.4 m |
+   | **Pad across the line** | 2.3 m |
+   | **Pad along the line** | 2.3 m |
    | **Depth** | 2 m |
-   | **Height of the pad** | 0.5 m |
+   | **Height of the pad** | 0.8 m |
    | **Its side** | 0.6 m |
    | **Above ground** | 0.3 m |
 
@@ -219,12 +219,12 @@ Read it from the top:
 **What governs** is the table under it: one row for each foot, with the way
 to fail that is nearest. Beside the foot's id stands where it is, seen along
 the line: *foot body-L0-2 (ahead, left)*. Here it is *Pulled up: weight and friction on
-upright sides*, at *0.69, 2 open*. The pull is 0.69 of what holds the
+upright sides*, at *0.73, 2 open*. The pull is 0.73 of what holds the
 footing, and two other ways to fail have no answer. Click a row: the foot is
 marked in the 3D view, with its loads, and how it was worked out stands
 below the table.
 
-> **0.69 is no pass.** It is *Demand / resistance* without any factor.
+> **0.73 is no pass.** It is *Demand / resistance* without any factor.
 > How far below 1 it must stay, a design code says.
 
 ## 8. Settle a note
@@ -322,9 +322,9 @@ micropiles](../images/tutorial-foundation/piles-answer.png)
 
 The tube takes the bending now, and *no resistance* is gone. What governs is
 again a leg that is pulled: *Pulled up: weight, and the piles or the ground
-they stand in*, at *0.64, 1 open*. That is close to the pad's, with less to dig
+they stand in*, at *0.63, 1 open*. That is a little below the pad's, with less to dig
 and with a drilling rig on the site. Which of the two is better the program
-does not say, and 0.64 is no pass either. The piles brought notes of their own;
+does not say, and 0.63 is no pass either. The piles brought notes of their own;
 read them under *Not on the safe side*, *The foundation*, as in step 8.
 
 ## 10. Keep the one you choose

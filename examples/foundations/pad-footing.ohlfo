@@ -7,7 +7,7 @@ name = "Pad 2.8 × 2.8 m, 2.5 m deep, under each leg (invented)"
 [footing]
 length = "2.8 m"
 width = "2.8 m"
-pad_height = "0.5 m"
+pad_height = "0.8 m"              # invented like the rest: no rule
 chimney_width = "0.6 m"
 depth = "2.5 m"
 above_ground = "0.3 m"

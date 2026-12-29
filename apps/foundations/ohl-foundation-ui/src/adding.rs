@@ -33,12 +33,13 @@ pub const ADD_GUIDE: (&str, &str) = ("user-guide/foundations-app", "add-a-founda
 
 const INTRO: &str = "Puts a new foundation under this structure's feet. Pick its shape, then set one \
      measure after the other: move the pointer in the 3D view and click, or type it here.";
-const MORE: &str = "It is seen through and blue until it is added. A measure not given yet is drawn as \
-     thin as a line: none is proposed. The pointer goes in the steps set on the page Measures, with \
-     Alt without them. All feet stand on the same one, mirrored. Add puts it in place of the \
-     foundation picked, whose file stays as it is; what else it needs (its id, what its concrete \
-     weighs, the fill) is asked for on the page Measures. Nothing is calculated before Run, and \
-     nothing is written into a file before Save.";
+const MORE: &str = "It is seen through and blue until it is added. A measure not given yet is \
+     drawn as thin as a line: none is proposed, a pad's thickness neither: it is yours to give. \
+     The pointer goes in the steps set on the page Measures, with Alt without them. All feet \
+     stand on the same one, mirrored. Add puts it in place of the foundation picked, whose file \
+     stays as it is; what else it needs (its id, what its concrete weighs, the fill) is asked \
+     for on the page Measures. Nothing is calculated before Run, and nothing is written into a \
+     file before Save.";
 
 /// As thin as a line, m.
 const THIN: f64 = 0.001;

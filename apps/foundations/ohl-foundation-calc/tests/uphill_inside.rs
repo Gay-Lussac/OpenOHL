@@ -168,16 +168,16 @@ fn the_push_leans_on_the_chimney() {
     let of = load([20e3, 0.0, 50e3], [0.0; 3]);
     let with = run(PAD, SLOPE, of, None);
     let c = &method(&with, CHIMNEY).cases[0];
-    // The leg's 20 kN · 2.3 m, and what leans on the 2 m in the ground: on the
-    // whole pad 0.3 m of topsoil without a friction angle and 1.7 m of gravel.
+    // The leg's 20 kN · 2.0 m, and what leans on the 1.7 m in the ground: on the
+    // whole pad 0.3 m of topsoil without a friction angle and 1.4 m of gravel.
     let [sin, tan] = [f64::sin, f64::tan].map(|f| f(6f64.to_radians()));
     let k = |phi: f64| (1.0 - phi.to_radians().sin()) * (1.0 + sin);
     let by_ground =
-        2.8 * 2.8 * tan * (k(0.0) * 16e3 * 0.3 * (2.0 - 0.15) + k(33.0) * 19e3 * 1.7 * 0.85);
-    let hand = 20e3 * 2.3 + by_ground;
+        2.8 * 2.8 * tan * (k(0.0) * 16e3 * 0.3 * (1.7 - 0.15) + k(33.0) * 19e3 * 1.4 * 0.7);
+    let hand = 20e3 * 2.0 + by_ground;
     let m = c.value("M").unwrap();
     assert!((m - hand).abs() < 1e-9 * hand, "{m} {hand}");
-    assert!((c.value("z").unwrap() - 2.3).abs() < 1e-9);
+    assert!((c.value("z").unwrap() - 2.0).abs() < 1e-9);
 }
 
 /// What 6° push with per m² in plan down to `depth` in the example's ground
@@ -251,7 +251,7 @@ fn the_push_on_the_chimneys_of_a_slab() {
     let of = load([20e3, 0.0, 50e3], [0.0; 3]);
     let [with, without] = [None, Some(0.0)].map(|t| run(&slab, SLOPE, of, t));
     assert_eq!((with.feet.len(), with.inside.len()), (1, 4));
-    let hand = 20e3 * 2.3 + 81.0 / 2.0 * pushed(2.0)[1];
+    let hand = 20e3 * 2.0 + 81.0 / 2.0 * pushed(1.7)[1];
     for foot in &with.inside {
         let m = foot.methods.iter().find(|m| m.id == CHIMNEY).unwrap();
         let got = m.cases[0].value("M").unwrap();
@@ -267,7 +267,7 @@ fn the_push_on_the_chimneys_of_a_slab() {
         assert!(first(&with, id) > first(&without, id), "{id}");
     }
     let m = method(&without, CHIMNEY).cases[0].value("M").unwrap();
-    assert!((m - 46e3).abs() < 1e-6, "{m}");
+    assert!((m - 40e3).abs() < 1e-6, "{m}");
 }
 
 /// A block's bars: at least what they take without the push, and more where

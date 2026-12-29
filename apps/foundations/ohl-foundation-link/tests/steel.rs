@@ -61,11 +61,11 @@ fn each_stub_is_its_leg_gone_on() {
     assert_eq!(of(What::Stub).number, 4);
     assert!((of(What::Stub).each.unwrap() - 1.5).abs() < 1e-9);
     assert_eq!(of(What::Cleat).number, 24);
-    // 4 · (2.8² · 0.5 + 0.7² · 2.3) m³, to the centimetre as it is written.
+    // 4 · (2.8² · 0.8 + 0.7² · 2.0) m³, to the centimetre as it is written.
     let csv = s.csv();
     assert!(
         csv.lines()
-            .any(|l| l.starts_with("all") && l.contains("20.19")),
+            .any(|l| l.starts_with("all") && l.contains("29.01")),
         "{csv}"
     );
 }

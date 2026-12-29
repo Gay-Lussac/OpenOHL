@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: the examples with a thicker pad)
+
+Built, in active development (not approved yet).
+
+- **Why:** a pad under a single foot is usually thicker than the 0.5 m the examples showed.
+- **Now** 0.8 m in `pad-footing.ohlfo` and `pad-with-stub.ohlfo` (2.8 × 2.8 m). **Invented like the rest of them, no rule and no recommendation:** the program proposes no thickness, and *Add a foundation* asks for it
+  as before.
+- The tests' hand figures follow. The other examples are as they were.
+- **The tutorial's pad** is 2.3 × 2.3 × 0.8 m instead of 2.4 × 2.4 × 0.5 m. With 2.4 m and 0.8 m its weight would be just over the pull of the wind and it would tip by itself; with 2.3 m the pull governs, as before.
+
 ## 2026-12-30 (foundations: the three usual types, and changing them)
 
 Built, in active development (not approved yet). [Guide](../user-guide/foundations-app.md#change-the-type).

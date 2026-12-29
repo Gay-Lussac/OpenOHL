@@ -150,9 +150,9 @@ fn what_cannot_be_is_said_where_it_is_given() {
         (
             STUB,
             "bent = \"250 mm\"",
-            "bent = \"450 mm\"",
+            "bent = \"750 mm\"",
             "footing.pad_bars.below_along.bent",
-            "400 mm",
+            "700 mm",
         ),
         (
             STUB,

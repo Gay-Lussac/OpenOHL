@@ -453,7 +453,7 @@ Where feet are tied two by two or all four, the wide beams are the foundation. S
 
 **Good to know:**
 
-- **No measure is proposed.** One not given yet is drawn as thin as a line.
+- **No measure is proposed.** One not given yet is drawn as thin as a line. How thick a pad is, is yours to give too: the 0.8 m of the examples are invented, no rule.
 - The file of the foundation picked before stays as it is; pick it again from the list to go back.
 - **Undo** on the page **Measures** takes back the whole of it in one step: a foundation of that shape without a measure.
 - Nothing is calculated before **Run**, and nothing is written into a file before **Save**.

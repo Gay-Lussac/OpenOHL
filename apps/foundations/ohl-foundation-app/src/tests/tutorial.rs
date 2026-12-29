@@ -343,7 +343,7 @@ fn a_foundation_from_nothing() {
         9,
         &[
             "Pulled up: weight, and the piles or the ground they stand in",
-            "0.64, 1 open",
+            "0.63, 1 open",
             "Not on the safe side",
             "The foundation",
         ],

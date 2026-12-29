@@ -117,9 +117,9 @@ fn the_bill_says_which_entries_nobody_has_confirmed() {
     }
 }
 
-/// By hand, per foot of `pad-2.8`: the pad 2.8 · 2.8 · 0.5 = 3.92 m³ and
-/// 4 · 2.8 · 0.5 = 5.6 m², the chimney 0.6 · 0.6 · (2.5 − 0.5 + 0.3) =
-/// 0.828 m³ and 4 · 0.6 · 2.3 = 5.52 m². The two feet ahead of T2 stand
+/// By hand, per foot of `pad-2.8`: the pad 2.8 · 2.8 · 0.8 = 6.272 m³ and
+/// 4 · 2.8 · 0.8 = 8.96 m², the chimney 0.6 · 0.6 · (2.5 − 0.8 + 0.3) =
+/// 0.72 m³ and 4 · 0.6 · 2.0 = 4.8 m². The two feet ahead of T2 stand
 /// 5 · 0.1 = 0.5 m higher above the surface than the two behind: 2 · 0.5 m of
 /// chimney more, 0.36 m³ and 2.4 m².
 #[test]
@@ -130,10 +130,10 @@ fn the_bill_counts_as_by_hand() {
     let falls = bill(&m);
     let of = |b: &Bill, id: &str| b.rows.iter().find(|r| r.structure == id).unwrap().clone();
     let (a, b) = (of(&level, "T2"), of(&falls, "T2"));
-    assert!((a.takes.volume() - 4.0 * 4.748).abs() < 1e-9);
-    assert!((a.takes.formwork() - 4.0 * 11.12).abs() < 1e-9);
-    assert!((b.takes.volume() - 4.0 * 4.748 - 0.36).abs() < 1e-6);
-    assert!((b.takes.formwork() - 4.0 * 11.12 - 2.4).abs() < 1e-6);
+    assert!((a.takes.volume() - 4.0 * 6.992).abs() < 1e-9);
+    assert!((a.takes.formwork() - 4.0 * 13.76).abs() < 1e-9);
+    assert!((b.takes.volume() - 4.0 * 6.992 - 0.36).abs() < 1e-6);
+    assert!((b.takes.formwork() - 4.0 * 13.76 - 2.4).abs() < 1e-6);
     // Nothing says how the surface falls: said, no longer with the terrain.
     let says = |b: &Bill, words: &str| b.missing().iter().any(|w| w.contains(words));
     assert!(says(
@@ -313,7 +313,7 @@ fn a_ray_meets_the_foundation_drawn() {
         );
     };
     // The pad under the foot at +2.5 m reaches 1.4 m farther, from 2.8 to
-    // 2.3 m below the foot; seen from the east, 100 m away.
+    // 2.0 m below the foot; seen from the east, 100 m away.
     let every = |_: [f64; 3]| true;
     let west = [-1.0, 0.0, 0.0];
     let east = |up: f64| [x + 100.0, y + 2.5, z + up];
@@ -326,7 +326,7 @@ fn a_ray_meets_the_foundation_drawn() {
     // From above, on the pad beside the chimney.
     near(
         hit([x + 3.5, y + 2.5, z + 50.0], [0.0, 0.0, -1.0], &every),
-        50.0 + 2.3,
+        50.0 + 2.0,
     );
     // Cut 0.5 m into the chimney: its far side, 0.6 m on.
     let cut = |p: [f64; 3]| p[0] < x + 2.3;
@@ -535,7 +535,7 @@ fn the_window_shows_the_bill() {
     let text = std::fs::read_to_string(&at).unwrap();
     std::fs::write(
         &at,
-        text.replace("pad_height = \"0.5 m\"", "pad_height = \"0.6 m\""),
+        text.replace("pad_height = \"0.8 m\"", "pad_height = \"0.9 m\""),
     )
     .unwrap();
     r.foundations_saved("T2");
