@@ -903,21 +903,13 @@ pub fn solve_states(
     if let Some(token) = budget.token() {
         fe = fe.cancel_token(token.clone());
     }
-    let threads_for = |n: usize| {
-        let threads = std::thread::available_parallelism()
-            .map_or(1, |n| n.get())
-            .min(n)
-            .max(1);
-        let inner = (std::thread::available_parallelism().map_or(1, |n| n.get()) / threads).max(1);
-        (threads, inner)
-    };
     let stopped: Mutex<Option<String>> = Mutex::new(None);
     // Runs `work(k)` for every k < n over the cores (each on its share of
     // them), stopping when the budget runs out.
     let spread = |n: usize, work: &(dyn Fn(usize) + Sync)| {
         let next = AtomicUsize::new(0);
         let stop = AtomicBool::new(false);
-        let (threads, inner) = threads_for(n);
+        let (threads, inner) = crate::positions::shares(n);
         std::thread::scope(|scope| {
             for _ in 0..threads {
                 scope.spawn(|| {
@@ -955,6 +947,7 @@ pub fn solve_states(
     // The jumpers of each distinct solve on its line solve's sections, each
     // under its route's parameters (2026-12-29; before, the line's own).
     let drawn = ohl_loads::jumper_sets::Drawn::of(line);
+    let (_, threads) = crate::positions::shares(unique.len());
     let results: Mutex<Vec<Option<StateSolve>>> = Mutex::new(vec![None; unique.len()]);
     spread(unique.len(), &|k| {
         let (s, l) = unique[k];
@@ -972,7 +965,7 @@ pub fn solve_states(
                 still_shapes: state.top().is_none() && state.pressure == 0.0,
             };
             drawn
-                .solve(library, &state.case, &ok, path)
+                .solve(library, &state.case, &ok, path, threads)
                 .into_iter()
                 .map(crate::implausible::real_jumper)
                 .collect()

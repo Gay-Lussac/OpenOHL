@@ -164,10 +164,20 @@ pub(crate) fn drawn(line: &Line) -> Vec<(Cow<'_, Line>, Vec<usize>)> {
 ///
 /// Made once for all the solves of a run: it copies the line once per set.
 pub struct Drawn<'l> {
-    /// Per set the line to solve on (with every jumper: what the others put on
-    /// the clamps is in a jumper's own cut) and the numbers of its jumpers.
-    lines: Vec<(Cow<'l, Line>, Vec<usize>)>,
+    lines: Vec<UnderSet<'l>>,
     jumpers: usize,
+}
+
+/// The jumpers drawn under one set.
+struct UnderSet<'l> {
+    /// The line to solve on, with every jumper: what the others put on the
+    /// clamps is in a jumper's own cut.
+    line: Cow<'l, Line>,
+    /// The numbers of the jumpers drawn under the set.
+    on: Vec<usize>,
+    /// Those to solve for them one by one ([`one_by_one`]). None: every jumper
+    /// of the line together.
+    order: Option<Vec<Vec<usize>>>,
 }
 
 impl<'l> Drawn<'l> {
@@ -176,8 +186,16 @@ impl<'l> Drawn<'l> {
     /// Expected cost: none when no route carries parameters; else the sets of
     /// the line once, a pass over its jumpers and a copy of it per set.
     pub fn of(line: &'l Line) -> Self {
+        let lines = drawn(line);
+        let several = lines.len() > 1;
+        let levels = several.then(|| line.jumper_order().ok()).flatten();
         Self {
-            lines: drawn(line),
+            lines: (lines.into_iter())
+                .map(|(line, on)| {
+                    let order = levels.as_ref().and_then(|l| one_by_one(&line, l, &on));
+                    UnderSet { line, on, order }
+                })
+                .collect(),
             jumpers: line.jumpers.len(),
         }
     }
@@ -185,30 +203,38 @@ impl<'l> Drawn<'l> {
     /// Per set the line to solve on and the numbers of the jumpers drawn under
     /// that set.
     pub fn lines(&self) -> impl Iterator<Item = (&Line, &[usize])> {
-        self.lines.iter().map(|(l, on)| (&**l, on.as_slice()))
+        self.lines.iter().map(|u| (&*u.line, u.on.as_slice()))
     }
 
     /// Every jumper solved in `case` on the sections' `shapes` (each under its
     /// own governing set, as every line solve gives them) along `path`, in the
-    /// line's order.
+    /// line's order; those of a line of several sets on at most `threads`
+    /// threads (within jobs run side by side, their share of the cores).
     ///
-    /// Expected cost: that of [`ohl_line::jumper::solve_jumpers_on`], once per
-    /// set some of the jumpers are drawn under.
+    /// Expected cost: that of [`ohl_line::jumper::solve_jumpers_on`] and,
+    /// under several sets, the lookups of the line once per set. A set with a
+    /// jumper at a structure whose hinged post holds jumpers alone, and a line
+    /// whose jumpers hang on each other in a ring: every jumper of the line
+    /// once more.
     pub fn solve(
         &self,
         library: &ohl_cables::Library,
         case: &WeatherCase,
         shapes: &[SectionShape],
         path: WindPath,
+        threads: usize,
     ) -> Vec<Result<JumperShape, LineError>> {
-        let solve = |l: &Line| ohl_line::jumper::solve_jumpers_on(l, library, case, shapes, path);
-        if let [(one, _)] = self.lines.as_slice() {
-            return solve(one);
+        let all = |l: &Line| ohl_line::jumper::solve_jumpers_on(l, library, case, shapes, path);
+        if let [one] = self.lines.as_slice() {
+            return all(&one.line);
         }
         let mut out: Vec<Option<Result<JumperShape, LineError>>> = vec![None; self.jumpers];
-        for (l, on) in &self.lines {
-            let mut solved: Vec<_> = solve(l).into_iter().map(Some).collect();
-            for &k in on {
+        for u in &self.lines {
+            let mut solved = match &u.order {
+                Some(order) => solve_in_order(&u.line, library, case, shapes, path, order, threads),
+                None => all(&u.line).into_iter().map(Some).collect(),
+            };
+            for &k in &u.on {
                 out[k] = solved[k].take();
             }
         }
@@ -216,6 +242,131 @@ impl<'l> Drawn<'l> {
             .map(|r| r.unwrap_or_else(|| Err(LineError::Invalid("not solved".into()))))
             .collect()
     }
+}
+
+/// The jumpers of `line` to solve for those of `on`, one by one: themselves and
+/// the ones they hang on, as `levels` ([`Line::jumper_order`]) has them. None
+/// where they are solved with others: at a structure with a hinged post holding
+/// jumpers' ends alone, turned with all of them
+/// ([`ohl_line::post::jumper_pivots`]).
+fn one_by_one(line: &Line, levels: &[Vec<usize>], on: &[usize]) -> Option<Vec<Vec<usize>>> {
+    let mut wanted = vec![false; line.jumpers.len()];
+    for &k in on {
+        wanted[k] = true;
+    }
+    let mut wanted_ids: BTreeSet<&str> = BTreeSet::new();
+    let mut order: Vec<Vec<usize>> = (levels.iter().rev())
+        .map(|level| {
+            let of: Vec<usize> = (level.iter().copied())
+                .filter(|&k| wanted[k] || wanted_ids.contains(line.jumpers[k].id.as_str()))
+                .collect();
+            wanted_ids.extend(of.iter().flat_map(|&k| hosts(&line.jumpers[k])));
+            of
+        })
+        .collect();
+    order.reverse();
+    let (turning, not_solved) = ohl_line::post::jumper_pivots(line);
+    let hinged: BTreeSet<&str> = (turning.iter().map(|p| p.structure.as_str()))
+        .chain(not_solved.iter().map(|(s, _, _)| s.as_str()))
+        .collect();
+    let beside =
+        |&k: &usize| (line.jumpers[k].points()).any(|p| hinged.contains(p.structure.as_str()));
+    (!order.iter().flatten().any(beside)).then_some(order)
+}
+
+/// The jumpers `jumper` hangs on (by id).
+fn hosts(jumper: &ohl_line::Jumper) -> impl Iterator<Item = &str> {
+    jumper.taps().filter_map(|t| match t {
+        Tap::Jumper { jumper, .. } => Some(jumper.as_str()),
+        Tap::Span(_) => None,
+    })
+}
+
+/// The jumpers of `order` ([`one_by_one`]) solved on `line`, by their numbers:
+/// each as [`ohl_line::jumper::solve_jumpers_on`] solves it among all of them,
+/// with the points of the jumpers it hangs on and what hangs on its own.
+fn solve_in_order(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    shapes: &[SectionShape],
+    path: WindPath,
+    order: &[Vec<usize>],
+    threads: usize,
+) -> Vec<Option<Result<JumperShape, LineError>>> {
+    use ohl_line::jumper::{TapContext, end_loads, solve_one_jumper_in};
+    use ohl_line::solve::LoadAt;
+    let mut out = vec![None; line.jumpers.len()];
+    let solve = || {
+        // (Only where a jumper hangs on another.)
+        let hung = (line.jumpers.iter()).any(|j| hosts(j).next().is_some());
+        let loads = hung.then(|| end_loads(line, case, |id| library.get(id)));
+        let mut points = BTreeMap::new();
+        for level in order {
+            let solved = side_by_side(level, threads, |k| {
+                let j = &line.jumpers[k];
+                let on = |label: &String| {
+                    let at = LoadAt::Jumper(j.id.clone(), label.clone());
+                    Some((label.clone(), *loads.as_ref()?.get(&at)?))
+                };
+                let context = TapContext {
+                    points: match hosts(j).next() {
+                        Some(_) => points.clone(),
+                        None => BTreeMap::new(),
+                    },
+                    loads: j.points.iter().filter_map(|p| on(&p.label)).collect(),
+                    path,
+                    ..TapContext::default()
+                };
+                solve_one_jumper_in(line, library, case, shapes, j, &context)
+            });
+            for (&k, solved) in level.iter().zip(solved) {
+                if let (true, Ok(s)) = (hung, &solved) {
+                    let id = &line.jumpers[k].id;
+                    points.extend(
+                        (s.point_positions.iter()).map(|(l, at)| ((id.clone(), l.clone()), *at)),
+                    );
+                }
+                out[k] = Some(solved);
+            }
+        }
+    };
+    ohl_line::lookups::indexed(line, Some(library), || {
+        ohl_line::lookups::shapes_indexed(shapes, solve);
+    });
+    out
+}
+
+/// `f` of each of `of`, in their order, on at most `threads` threads, each with the caller's lookups open.
+pub(crate) fn side_by_side<R: Send>(
+    of: &[usize],
+    threads: usize,
+    f: impl Fn(usize) -> R + Sync,
+) -> Vec<R> {
+    let threads = threads.min(of.len()).max(1);
+    if threads == 1 {
+        return of.iter().map(|&k| f(k)).collect();
+    }
+    let open = ohl_line::lookups::carried();
+    let part = |t: usize| {
+        let each = || {
+            (of.iter().skip(t).step_by(threads))
+                .map(|&k| f(k))
+                .collect()
+        };
+        ohl_line::lookups::carry(open.clone(), || ohl_line::jumper::with_threads(1, each))
+    };
+    let mut parts: Vec<std::vec::IntoIter<R>> = std::thread::scope(|scope| {
+        let part = &part;
+        let running: Vec<_> = (0..threads).map(|t| scope.spawn(move || part(t))).collect();
+        (running.into_iter())
+            .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .map(|of: Vec<R>| of.into_iter())
+            .collect()
+    });
+    (0..of.len())
+        .filter_map(|i| parts[i % threads].next())
+        .collect()
 }
 
 /// Every jumper of `line` solved in `case` on the sections' `shapes`, each
@@ -227,7 +378,8 @@ pub fn solve_jumpers(
     case: &WeatherCase,
     shapes: &[SectionShape],
 ) -> Vec<Result<JumperShape, LineError>> {
-    Drawn::of(line).solve(library, case, shapes, WindPath::default())
+    let threads = ohl_core::parallel::count();
+    Drawn::of(line).solve(library, case, shapes, WindPath::default(), threads)
 }
 
 /// The jumpers of `line` by the set `of_each` gives each: the line to solve

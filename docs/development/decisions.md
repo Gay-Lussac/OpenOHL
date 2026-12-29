@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (parameters per route: only a set's own jumpers are solved for it)
+
+Built, in active development (not approved yet). [Measured](performance.md#jumpers-of-routes-with-parameters-of-their-own-2026-12-29). No result
+changes, to the last bit; no file format changes.
+
+- **What was slow.** Since the checks hang each jumper under its route's parameters, every jumper of the line was solved once per set and those
+  of the other sets thrown away, at every wind position: with 5 sets about 70 % of a clearance run to the ground, with 20 sets about 90 %.
+- **Now** only the jumpers of the set are solved, and those they hang on. The others stay in the line, for what they put on the clamps
+  is in a jumper's cut. The time no longer grows with the number of sets: with 20, 5 to 7 s instead of 79 s on the invented line.
+- **Still all of them:** a set with a jumper at a structure whose hinged post holds jumpers alone (they turn it together), and a line whose jumpers
+  hang on each other in a ring. The structure loads, computed once per set, still solve every jumper each time.
+
 ## 2026-12-29 (the internal check grows with the line, not with its cube)
 
 Built, in active development (not approved yet).

@@ -7123,3 +7123,28 @@ Sets of one route, half of the members see the whole line: a structure moved 10 
 - **The longest edit left**, 0.4 s (once 0.8 s), is a section added across two routes: 18 of the 50 sets are put together again, and the first one
   after a start works out 66 routes.
 - **Merging a branch** still holds everybody for 11 to 16 s on this country (28 to 43 s in the busiest run), one structure moved on it. Feeding the sets is 0.04 s of it; the rest is the merge itself, not looked into here.
+
+## Jumpers of routes with parameters of their own (2026-12-29)
+
+The clearance checks hang each jumper under the parameters of its route ([theory](../theory/route-parameters.md)). Before, every jumper
+of the line was solved once per parameter set and only the set's own kept; now only these are solved. Measured on an invented line of 20 routes, each of 24
+spans with 3 phases and a jumper per phase at every tension tower (360 sections, 300 jumpers), its routes under 1, 5 and 20 sets; 23 wind positions, 10 threads:
+
+```bash
+cargo test --profile bench-fast -p ohl-clearance --test route_jumper_speed -- --ignored --nocapture
+```
+
+Apple M1 Max, other builds running (load 14 to 24 before; 20 to 60 after, two runs):
+
+| Sets | | The jumpers of one case | The wind positions of a clearance rule (without jumpers) | `solve_positions` (without jumpers) | The check to the ground after them |
+|---|---|---|---|---|---|
+| 1 | before | 100 ms | 4.4 s (0.06 s) | 4.6 s (0.4 s) | 7.8 s |
+| 1 | after (same code) | 270, 190 ms | 8.9, 10.2 s | 11.0, 8.2 s | 13.0, 18.8 s |
+| 5 | before | 491 ms | 19.7 s (0.06 s) | 20.0 s (0.4 s) | 7.7 s |
+| 5 | after | 216, 184 ms | 9.5, 7.4 s | 7.3, 6.6 s | 11.9, 14.9 s |
+| 20 | before | 2 000 ms | 79.2 s (0.07 s) | 79.2 s (0.4 s) | 7.7 s |
+| 20 | after | 327, 363 ms | 7.4, 4.5 s | 7.2, 4.7 s | 12.2, 7.1 s |
+
+- **The time no longer grows with the sets**: about that of one set, whatever their number. Before, 5 sets took 72 % of positions and ground check, 20 sets 91 %.
+- **Read with care:** the runs after were on a busier computer. The row with one set is the same code before and after, and took twice as long.
+- **Making the sets ready** (once per run) takes 4 ms with 5 sets and 10 ms with 20.

@@ -2395,6 +2395,14 @@ pub fn is_windy(case: &WeatherCase) -> bool {
     case.wind_pressure.si() > 0.0
 }
 
+/// How `jobs` jobs share the cores: the threads they run on side by side and
+/// those each has for itself.
+pub(crate) fn shares(jobs: usize) -> (usize, usize) {
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let threads = cores.min(jobs).max(1);
+    (threads, (cores / threads).max(1))
+}
+
 /// Runs `jobs` on every core: `run(k)` for each k < `jobs`, stopping at
 /// the first error or when `budget` runs out; results in order.
 pub(crate) fn parallel<T: Send>(
@@ -2406,13 +2414,9 @@ pub(crate) fn parallel<T: Send>(
     let stop = AtomicBool::new(false);
     let error: Mutex<Option<String>> = Mutex::new(None);
     let results: Mutex<Vec<Option<T>>> = Mutex::new((0..jobs).map(|_| None).collect());
-    let threads = std::thread::available_parallelism()
-        .map_or(1, |n| n.get())
-        .min(jobs)
-        .max(1);
     let clock = budget.start();
     // Line solves inside the jobs: each on its share of the cores.
-    let inner = (std::thread::available_parallelism().map_or(1, |n| n.get()) / threads).max(1);
+    let (threads, inner) = shares(jobs);
     std::thread::scope(|scope| {
         for _ in 0..threads {
             scope.spawn(|| {
@@ -2675,6 +2679,7 @@ impl Solves {
             self.sections.insert((*key).clone(), std::sync::Arc::new(s));
         }
         let sections = &self.sections;
+        let (_, threads) = shares(new.len());
         let made = parallel(new.len(), budget, |k| {
             let (key, job) = &new[k];
             let sections = sections[key].clone();
@@ -2687,7 +2692,7 @@ impl Solves {
             let mut solved_jumpers = Vec::new();
             if jumpers && !line.jumpers.is_empty() {
                 let path = wind_path(&job.solve, job.top);
-                let results = drawn.solve(library, &job.solve, &sections.shapes, path);
+                let results = drawn.solve(library, &job.solve, &sections.shapes, path, threads);
                 for (def, r) in line.jumpers.iter().zip(results) {
                     match crate::implausible::real_jumper(r) {
                         Ok(j) => solved_jumpers.push(j),

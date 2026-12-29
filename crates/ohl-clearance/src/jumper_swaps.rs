@@ -307,6 +307,7 @@ pub fn solve_swaps(
     budget: &Budget,
 ) -> Result<Vec<SwapSolve>, String> {
     let fe = ohl_wirefe::default_fe_budget();
+    let (_, threads) = crate::positions::shares(wanted.len());
     crate::positions::parallel(wanted.len(), budget, |k| {
         let (side, pressure, ids) = &wanted[k];
         let part = jumpers_part(line, ids);
@@ -327,7 +328,7 @@ pub fn solve_swaps(
         };
         let mut jumpers = Vec::new();
         let mut fallen = Vec::new();
-        let solved = Drawn::of(&part).solve(library, &case, &shapes, path);
+        let solved = Drawn::of(&part).solve(library, &case, &shapes, path, threads);
         for (j, r) in part.jumpers.iter().zip(solved) {
             if !ids.contains(&j.id) {
                 continue;

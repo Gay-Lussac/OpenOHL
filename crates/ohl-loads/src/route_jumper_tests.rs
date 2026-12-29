@@ -450,7 +450,7 @@ fn a_checks_jumpers_hang_under_their_routes_parameters() {
                 still_shapes: false,
             },
         ] {
-            let got = Drawn::of(&line).solve(&library, &case, &shapes, path);
+            let got = Drawn::of(&line).solve(&library, &case, &shapes, path, 4);
             let line_own = solve_jumpers_on(&line, &library, &case, &shapes, path);
             assert_eq!(got.len(), line.jumpers.len());
             for (k, j) in got.iter().enumerate() {
@@ -485,4 +485,134 @@ fn a_checks_jumpers_hang_under_their_routes_parameters() {
         "made ready on a line of one set: {:?} each",
         started.elapsed() / 1000
     );
+}
+
+/// The jumpers of a line of several sets, each solved for its own set alone
+/// (2026-12-29, for speed), are to the bit what a solve of every jumper of the
+/// line under that set gives, on one thread and on several: with jumpers that
+/// hang on another's point, of their own and of another set, and at a structure
+/// whose hinged post turns with its jumper.
+#[test]
+fn a_sets_jumpers_alone_are_as_among_all() {
+    use crate::jumper_sets::Drawn;
+    use ohl_line::jumper::{JumperShape, WindPath, solve_jumpers_on};
+    use ohl_line::solve::{SectionShape, solve_line};
+    use ohl_line::{JumperEnd, SectionPoint, Tap};
+    // At T3, from a section's clamp each: one of route main's (set 1 there),
+    // one of the branch's (set 2), with a point each; and on each point one
+    // hanging of its own route and one of the other's.
+    let mut hanging = held(|p| {
+        p.solver.wind.law = ObliqueLaw::CrossFlow;
+        p.defaults.jumper_stiffness_factor *= 0.2;
+    });
+    on_routes(&mut hanging, |s| match s {
+        "T3" => vec!["main", "branch"],
+        "T6" | "T7" => vec!["branch"],
+        _ => vec!["main"],
+    });
+    let plain = hanging.jumpers[1].clone();
+    let t3 = hanging.structures.iter_mut().find(|s| s.id == "T3");
+    t3.unwrap().wires.push(ohl_line::WirePoint {
+        description: Default::default(),
+        label: "FIX2".into(),
+        position: [640.0, -9.5, 522.5],
+        set: Some(91),
+        weight: 0.0,
+    });
+    let from = |set: u32| JumperEnd::Wire(SectionPoint::new("T3", set));
+    for (host, set, other, to) in [("J-a", 1, 2, 90), ("J-b", 2, 1, 91)] {
+        let mut j = plain.clone();
+        (j.id, j.from, j.to) = (host.into(), from(set), from(to));
+        j.points = vec![ohl_line::JumperPoint {
+            label: "K".into(),
+            at: ohl_line::JumperPlace::Fraction(0.4),
+            description: String::new(),
+            object: Some(ohl_line::LineObject::clamp(10.0)),
+        }];
+        hanging.jumpers.push(j);
+        for (n, set) in [("own", set), ("other", other)] {
+            let mut j = plain.clone();
+            (j.id, j.from) = (format!("{host}-{n}"), from(set));
+            j.to = JumperEnd::tap(Tap::Jumper {
+                jumper: host.into(),
+                point: "K".into(),
+            });
+            (j.sag, j.length) = (None, Some(8.0));
+            // Listed before the one it hangs on.
+            hanging.jumpers.insert(0, j);
+        }
+    }
+    hanging.validate().unwrap();
+    // A hinged post at T2 turned with its jumper; at T3, on the other route,
+    // a jumper of its own between two points no section ends at.
+    let mut turning = super::post_tests::with_pivoting_posts();
+    let mut own = turning.parameters();
+    own.defaults.jumper_exit_angle_deg += 20.0;
+    turning.routes = vec![
+        ohl_line::Route::new("main", "main"),
+        ohl_line::Route::new("branch", "branch"),
+    ];
+    turning.routes[1].parameters = Some(own);
+    on_routes(&mut turning, |s| {
+        vec![if s == "T3" { "branch" } else { "main" }]
+    });
+    let t3 = turning.structures.iter_mut().find(|s| s.id == "T3");
+    let t3 = t3.unwrap();
+    for (set, y) in [(80, 2.0), (81, 5.0)] {
+        t3.wires.push(ohl_line::WirePoint {
+            description: Default::default(),
+            label: format!("FIX{set}"),
+            position: [600.0, y, 28.0],
+            set: Some(set),
+            weight: 0.0,
+        });
+    }
+    let mut apart = turning.jumpers[0].clone();
+    (apart.id, apart.bending_stiffness) = ("J-apart".into(), None);
+    (apart.from, apart.to) = (
+        JumperEnd::Wire(SectionPoint::new("T3", 80)),
+        JumperEnd::Wire(SectionPoint::new("T3", 81)),
+    );
+    turning.jumpers.push(apart);
+    turning.validate().unwrap();
+    let library = library();
+    for (what, line) in [("hanging", &hanging), ("turning", &turning)] {
+        let sets = line.parameter_sets();
+        let drawn = crate::jumper_sets::drawn_under(line, &sets);
+        assert!(drawn.contains(&0) && drawn.contains(&1), "{what} {drawn:?}");
+        for case in weather() {
+            let shapes: Vec<SectionShape> = solve_line(line, &library, &case)
+                .into_iter()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            for falling_from in [None, Some(1200.0)] {
+                let path = WindPath {
+                    falling_from,
+                    still_shapes: falling_from.is_none(),
+                };
+                let mut all: Vec<Option<Result<JumperShape, _>>> = vec![None; line.jumpers.len()];
+                let ready = Drawn::of(line);
+                for (under, on) in ready.lines() {
+                    let solved = solve_jumpers_on(under, &library, &case, &shapes, path);
+                    for &k in on {
+                        all[k] = Some(solved[k].clone());
+                    }
+                }
+                for threads in [1, 4] {
+                    let got = ready.solve(&library, &case, &shapes, path, threads);
+                    assert_eq!(got.len(), all.len());
+                    for ((j, got), all) in line.jumpers.iter().zip(&got).zip(&all) {
+                        let shape = got
+                            .as_ref()
+                            .unwrap_or_else(|e| panic!("{what} {}: {e}", j.id));
+                        if what == "turning" && j.id == "J" {
+                            assert!(!shape.pivots.is_empty());
+                        }
+                        let all = all.as_ref().unwrap();
+                        assert_eq!(format!("{got:?}"), format!("{all:?}"), "{what} {}", j.id);
+                    }
+                }
+            }
+        }
+    }
 }

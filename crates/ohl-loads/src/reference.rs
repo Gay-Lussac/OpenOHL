@@ -1255,37 +1255,15 @@ pub fn solve_reference_each_section(
     let mut jumpers = Vec::with_capacity(line.jumpers.len());
     for (under, on) in crate::jumper_sets::drawn(line) {
         let under = &*under;
-        let solved: Vec<_> = ohl_line::lookups::indexed(under, Some(library), || {
-            let carried = ohl_line::lookups::carried();
-            std::thread::scope(|scope| {
-                let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-                let chunk = on.len().div_ceil(threads.max(1)).max(1);
-                let handles: Vec<_> = on
-                    .chunks(chunk)
-                    .map(|ks| {
-                        let (shapes, line_cases) = (&shapes, &line_cases);
-                        let carried = carried.clone();
-                        scope.spawn(move || {
-                            ohl_line::lookups::carry(carried, || {
-                                ks.iter()
-                                    .map(|&k| {
-                                        let j = &under.jumpers[k];
-                                        let case = line_cases.jumper(under, j);
-                                        let shape = ohl_line::jumper::solve_one_jumper(
-                                            under, library, case, shapes, j,
-                                        );
-                                        (k, (j.id.clone(), shape))
-                                    })
-                                    .collect::<Vec<_>>()
-                            })
-                        })
-                    })
-                    .collect();
-                handles
-                    .into_iter()
-                    .flat_map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-                    .collect()
-            })
+        let solve = |k: usize| {
+            let j = &under.jumpers[k];
+            let case = line_cases.jumper(under, j);
+            let shape = ohl_line::jumper::solve_one_jumper(under, library, case, &shapes, j);
+            (k, (j.id.clone(), shape))
+        };
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let solved = ohl_line::lookups::indexed(under, Some(library), || {
+            crate::jumper_sets::side_by_side(&on, threads, solve)
         });
         jumpers.extend(solved);
     }

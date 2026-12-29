@@ -511,7 +511,7 @@ fn a_braced_post_pushes_and_its_brace_pulls() {
 /// through A3 and A4 — and a jumper J from the conductor's clamp (set 1) to
 /// W3, no bending stiffness; and a second such post P5 out to the right
 /// holding W5, to which nothing is attached.
-fn with_pivoting_posts() -> Line {
+pub(super) fn with_pivoting_posts() -> Line {
     let t2 = r#""wires": [{"label": "W1", "position": [300, 0, 30], "set": 1}]}"#;
     let points = r#""points": [{"label": "A1", "position": [300, 0, 28.4]}],"#;
     assert!(POST_LINE.contains(t2) && POST_LINE.contains(points));
