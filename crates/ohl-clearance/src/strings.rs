@@ -781,8 +781,8 @@ fn several_sets_note(posts: &[PostCase]) -> Option<String> {
     }
     (!several.is_empty()).then(|| {
         format!(
-            "post insulators with a jumper on routes of different parameters, checked with it \
-             under each route's, the larger usage kept: {}",
+            "post insulators with a jumper on routes of different parameters, checked under \
+             each, the larger usage kept: {}",
             several.into_iter().collect::<Vec<_>>().join(", ")
         )
     })
