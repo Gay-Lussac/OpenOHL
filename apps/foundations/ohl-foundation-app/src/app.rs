@@ -391,6 +391,7 @@ impl FoundationsApp {
         let drawn = self.view.foundation_key();
         let ctx = ui.ctx().clone();
         let foundation = (self.with_host(|panel, host| panel.scene(host, &ctx, drawn))).flatten();
+        let types = (self.with_host(|panel, host| panel.types(host))).unwrap_or_default();
         let Some(o) = &self.opened else { return };
         let Some(r) = o.read() else { return };
         let feet = o.feet();
@@ -403,9 +404,12 @@ impl FoundationsApp {
             foundation,
         };
         let mut steel = self.panel.steel_shown();
-        let seen = self.view.ui(ui, self.rs.as_ref(), shown, &mut steel);
+        let seen = (self.view).ui(ui, self.rs.as_ref(), shown, &mut steel, &types);
         if let Some(on) = steel {
             self.panel.show_steel(on);
+        }
+        if let Some(k) = seen.as_ref().and_then(|s| s.kind) {
+            self.panel.make_type(k);
         }
         if seen.as_ref().is_some_and(|s| s.add) {
             self.view.look_at_foundation();

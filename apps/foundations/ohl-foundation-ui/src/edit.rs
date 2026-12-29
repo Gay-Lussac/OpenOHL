@@ -92,6 +92,11 @@ impl Editing {
         self.unread.clear();
     }
 
+    /// Nobody types any more: the field says what the text has.
+    pub fn leave(&mut self) {
+        self.typing = None;
+    }
+
     /// Whether somebody types in one of its fields.
     pub fn is_typing(&self) -> bool {
         self.typing.is_some()
@@ -809,8 +814,8 @@ impl<T: Kept> Form<'_, T> {
                 base,
             });
         }
-        if r.lost_focus() {
-            self.state.typing = None;
+        // (Not where the typing had ended before: a drag may be on.)
+        if r.lost_focus() && self.state.typing.take().is_some() {
             self.act(what, None, Does::Leave);
         }
         changed.then_some(text)

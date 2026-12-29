@@ -210,12 +210,9 @@ impl Found {
 /// structure's) is none of them.
 pub(crate) fn measures(f: &FoundationType, bodies: &[Body], feet: &[[f64; 3]]) -> Vec<Measure> {
     let mut m = Found { out: Vec::new() };
-    // (A corner is dragged by its beam, but for sides of its own.)
+    // (A corner is as high and as deep as its beam, and dragged by it; its
+    // sides can be made wider.)
     let by_beams = f.by_its_beams();
-    let own = (f.frame.as_ref().zip(f.footing.as_ref())).is_some_and(|(beam, foot)| {
-        let differs = |side: f64| (side - beam.width.si()).abs() > 1e-6;
-        differs(foot.width.si()) || differs(foot.length.si())
-    });
     let foot_of = |b: &Body| Some((b.foot?, *feet.get(b.foot?)?));
     for (nr, b) in bodies.iter().enumerate() {
         let low = hull(&b.shape).0[2];
@@ -253,10 +250,8 @@ pub(crate) fn measures(f: &FoundationType, bodies: &[Body], feet: &[[f64; 3]]) -
                 let u = Under::Foot(k);
                 let depth = of.depth.si();
                 if by_beams {
-                    if own {
-                        m.side(("footing.width", "Corner across the line"), u, s, 0, 0.5);
-                        m.side(("footing.length", "Corner along the line"), u, s, 1, 0.5);
-                    }
+                    m.side(("footing.width", "Corner across the line"), u, s, 0, 0.5);
+                    m.side(("footing.length", "Corner along the line"), u, s, 1, 0.5);
                 } else {
                     m.side(("footing.width", "Pad across the line"), u, s, 0, 0.5);
                     m.side(("footing.length", "Pad along the line"), u, s, 1, 0.5);

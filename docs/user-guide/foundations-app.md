@@ -399,13 +399,28 @@ Where feet are tied two by two or all four, the wide beams are the foundation. S
 | **The beams tie** | Which feet: all four, two along the line, two across it. |
 | **Width of a beam**, **Its height**, **Its underside** | The beam's own, and with them the corner's under each leg. |
 | **Its side** or **Its diameter**, **Above ground** | The chimney on each corner. |
-| **Wider corner** | Not ticked, a corner is as wide as the beam. Ticked, it has its own **Corner across the line** and **Corner along the line**. Taking the tick away makes it as wide as the beam again. |
+| **Wider corner** | Not ticked, a corner is as wide as the beam. Ticked, it has its own **Corner across the line** and **Corner along the line**. Taking the tick away makes it as wide as the beam again. Dragging a corner's side in the 3D view sets the tick too. |
 
 - A file whose corners are wider opens with the tick set.
 - What stands under a leg is called a **corner** here, in the results, the report and the notes. The file keeps it under
   `[footing]`, and design codes know it as the pad, as for every other foundation.
 - Beams narrower than the chimney, less high or not as deep as what they tie are beams between pads: the page then
   shows **Pad under each leg** first.
+
+#### Change the type
+
+**Type of foundation** stands over the measures and, with the same choice, among the buttons over the 3D view:
+
+| Choice | What becomes of the sizes |
+|---|---|
+| **One footing for each foot** | The beams go. Each foot keeps the width, height and depth they had, now as a pad. |
+| **Feet tied two by two, along the line** or **across the line** | From pads: the beam gets the pad's width, height and depth. A pad longer than wide becomes a **Wider corner**. From four beams: two of them go, the sizes stay. |
+| **All four feet tied** | The same with four beams. |
+
+- Chimney, bars in it, fill and concrete stay as they were. What only beams need (their stiffness and where it is from) is then asked for at the top as *needed*.
+- Taking the beams out takes their bars out too. **Undo** brings all of it back in one step.
+- Beams need four feet on the corners of a rectangle; else the choices with beams are greyed and say why.
+- In [Add a foundation](#add-a-foundation) another shape takes the sizes over in the same way.
 
 ### Add a foundation
 
@@ -428,7 +443,7 @@ Where feet are tied two by two or all four, the wide beams are the foundation. S
 
 | Control | What it does |
 |---|---|
-| The shapes | As in **New…**. Another one keeps the measures both have. |
+| The shapes | As in **New…**. Another one keeps the measures both have; [pads and wide beams hand theirs over](#change-the-type). |
 | The fields | The measures of the shape, in the order the pointer sets them. *needed*: not given yet. |
 | **Next: …** | What the next click in the 3D view sets. |
 | **Add** (Enter) | Puts it in place of the foundation picked. Greyed until every measure is there; its hover names the first that is not. Where that one has changes not saved, asks first. |
@@ -583,7 +598,7 @@ instead of looked for among the fields.
 | Pad, slab, block: along and across the line, depth, height of the pad | Its sides, its underside, its top |
 | Above ground | At the surface under the foot |
 | Chimney, pole, hole of a pole | Its side. A pole as thick as the structure's has no size of its own here |
-| Beams: width, height, underside | Their faces. Where [the beams are the foundation](#a-foundation-of-beams) the corners go along, and only wider ones have squares of their own |
+| Beams: width, height, underside | Their faces. Where [the beams are the foundation](#a-foundation-of-beams) the corners go along; a corner pulled by a square of its own becomes wider |
 | Micropiles: length, and the lean where **Leans towards** is given | The toe, and a point on the first pile of the row |
 
 | Key, option | What it does |

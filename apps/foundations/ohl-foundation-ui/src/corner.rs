@@ -18,7 +18,7 @@ use crate::picked::{Looked, at, bare};
 use crate::tree;
 
 /// The value at `way` in m (none: not there, or no length).
-fn metres(values: &toml::Table, way: &str) -> Option<f64> {
+pub(crate) fn metres(values: &toml::Table, way: &str) -> Option<f64> {
     match bare(at(values, way)?)? {
         toml::Value::String(s) => s.parse::<Length>().ok().map(Length::si),
         v => v.as_float().or(v.as_integer().map(|i| i as f64)),

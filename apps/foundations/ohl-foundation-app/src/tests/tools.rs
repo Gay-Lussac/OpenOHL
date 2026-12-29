@@ -450,6 +450,8 @@ fn micropiles_are_set_on_the_plan() {
     typed(&mut h, "Diameter of the bar", 0, "40 mm");
     typed(&mut h, "Yield strength of the bar", 0, "500 MPa");
     // A ring round the chimney, each leaning outwards, the rest as the row.
+    h.get_by_label(PILES).scroll_to_me();
+    h.run_steps(3);
     click(&mut h, PILES);
     click(&mut h, "In a ring");
     let p = on(&h, [0.0, 0.7]);

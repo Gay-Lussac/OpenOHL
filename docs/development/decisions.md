@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: the three usual types, and changing them)
+
+Built, in active development (not approved yet). [Guide](../user-guide/foundations-app.md#change-the-type).
+
+- **Decision (2026-12-30)** on the three types (each foot by itself, tied two by two, all four tied): "Yes as long as we can easily change it with tools or in the tables".
+- **So every size can be changed in the table and in the 3D view.** A test for each type goes through them one by one: typed, dragged, one step back. Missing were a corner's sides in the 3D view as long as it was not wider yet, and which
+  feet are tied.
+- **The type afterwards:** *Type of foundation* over the measures and over the 3D view. A pad's width, height and depth become the beam's and back; no size is made up. The window *Add a foundation* hands them over in the same way.
+- **Two faults found by these tests, repaired:**
+  1. A field typed in and not left kept the typed number while the same size was dragged in the 3D view: the drag was right, the page said the old size.
+  2. On wide foundations a square could go away as the pointer came to it. The foot whose squares are shown was the nearest by the middle of them all; now it is the one with the nearest square.
+- **Not in both places:** whether a chimney is square or round, and what is no size (contact, stiffness, how the leg is held): in the table only. In *Add a foundation* a corner is as wide as its beam; it is made wider after.
+
 ## 2026-12-29 (foundations: the page of a foundation of beams)
 
 Built, in active development (not approved yet). [Guide](../user-guide/foundations-app.md#a-foundation-of-beams).

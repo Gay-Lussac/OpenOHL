@@ -26,6 +26,7 @@ use crate::opened::Place;
 
 mod line;
 mod parts;
+mod sizes;
 mod steel;
 mod tools;
 mod tutorial;

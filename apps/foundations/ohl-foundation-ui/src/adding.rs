@@ -73,9 +73,18 @@ impl Adding {
 
     /// Another shape; the measures both have stay.
     fn take_shape(&mut self, shape: usize) {
+        // (A wide beam is as wide, as high and as deep as the pads it takes
+        // the place of; a thin one between pads is another thing.)
+        let [had, has] = [self.shape, shape].map(|k| NEW[k].by_its_beams());
         let before = std::mem::replace(self, Self::new(shape));
         for (way, _) in ways(shape) {
-            let Some(v) = before.p.value(&way).and_then(crate::tree::value_of) else {
+            let foot = AS_THE_BEAM.iter().find(|p| p[1] == way).map(|p| p[0]);
+            let from = match foot {
+                Some(foot) if has && !had => foot,
+                Some(_) if had && !has => continue,
+                _ => way.as_str(),
+            };
+            let Some(v) = before.p.value(from).and_then(crate::tree::value_of) else {
                 continue;
             };
             let _ = (self.p.doc).edit("", None, |d| crate::tree::set(d, &way, v));
@@ -511,6 +520,46 @@ mod tests {
         let p = a.made();
         // (Nothing given: nothing was changed.)
         assert!(p.unwrap().doc.undo_name().is_none());
+    }
+
+    /// The three usual ones: the sizes set for one are there for the next.
+    #[test]
+    fn pads_and_beams_hand_over_their_sizes() {
+        let set = |a: &mut Adding, way: &str, v: &str| {
+            (a.p.doc)
+                .edit("", None, |d| crate::tree::set(d, way, v.into()))
+                .unwrap();
+            a.p.follow();
+            a.feet_follow();
+        };
+        let value = |a: &Adding, way: &str| {
+            (a.p.value(way).and_then(toml::Value::as_str)).map(str::to_owned)
+        };
+        let mut a = Adding::new(0);
+        for (way, v) in [
+            ("width", "2 m"),
+            ("length", "2 m"),
+            ("pad_height", "0.8 m"),
+            ("depth", "1.5 m"),
+            ("chimney_width", "0.6 m"),
+        ] {
+            set(&mut a, &below("footing", way), v);
+        }
+        for shape in [1, 2] {
+            a.take_shape(shape);
+            assert_eq!(value(&a, "frame.width").as_deref(), Some("2 m"));
+            assert_eq!(value(&a, "frame.height").as_deref(), Some("0.8 m"));
+            assert_eq!(value(&a, "frame.underside").as_deref(), Some("1.5 m"));
+            assert!(a.needed().is_empty(), "{:?}", a.needed());
+        }
+        set(&mut a, "frame.width", "2.6 m");
+        // Pads tied by thin beams: no thin beam is made of a wide one.
+        a.take_shape(3);
+        assert_eq!(value(&a, "footing.width").as_deref(), Some("2.6 m"));
+        assert_eq!(value(&a, "frame.width"), None);
+        a.take_shape(0);
+        assert_eq!(value(&a, "footing.length").as_deref(), Some("2.6 m"));
+        assert_eq!(value(&a, "footing.pad_height").as_deref(), Some("0.8 m"));
     }
 
     #[test]

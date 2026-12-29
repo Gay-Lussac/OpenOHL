@@ -321,8 +321,15 @@ impl On<'_> {
             let press = ui.input(|i| i.pointer.press_origin());
             let taken = press.and_then(|at| Some((reach(at)?, at)));
             if let Some((m, start)) = taken.and_then(|(m, at)| Some((m, paper.pull(m, at)?))) {
-                // (What was typed before is a step of its own.)
+                // (What was typed before is a step of its own, and its field
+                // follows the drag: a drag is no click that would leave it.)
                 p.doc.end();
+                p.editing.leave();
+                ui.memory_mut(|m| {
+                    if let Some(id) = m.focused() {
+                        m.surrender_focus(id);
+                    }
+                });
                 begun = true;
                 h.exact = None;
                 h.drag = Some(Drag {
@@ -648,11 +655,11 @@ impl FoundationPanel {
                 None if now.is_some() => now,
                 _ => {
                     let from = pointer.unwrap_or(r.rect.center());
+                    // (By the nearest square, not by their middle: another foot's
+                    // would take over just where one is to be taken hold of.)
                     let far = |all: &[Pos2]| {
-                        #[allow(clippy::cast_precision_loss)]
-                        let n = all.len() as f32;
-                        let sum = all.iter().fold(egui::Vec2::ZERO, |s, p| s + p.to_vec2());
-                        (sum / n).to_pos2().distance(from)
+                        let each = all.iter().map(|p| p.distance(from));
+                        each.fold(f32::INFINITY, f32::min)
                     };
                     (under.iter().min_by(|a, b| far(&a.1).total_cmp(&far(&b.1)))).map(|u| u.0)
                 }

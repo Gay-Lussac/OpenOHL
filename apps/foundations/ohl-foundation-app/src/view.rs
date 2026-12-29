@@ -8,7 +8,9 @@
 //! (`ohl_structure_scene`), the foundation as its panel hands it over.
 
 use eframe::{egui, egui_wgpu};
-use ohl_foundation_ui::{ADD_A_FOUNDATION, SET_BARS, SET_BOREHOLES, STEEL_INSIDE};
+use ohl_foundation_ui::{
+    ADD_A_FOUNDATION, SET_BARS, SET_BOREHOLES, STEEL_INSIDE, TYPE, TypeEntry, types_menu,
+};
 use ohl_render::{Bounds, Camera, GpuScene, Scene};
 use ohl_structure_edit::{Geometry, compass_radius};
 use ohl_structure_scene::{Members, compass_labels, scene};
@@ -69,6 +71,8 @@ pub struct Seen {
     pub bars: bool,
     /// Boreholes are to be set.
     pub holes: bool,
+    /// The type the foundation is to be made.
+    pub kind: Option<usize>,
     pub response: egui::Response,
     pub camera: Camera,
 }
@@ -121,13 +125,15 @@ impl View {
     }
 
     /// The view; `steel`: whether the steel inside the foundation is shown
-    /// (none: nothing of it is given).
+    /// (none: nothing of it is given); `types`: those the foundation can be
+    /// made.
     pub fn ui(
         &mut self,
         ui: &mut egui::Ui,
         rs: Option<&egui_wgpu::RenderState>,
         shown: Shown<'_>,
         steel: &mut Option<bool>,
+        types: &[TypeEntry],
     ) -> Option<Seen> {
         let Some(rs) = rs else {
             ui.centered_and_justified(|ui| ui.label("The 3D view needs a GPU (wgpu)."));
@@ -231,25 +237,29 @@ impl View {
             shown.foot,
             shown.ahead,
         );
-        let [add, bars, holes] = self.buttons(ui, rect, steel);
+        let ([add, bars, holes], kind) = self.buttons(ui, rect, steel, types);
         Some(Seen {
             add,
             bars,
             holes,
+            kind,
             response,
             camera,
         })
     }
 
     /// The buttons over the view's top left; whether a foundation is to be
-    /// added, whether bars and whether boreholes are to be set.
+    /// added, whether bars and whether boreholes are to be set, and the type
+    /// it is to be made.
     fn buttons(
         &mut self,
         ui: &mut egui::Ui,
         rect: egui::Rect,
         steel: &mut Option<bool>,
-    ) -> [bool; 3] {
+        types: &[TypeEntry],
+    ) -> ([bool; 3], Option<usize>) {
         let mut asked = [false; 3];
+        let mut kind = None;
         let bar = egui::Rect::from_min_size(
             rect.min + egui::vec2(6.0, 6.0),
             egui::vec2((rect.width() - 12.0).max(0.0), 28.0),
@@ -280,7 +290,7 @@ impl View {
             }
             if let Some(on) = steel
                 && ui
-                    .selectable_label(*on, egui::RichText::new(STEEL_INSIDE).small())
+                    .add(egui::Button::selectable(*on, STEEL_INSIDE).small())
                     .on_hover_text(
                         "The bars, stubs, plates and bolts in the concrete, which is seen \
                          through. Red: in the same place as something else",
@@ -297,6 +307,16 @@ impl View {
                     "A new one, its shape picked and its measures set here under the feet",
                 )
                 .clicked();
+            if !types.is_empty() {
+                let button = egui::Button::new(TYPE).small();
+                let (r, menu) = egui::containers::menu::MenuButton::from_button(button)
+                    .ui(ui, |ui| types_menu(ui, types));
+                r.on_hover_text(
+                    "Each foot by itself, tied two by two, or all four: the sizes that still \
+                     apply stay",
+                );
+                kind = menu.and_then(|m| m.inner);
+            }
             asked[1] = ui
                 .small_button(format!("{SET_BARS}\u{2026}"))
                 .on_hover_text("Click a face of the concrete, then give its cover and its bars")
@@ -309,6 +329,6 @@ impl View {
         if self.go.is_some() || self.standard.is_some() {
             ui.ctx().request_repaint();
         }
-        asked
+        (asked, kind)
     }
 }
