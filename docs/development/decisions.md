@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (ice shedding: one span alone does not stand for every span)
+
+Built, in active development (not approved yet). Theory: [The factor 2 is no upper
+bound](../theory/ice-shedding.md#the-factor-2-is-no-upper-bound). Words only: no number, no rule file and no format changes. The
+default factor stays 2; which one it should be is still to be decided.
+
+- **Wrong advice taken back:** since 2026-12-27 the results, the theory and the guide named one span shedding alone as the safer way when
+  every span sheds. It came from trials with equal spans. In 136 invented lines followed over time (trials, not a validation), six of
+  them with the longest span three times the shortest, the long spans threw up the short ones beside them: in 11 of 30 spans higher than one span
+  alone with the factor 2 shows, by up to 3.5 m. The safer way named now is the wire followed over time (`method = "dynamic"`).
+- **Said where nobody was told:** a rule with one span alone, whatever its factor, names the sections of unequal spans it makes jump and that it does not stand
+  for every span shedding at once there. NOT ON THE SAFE SIDE. Unequal from 1 % of difference on: from where it matters was not tried, so nearly every real
+  section gets the note, with the lengths of its most unequal case.
+- **Every span shedding with a factor of the rule's own** is NOT ON THE SAFE SIDE for unequal spans too, and says so. Before, it was only told which
+  rise the factor multiplies.
+- **New figures** for the factor needed: up to 2.10 with one span alone (before 2.02), up to 4.1 with every span and equal spans, up to 16.7 with unequal
+  ones. The jump over the rise at rest, another measure, is up to 4.2 and 15.2 with every span (before "2.0 to 5.4", from a coarser calculation).
+- **Followed over time** the notes said that a span alone came higher for nearly every span. They now say that this holds for equal spans only.
+
 ## 2026-12-28 (electric field with the steel: the equipment left out, said)
 
 Built, in active development (not approved yet): roadmap O21.
@@ -739,7 +758,8 @@ of its own (`ohl-ice-drop`). No rule, command or window uses it yet, and no resu
 - **How long it is followed:** 10 times the slowest swing where that proves itself, else 5, 2.5 or 1.25. Measured: where every span
   sheds at once and nothing damps, small differences grow, one span gathers the others' swing, and no division settles that.
   NOT ON THE SAFE SIDE, said in the result with what makes it safe: one span shedding alone came as high or higher in every trial
-  (corrected by the entry above: for nearly every span, not every one).
+  (corrected by the entry above: for nearly every span, not every one; and on 2026-12-29: with unequal spans, 11 of 30 came higher
+  with every span shedding).
 - **No damping**, unless the user gives a value and its source. Conservative.
 - **The pulls are means over 0.02 s:** a slack wire tightens with a jerk whose peak depends on the division. Where the pulls do not
   settle and the height does, the height is shown and the pulls are not.
@@ -897,7 +917,9 @@ result and no format changes, only words.
 - **The results say it,** by the spans shedding: with every span, that the
   factor is too small and what is safer (one span alone, whose larger rise
   times 2 was above the jump in each of these trials, or an own factor with
-  its source); with one span, that it may be a little too small. A rule's own factor
+  its source — *corrected 2026-12-29: neither is safer in sections of unequal
+  spans, see [that
+  entry](#2026-12-29-ice-shedding-one-span-alone-does-not-stand-for-every-span)*); with one span, that it may be a little too small. A rule's own factor
   with every span shedding is told which rise it multiplies.
 - **The factor stays 2** and every number as it was, until the solve over
   time (roadmap O13) gives the jump itself.

@@ -479,9 +479,11 @@ impl IceSheddingWindow {
                              none: the undamped rebound of one mass on a spring, not a published \
                              factor and no upper bound for a wire (to be decided); a rule may give \
                              its own. NOT ON THE SAFE SIDE: with every span shedding the jump can \
-                             be well above 2 times the rise, with one span a little; the \
-                             simplified method leaves out that the wire swings aside; another \
-                             line's wires, the jumpers and the structures are not measured \
+                             be well above 2 times the rise, with one span a little; one \
+                             span alone does not stand for every span at once where the spans of \
+                             a section are unequal (there: followed over time); the simplified \
+                             method leaves out that the wire swings aside; another line's \
+                             wires, the jumpers and the structures are not measured \
                              (said in the results). Built, in active development, not approved \
                              yet.",
                         );
@@ -1034,7 +1036,9 @@ fn rule_fields(
          hold it through the strings), the largest rise at rest, one solve per iced case. \
          Every span: the line solved also in the bare case (one solve more per iced case), the \
          tension drops and the rise at rest is smaller, but the wire overshoots it by more: the \
-         factor 2 is too small there, NOT ON THE SAFE SIDE. Bare case: its loads give the bare \
+         factor 2 is too small there, and in sections of unequal spans no factor of this \
+         size covers the short ones, NOT ON THE SAFE SIDE. One span alone does not cover them \
+         there either: have the wire followed over time (Method). Bare case: its loads give the bare \
          wire's \
          weight (one span) or the bare line (every span); the iced case without its ice keeps \
          its temperature. Pair voltage: the voltage the distance is read at for a distance by \

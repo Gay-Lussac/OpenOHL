@@ -113,8 +113,9 @@ pub(crate) fn notes(
             "NOT ON THE SAFE SIDE: followed for {:.0} s, {} times the slowest swing. Left out: \
              where several spans shed at once without damping, their swings pass from one span to \
              another later on, and one can come higher; no calculation follows that for long. To \
-             be safe: also calculate each span shedding alone, which came higher for \
-             nearly every span in our trials.",
+             be safe: also calculate each span shedding alone and take the worst, with a margin \
+             where the spans are unequal: 11 of 30 such spans came higher with every span \
+             shedding in our trials.",
             proof.seconds, proof.periods
         ));
     }

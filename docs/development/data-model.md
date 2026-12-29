@@ -2408,7 +2408,9 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   other_x, other_y, other_z` (spans from 1); `ohl ice-shedding`. Every
   report's notes start with `ice_shedding::NOT_MEASURED_NOTE` (another
   line, the jumpers and the structures not measured) and say a rule
-  using the default factor (`default_factor_note`), since 2026-12-06. The app
+  using the default factor (`factor_note`), since 2026-12-06, and since
+  2026-12-29 the sections of unequal spans that a rule with one span alone
+  makes jump. The app
   keeps the window's rules in `<model>.ice-shedding-rules.ohlr`; the 3D
   layer `Layer::IceShedding` (`ice_shedding::scene`); the panel
   `Panel::IceShedding`.

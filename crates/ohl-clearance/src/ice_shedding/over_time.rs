@@ -1439,8 +1439,9 @@ impl Said {
                 "NOT ON THE SAFE SIDE: in {} every span shedding was followed for a short time \
                  only. Left out: without damping the swings pass from one span to another later \
                  on, and one can come higher; no calculation follows that for long. Each span \
-                 shedding alone, which came higher for nearly every span in our trials, is calculated \
-                 too. To be safe: a margin on the distance.",
+                 shedding alone is calculated too, but stands for it only where the spans are \
+                 equal: in our trials with unequal spans, 11 of 30 came higher with every span \
+                 shedding. To be safe: a margin on the distance.",
                 super::names(&self.short_all)
             ));
         }

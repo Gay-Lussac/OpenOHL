@@ -26,7 +26,8 @@
 //! one mass on a linear spring whose load is removed at once — not a
 //! published factor and, for a wire, **no upper bound**: a span swings in
 //! several modes at once and stiffens as it tightens; corrected
-//! 2026-12-27, said in the results by [`factor_note`]; decided
+//! 2026-12-27, said in the results by [`factor_note`], and what one span
+//! alone leaves out in sections of unequal spans by [`uneven_note`]; decided
 //! 2026-11-02: "keep a logical rebound factor for now, will be decided
 //! later … can be changed as a parameter"); a rule may give its own (see
 //! the theory page, `docs/theory/ice-shedding.md`).
@@ -69,7 +70,7 @@
 //! the structures are not measured (NOT ON THE SAFE SIDE, said in every
 //! result: [`NOT_MEASURED_NOTE`]).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ohl_core::budget::Budget;
 use ohl_line::Line;
@@ -113,39 +114,85 @@ pub const SIDEWAYS_NOTE: &str = "NOT ON THE SAFE SIDE: the simplified method mov
 
 /// The note on a rule's rebound factor: the default one (decided
 /// 2026-12-06: kept, said in the results) is not on the safe side
-/// (corrected 2026-12-27; the trials: `docs/theory/ice-shedding.md`), least
-/// with every span shedding; a factor of the rule's own is told what it
-/// multiplies there. None: a factor of its own with one span shedding.
+/// (corrected 2026-12-27, the figures and the advice 2026-12-29; the trials:
+/// `docs/theory/ice-shedding.md`), least with every span shedding, where no
+/// factor covers a section of unequal spans, a factor of the rule's own
+/// neither. None: a factor of its own with one span shedding (what that
+/// leaves out: [`uneven_note`]).
 pub fn factor_note(rule: &IceSheddingRule) -> Option<String> {
     let name = &rule.name;
     match (rule.shedding, rule.factor == DEFAULT_FACTOR) {
         (Shedding::All, true) => Some(format!(
             "NOT ON THE SAFE SIDE: \"{name}\": rebound factor {DEFAULT_FACTOR} (the value used \
              when a rule gives none) is too small with every span shedding. Left out: a span \
-             swings in several modes at once, and it stiffens as it tightens. The jump can be \
-             higher than {DEFAULT_FACTOR} times the rise at rest: 2.0 to 5.4 times it in our own \
-             trial calculations (invented spans, no damping; trials, not a validation). To be \
-             safer: one span shedding alone, whose larger rise times {DEFAULT_FACTOR} was above \
-             the jump in each of these trials; or a factor of your own, with its source"
+             swings in several modes at once, it stiffens as it tightens, and long spans throw \
+             up a short one beside them. In our own trial calculations (invented spans, no \
+             damping; trials, not a validation) the jump was up to 4.1 times the rise at rest \
+             with equal spans, and up to 16.7 times in the short spans of sections with unequal \
+             ones: no factor of this size covers that. To be safer: the wire followed over time \
+             (the rule's method \"dynamic\")"
         )),
         (Shedding::All, false) => Some(format!(
-            "\"{name}\": your rebound factor {} multiplies the rise at rest with every span bare. \
-             In our own trial calculations (invented spans, no damping; trials, not a \
-             validation) the jump was 2.0 to 5.4 times that rise: check that your factor's source \
-             means the same rise",
+            "NOT ON THE SAFE SIDE where the spans of a section are unequal: \"{name}\": your \
+             rebound factor {} multiplies the rise at rest with every span bare. Left out: long \
+             spans throw up a short one beside them. In our own trial calculations (invented \
+             spans, no damping; trials, not a validation) the jump was up to 4.1 times that rise \
+             with equal spans, and up to 16.7 times in the short spans of sections with unequal \
+             ones. To be safer: the wire followed over time (the rule's method \"dynamic\"); with \
+             equal spans, check that your factor's source means the same rise",
             rule.factor
         )),
         (Shedding::One, true) => Some(format!(
             "NOT ON THE SAFE SIDE (small): \"{name}\": rebound factor {DEFAULT_FACTOR} (the value \
              used when a rule gives none) is not a published factor and not proven to be the \
              most. Left out: a span swings in several modes at once, and it stiffens as it \
-             tightens, so the jump can be a little higher: up to 2.02 times the rise with the \
+             tightens, so the jump can be a little higher: up to 2.10 times the rise with the \
              tension held in our own trial calculations (invented spans, no damping; trials, not \
              a validation). To be safe: a factor of your own, with its source, or a margin on \
              the distance"
         )),
         (Shedding::One, false) => None,
     }
+}
+
+/// Spans of a section whose lengths in plan differ by more than this share
+/// of the shortest are unequal ([`uneven_note`]). Small on purpose: from which
+/// difference on it matters was not tried.
+const UNEVEN: f64 = 0.01;
+
+/// The shortest and the longest span of a section as solved, m in plan, where
+/// they are unequal ([`UNEVEN`]).
+fn uneven_spans(shape: &SectionShape) -> Option<(f64, f64)> {
+    let lengths = shape.spans.iter().filter_map(|s| {
+        let (a, b) = (s.points.first()?, s.points.last()?);
+        Some((b[0] - a[0]).hypot(b[1] - a[1]))
+    });
+    let (min, max) = lengths.fold((f64::INFINITY, 0.0f64), |(lo, hi), l| {
+        (lo.min(l), hi.max(l))
+    });
+    (max > min * (1.0 + UNEVEN)).then_some((min, max))
+}
+
+/// Said of a rule with one span shedding alone, whatever its factor, where
+/// sections it makes jump have unequal spans (`uneven`: each with its shortest
+/// and longest span, m): it does not stand for every span shedding at once
+/// (2026-12-29).
+fn uneven_note(rule: &IceSheddingRule, uneven: &BTreeMap<&str, (f64, f64)>) -> Option<String> {
+    let share = |(lo, hi): &(f64, f64)| hi / lo;
+    let (most, (lo, hi)) = uneven
+        .iter()
+        .max_by(|a, b| share(a.1).total_cmp(&share(b.1)))?;
+    Some(format!(
+        "NOT ON THE SAFE SIDE: \"{}\": one span shedding alone does not stand for every span \
+         shedding at once where the spans of a section are unequal: {} (the most: {most}, spans of \
+         {lo:.0} to {hi:.0} m). Left out: the long spans throw up a short one beside them. In our \
+         own trial calculations (invented spans, no damping; trials, not a validation; the \
+         longest span three times the shortest) short spans then jumped up to 3.9 times the rise \
+         this rule takes, 3.5 m higher than the factor 2 gives. To be safer: the wire followed \
+         over time (the rule's method \"dynamic\"), which calculates every span at once too",
+        rule.name,
+        names(&uneven.keys().map(|s| (*s).to_owned()).collect()),
+    ))
 }
 
 /// How the jump is found (decided 2026-11-02: the simplified method first;
@@ -1404,6 +1451,8 @@ fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, Strin
         }
         report.notes.extend(factor_note(rule));
         report.notes.extend(ask.unmeasured(rule));
+        // Where one span alone does not stand for every span at once.
+        let mut uneven: BTreeMap<&str, (f64, f64)> = BTreeMap::new();
         for case in ask.iced_cases(rule) {
             let label = crate::calculation::label(&case.name, rule.calculation);
             let Some(iced) = ask.find(&case.name, rule.calculation) else {
@@ -1515,6 +1564,15 @@ fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, Strin
                     bare_radius: cable.diameter.si() / 2.0,
                 });
             }
+            if rule.shedding == Shedding::One {
+                let jumps: BTreeSet<&str> =
+                    jumping.iter().map(|j| j.wire.section.as_str()).collect();
+                uneven.extend(
+                    iced.iter()
+                        .filter(|s| kept(&s.section) && jumps.contains(s.section.as_str()))
+                        .filter_map(|s| Some((s.section.as_str(), uneven_spans(s)?))),
+                );
+            }
             let (mut rows, mut drawn, unchanged, beyond) = check_pairs(
                 k,
                 rule,
@@ -1565,6 +1623,7 @@ fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, Strin
             report.rows.extend(rows);
             report.jumped.extend(drawn);
         }
+        report.notes.extend(uneven_note(rule, &uneven));
     }
     Ok(report)
 }
@@ -2008,7 +2067,8 @@ mod tests {
         let own = on("all, invented", &report.notes);
         assert_eq!(own.len(), 1, "{own:?}");
         assert!(own[0].contains("your rebound factor 1 multiplies"));
-        assert!(!own[0].contains("SAFE SIDE"), "{own:?}");
+        assert!(own[0].contains("SAFE SIDE where the spans of a section are unequal"));
+        assert!(own[0].contains("up to 16.7 times") && own[0].contains("\"dynamic\""));
         // The default 2: said not on the safe side, by the spans shedding
         // (2026-12-27; before, "an upper bound from mechanics"); every
         // jump stays 2 × its rise, the rises as with the factor 1.
@@ -2042,9 +2102,26 @@ mod tests {
             assert!(n.starts_with("NOT ON THE SAFE SIDE"), "{n}");
             assert!(!n.contains("upper bound"), "{n}");
         }
-        assert!(all[0].contains("2.0 to 5.4 times") && all[0].contains("one span shedding alone"));
-        assert!(one[0].contains("(small)") && one[0].contains("2.02 times"));
-        assert!(!one[0].contains("5.4") && !one[0].contains("every span"));
+        // One span alone is no safer way (2026-12-29): over time is.
+        assert!(all[0].contains("4.1 times") && all[0].contains("16.7 times"));
+        assert!(
+            all[0].contains("\"dynamic\"") && !all[0].contains("one span"),
+            "{all:?}"
+        );
+        assert!(one[0].contains("(small)") && one[0].contains("2.10 times"));
+        assert!(!one[0].contains("16.7") && !one[0].contains("every span"));
+        // S1 and S2 have spans of 300 to 330 m: one span alone does not stand
+        // for every span there, said once whatever the factor.
+        for notes in [&report.notes, &default.notes] {
+            let uneven: Vec<_> = notes
+                .iter()
+                .filter(|n| n.contains("does not stand"))
+                .collect();
+            assert_eq!(uneven.len(), 1, "{notes:?}");
+            assert!(uneven[0].starts_with("NOT ON THE SAFE SIDE: \"one, invented\""));
+            assert!(uneven[0].contains("S1, S2 (the most: ") && !uneven[0].contains("S3"));
+            assert!(uneven[0].contains("spans of 300 to 330 m"), "{uneven:?}");
+        }
         for r in &report.rows {
             let d = default
                 .rows

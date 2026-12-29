@@ -55,40 +55,70 @@ linear spring. A span differs in two ways, and both can take it higher:
   back less above its rest position than it was pulled up below it, and it
   goes farther above than it hung below.
 
-**Trials, not a validation.** To see how much it is, the jump was computed
-over time for invented wires: five equal level spans of 150 to 500 m, bare
-tension 12 to 40 kN, ice 5 to 60 N/m, a wire of 1.6 kg/m and EA = 30 MN,
-strings of 2.5 m, no wind, **no damping** (so on the high side for a real
-wire); each span 16 bars and point masses, the time step made smaller until
-the energy stayed within 0.1 %. In one example 48 bars a span gave a jump
-about 6 % lower than 16. The highest point at mid-span, over the static
-rise:
+**Trials, not a validation.** To see how much it is, the jump was
+[followed over time](#followed-over-time) by the program for 136 invented
+lines (2026-12-29; the figures here until then came from a coarser first
+calculation). 48 of them have five equal level spans: 150 to 500 m, bare tension
+12 to 40 kN, ice 5 to 60 N/m. The other 88 vary the number of spans (1 to 8),
+the slope (10 and 25 %), the line angle, the strings, the wind, a bundle of two,
+and six have **unequal spans**, the longest three times the shortest (up to
+750 m). One wire of about 1.6 kg/m, **no damping** (so on the high side for a
+real wire). Each line with a span shedding alone (the middle one, on the first
+48 also an end one, on the unequal ones each) and with every span at once.
 
-| Spans shedding | cases | over the rise at rest (the line solved bare) | over the rise with the tension held | above 2 times the rise the rule takes |
-|---|---|---|---|---|
-| one span alone (`one`) | 48 | 1.80 to 2.29 | 0.68 to **2.02** | 2 of 48 |
-| every span (`all`) | 48 | 1.99 to **5.4**, half of them above 2.5 | 0.04 to 1.89 | 47 of 48 |
+*Over the rise at rest* is the jump over the rise the wire has at rest after that
+drop, the same measure for both. *Over the rule's rise* is the jump over the rise
+the rule multiplies: the factor it would have needed.
+
+| What sheds, and how the rule counts it | spans looked at | jump over the rise at rest: median, largest | jump over the rule's rise: median, largest | above 2 times the rule's rise | higher than the factor 2 shows, at most |
+|---|---|---|---|---|---|
+| one span alone, `one` | 201 | 2.02, 2.34 | 1.86, **2.10** | 19 | 0.18 m |
+| every span, `all`, equal spans | 573 | 2.71, 4.23 | 2.70, **4.09** | 567 | 9.5 m |
+| every span, `all`, unequal spans | 30 | 3.50, **15.2** | 3.58, **16.7** | 28 | 6.5 m |
+| every span, counted with `one`, equal spans | 573 | as above | 0.91, 2.02 | 2 | 0.03 m |
+| every span, counted with `one`, unequal spans | 30 | as above | 1.24, **3.90** | 11 | 3.5 m |
 
 (`one` takes the rise with the tension held, `all` the rise at rest with
-every span bare.) A second calculation, written apart — a shallow cable
-between fixed ends in ten sine modes, every span shedding, undamped — gave
-2.3 to 3.7 times the rise at rest in six cases; for spans of 300 m at
-25 kN with 20 N/m of ice, 2.60 against the first one's 2.59. The trials say
-nothing of unequal or sloping spans, bundles, wind, or ice falling piece by
-piece.
+every span bare.) A short span beside long ones hardly rises at rest when all of
+them shed: the long ones let go of the tension. While they jump they throw it up
+all the same. With the longest span three times the shortest, 11 of 30 spans
+came higher with every span shedding than when they shed alone.
 
-**NOT ON THE SAFE SIDE with every span shedding**, said in the results.
-*What is left out:* the modes and the stiffening above. *Why it can be
-unsafe:* the jump can be well above twice the rise at rest, so the clearance
-after it is smaller than the one shown. *What makes it safer:* `one`, whose
-larger rise times 2 was above the jump in every trial with every span
-shedding; or a factor of your own, with its source.
+A second calculation, written apart — a shallow cable between fixed ends in ten
+sine modes, every span shedding, undamped — gave 2.3 to 3.7 times the rise at
+rest in six cases.
+
+**What the trials do not show.** Six of the 338 calculations gave no result: the jump
+still changed by 2.6 to 3.9 % with shorter bars, where 2.5 % is allowed. All six are
+at 12 kN with 30 or 60 N/m of ice, five of them with every span shedding. They are not in
+the table, and a coarser calculation puts three of them at 2.6 to 4.6 times the
+rise at rest. Not tried: other wires, longer spans, sections less or more
+unequal than these six, ice falling piece by piece, structures that give way.
+Nothing here is compared with a measurement.
+
+**NOT ON THE SAFE SIDE with every span shedding** (`all`), said in the results.
+*What is left out:* the modes and the stiffening above, and the long spans that
+throw up a short one. *Why it can be unsafe:* the jump can be well above the
+factor times the rise at rest, so the clearance after it is smaller than the one
+shown; with unequal spans no factor of this size covers it, one of your own
+neither. *What makes it safer:* the wire [followed over time](#followed-over-time).
+
+**NOT ON THE SAFE SIDE with one span shedding alone where the spans of a section
+are unequal**, said in the results with the sections, whatever the factor.
+*What is left out:* every span shedding at once. *Why it can be unsafe:* a short
+span is then thrown up higher than when it sheds alone, in the trials 3.5 m higher
+than the factor 2 shows. *What makes it safer:* the wire followed over time, which
+calculates every span at once too. **Conservative assumption:** spans are called
+unequal from 1 % of difference on. From which difference on it matters was not tried.
 
 **NOT ON THE SAFE SIDE (small) with one span shedding**, said in the
 results: the rise with the tension held, larger than the one at rest, makes
-up for nearly all of it, but not provably for all: 2.02 in the trials. A
+up for nearly all of it, but not provably for all: 2.10 in the trials. A
 factor of your own, with its source, or a margin on the distance makes it
 safe.
+
+**Corrected 2026-12-29:** until then this page and the results named one span
+alone as the safer way when every span sheds. Its trials had equal spans only.
 
 ### Sources
 
@@ -370,8 +400,9 @@ largest.
   measured, as with the simplified method.
 - Every span shedding at once can only be followed for a short time: without
   damping the swings pass from one span to another, and no calculation
-  follows that for long. Each span alone, calculated too, came higher for
-  nearly every span in our trials.
+  follows that for long. Each span alone is calculated too, but stands for
+  it only where the spans are equal: with unequal spans, 11 of 30 came higher
+  with every span shedding in our trials. To be safe: a margin.
 
 ### What it was checked against
 
@@ -430,7 +461,8 @@ numbers:
 - `on_the_example_line`: the synthetic line in glaze ice, a span shedding
   alone rises within 1 % of \\( D_i (1 - w_b/w_i) \\); every span
   shedding rises less; the notes on the rebound factor by the spans
-  shedding, and with the factor 2 every jump twice the rise it had with 1.
+  shedding and on the sections of unequal spans, and with the factor 2 every
+  jump twice the rise it had with 1.
 
 Followed over time: the calculation by hand, by modes and against published
 swings (`chain::tests` and the tests of `crates/ohl-ice-drop`); that the worst

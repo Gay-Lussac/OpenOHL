@@ -201,7 +201,10 @@ on a spring; the value to be decided later, 2026-11-02), a rule may give its
 own. Corrected 2026-12-27: 2 is **no upper bound** for a wire, as this page
 and the results said until then; with every span shedding the jump can be
 well above it (NOT ON THE SAFE SIDE, said in the results; the factor
-unchanged until the solve over time).
+unchanged until the solve over time). Corrected 2026-12-29: one span alone is
+no safer way for it where the spans of a section are unequal; the results name
+those sections, and the safer way is the solve over time. The default factor is
+still to be decided.
 Still open: the rest of the solve over time (below).*
 
 *Built 2026-12-27, in active development (not approved yet): the
