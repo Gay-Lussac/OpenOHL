@@ -60,7 +60,7 @@ fn the_structures_not_measured_to_are_said() {
     let said = |n: &&String| n.contains("not measured against the structures");
     assert_eq!(report.not_safe.iter().filter(said).count(), 1);
     assert!(
-        report.verdict.contains(ohl_document::NOT_SAFE),
+        report.verdict.ends_with("not on the safe side: see below"),
         "{}",
         report.verdict
     );

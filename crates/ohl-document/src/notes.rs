@@ -48,6 +48,15 @@ pub enum About {
     Ground,
     /// Values given or missing, rules and settings.
     Values,
+    /// Of a foundation's calculation: this foundation, its ground, its check.
+    /// (It and the next two are known from the calculation, not the words.)
+    Foundation,
+    /// Of a foundation's calculation: what the structure's own leaves out of
+    /// the loads it hands over.
+    LoadsGiven,
+    /// Of a foundation's calculation: what its methods leave out whatever
+    /// they calculate.
+    Methods,
     /// Nothing known here.
     Other,
 }
@@ -55,8 +64,11 @@ pub enum About {
 /// The category of a note, the worst first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Category {
-    /// Red, and neither of the next two.
+    /// Red, and none of the next three.
     Error,
+    /// A result over its limit ([`is_over`]): no error, and worse than what is
+    /// left out.
+    Over,
     /// NOT CHECKED, NOT ALL CHECKED (also where NOT ON THE SAFE SIDE is said).
     NotChecked,
     /// NOT ON THE SAFE SIDE.
@@ -73,6 +85,7 @@ impl Category {
     pub fn title(self) -> &'static str {
         match self {
             Self::Error => "Errors",
+            Self::Over => "Limits exceeded",
             Self::NotChecked => "Not checked",
             Self::NotSafe(About::Jumpers) => "Jumpers",
             Self::NotSafe(About::Strings) => "Strings and posts",
@@ -80,6 +93,9 @@ impl Category {
             Self::NotSafe(About::Wires) => "Wires, wind and ice",
             Self::NotSafe(About::Ground) => "Ground and LiDAR",
             Self::NotSafe(About::Values) => "Values and settings",
+            Self::NotSafe(About::Foundation) => "The foundation",
+            Self::NotSafe(About::LoadsGiven) => "The structure's loads",
+            Self::NotSafe(About::Methods) => "The methods themselves",
             Self::NotSafe(About::Other) => "Other",
             Self::Warning => "Warnings",
             Self::Note => "Notes",
@@ -97,13 +113,17 @@ impl Category {
 
     /// Whether a window writes its notes in red.
     pub fn is_red(self) -> bool {
-        matches!(self, Self::Error | Self::NotChecked | Self::NotSafe(_))
+        matches!(
+            self,
+            Self::Error | Self::Over | Self::NotChecked | Self::NotSafe(_)
+        )
     }
 
     /// What a short line of it begins with where it stands alone, without a
     /// heading.
     pub fn lead(self) -> &'static str {
         match self {
+            Self::Over => "Limit exceeded: ",
             Self::NotChecked => "Not checked: ",
             Self::NotSafe(_) => "Not on the safe side: ",
             Self::Error | Self::Warning | Self::Note => "",
@@ -197,10 +217,59 @@ impl Heading {
     }
 }
 
+/// A note as a window has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Told<'a> {
+    /// How it is written.
+    pub weight: Weight,
+    /// The whole text.
+    pub text: &'a str,
+    /// Its category where whoever made it knows it from more than the words
+    /// (none: they say it).
+    pub category: Option<Category>,
+    /// What it is put together of (none: the short line is read from the
+    /// whole).
+    pub parts: Option<Parts<'a>>,
+}
+
+/// The parts of a text put together of several.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Parts<'a> {
+    /// What the short line begins with (empty: nothing).
+    pub of: &'a str,
+    /// What it says.
+    pub what: &'a str,
+    /// Where it says so (empty: everywhere).
+    pub place: &'a str,
+}
+
+impl<'a> Told<'a> {
+    /// A note whose words say all.
+    pub fn new(weight: Weight, text: &'a str) -> Self {
+        Self {
+            weight,
+            text,
+            category: None,
+            parts: None,
+        }
+    }
+}
+
 /// `notes` under their headings, the worst first ([`grouped`]).
 pub fn headings<S: AsRef<str>>(notes: &[(Weight, S)]) -> Vec<Heading> {
+    headings_of(&told(notes))
+}
+
+fn told<S: AsRef<str>>(notes: &[(Weight, S)]) -> Vec<Told<'_>> {
+    (notes.iter())
+        .map(|(w, n)| Told::new(*w, n.as_ref()))
+        .collect()
+}
+
+/// [`headings`] of notes told with more than their words.
+pub fn headings_of(notes: &[Told]) -> Vec<Heading> {
     let mut out: Vec<Heading> = Vec::new();
-    for g in grouped(notes) {
+    for g in grouped_of(notes) {
         let title = g.category.heading();
         match out.last_mut().filter(|h| h.title == title) {
             Some(h) => h.groups.push(g),
@@ -216,12 +285,16 @@ pub fn headings<S: AsRef<str>>(notes: &[(Weight, S)]) -> Vec<Heading> {
 /// `notes` in their categories, the worst first, those that say the same of
 /// other objects as one entry.
 pub fn grouped<S: AsRef<str>>(notes: &[(Weight, S)]) -> Vec<Group> {
+    grouped_of(&told(notes))
+}
+
+fn grouped_of(notes: &[Told]) -> Vec<Group> {
     let mut found: std::collections::BTreeMap<Category, Vec<Same>> = Default::default();
-    for (weight, note) in notes {
-        let note = note.as_ref();
-        let all = found.entry(category(note, *weight)).or_default();
-        if !all.iter_mut().any(|s| s.takes(note)) {
-            all.push(Same::new(note));
+    for n in notes {
+        let of = (n.category).unwrap_or_else(|| category(n.text, n.weight));
+        let all = found.entry(of).or_default();
+        if !all.iter_mut().any(|s| s.takes(n.text)) {
+            all.push(Same::new(n));
         }
     }
     (found.into_iter())
@@ -237,10 +310,53 @@ pub fn category(note: &str, weight: Weight) -> Category {
     match weight {
         Weight::Red if is_open(note) => Category::NotChecked,
         Weight::Red if note.contains(NOT_SAFE) => Category::NotSafe(about(note)),
+        Weight::Red if is_over(note) => Category::Over,
         Weight::Red => Category::Error,
         Weight::Warning => Category::Warning,
         Weight::Plain => Category::Note,
     }
+}
+
+/// Whether `note` says that a result is over its limit: in words, a distance
+/// less than needed, or a usage of more than 100 %.
+pub fn is_over(note: &str) -> bool {
+    const OVER: [&str; 7] = [
+        "limit exceeded",
+        "over its capacity",
+        "over its limit",
+        "above its limit",
+        "over 100 %",
+        // (A distance: "18 mm from its edge, 24 mm needed".)
+        " mm needed",
+        "exceeds the wire's rated tensile strength",
+    ];
+    let low = note.to_lowercase();
+    let usage = |k: usize| {
+        let number = low[..k].trim_end().rsplit([' ', '(', '\u{a0}']).next();
+        let number = number.and_then(|n| n.parse::<f64>().ok());
+        low[..k].contains("usage") && number.is_some_and(|n| n > 100.0)
+    };
+    OVER.iter().any(|w| low.contains(w)) || low.match_indices('%').any(|(k, _)| usage(k))
+}
+
+/// How many of `notes` are not checked and how many not on the safe side,
+/// each counted as its heading counts it: "1 not checked, 8 not on the safe
+/// side" (none: neither).
+pub fn counts<S: AsRef<str>>(notes: &[S]) -> Option<String> {
+    let (mut open, mut unsafe_side) = (0_usize, 0_usize);
+    for n in notes {
+        match category(n.as_ref(), Weight::Red) {
+            Category::NotChecked => open += 1,
+            Category::NotSafe(_) => unsafe_side += 1,
+            _ => {}
+        }
+    }
+    let said: Vec<String> = [(open, "not checked"), (unsafe_side, "not on the safe side")]
+        .into_iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, w)| format!("{n} {w}"))
+        .collect();
+    (!said.is_empty()).then(|| said.join(", "))
 }
 
 // ---------------------------------------------------- the same of others
@@ -257,12 +373,18 @@ struct Same<'a> {
     /// Where the name is in it, once a second one was found.
     at: Option<(usize, usize)>,
     others: Vec<String>,
+    /// [`Told::parts`].
+    parts: Option<Parts<'a>>,
 }
 
 impl<'a> Same<'a> {
-    fn new(first: &'a str) -> Self {
-        let (at, others) = (None, Vec::new());
-        Self { first, at, others }
+    fn new(of: &Told<'a>) -> Self {
+        Self {
+            first: of.text,
+            at: None,
+            others: Vec::new(),
+            parts: of.parts,
+        }
     }
 
     /// Whether `note` says the same: then it is taken.
@@ -278,6 +400,8 @@ impl<'a> Same<'a> {
                     .and_then(|n| n.strip_suffix(after))
                     .filter(|n| is_name(n))
             }
+            // (One put together of parts names where itself.)
+            None if self.parts.is_some() => None,
             None => apart(self.first, note).map(|(from, to, name)| {
                 self.at = Some((from, to));
                 name
@@ -309,7 +433,10 @@ impl<'a> Same<'a> {
                     )
                 }
             }
-            _ => short(&text),
+            _ => match self.parts {
+                Some(p) => short_at(p),
+                None => short(&text),
+            },
         };
         Entry {
             short,
@@ -397,6 +524,26 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         "for the loads at the ends of the jumpers below",
         Some(About::Jumpers),
         Some("Jumper pull missing in the loads{pulls}"),
+    ),
+    (
+        "which the line does not send: their rows",
+        Some(About::LoadsGiven),
+        Some("A load case takes line forces the line does not send"),
+    ),
+    (
+        "row(s) without a value left out (no line value",
+        Some(About::LoadsGiven),
+        Some("{}: the loads are too low by them"),
+    ),
+    (
+        "member(s) NOT ON THE SAFE SIDE: part of their check not done",
+        Some(About::Structures),
+        Some("{members} member(s): part of their check not done, their usage may be too low"),
+    ),
+    (
+        " lack its wires, the values (and the results of the case)",
+        Some(About::LoadsGiven),
+        Some("{of}: the line's forces lack wires that did not solve"),
     ),
     (
         "They may be stale: ",
@@ -697,6 +844,88 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         None,
         Some("The run ended before any section was finished: there is no result"),
     ),
+    (
+        "no structure with a suspension string has a weight span below 0",
+        Some(About::Strings),
+        Some("Uplift checked at the suspension strings only, not at the dead-ends"),
+    ),
+    (
+        "every obstacle projected on the centreline",
+        Some(About::Ground),
+        Some("Every obstacle taken in the vertical plane of the wire (conservative)"),
+    ),
+    (
+        "the line gives none",
+        Some(About::Structures),
+        Some("{}: the line gives none"),
+    ),
+    (
+        "the piece's gusset plates not in it",
+        Some(About::Structures),
+        Some("{of}: the gusset plates of the piece are not in its wind"),
+    ),
+    (
+        "the piles alone do not hold a footing upright",
+        Some(About::Foundation),
+        Some(
+            "The piles alone do not hold a footing upright: the ground under its pad is counted on",
+        ),
+    ),
+    (
+        "the ground's strength is not given, so whether it still holds",
+        Some(About::Foundation),
+        Some("The ground's strength is not given: not looked at whether it still holds a foot"),
+    ),
+    (
+        "in sand: at loads well below what the ground holds",
+        Some(About::Foundation),
+        Some("In sand the largest moment and the shift can be too small at small loads"),
+    ),
+    (
+        "found no balance of structure and ground",
+        Some(About::Foundation),
+        Some("{of}: soft and stiff ground under the feet without a balance found, not solved"),
+    ),
+    (
+        "the stitch bolts and packing that pass the plate's force on",
+        Some(About::Structures),
+        Some("{of}: the stitch bolts and packing behind the plate are not checked"),
+    ),
+    (
+        "the moment of its force times",
+        Some(About::Structures),
+        Some("{of}: the moment of its force is left out"),
+    ),
+    (
+        "laid out with the member's axis more than the plate's thickness out of",
+        Some(About::Structures),
+        Some("Plates whose members' axes lie farther from the flange than the plate is thick"),
+    ),
+    (
+        "own end bolts onto",
+        Some(About::Structures),
+        Some("The end bolts of a member carry the members laid onto it too"),
+    ),
+    (
+        "a joint ticked reviewed is still not laid out",
+        Some(About::Structures),
+        Some("A joint ticked reviewed is still not checked by the program"),
+    ),
+    (
+        "the reinforcement of the pad round the piles' heads",
+        Some(About::Foundation),
+        Some("The reinforcement of the pad round the piles' heads is not calculated"),
+    ),
+    (
+        "the bond the bars need at their ends, are given and compared",
+        Some(About::Foundation),
+        Some("The stresses in the concrete and its bars are compared with no strength"),
+    ),
+    (
+        "it is not given whether the concrete is cast against the ground",
+        Some(About::Foundation),
+        None,
+    ),
 ];
 
 /// The words that say what a note is about: the first of them in what it
@@ -708,6 +937,16 @@ const WORDS: &[(&str, About)] = &[
     ("post ", About::Strings),
     ("posts", About::Strings),
     ("post's", About::Strings),
+    ("foundation", About::Foundation),
+    ("footing", About::Foundation),
+    ("pile", About::Foundation),
+    ("pad", About::Foundation),
+    ("chimney", About::Foundation),
+    ("upright bars", About::Foundation),
+    ("frame's beams", About::Foundation),
+    ("slope as a whole", About::Foundation),
+    ("body of the slope", About::Foundation),
+    ("bodies right beside", About::Foundation),
     ("structure", About::Structures),
     ("pylon", About::Structures),
     ("tower", About::Structures),
@@ -716,7 +955,6 @@ const WORDS: &[(&str, About)] = &[
     ("crossarm", About::Structures),
     ("joint", About::Structures),
     ("equipment", About::Structures),
-    ("foundation", About::Structures),
     ("foot", About::Structures),
     ("feet", About::Structures),
     ("legs", About::Structures),
@@ -744,6 +982,8 @@ const WORDS: &[(&str, About)] = &[
     ("vegetation", About::Ground),
     ("points scanned", About::Ground),
     ("obstacle", About::Ground),
+    ("layer", About::Ground),
+    ("taken to go on", About::Ground),
     ("rule", About::Values),
     ("value", About::Values),
     ("setting", About::Values),
@@ -752,6 +992,8 @@ const WORDS: &[(&str, About)] = &[
     ("current", About::Values),
     ("weather case", About::Values),
     ("load case", About::Values),
+    ("loads of this case", About::Values),
+    ("what hangs", About::Structures),
     ("limit", About::Values),
     ("factor", About::Values),
     ("file", About::Values),
@@ -808,7 +1050,50 @@ pub fn short(note: &str) -> String {
     short_of(note, SHORT)
 }
 
+/// The short line of a text of several parts, with where it is said if there
+/// is room for it.
+fn short_at(Parts { of, what, place }: Parts) -> String {
+    let mut line = short(what);
+    if !of.is_empty() {
+        let small = (said(what).text.chars().next()).is_some_and(char::is_lowercase);
+        let mut c = line.chars();
+        line = match c.next() {
+            Some(a) if small => format!("{of}: {}{}", a.to_lowercase(), c.as_str()),
+            _ => format!("{of}: {line}"),
+        };
+        line = fitted(&line, SHORT);
+    }
+    let whole = format!("{line} ({place})");
+    match place.is_empty() || whole.chars().count() > SHORT {
+        true => line,
+        false => whole,
+    }
+}
+
+/// `note` with what a solve says of itself said once: "not solved: section S1
+/// not solved: no usable solution: 1703 m …" is "section S1 not solved: 1703 m
+/// …".
+fn solved_once(note: &str) -> std::borrow::Cow<'_, str> {
+    const NOT: &str = "not solved: ";
+    let mut out = std::borrow::Cow::Borrowed(note);
+    if note.contains("no usable solution: ") {
+        out = note.replace("no usable solution: ", "").into();
+    }
+    if let (Some(a), Some(b)) = (out.find(NOT), out.rfind(NOT))
+        && a < b
+        && !out[a + NOT.len()..b].contains([';', '\n'])
+        && !out[..a].trim_end().ends_with(|c: char| c.is_alphanumeric())
+    {
+        let mut one = out.into_owned();
+        one.replace_range(a..a + NOT.len(), "");
+        out = one.into();
+    }
+    out
+}
+
 fn short_of(note: &str, most: usize) -> String {
+    let once = solved_once(note);
+    let note = once.as_ref();
     let mut said = said(note);
     if said.text.is_empty() && said.of.is_empty() {
         said.text = note.trim().to_owned();
@@ -820,6 +1105,11 @@ fn short_of(note: &str, most: usize) -> String {
                 false => said.of.clone(),
             };
             s.replace("{of}", &of)
+        }
+        Some(s) if s.contains("{members}") => {
+            said.of.clear();
+            let n = (note.split_once(" member(s) NOT ON")).and_then(|(b, _)| b.rsplit(' ').next());
+            s.replace("{members}", n.unwrap_or("Some"))
         }
         Some(s) if s.contains("{strings}") => {
             said.of.clear();
@@ -925,7 +1215,8 @@ fn first_said(text: &str) -> String {
             "Safe",
         ];
         let enough = said.chars().count() >= 10;
-        if next == said || (enough && on.iter().any(|w| next.ends_with(w))) {
+        let long = said.chars().count() >= 16 && lists_cut(&next).chars().count() > SHORT;
+        if next == said || long || (enough && on.iter().any(|w| next.ends_with(w))) {
             break;
         }
         said = next;
@@ -989,9 +1280,16 @@ fn said(note: &str) -> Said {
             of: String::new(),
             text: after.to_owned(),
         },
+        // ("No density: the pole's own weight …")
         false if name => Said {
             of: before.to_owned(),
-            text: after.to_owned(),
+            text: match ["The ", "A ", "An ", "It ", "Its "]
+                .iter()
+                .any(|w| after.starts_with(w))
+            {
+                true => format!("{}{}", after[..1].to_lowercase(), &after[1..]),
+                false => after.to_owned(),
+            },
         },
         false => Said {
             of: String::new(),
@@ -1016,13 +1314,15 @@ fn stands(clause: &str) -> bool {
     ];
     let c = clause.trim_start();
     let rest = OPEN.iter().any(|o| c.starts_with(o)) && !c.contains(": ");
-    c.chars().count() >= 16 && !rest && !only_named(c)
+    // (Why it is not solved comes next.)
+    let rest = rest || c.ends_with("not solved");
+    c.chars().count() >= 16 && c.split(' ').count() > 2 && !rest && !only_named(c)
 }
 
 /// Whether `clause` only names an object: "rule \"Ground\"", "wire type
 /// acsr-1", "S1 span 4", "structure T86 and 20 more".
 fn only_named(clause: &str) -> bool {
-    const KINDS: [&str; 13] = [
+    const KINDS: [&str; 15] = [
         "rule",
         "wire",
         "type",
@@ -1036,6 +1336,8 @@ fn only_named(clause: &str) -> bool {
         "set",
         "and",
         "more",
+        "calculation",
+        "level",
     ];
     let numbered = |w: &str| w.chars().any(|c| c.is_ascii_digit());
     let bare = unquoted(clause).to_lowercase();

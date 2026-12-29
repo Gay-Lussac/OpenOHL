@@ -83,8 +83,8 @@ The Results tab, its **The chart: user guide ↗** opening this section.
 
 ![The Results tab: the verdict, the notes on what is not on the safe side, one row per section with its ruling span](../images/stringing/stringing-chart-sections.png)
 
-First the verdict, with the number of notes NOT ON THE SAFE SIDE below
-it (since 2026-12-27): how many sections, temperatures and states were
+First the verdict, with how many notes below it are not checked or not on
+the safe side (since 2026-12-27): how many sections, temperatures and states were
 made, and how many sections could not be made (in red, with the reason
 in the notes). Then, always written, what is **NOT ON THE SAFE SIDE**:
 sheave friction (in the blocks) and the return waves, each with what is
@@ -141,7 +141,7 @@ already clipped in are said.
 
 ![The Results tab: the total and the largest offset, what is not on the safe side, one row per structure with its offset](../images/stringing/clipping-offsets.png)
 
-The verdict, with the number of notes NOT ON THE SAFE SIDE below it,
+The verdict, with how many notes below it are not on the safe side,
 gives the number of structures, the offsets' sizes added up
 (the wire moved at all the clamps) and the largest with its sign and
 structure. Always written: what is **NOT ON THE SAFE SIDE** (sheave

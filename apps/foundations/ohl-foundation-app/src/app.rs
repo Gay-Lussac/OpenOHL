@@ -12,7 +12,8 @@ use std::path::{Path, PathBuf};
 
 use eframe::{egui, egui_wgpu};
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
-use ohl_foundation_ui::{Asked, FoundationPanel, Host, PartsPage, Wanted, notes};
+use ohl_foundation_ui::notes::{self, Tone};
+use ohl_foundation_ui::{Asked, FoundationPanel, Host, PartsPage, Wanted};
 use ohl_structure_link::JointOptions;
 use ohl_structure_link::line_file::{is_line_file, name_of};
 use ohl_ui::messages::{error_label, message};
@@ -723,9 +724,8 @@ impl FoundationsApp {
         if let Some(e) = &o.error {
             error_label(ui, format!("It does not read now: {e}"));
         }
-        for p in o.read().map_or(&[][..], |r| &r.problems) {
-            ui.colored_label(notes::colour(ui, p), p);
-        }
+        let problems = o.read().map_or(&[][..], |r| &r.problems);
+        notes::show(ui, "structure-problems", 90.0, problems, Tone::Warning);
         if let Some(e) = chosen {
             o.stand_on(e);
         }

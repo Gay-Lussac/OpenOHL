@@ -179,7 +179,7 @@ button](../images/tutorial-structure/pylon-steps.png)
 1. Click **Next: Create the members…**.
 2. Click **Create the members** and wait some seconds.
 3. Read the result: about 8.4 t of steel in 44 groups, the largest usage,
-   and in orange what the sizing left out. Nothing has changed yet.
+   and as red and orange headings what the sizing left out. Nothing has changed yet.
 4. Click **Apply (44 group(s))**. The head line says **Level 3**. One
    **Undo** takes it all back.
 

@@ -479,9 +479,7 @@ impl StructureApp {
         );
         self.apply_joint_acts(acts, details);
         self.plate_results_ui(ui, &chosen);
-        for n in &details.notes {
-            crate::notes::small(ui, n);
-        }
+        crate::notes::show(ui, "joint-notes", 110.0, &details.notes);
     }
 
     /// The plates' and welds' checks at joint `joint` from the last run

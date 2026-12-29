@@ -286,7 +286,7 @@ built from and says which self-weight a run takes. It counts again in the
 background whenever the file or the libraries change (a few tenths of a
 second on a real tower of 1 000 joints).
 
-![The Weight & quantities panel on an invented joint: the Self weight choices (larger of counted and factor, dead-load factor only, counted mass only), the totals of members, plates and bolts with their light count, the counted mass against the members × the dead-load factor, in red what is not on the safe side, the bill of materials and the other notes](../images/structure-quantities.png)
+![The Weight & quantities panel on an invented joint: the Self weight choices (larger of counted and factor, dead-load factor only, counted mass only), the totals of members, plates and bolts with their light count, the counted mass against the members × the dead-load factor, the notes as headings with their numbers, Not on the safe side (2) in red and Notes (2), and the bill of materials](../images/structure-quantities.png)
 
 1. **Self weight** — where a run's self-weight comes from once every joint
    is defined (one undo step; `self_weight_from` in the file, version 19):
@@ -309,8 +309,11 @@ second on a real tower of 1 000 joints).
 2. **The totals**: per kind (members, plates, covers, bolts, welds) the
    pieces (**count**), the mass (**mass [kg]**) and the **light count
    [kg]**, the **total**, and the counted mass against the members × the
-   dead-load factor (as a factor and in per cent). Under them, in red, what
-   is **NOT ON THE SAFE SIDE**: what makes the mass too low.
+   dead-load factor (as a factor and in per cent). Under them the notes, as
+   headings with their numbers that open to short lines and these to the whole
+   text ([how](desktop-app.md#the-notes-of-a-result)): in red **Not on the
+   safe side (n)**, what makes the mass too low; **Notes (n)**, how each part
+   was weighed and what else to know.
 3. **Bill of materials (n lines)** (folded): one line per **kind** and
    **item** — a member's cross-section, `plate 10 mm S355`, `cover 8 mm`, a
    bolt by its library id or `M16 8.8` and its grip, `fillet a 6 mm` —
@@ -322,8 +325,7 @@ second on a real tower of 1 000 joints).
 4. **Joints not defined (n), their parts not counted**: each with why
    (members without a connection, left for a hand detail, a bolted end
    without bolts, a plate without an outline).
-5. **Notes (n)**: how each part was weighed and what else to know.
-6. **Bill of materials (xlsx)…** writes the bill, every part, the joints
+5. **Bill of materials (xlsx)…** writes the bill, every part, the joints
    not defined and the notes as a workbook (also File › Export).
 
 What is counted, from which records, both counts and the switch of the

@@ -154,7 +154,7 @@ fn a_note_in_another_colour_is_found() {
     assert_eq!(shown(note, |v| v.warn_fg_color), 1);
     assert_eq!(shown(note, |_| Color32::from_rgb(215, 110, 200)), 1);
     assert_eq!(shown(note, |v| v.error_fg_color), 0);
-    let head = "✔ 3 met; 2 notes NOT ON THE SAFE SIDE below";
+    let head = "✔ 3 met; 2 not on the safe side: see below";
     assert_eq!(shown(head, |_| Color32::LIGHT_GREEN), 0);
     assert_eq!(
         shown("NOT ALL CHECKED: see the note", |v| v.warn_fg_color),
@@ -174,7 +174,7 @@ fn the_head_line_of_a_report_not_all_checked_is_red() {
         (Judgement::Over, true),
     ] {
         let mut h = Harness::builder().build_ui(move |ui| {
-            crate::check_ui::judged(ui, j, "2 notes NOT ON THE SAFE SIDE below")
+            crate::check_ui::judged(ui, j, "2 not on the safe side: see below")
         });
         h.run();
         let error = h.ctx.global_style().visuals.error_fg_color;

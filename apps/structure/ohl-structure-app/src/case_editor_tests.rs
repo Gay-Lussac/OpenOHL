@@ -309,7 +309,7 @@ fn mirror_wind_asks_which_loads_turn() {
     h.state_mut().mirror_case(&c);
     h.run();
     h.get_by_label("9 kN to the right at the points of set 1");
-    h.get_by_label_contains("NOT ON THE SAFE SIDE where the line case \"high wind\"");
+    h.get_by_label_contains("here the line case \"high wind\"");
     crate::tool_window_tests::window_shot(&mut h, "Mirror wind", "mirror-wind");
     h.key_press(egui::Key::Escape);
     h.run();
@@ -363,6 +363,14 @@ fn a_case_on_a_line_case_not_sent_is_said() {
             .iter()
             .any(|(t, tone)| *t == said[0] && *tone == crate::load_cases_tab::Tone::Warn)
     );
+    // (Its short line; a click opens the whole text.)
+    assert!(
+        h.query_by_label_contains("which the line does not send")
+            .is_none()
+    );
+    h.get_by_label_contains("⏵ Not on the safe side: a load case takes line forces the line")
+        .click();
+    h.run();
     h.get_by_label_contains("which the line does not send");
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }

@@ -189,7 +189,8 @@ fn a_tick_after_a_run_makes_its_results_out_of_date() {
 }
 
 /// The notes in red are counted under the head line, each once whatever the
-/// number of its cases; none is counted that is not red.
+/// number of its cases and split as their headings are; none is counted that
+/// is not red. Nothing but the headings at first.
 #[test]
 fn the_notes_in_red_are_counted_at_the_head() {
     let path = written("col.ohls", COLUMN, "results-red");
@@ -200,10 +201,10 @@ fn the_notes_in_red_are_counted_at_the_head() {
     let mut run = h.state().results.run().unwrap().clone();
     let is = ohl_structure_link::state::is_warning;
     let first = run.cases[0].fe.clone().unwrap().unwrap().notes;
-    let own = (run.notes.iter().chain(&first))
-        .filter(|n| is(n))
-        .collect::<std::collections::BTreeSet<_>>()
-        .len();
+    let own: std::collections::BTreeSet<_> =
+        (run.notes.iter().chain(&first)).filter(|n| is(n)).collect();
+    let open = own.iter().filter(|n| ohl_document::is_open(n)).count() + 1;
+    let rest = own.len() + 2 - open;
     run.notes.push("an invented plain note".into());
     run.notes.push("NOT ALL CHECKED: an invented note".into());
     let mut second = run.cases[0].clone();
@@ -219,7 +220,23 @@ fn the_notes_in_red_are_counted_at_the_head() {
         .results
         .start(&ctx, key, None, move |_| Ok(run));
     wait(&mut h);
-    h.get_by_label_contains(&format!("{} notes in red", own + 2));
+    h.get_by_label_contains(&format!(
+        "{open} not checked, {rest} not on the safe side, whatever the usages say"
+    ));
+    // (The case's own box, below, has its headings too.)
+    let shown = |h: &Harness<'_, StructureApp>, t: &str| h.query_all_by_label_contains(t).count();
+    assert!(shown(&h, &format!("Not checked ({open})")) > 0);
+    assert!(shown(&h, &format!("Not on the safe side ({rest})")) > 0);
+    assert_eq!(shown(&h, "n invented note"), 0);
+    let heading = format!("⏵ Not checked ({open})");
+    h.query_all_by_label(&heading).next().unwrap().click();
+    h.run();
+    h.query_all_by_label("⏵ An invented note")
+        .next()
+        .unwrap()
+        .click();
+    h.run();
+    assert!(shown(&h, "NOT ALL CHECKED: an invented note") > 0);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 

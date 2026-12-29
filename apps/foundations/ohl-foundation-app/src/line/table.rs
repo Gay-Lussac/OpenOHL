@@ -6,8 +6,9 @@
 //! rows in view, the row clicked in full, Run with its estimate.
 
 use eframe::egui;
+use ohl_foundation_ui::notes::{self, Tone};
 use ohl_foundation_ui::open::clipped;
-use ohl_foundation_ui::{Times, about_words, notes};
+use ohl_foundation_ui::{Times, about_words};
 use ohl_ui::messages::{error_label, message, ok_color};
 use ohl_ui::rows;
 use ohl_ui::tool_window;
@@ -594,9 +595,8 @@ impl LineTable {
                  minutes a structure (see the estimate), 10 min at most each",
             );
         });
-        for p in &self.norm_problems {
-            ui.colored_label(notes::colour(ui, p), p);
-        }
+        let problems = &self.norm_problems;
+        notes::show(ui, "line-norm-problems", 90.0, problems, Tone::Warning);
     }
 
     /// 2: the filter and the ticks.

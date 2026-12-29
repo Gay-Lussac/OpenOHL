@@ -208,7 +208,18 @@ Built, in active development (not approved yet). Guide:
   could push it out of a low window); in a table of results a cell that says *NOT ON THE SAFE SIDE* or *NOT CHECKED* is red
   (the *Reports* window had one in orange); what a clearance window did not check stands in the same box, first, so do the
   structures *Internal clearances* did not check (before, in plain letters under a fold of their own).
-- **So far in the check windows of OHL-Design.** OHL-Structure, OHL-Foundations and the lists of warnings of other windows follow.
+- **Decision (2026-12-29):** "Then yes apply to all". OHL-Structure and OHL-Foundations have the same headings since the same
+  day: the run, its cases, the pole and joint checks, the bill, the load table and the windows that write a file; in
+  OHL-Foundations the answer, with *The foundation*, *The structure's loads* and *The methods themselves* as the types
+  under *Not on the safe side*, in the place of its links with numbers and their lists below the table. The lists of
+  warnings of other windows and the printed reports follow.
+- **OHL-Foundations in a low window:** the headings take more height than the links did, so the page *Calculation* scrolls where the
+  results would keep less than some rows.
+- **A result over its limit is no error.** It has a heading of its own, *Limits exceeded*, red, between *Errors* and *Not
+  checked*, there only where a note says that a usage or a limit is passed.
+- **The head line counts as the headings do:** *1 not checked, 8 not on the safe side: see below* (before, *9 notes NOT ON
+  THE SAFE SIDE*). What it judges, its colour and what takes the green away are as before; the head line of a printed
+  report and of `ohl` says the same.
 
 ## 2026-12-29 (a section that lost some of its wire in the solve counts as not solved)
 

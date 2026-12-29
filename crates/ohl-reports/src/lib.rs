@@ -124,7 +124,7 @@ pub struct Report {
     pub notes: Vec<String>,
 }
 
-/// A head line with its notes NOT ON THE SAFE SIDE counted.
+/// A head line with what is not checked and not on the safe side counted.
 pub(crate) use ohl_clearance::not_checked::head_line;
 /// Whether a note belongs to what is not on the safe side or not checked:
 /// the one question every report asks of the notes it is given.

@@ -610,6 +610,19 @@ fn the_load_and_result_panels_open_their_sections_and_are_rendered() {
     }
     let rect = used(&h);
     shot(&mut h, "fe-results", Some(rect));
+    // The notes opened: the heading, then its first line.
+    let mut opened = |starts: &str| {
+        h.root()
+            .children_recursive()
+            .find(|n| (n.accesskit_node().value()).is_some_and(|l| l.starts_with(starts)))
+            .unwrap_or_else(|| panic!("no {starts:?}"))
+            .click();
+        h.run();
+    };
+    opened("\u{23f5} Not on the safe side (");
+    opened("\u{23f5} ");
+    let rect = used(&h);
+    shot(&mut h, "fe-results-notes", Some(rect));
     // The Libraries panel and File › Export › Export options….
     open_and_click(&mut h, Panel::Libraries, None);
     let rect = used(&h);

@@ -709,12 +709,7 @@ impl StructureApp {
                             }
                         });
                 }
-                for t in &m.warnings {
-                    ui.add(
-                        egui::Label::new(egui::RichText::new(t).color(crate::notes::colour(ui, t)))
-                            .wrap(),
-                    );
-                }
+                crate::notes::show_warnings(ui, "mirror-notes", 130.0, &m.warnings);
                 pressed = buttons(ui, "Add the mirrored case", true, None, Keys::Escape);
             });
         match pressed {

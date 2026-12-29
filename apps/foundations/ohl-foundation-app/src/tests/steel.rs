@@ -53,6 +53,9 @@ fn bars_are_defined_copied_and_taken_away() {
     assert!(problems(&text).is_empty());
     assert!(has(&h, "Quantities, all 4 feet together"));
     // An older file says no density; added, it starts with the usual one.
+    last(&h, ohl_ui::notes::OPEN_ALL).scroll_to_me();
+    h.run_steps(4);
+    click(&mut h, ohl_ui::notes::OPEN_ALL);
     assert!(has(&h, "Not counted: weights where the density"));
     h.get_by_label("Add: Steel").scroll_to_me();
     h.run_steps(4);
@@ -170,13 +173,25 @@ fn click_row(h: &mut Harness<'static, FoundationsApp>, what: &str) {
         of.scroll_to_me();
         of.rect().center().y
     };
-    // (Rows out of sight are not drawn: the head of the table first, then its
-    // end.)
-    for by in ["What the concrete and its bars take", "Every foot: "] {
-        if h.query_all_by_label(what).next().is_none() {
-            (h.query_all_by_label_contains(by).last().unwrap()).scroll_to_me();
-            h.run_steps(4);
+    // (Rows out of sight are not drawn: from the top of the answer down.)
+    let wheel = |h: &mut Harness<'static, FoundationsApp>, by: f32| {
+        h.event(egui::Event::PointerMoved(egui::pos2(300.0, 860.0)));
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, by),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(8);
+    };
+    if h.query_all_by_label(what).next().is_none() {
+        wheel(h, 1e5);
+    }
+    for _ in 0..80 {
+        if h.query_all_by_label(what).next().is_some() {
+            break;
         }
+        wheel(h, -40.0);
     }
     find(h);
     h.run_steps(4);
@@ -209,7 +224,6 @@ fn how_the_leg_is_held_is_said_and_marked() {
     assert!(has(&h, "Calculated, not checked"));
     assert!(has(&h, "Every foot: 16"));
     let what = "Pulled: the stub's cleats and plate";
-    assert!(has(&h, what));
     click_row(&mut h, what);
     assert_eq!(h.state().panel.steel_shown(), Some(true), "drawn for it");
     assert!(has(&h, "largest force of a cleat"));

@@ -14,7 +14,7 @@ options: [Structure analysis](structure-analysis.md).
 
 ## FE results
 
-![FE results of the example tower started for a placed structure: the case and extension chosen, Run, Report, the calculation options, what the run does not cover folded to one line, the usage per check with its state and governing case, and the case shown with its summary, reactions and members](../images/structure-app/structure-fe-results.png)
+![FE results of the example tower started for a placed structure: the case and extension chosen, Run, Report, the calculation options, how many notes are not checked and not on the safe side and their closed headings, what the run does not cover folded to one line, the usage per check with its state and governing case, and the case shown with its summary, reactions and members](../images/structure-app/structure-fe-results.png)
 
 At level 3 (every member with a cross-section and a joint with a `support`,
 or a `model = "….ohlfe"`, or a pole the pole check can read) **▶ Run**
@@ -78,21 +78,22 @@ it and without it; a row shows the larger usage, and *(without its equipment)*
 in what governs where the piece relieves the member. A pole is checked in every
 way its equipment's weight, ice and wind can act.
 
-**n notes in red** (2026-12-28), under *Solved …*: how many different notes of the
-run and of all its cases say that something is not on the safe side or not
-checked; the pointer on it shows them. No line: there are none. The usages per
-check below can be green all the same, since a note of the whole run is of no
-single check.
+**n not checked, m not on the safe side, whatever the usages say** (2026-12-28), in red under *Solved …*: how
+many different notes of the run and of all its cases say so. No line: there are none. The usages per check below
+can be green all the same, since a note of the whole run is of no single check.
 
-**The run's notes**, under *Solved …* in the warning colour, those NOT ON
-THE SAFE SIDE or not checked in red: what holds
-for every case (the form the member ends were taken in, the bolt grades,
-the self-weight counted, the foot movements, …; by ASCE 10-97 also how many
-members have bolts without an ultimate strength, NOT ON THE SAFE SIDE, with
-the first names and what to give, since 2026-12-26) and what concerns one
-case by name — e.g. an ice density below 100 kg/m³ (*case "…", ice 1:
-NOT ON THE SAFE SIDE: ice density 1 kg/m³, …*; [A low ice
-density](structure-loads.md#a-low-ice-density)).
+**The run's notes** stand under it as headings with their numbers, the worst first (since 2026-12-29; built, in
+active development, not approved yet): **Errors**, **Limits exceeded**, **Not checked**, **Not on the safe side**
+in red, **Warnings** in orange, **Notes**. A click on a heading opens it to a short line per note, a click on the
+line to the whole text under it ([how](desktop-app.md#the-notes-of-a-result)). There stands what holds for every
+case (the form the member ends were taken in, the bolt grades, the self-weight counted, the foot movements, …; by
+ASCE 10-97 also how many members have bolts without an ultimate strength, NOT ON THE SAFE SIDE, with the first
+names and what to give, since 2026-12-26), what concerns one case by name — e.g. an ice density below 100 kg/m³
+(*case "…", ice 1: NOT ON THE SAFE SIDE: ice density 1 kg/m³, …*; [A low ice
+density](structure-loads.md#a-low-ice-density)) — and every red note of the cases. The case picked below has a box
+of its own, with all its notes.
+
+![The same results with the notes opened: Not checked (3) with its three short lines, Not on the safe side (1) with one, above the table of the checks](../images/structure-app/structure-fe-results-notes.png)
 
 **Usage per check.** Over the cases the panel lists each check —
 *members (FE)*, *joints (plates, bolts)* and *pole* — with its **usage**

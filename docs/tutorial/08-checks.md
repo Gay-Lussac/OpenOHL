@@ -68,7 +68,7 @@ starter's invented values, not those of any regulation.
    clamps of T4 are estimated.
 
    ![The Wire tensions results: every span within its allowed
-   tension, with two notes NOT ON THE SAFE SIDE](../images/tutorial/tutorial-wire-tensions.png)
+   tension, with two notes not on the safe side](../images/tutorial/tutorial-wire-tensions.png)
 
 4. Close the window.
 

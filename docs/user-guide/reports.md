@@ -214,11 +214,11 @@ before, the box was amber and these lines purple). The [tables on a
 sheet](profile-sheets.md#tables-on-a-sheet) follow the same rule.
 
 Directly under it, always written, everything that is **NOT CHECKED** or
-**NOT ON THE SAFE SIDE**. The line in the box counts the second kind in its
-own words (*Every pair keeps its requirement; 3 notes NOT ON THE SAFE SIDE
-below*), so that it cannot be read or quoted without them; the box of a
-check's own window says the same. Such a note alone does not take the green
-away: the values were compared and hold, and the note says what the
+**NOT ON THE SAFE SIDE**. The line in the box counts both (*Every pair keeps
+its requirement; 1 not checked, 3 not on the safe side: see below*), so that
+it cannot be read or quoted without them; the box of a check's own window
+says the same, with the numbers of its headings. A note NOT ON THE SAFE SIDE
+alone does not take the green away: the values were compared and hold, and the note says what the
 calculation leaves out. Then **Notes**: how each value is defined, which
 state and weather case it is in, and the sections not made with why.
 

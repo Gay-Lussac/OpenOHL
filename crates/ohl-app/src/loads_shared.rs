@@ -865,7 +865,7 @@ mod tests {
         // Nothing lost: 19 usages, 20 towers, one more assumption.
         assert_eq!(notes.len(), 3 + 19 + 20 + 1);
         // (The heading in sight, the line in it.)
-        let over = "⏵ Errors (1)";
+        let over = "⏵ Limits exceeded (1)";
         let mut h = Harness::new_ui(move |ui| help::notes(ui, "shared-test", 110.0, &notes));
         h.run();
         let edge = h.get_by_label(ohl_ui::notes::LIST_HANDLE).rect().top();

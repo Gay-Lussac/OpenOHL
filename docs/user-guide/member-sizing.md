@@ -1,6 +1,6 @@
 # Choose the members
 
-![The Choose the members window after a run on an invented truss: the setup with each setting's measured effect under it, the totals (groups changed, mass, largest usage, joint-fit problems before and after, the time measured), the notes, and the table of the groups — a tick to take each, its section before and after, its mass, its usage, its governing case and its joint-fit problems](../images/structure-tools/tool-member-sizing.png)
+![The Choose the members window after a run on an invented truss: the setup with each setting's measured effect under it, the totals (groups changed, mass, largest usage, joint-fit problems before and after, the time measured), the notes, a short line each, and the table of the groups — a tick to take each, its section before and after, its mass, its usage, its governing case and its joint-fit problems](../images/structure-tools/tool-member-sizing.png)
 
 (2026-11-27, roadmap O49 stage 1; **built, in active development, not
 approved yet**.) **What it answers:** for each member group of a level 3

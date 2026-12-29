@@ -45,7 +45,7 @@ Load table):
 
 ## Load case editor
 
-![The Load case editor of the example tower started for a placed structure: the status block, the case shown and the arrows, the case buttons, the case's name, strength factor and description, the sentence of what it does, and its two collapsible parts](../images/structure-app/structure-load-case-editor.png)
+![The Load case editor of the example tower started for a placed structure: the status block with its red line on a case the line does not send, the case shown and the arrows, the case buttons, the case's name, strength factor and description, the sentence of what it does, and its two collapsible parts](../images/structure-app/structure-load-case-editor.png)
 
 The **Load case editor** edits the structure's `[[load_case]]` tables
 ([Structure load cases](structure-load-cases.md)): the cases on the left

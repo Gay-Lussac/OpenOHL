@@ -1556,14 +1556,14 @@ impl StructureApp {
             .stroke(egui::Stroke::new(1.5, stroke))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                for (text, tone) in lines {
-                    let plain = match tone {
-                        Tone::Warn => ui.visuals().warn_fg_color,
-                        _ => ui.visuals().strong_text_color(),
-                    };
-                    let colour = crate::notes::red_or(ui, &text, plain);
+                let warns = |l: &(String, Tone)| l.1 == Tone::Warn || red(&l.0);
+                let (warned, said): (Vec<_>, Vec<_>) = lines.into_iter().partition(warns);
+                for (text, _) in said {
+                    let colour = ui.visuals().strong_text_color();
                     ui.label(egui::RichText::new(text).strong().color(colour));
                 }
+                let warned = warned.iter().map(|(t, _)| t);
+                crate::notes::show_warnings(ui, "line-status-notes", 130.0, warned);
             });
     }
 

@@ -115,17 +115,21 @@ structure to be open from there.
 | Line | What it says |
 |---|---|
 | **The outcome** | The design code's: **KEPT, every clause judged**, **NOT KEPT**, or **NOT JUDGED: something is open, no pass**. Where [the steel inside](#the-steel-inside) is defined and the design code has no rule for some of it, the line names those parts: *KEPT for the ground, every clause judged; not judged by this code: the leg's hold in the concrete, …* ([more](#judged-by-a-design-code)). What a code has no rule for inside the concrete never makes the outcome worse; what it judges and finds too weak does. **The ground and the micropiles are another matter:** a code that judges only the concrete, or not every way they can fail, is named with them and comes to *NOT JUDGED*. Without a design code: **Calculated, not checked**. |
-| **To settle first: …** | The first thing that keeps it from passing, where it is said, and what to do about it. *Nothing is left to settle*: only the notes counted below are there. |
-| **To settle: n** | All of them: a clause not judged, a load without an answer, a value or a load case that is missing, a ground not confirmed for this structure. |
-| **NOT ON THE SAFE SIDE here: n** | In red, as every line with these words in this window. What makes the answer too favourable because of this foundation, its ground or the check, and what makes it safe. |
-| **of the structure's loads: n** | In red too. What the structure's own calculation leaves out of the loads it hands over (a factor on its weight, members without a strength, a jumper's own pull in the line, …): NOT ON THE SAFE SIDE too. It is put right in OHL-Structure, not in the foundation. How the feet stand or give is counted *here*. |
-| **by the methods themselves: n** | What the methods leave out whatever they calculate: NOT ON THE SAFE SIDE too, and the same for every foundation. |
-| **Typical, assumed or not given, to be confirmed on site: n** | The values of the ground and the fill the site has still to confirm, and those nobody gave. |
-| **on giving feet: n** | On [giving feet](#the-structure-on-giving-feet): the load cases that fail and the results missing, NOT ON THE SAFE SIDE. |
+| **To settle first: …** | The first thing that keeps it from passing, where it is said, and what to do about it. *Nothing is left to settle*: only the notes under the headings are there. |
+| **Limits exceeded (n)** | Red. A load above what holds it, a wall above its strength: a result, no error. |
+| **Not checked (n)** | Red. What is to settle: a clause not judged, a load without an answer, a value or a load case that is missing, a ground not confirmed for this structure. |
+| **Not on the safe side (n)** | Red. What can make the answer too favourable, and what makes it safe. With more than eight red lines, under it where they come from, the next three rows: |
+| &nbsp;&nbsp;**The foundation (n)** | Because of this foundation, its ground or the check; also how the feet stand or give. |
+| &nbsp;&nbsp;**The structure's loads (n)** | What the structure's own calculation leaves out of the loads it hands over (a factor on its weight, members without a strength, a jumper's own pull in the line, …). It is put right in OHL-Structure, not in the foundation. |
+| &nbsp;&nbsp;**The methods themselves (n)** | What the methods leave out whatever they calculate: the same for every foundation. |
+| **Warnings (n)**, **Notes (n)** | Where the methods do not agree; what was assumed or done, on the safe side. |
+| **Typical, assumed or not given, to be confirmed on site: n** | The values of the ground and the fill the site has still to confirm, and those nobody gave. A click opens the list below the results. |
+| **on giving feet: n** | On [giving feet](#the-structure-on-giving-feet): the load cases that fail and the results missing, NOT ON THE SAFE SIDE. A click opens the list below the results. |
 | **Its parameters** | The parameter file the plugin read (`Plugins/<plugin>.toml`). |
 
-These stand above the table and never scroll away. A click on a count opens its list, which stands
-below the results: the first five, the rest folded. **Each different thing is counted once**; behind it
+These stand above the table and never scroll away. At first the headings alone: a click on one opens it to a short
+line per note, a click on the line to the whole text under it ([how](desktop-app.md#the-notes-of-a-result); since
+2026-12-29, built, in active development, not approved yet). **Each different thing is counted once**; behind it
 stand its feet and load cases (*[all 4 feet; load cases Wind 1, Wind 2]*), and *at most 1.31* where the
 numbers differ. The report has the same lists, and under *Loads that are missing*
 what is missing, once for all load cases that lack the same. The results file of the command line names every single one.
@@ -292,7 +296,7 @@ puts no limit on F: a design code's plugin does, or you.
 | *not finished … the lowest F found so far* | The time was over, or you stopped it. **NOT ON THE SAFE SIDE**: a lower one can follow. No result; run again: the limit now follows how slow this search was. With a limit of your own, raise the minutes. |
 | *load cases that put the same loads on every foot were searched once* | Their results are the same to the last digit, so one search stands for them. All are listed. |
 | *open at foot …* | No answer can be given for the worst body, or the line's terrain ends too near to the foot. The words after it say which. Have it shown another way, or give the ground a `surface`. |
-| *the surface is the line's terrain …* | How far it goes. How far apart its points lie and [what it does not show](../theory/foundations.md#the-slope-on-the-lines-terrain) hold at every structure: they stand under *by the methods themselves*. Look at the site for walls, cuts and water. |
+| *the surface is the line's terrain …* | How far it goes. How far apart its points lie and [what it does not show](../theory/foundations.md#the-slope-on-the-lines-terrain) hold at every structure: they stand under *The methods themselves*. Look at the site for walls, cuts and water. |
 | *… from the middle of foot …, nothing was measured over …* | A building, water, thick growth or a hole in the survey, near enough to matter. **NOT ON THE SAFE SIDE**: an edge there is not in the terrain. Give `points` measured there. |
 | *the terrain has a hole or ends … from foot …* | It does so in the ground the foot needs, and nothing is put there. **NOT ON THE SAFE SIDE**: a body that would reach it is not looked at. Give a `surface` that goes on. |
 | *… 18.0 m to the right of its middle* | The body slides beside the foot, not in line with it: so far to the side, looking the way it slides. It takes ground the foot needs, so it counts. |

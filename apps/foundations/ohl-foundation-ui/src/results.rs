@@ -6,6 +6,7 @@
 //! SIDE ([`ohl_foundation_link::open`]), and the rows of the table.
 
 use ohl_document::Document;
+use ohl_document::notes::{About, Category};
 use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::hold::report::largest;
 use ohl_foundation_calc::report::{LoadCases, disagree, ratio, shown, summary};
@@ -13,12 +14,14 @@ use ohl_foundation_calc::result::{CaseResult, MethodResult};
 use ohl_foundation_calc::sections::BEAM;
 use ohl_foundation_link::check::{Calculated, Judged, Outcome};
 use ohl_foundation_link::check_report::{amount, kept, outcome, today, usage};
-use ohl_foundation_link::open::{Open, open};
+use ohl_foundation_link::open::{Lack, Open, Point, open};
 use ohl_foundation_link::steel;
 use ohl_foundation_model::inside::{Profiles, What};
 use ohl_foundation_model::loads::FootLoad;
 
-use crate::notes::Words;
+use ohl_ui::notes::Note;
+
+use crate::notes::{Tone, Words, tone};
 use crate::work::Answer;
 
 const UNSAFE: &str = "NOT ON THE SAFE SIDE";
@@ -126,6 +129,51 @@ impl Shown {
             words,
             answer,
         }
+    }
+
+    /// All that is said of it, for the box under the outcome: what is to
+    /// settle (a load above what holds it, or not checked), what is not on
+    /// the safe side by where that comes from, where the methods do not agree,
+    /// the other notes. `open`: its own ([`Shown::open`]), with the ground
+    /// not confirmed.
+    pub fn said(&self, open: &Open) -> Vec<Note> {
+        let of = |p: &Point, category: Category, by: bool| Note {
+            tone: Tone::Red,
+            text: open.to_settle(p, true),
+            category: Some(category),
+            parts: Some([
+                // (What is not answered: by which method.)
+                match p.methods.as_slice() {
+                    [m] if by => m.clone(),
+                    [m, more @ ..] if by => format!("{m} and {} more", more.len()),
+                    _ => String::new(),
+                },
+                open.places.said(&p.text),
+                open.at(p, false),
+            ]),
+        };
+        let gaps = open.gaps.iter().map(|p| match p.lack {
+            Some(Lack::Above) => of(p, Category::Over, true),
+            _ => of(p, Category::NotChecked, true),
+        });
+        let kinds = [
+            (&open.here, About::Foundation),
+            (&open.structure, About::LoadsGiven),
+            (&open.method, About::Methods),
+        ];
+        let not_safe = kinds
+            .into_iter()
+            .flat_map(|(all, about)| all.iter().map(move |p| (p, Category::NotSafe(about))));
+        let plain = |t: &String, other: Tone| Note {
+            tone: tone(t, other),
+            text: t.clone(),
+            category: None,
+            parts: None,
+        };
+        gaps.chain(not_safe.map(|(p, c)| of(p, c, false)))
+            .chain(self.disagree.iter().map(|t| plain(t, Tone::Warning)))
+            .chain(self.notes.iter().map(|t| plain(t, Tone::Plain)))
+            .collect()
     }
 
     /// Its report, a page to print; `first`: what stands at its head;

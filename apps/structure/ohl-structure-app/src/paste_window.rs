@@ -638,14 +638,7 @@ fn summary(ui: &mut egui::Ui, p: &Pasted) {
             .id_salt("paste-notes")
             .default_open(true)
             .show(ui, |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height(140.0)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        for n in &p.notes {
-                            crate::notes::label(ui, n);
-                        }
-                    });
+                crate::notes::show(ui, "paste-notes-box", 140.0, &p.notes);
             });
     }
 }

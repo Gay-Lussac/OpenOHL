@@ -1,6 +1,6 @@
 # Create the members from the outline
 
-![The Create the members from the outline window after a run on an invented outline of a small square tower: the setup with each setting's measured effect under it, the totals (members created, mass, largest usage, joint-fit problems, the time measured), the notes with what is not on the safe side, and the table of the groups — a tick to take each, its proposed group, its role, how many members, its longest member, its first and final choice, its usage, mass and joint-fit problems](../images/structure-tools/tool-outline-members.png)
+![The Create the members from the outline window after a run on an invented outline of a small square tower: the setup with each setting's measured effect under it, the totals (members created, mass, largest usage, joint-fit problems, the time measured), the notes as headings with their numbers, what is not on the safe side in red, and the table of the groups — a tick to take each, its proposed group, its role, how many members, its longest member, its first and final choice, its usage, mass and joint-fit problems](../images/structure-tools/tool-outline-members.png)
 
 (2026-11-28, roadmap O49 stage 2; **built, in active development, not
 approved yet**.) **What it answers:** for an outline — a level 2

@@ -1010,7 +1010,7 @@ impl StructureApp {
                 String::new()
             }
         ));
-        red_count(ui, &self.results.red);
+        run_notes(ui, &self.results.red, &run.notes);
         // What a green result does not say (2026-12-21): folded to one
         // line, the list the report has.
         let gaps = ohl_structure_link::not_covered::not_covered(&t, &run, &self.results.ran_with.1);
@@ -1031,9 +1031,6 @@ impl StructureApp {
                      check for this structure, extensions not solved, kinds of load case the \
                      table has none of. Click to open.",
                 );
-        }
-        for n in &run.notes {
-            ui.colored_label(crate::notes::colour(ui, n), field_named(n));
         }
         // Not a line's loads: said, wherever they are used (2026-12-21).
         let by_hand =
@@ -1379,9 +1376,7 @@ fn pole_ui(ui: &mut egui::Ui, p: &PoleResult) {
                 ui.label(format!("{:.0}; {:.0} Pa", p.wind[0], p.wind[1]));
                 ui.end_row();
             });
-            for n in &p.notes {
-                ui.colored_label(crate::notes::colour(ui, n), n);
-            }
+            crate::notes::show_warnings(ui, "pole-notes", 120.0, &p.notes);
         });
 }
 
@@ -1409,7 +1404,7 @@ fn reason_ui(ui: &mut egui::Ui, governs: &str) {
 }
 
 /// The notes of `run` and of its cases that say something is not on the safe
-/// side or not checked ([`ohl_structure_link::state::is_warning`]), each once.
+/// side, not checked or over a limit ([`crate::notes::boxed`]), each once.
 fn red_notes(run: &StructureRun) -> Vec<String> {
     let fe = |c: &ohl_structure_link::StructureCase| match &c.fe {
         Some(Ok(r)) => r.notes.clone(),
@@ -1422,29 +1417,22 @@ fn red_notes(run: &StructureRun) -> Vec<String> {
     let of_cases = run.cases.iter().flat_map(|c| [fe(c), pole(c)].concat());
     let mut seen = std::collections::HashSet::new();
     (run.notes.iter().cloned().chain(of_cases))
-        .filter(|n| ohl_structure_link::state::is_warning(n) && seen.insert(n.clone()))
+        .filter(|n| crate::notes::boxed(n) == ohl_ui::notes::Tone::Red && seen.insert(n.clone()))
         .collect()
 }
 
-/// The count of the red notes `red` under the head line of the results, the
-/// notes themselves on the pointer.
-fn red_count(ui: &mut egui::Ui, red: &[String]) {
-    const SHOWN: usize = 10;
-    if red.is_empty() {
-        return;
+/// The notes under the head line of the results: how many are not checked and
+/// not on the safe side, whatever the usages say, then the red ones of the
+/// run and of all its cases (`red`) and the `others` of the run, under their
+/// headings.
+fn run_notes(ui: &mut egui::Ui, red: &[String], others: &[String]) {
+    if let Some(counts) = ohl_document::notes::counts(red) {
+        let words = format!("{counts}, whatever the usages say: see below");
+        ui.colored_label(ui.visuals().error_fg_color, words);
     }
-    let words = format!(
-        "{} note{} in red: something is not on the safe side or not checked, whatever the usages \
-         say",
-        red.len(),
-        if red.len() == 1 { "" } else { "s" }
-    );
-    let mut all: Vec<String> = red.iter().take(SHOWN).map(|n| field_named(n)).collect();
-    if red.len() > SHOWN {
-        all.push(format!("and {} more", red.len() - SHOWN));
-    }
-    ui.colored_label(ui.visuals().error_fg_color, words)
-        .on_hover_text(all.join("\n\n"));
+    let others = (others.iter()).filter(|n| !red.contains(n));
+    let all = red.iter().chain(others).map(|n| field_named(n));
+    crate::notes::show_warnings(ui, "run-notes", 220.0, all);
 }
 
 /// A note of the calculation with the field of this window it asks for, in
@@ -1567,9 +1555,8 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
             ));
             ui.end_row();
         });
-    for n in &r.notes {
-        ui.colored_label(crate::notes::colour(ui, n), field_named(n));
-    }
+    let notes = r.notes.iter().map(|n| field_named(n));
+    crate::notes::show_warnings(ui, "case-notes", 150.0, notes);
     egui::CollapsingHeader::new(format!("Reactions ({})", r.reactions.len()))
         .id_salt("reactions")
         .default_open(true)

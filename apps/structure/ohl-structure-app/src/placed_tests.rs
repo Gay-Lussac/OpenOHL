@@ -290,6 +290,8 @@ fn no_load_case_file_is_said_plainly() {
     .unwrap();
     let mut h = harness(&path, &at);
     menu(&mut h, "Loads", "Load table");
+    h.get_by_label("⏵ The line gives no values for T2").click();
+    h.run();
     h.get_by_label_contains("The line gives no values for T2: the project has no load cases");
     h.get_by_label_contains("Structures › Load cases…, or a design-code plugin");
     // The same in Line values.
@@ -427,6 +429,11 @@ fn a_case_with_a_wire_not_solved_is_marked_incomplete() {
     v.save(&at).unwrap();
     let mut h = harness(&path, &at);
     menu(&mut h, "Loads", "Load table");
+    h.get_by_label("⏵ Warnings (1)").click();
+    h.run();
+    h.get_by_label("⏵ Case ice incomplete: the line's forces lack wires that did not solve")
+        .click();
+    h.run();
     h.get_by_label_contains("Case ice incomplete: section S3 not solved (did not converge)");
     refresh(&mut h);
     let rows = h.state().loads.table().rows.clone();
@@ -452,7 +459,7 @@ fn a_case_with_a_wire_not_solved_is_marked_incomplete() {
         2,
         "A1 and A11 in ice"
     );
-    h.get_by_label_contains("Case ice incomplete");
+    assert!(h.query_all_by_label_contains("Case ice incomplete").count() > 0);
     // FE results of the ice case: marked, not a plain pass.
     menu(&mut h, "Results", "FE results");
     h.state_mut().results.case = "ice".into();

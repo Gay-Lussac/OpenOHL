@@ -16,6 +16,7 @@ use eframe::egui;
 use ohl_document::{Typed, without_marks};
 use ohl_foundation_calc::feet::Places;
 use ohl_foundation_model::problem::Problem;
+pub use ohl_ui::notes::Tone;
 
 /// How the words of an answer are shown: the one place where the windows take
 /// the marks out. (What is kept of it in files has the marks, but for the
@@ -63,6 +64,28 @@ pub fn red_or(ui: &egui::Ui, note: &str, other: egui::Color32) -> egui::Color32 
         true => ui.visuals().error_fg_color,
         false => other,
     }
+}
+
+/// How a note is written: red where it warns, else as `other`.
+pub fn tone(note: &str, other: Tone) -> Tone {
+    match ohl_document::is_warning(note) || ohl_document::notes::is_over(note) {
+        true => Tone::Red,
+        false => other,
+    }
+}
+
+/// `notes` under their headings ([`ohl_ui::notes::short_notes`]) in the box
+/// `id`, `height` px high at most at first; those that do not warn as
+/// `other`.
+pub fn show<S: AsRef<str>>(
+    ui: &mut egui::Ui,
+    id: &'static str,
+    height: f32,
+    notes: impl IntoIterator<Item = S>,
+    other: Tone,
+) {
+    let list = ohl_ui::notes::toned(notes, |n| tone(n, other));
+    ohl_ui::notes::short_notes(ui, id, height, &list);
 }
 
 /// `text` as a label, red where it is ([`red_or`]).

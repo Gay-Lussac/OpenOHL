@@ -3,8 +3,9 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Every note NOT ON THE SAFE SIDE or NOT CHECKED of the programs has a
-//! category and a short line of its own (`ohl_document::notes`): read from
-//! the texts in the sources, since most are made only in rare cases.
+//! category and a short line of its own (`ohl_document::notes`), and every
+//! other note a short line: read from the texts in the sources, since most are
+//! made only in rare cases.
 
 use std::path::{Path, PathBuf};
 
@@ -32,8 +33,22 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The string literals of `text`, comments and the tests at its end left out.
-fn literals(text: &str) -> Vec<String> {
+/// Whether a text after the code `before` is put among the notes of a result:
+/// `notes.push(format!(`, `notes.extend([`, `warnings.push(`.
+fn to_the_notes(before: &str) -> bool {
+    let from = before.rfind([';', '{', '}']).map_or(0, |k| k + 1);
+    let code: String = (before[from..].chars())
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    ["notes.push(", "notes.extend(", "warnings.push("]
+        .iter()
+        .filter_map(|p| code.rfind(p).map(|k| &code[k + p.len()..]))
+        .any(|rest| ["", "format!(", "[format!(", "["].contains(&rest))
+}
+
+/// The string literals of `text`, comments and the tests at its end left out,
+/// each with whether it is put among the notes of a result.
+fn literals(text: &str) -> Vec<(String, bool)> {
     let end = (text.match_indices("#[cfg(test)]\n"))
         .map(|(k, _)| k)
         .find(|k| {
@@ -43,6 +58,8 @@ fn literals(text: &str) -> Vec<String> {
         .unwrap_or(text.len());
     let c: Vec<char> = text[..end].chars().collect();
     let mut out = Vec::new();
+    // The code before a text, without comments and other texts.
+    let mut code = String::new();
     let mut i = 0;
     while i < c.len() {
         match c[i] {
@@ -59,7 +76,8 @@ fn literals(text: &str) -> Vec<String> {
                 while i + 1 < c.len() && !(c[i] == '"' && c[i + 1] == '#') {
                     i += 1;
                 }
-                out.push(c[from..i].iter().collect());
+                out.push((c[from..i].iter().collect(), to_the_notes(&code)));
+                code.push('"');
                 i += 2;
             }
             '"' => {
@@ -85,10 +103,14 @@ fn literals(text: &str) -> Vec<String> {
                     }
                     i += 2;
                 }
-                out.push(s);
+                out.push((s, to_the_notes(&code)));
+                code.push('"');
                 i += 1;
             }
-            _ => i += 1,
+            a => {
+                code.push(a);
+                i += 1;
+            }
         }
     }
     out
@@ -125,16 +147,28 @@ fn filled(text: &str) -> String {
 
 /// Texts that hold the words and are no notes of a result: explanations of a
 /// setting, and lines that only count the notes.
-const NO_NOTES: [&str; 5] = [
+const NO_NOTES: [&str; 17] = [
     "The swing band holds still air, the full blowouts",
     "On an offline working set's file, a tower of your working set",
     "For looking, not a clearance",
     "not all checked (NOT ON THE SAFE SIDE: hover why)",
     "the usage table's last column says why",
+    "to settle; ",
+    "nothing to settle",
+    "othing is left to settle",
+    "What has to be settled",
+    "<p class=",
+    "see the whole text",
+    "The longest a bar is in one piece",
+    "NOT ON THE SAFE SIDE or not checked in the results",
+    "NOT ON THE SAFE SIDE with these methods",
+    "the search is not finished; the lowest found so far",
+    "a line case without its other side",
+    "yes: where a light one-bolt end",
 ];
 
 /// The notes of the crates below `folder`: where, and the text.
-fn notes(folder: &str) -> Vec<(String, String)> {
+fn notes(folder: &str) -> Vec<(String, String, Weight)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
     sources(&root.join(folder), &mut files);
@@ -143,31 +177,40 @@ fn notes(folder: &str) -> Vec<(String, String)> {
     for f in files {
         let text = std::fs::read_to_string(&f).unwrap();
         let name = f.strip_prefix(&root).unwrap().display().to_string();
-        for l in literals(&text) {
+        for (l, of_a_result) in literals(&text) {
             let l = filled(&l);
             let words = l.split_whitespace().count();
             // (The marks alone, and what counts them: "2 notes … below".)
             let none = NO_NOTES.iter().any(|t| l.contains(t));
-            if is_warning(&l) && words > 8 && !none && !name.starts_with("crates/ohl-document/") {
-                out.push((name.clone(), l));
+            if none || name.starts_with("crates/ohl-document/") {
+                continue;
+            }
+            if is_warning(&l) && words > 8 {
+                out.push((name.clone(), l, Weight::Red));
+            } else if of_a_result && words > 3 {
+                out.push((name.clone(), l, Weight::Plain));
             }
         }
     }
     out
 }
 
-/// The programs of this part of the work.
-const FOLDERS: [&str; 1] = ["crates"];
+/// The programs.
+const FOLDERS: [&str; 2] = ["crates", "apps"];
 
 #[test]
 fn every_note_has_a_category_and_a_short_line() {
     let show = std::env::var_os("OHL_SHOW_NOTES").is_some();
     let mut bad = Vec::new();
     let mut n = 0;
-    for (at, note) in FOLDERS.iter().flat_map(|f| notes(f)) {
+    for (at, note, weight) in FOLDERS.iter().flat_map(|f| notes(f)) {
         n += 1;
-        let c = category(&note, Weight::Red);
+        let c = category(&note, weight);
         let s = short(&note);
+        // (Put together of texts that are read where they are made.)
+        if !s.replace("S12", "").contains(char::is_alphabetic) || s == "Model: S12" {
+            continue;
+        }
         if show {
             println!("{:<44}| {s}\t{at}\t{}", c.title(), note.replace('\n', " "));
         }
@@ -179,7 +222,7 @@ fn every_note_has_a_category_and_a_short_line() {
         };
         bad.push(format!("{why}: {at}: {note}\n    → {s}"));
     }
-    assert!(n > 300, "{n} notes read");
+    assert!(n > 600, "{n} notes read");
     assert!(
         bad.is_empty(),
         "{} of {n}, to be given a row in ohl_document::notes::KNOWN or other words:\n{}",

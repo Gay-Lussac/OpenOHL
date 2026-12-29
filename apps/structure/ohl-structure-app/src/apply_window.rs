@@ -405,9 +405,7 @@ impl StructureApp {
                         not_of_the_kind(ui, &p.plan, only);
                         show = list(ui, &p.plan, ticked, each, shown);
                         if let Some((b, _, along)) = &p.from {
-                            for n in &b.notes {
-                                crate::notes::label(ui, n);
-                            }
+                            crate::notes::show(ui, "apply-notes", 110.0, &b.notes);
                             writable = self.along_words(ui, along);
                         }
                     }

@@ -692,6 +692,7 @@ fn a_pole_from_nothing() {
     h.run_steps(3);
     h.get_by_label("Level 3 — full design");
     assert!(h.query_by_label_contains("NOT ON THE SAFE SIDE").is_none());
+    assert!(h.query_by_label_contains("ot on the safe side").is_none());
     let r = above_the_message(&h);
     shot(&mut h, "pole-design", r);
     // Step 4: the load cases.
@@ -734,8 +735,8 @@ fn a_pole_from_nothing() {
     h.state_mut().focus(Panel::PoleDesign);
     h.run_steps(3);
     h.get_by_label("Level 3 — full design, without the pole's elasticity");
-    h.get_by_label_contains("No density: NOT ON THE SAFE SIDE");
-    h.get_by_label_contains("NOT ON THE SAFE SIDE: no elasticity");
+    h.get_by_label_contains("⏵ Not on the safe side: no density: the pole's own weight");
+    h.get_by_label_contains("⏵ Not on the safe side: no elasticity: the bending");
     let r = above_the_message(&h);
     shot(&mut h, "pole-wood", r);
     h.get_by_label("take…").click();
@@ -750,6 +751,7 @@ fn a_pole_from_nothing() {
     .unwrap();
     h.run_steps(3);
     assert!(h.query_by_label_contains("NOT ON THE SAFE SIDE").is_none());
+    assert!(h.query_by_label_contains("ot on the safe side").is_none());
     run_cases(&mut h);
     let (wood, what) = largest(&h);
     println!("wood pole: {:.1} % ({what})", wood * 100.0);

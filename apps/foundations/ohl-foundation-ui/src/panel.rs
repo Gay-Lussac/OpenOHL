@@ -15,7 +15,7 @@ use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_calc::{hold, sections};
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
-use ohl_foundation_link::open::{HERE, Lack, METHOD, Point, SETTLE, STRUCTURE, clipped};
+use ohl_foundation_link::open::{Lack, clipped};
 use ohl_foundation_link::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
 use ohl_foundation_link::steel::SteelInside;
 use ohl_foundation_model::foundation::FoundationType;
@@ -730,12 +730,19 @@ impl FoundationPanel {
         self.tabs(ui, host, &mut asked);
         match self.page {
             Page::Calculation => {
-                tool_window::intro(ui, INTRO, MORE, "foundation", || (host.guide)(GUIDE));
-                self.fields(ui, host, &mut asked);
-                ui.separator();
-                let key = self.now;
-                self.run_row(ui, host, key);
-                self.answer_ui(ui, host, key);
+                // (Scrolled only where the answer would keep less than
+                // LEAST under it.)
+                egui::ScrollArea::vertical()
+                    .id_salt("foundation-calculation")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        tool_window::intro(ui, INTRO, MORE, "foundation", || (host.guide)(GUIDE));
+                        self.fields(ui, host, &mut asked);
+                        ui.separator();
+                        let key = self.now;
+                        self.run_row(ui, host, key);
+                        self.answer_ui(ui, host, key);
+                    });
             }
             Page::Foundation => {
                 self.file_page(ui, host, Which::Foundation);
@@ -1260,12 +1267,6 @@ impl FoundationPanel {
             }
             None => Cow::Borrowed(&s.open),
         };
-        let lists = [
-            (SETTLE, "To settle", &open.gaps),
-            (HERE, HERE, &open.here),
-            (STRUCTURE, "of the structure's loads", &open.structure),
-            (METHOD, "by the methods themselves", &open.method),
-        ];
         let mut report = false;
         let mut clicked = None;
         let mut jump = None;
@@ -1313,27 +1314,23 @@ impl FoundationPanel {
             } else {
                 ui.disable();
             }
-            // The answers come first: of the notes the counts here, each
-            // opening its list below.
+            // All that is said, under headings with their numbers.
+            // (As high as leaves the first rows of the answer under it in view.)
+            let most = (ui.available_height() - ANSWER).clamp(110.0, NOTES);
+            ohl_ui::notes::short_notes(ui, "foundation-notes", most, &s.said(&open));
+            // Of the two lists below the results the counts here, each
+            // opening its own.
             ui.horizontal_wrapped(|ui| {
-                let counts = lists.iter().map(|(t, short, all)| (*t, *short, all.len()));
                 let giving = s.answer.giving.as_ref().map_or(0, |g| g.outcome().len());
-                let others = [
+                for (title, short, n) in [
                     (CONFIRM, CONFIRM, s.confirm.len()),
                     (GIVING, "on giving feet", giving),
-                ];
-                for (title, short, n) in counts.chain(others) {
+                ] {
                     if n == 0 {
                         continue;
                     }
-                    // (Its short name does not say what it is.)
-                    let says = if title == STRUCTURE { title } else { short };
-                    let colour = notes::colour(ui, says);
+                    let colour = notes::colour(ui, short);
                     let text = egui::RichText::new(format!("{short}: {n}"));
-                    let text = match title {
-                        SETTLE | HERE | STRUCTURE => text.strong(),
-                        _ => text,
-                    };
                     if ui
                         .link(text.color(colour))
                         .on_hover_text("Opens the list below the results")
@@ -1375,6 +1372,7 @@ impl FoundationPanel {
             egui::ScrollArea::both()
                 .id_salt(("foundation-answer", &s.answer.results.foundation))
                 .auto_shrink([false, false])
+                .min_scrolled_height(LEAST)
                 .show(ui, |ui| {
                     clicked = first_rows(ui, s, current, picked);
                     for part in &INSIDE {
@@ -1394,9 +1392,6 @@ impl FoundationPanel {
                             whole(ui, wide, &l);
                         }
                     }
-                    for d in &s.disagree {
-                        coloured(ui, wide, d, ui.visuals().warn_fg_color);
-                    }
                     ui.add_space(6.0);
                     if let Some(g) = &s.answer.giving {
                         on_giving(ui, wide, g, &s.words, jump);
@@ -1408,12 +1403,7 @@ impl FoundationPanel {
                                 whole(ui, wide, l);
                             }
                         });
-                    for (title, _, all) in lists {
-                        let line = |p: &Point| open.to_settle(p, true);
-                        everything(ui, wide, title, all, line, jump);
-                    }
-                    everything(ui, wide, CONFIRM, &s.confirm, String::clone, jump);
-                    everything(ui, wide, "Notes", &s.notes, String::clone, jump);
+                    everything(ui, wide, CONFIRM, &s.confirm, jump);
                 });
         });
         if let Some(k) = clicked {
@@ -1587,6 +1577,17 @@ fn coloured(ui: &mut egui::Ui, wide: f32, text: &str, colour: egui::Color32) {
     });
 }
 
+/// The height the notes of an answer have at most before the edge of their
+/// box is dragged, px: the results under them stay in view.
+const NOTES: f32 = 260.0;
+
+/// What stays under them for the answer in a low window, px.
+const ANSWER: f32 = 190.0;
+
+/// The height the results keep in any window, px: in a lower one the whole
+/// page scrolls.
+const LEAST: f32 = 150.0;
+
 /// How many of a list are shown before the rest is folded.
 const FIRST: usize = 5;
 
@@ -1604,16 +1605,8 @@ fn stop(text: &str) -> &'static str {
     }
 }
 
-/// All of them, whole, each as `line` writes it: the first few, the others
-/// folded.
-fn everything<T>(
-    ui: &mut egui::Ui,
-    wide: f32,
-    title: &str,
-    all: &[T],
-    line: impl Fn(&T) -> String,
-    jump: Option<&str>,
-) {
+/// All of them, whole: the first few, the others folded.
+fn everything(ui: &mut egui::Ui, wide: f32, title: &str, all: &[String], jump: Option<&str>) {
     if all.is_empty() {
         return;
     }
@@ -1625,8 +1618,8 @@ fn everything<T>(
         .open(here.then_some(true))
         .show(ui, |ui| {
             // (In the colour of the heading that says what they are.)
-            let one = |ui: &mut egui::Ui, t: &T| {
-                coloured(ui, wide, &format!("\u{2022} {}", line(t)), colour);
+            let one = |ui: &mut egui::Ui, t: &String| {
+                coloured(ui, wide, &format!("\u{2022} {t}"), colour);
             };
             // (Folding one alone hides more than it saves.)
             let first = match all.len() {

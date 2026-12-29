@@ -325,7 +325,7 @@ fn edges_and_checks(ui: &mut egui::Ui, p: &PlateDetail, usage: &[UsageRow]) {
         }
     } else {
         let red = ohl_ui::notes::toned(&p.notes, |_| ohl_ui::notes::Tone::Red);
-        ohl_ui::notes::notes(ui, ("plate-notes", p.id.as_str()), 110.0, &red);
+        ohl_ui::notes::short_notes(ui, ("plate-notes", p.id.as_str()), 110.0, &red);
     }
     if !usage.is_empty() {
         ui.label(egui::RichText::new("Its checks, the last run (largest over the cases)").small());

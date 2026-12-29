@@ -209,10 +209,11 @@ Read it from the top:
 |---|---|
 | *Calculated, not checked: no design code asked* | There is a result and no verdict. A design code you pick under **Check by** judges it, with its own factors. |
 | *To settle first: Sliding on the base: no answer* | The first thing that is open. In the wind two legs pull their pads up. Nothing presses on the ground there, so nothing can be said about sliding on it. |
-| *To settle: 3* | All that is open. The third: nobody has confirmed that this ground is the one under the structure. |
-| *NOT ON THE SAFE SIDE here: 7* | Where the answer may be too good, because of what you gave or did not give. |
-| *of the structure's loads: 2* | The same, because of how the pylon was calculated. That is put right in OHL-Structure, not here. |
-| *by the methods themselves: 27* | What the methods leave out for every foundation. |
+| *Not checked (3)* | All that is open. The third: nobody has confirmed that this ground is the one under the structure. |
+| *Not on the safe side (36)* | Where the answer may be too good. Under it stands where that comes from: |
+| *The foundation (7)* | what you gave or did not give, |
+| *The structure's loads (2)* | how the pylon was calculated: put right in OHL-Structure, not here, |
+| *The methods themselves (27)* | what the methods leave out for every foundation. |
 | *Typical, assumed or not given, to be confirmed on site: 20* | The values a site has to confirm. Here it is all of them: they are invented. |
 
 **What governs** is the table under it: one row for each foot, with the way
@@ -228,12 +229,13 @@ below the table.
 
 ## 8. Settle a note
 
-A click on a count opens its list. Every note says what is left out and what
-makes it safe. One of them you can settle now.
+What is red stands as headings with their numbers. A click on a heading opens
+it to a short line for each note, and a click on the line opens the whole
+text: what is left out and what makes it safe. One of them you can settle now.
 
-1. Click *NOT ON THE SAFE SIDE here: 7*. In the list find *no stresses: they
-   need the modulus of elasticity of the steel*: the program knows the forces in
-   the concrete and not yet the stresses.
+1. Click *The foundation (7)*. In the list find *No stresses: they need the
+   modulus of elasticity of the steel* and click it: the program knows the
+   forces in the concrete and not yet the stresses.
 
 ![The list of the notes opened under the
 answer](../images/tutorial-foundation/notes.png)
@@ -247,7 +249,7 @@ answer](../images/tutorial-foundation/notes.png)
 
 3. Go back to **Calculation**. The answer is grey: *Out of date*. It was
    for the foundation as it was before.
-4. Click **Run** again. It says *NOT ON THE SAFE SIDE here: 6*: the note is
+4. Click **Run** again. It says *The foundation (6)*: the note is
    gone, and the bars have their stresses.
 5. On the page **Measures** click **Save**.
 
@@ -323,7 +325,7 @@ again a leg that is pulled: *Pulled up: weight, and the piles or the ground
 they stand in*, at *0.64, 1 open*. That is close to the pad's, with less to dig
 and with a drilling rig on the site. Which of the two is better the program
 does not say, and 0.64 is no pass either. The piles brought notes of their own;
-read them under *NOT ON THE SAFE SIDE here* as in step 8.
+read them under *Not on the safe side*, *The foundation*, as in step 8.
 
 ## 10. Keep the one you choose
 

@@ -553,14 +553,12 @@ fn proposal(ui: &mut egui::Ui, s: &Sizing, accepted: &mut BTreeSet<String>) {
     // done (long reports scroll, the window stays closable).
     let list = ohl_ui::notes::toned(&s.notes, |n| {
         let not_done = n.contains("off:") || n.contains("cannot") || n.contains("by hand");
-        match crate::notes::tone(n) {
+        match crate::notes::boxed(n) {
             Tone::Plain if not_done => Tone::Warning,
             tone => tone,
         }
     });
-    if !list.is_empty() {
-        ohl_ui::notes::notes(ui, "sizing-notes", 130.0, &list);
-    }
+    ohl_ui::notes::short_notes(ui, "sizing-notes", 130.0, &list);
     if !s.over_target.is_empty() {
         ui.label(
             egui::RichText::new(format!(

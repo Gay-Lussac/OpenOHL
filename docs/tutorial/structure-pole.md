@@ -63,7 +63,7 @@ only has to carry what hangs there.
 That is all. The cross-section brings its wall, and its steel brings the
 yield stress, the elasticity and the density; the pole takes its twelve
 sides and its 430 mm at the ground. The head line says **Level 3 — full
-design**, and no line in Pole design is orange.
+design**, and no line in Pole design is red.
 
 ![Pole design: steel, the cross-section POLE-12-430; the yield stress,
 the elasticity and the density taken from its
@@ -85,9 +85,9 @@ alone.
 **The elasticity.** A loaded pole leans, and its load leans with it: that
 adds bending (P-Delta). Without the elasticity the program cannot work it
 out. **The density.** Without it the pole weighs nothing: its own weight
-is left out of its check. For each, Pole design says in orange that the
-result is **NOT ON THE SAFE SIDE**, what is left out and what to give;
-the calculation carries the same words into the results and the report.
+is left out of its check. For each, Pole design has a short red
+line; a click on it opens what is left out and what to give. The
+calculation carries the same words into the results and the report.
 
 </details>
 
@@ -144,17 +144,18 @@ invented, for learning only.
 1. In **Pole design** choose the cross-section **—** and the material
    **wood**; tick **no hollow**. In **Body › Pole** choose the
    cross-section **round**.
-2. Choose the **strength class** C24. Two lines turn orange, both
-   **NOT ON THE SAFE SIDE**: no density (the pole's own weight is left
-   out) and no elasticity (its lean is left out). The head line says
+2. Choose the **strength class** C24. Two short red
+   lines appear: **No density** (the pole's own weight is left out) and
+   **No elasticity** (its lean is left out). A click on a line opens its
+   whole text, with what makes the result safe. The head line says
    *without the pole's elasticity*.
 3. Click **take…** beside **elasticity** and choose the one of C24.
 4. Type the **density** your wood has; this tutorial invents 500 kg/m3.
-   Both orange lines are gone.
+   Both red lines are gone.
 5. Run the cases again. The pole **fails**, by far: some 1 600 % in
    *broken wire*.
 
-![Pole design for wood: the strength class C24, and in orange the two
+![Pole design for wood: the strength class C24, and in red the two
 values whose absence would make the result too
 good](../images/tutorial-structure/pole-wood.png)
 

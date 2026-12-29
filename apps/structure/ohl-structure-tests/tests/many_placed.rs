@@ -514,13 +514,9 @@ fn the_table_counts_what_is_not_checked() {
     assert!(open.contains(&notes[0]) && !open.contains(&notes[1]));
     let definitions = report.definitions();
     assert!(definitions.contains(&notes[1]) && !definitions.contains(&notes[0]));
-    let unsafe_notes = open.iter().filter(|n| n.contains("NOT ON THE SAFE SIDE"));
-    let n = unsafe_notes.count();
+    let counts = ohl_document::notes::counts(&open).unwrap();
     let head = report.verdict();
-    assert!(
-        head.contains(&format!("{n} notes NOT ON THE SAFE SIDE below")),
-        "{head}"
-    );
+    assert!(head.contains(&format!("; {counts}: see below")), "{head}");
     let table = report.table();
     assert_eq!(table.rows.len(), 5);
     let csv = table.csv();

@@ -57,7 +57,12 @@ A note is a plain text from where it is made (an engine, a report, a plugin, a f
 mark, and one would have to pass through every engine and the plugins' interface. So **the words decide, in one
 place**: `ohl_document::notes`, beside `is_warning`.
 
-- The headings are *Errors*, *Not checked*, *Not on the safe side*, *Warnings*, *Notes*; under the third its types (`About`).
+- The headings are *Errors*, *Limits exceeded* (`is_over`: a usage above 100 %, a load above what holds it; a result, no
+  error), *Not checked*, *Not on the safe side*, *Warnings*, *Notes*; under the fourth its types (`About`).
+  `counts` words the numbers of the two middle ones for a head line: *1 not checked, 8 not on the safe side*.
+- A list that knows more of its notes than their words gives it with them: `ohl_ui::notes::Note` has a heading and the
+  parts of the short line (of what, what, where). So does OHL-Foundations, whose answer keeps the same thing said of
+  several feet and load cases as one.
 - `KNOWN` is a table of words, each with the type and, where the text does not begin with one, the short line.
   The first row whose words are in the note decides. Notes no row knows go by the words of what they say first
   (`WORDS`); what is still unknown goes to the type *Other*, never dropped.
@@ -65,7 +70,7 @@ place**: `ohl_document::notes`, beside `is_warning`.
   brackets, at most 110 characters (`SHORT`): one row of a check window as it opens. It is never cut in the middle.
 - Notes that differ only in a name are one entry that names them. Notes that differ in a number stay apart.
 - **A new note**: write it as before (what is left out first, then why it can be unsafe, then what makes it safe).
-  `tests/notes_of_the_programs.rs` reads the texts in the sources of `crates/` and fails at one without a type
+  `tests/notes_of_the_programs.rs` reads the texts in the sources of `crates/` and `apps/` and fails at one without a type
   or without a fitting short line; then give it a row in `KNOWN` or begin it with other words.
   `OHL_SHOW_NOTES=1 cargo test -p ohl-document every_note -- --nocapture` prints them all.
 - The long texts, the exports, the reports and the command line are as before.

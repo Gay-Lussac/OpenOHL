@@ -23,6 +23,7 @@ fn no_note_is_dropped_or_counted_twice() {
         (Weight::Red, "NOT ON THE SAFE SIDE: something quite new"),
         (Weight::Plain, "A definition"),
         (Weight::Red, "NOT CHECKED, NOT ON THE SAFE SIDE: no rule"),
+        (Weight::Red, "Structure T19: usage 120 %"),
     ];
     let all = grouped(&notes);
     let said: Vec<(&str, usize)> = (all.iter())
@@ -32,6 +33,7 @@ fn no_note_is_dropped_or_counted_twice() {
         said,
         [
             ("Errors", 1),
+            ("Limits exceeded", 1),
             ("Not checked", 2),
             ("Jumpers", 1),
             ("Other", 1),
@@ -52,6 +54,7 @@ fn no_note_is_dropped_or_counted_twice() {
         said,
         [
             ("Errors", 1, true),
+            ("Limits exceeded", 1, true),
             ("Not checked", 2, true),
             ("Not on the safe side", 2, true),
             ("Warnings", 1, false),
@@ -59,11 +62,90 @@ fn no_note_is_dropped_or_counted_twice() {
         ]
     );
     let types: Vec<bool> = heads.iter().map(Heading::has_types).collect();
-    assert_eq!(types, [false, false, true, false, false]);
+    assert_eq!(types, [false, false, false, true, false, false]);
     let under: Vec<Group> = heads.into_iter().flat_map(|h| h.groups).collect();
     assert_eq!(under, all);
     let again = all.last().unwrap().entries[0].same_for();
     assert_eq!(again.as_deref(), Some("Said 2 times"));
+}
+
+/// A result over its limit is no error: by its words, whatever the usage of
+/// others in it; one that is not checked or not on the safe side stays that.
+#[test]
+fn what_is_over_its_limit() {
+    for (note, category) in [
+        (
+            "structure T19: usage on every line's loads 120 %",
+            Category::Over,
+        ),
+        ("Structure T1: usage 100 %", Category::Error),
+        ("T1: 3 members over 100 % (usage 87 %)", Category::Over),
+        (
+            "D1 [limit exceeded: KL/r 210 above 200 (3.4)]",
+            Category::Over,
+        ),
+        ("The library does not read: 120 % typed", Category::Error),
+        ("NOT CHECKED: a usage of 120 %", Category::NotChecked),
+    ] {
+        assert_eq!(super::category(note, Weight::Red), category, "{note}");
+    }
+    let n = "structure T19: usage 120 %";
+    assert_eq!(super::category(n, Weight::Plain), Category::Note);
+}
+
+/// The head line's numbers are those of the headings.
+#[test]
+fn the_counts_are_those_of_the_headings() {
+    let notes = [
+        "NOT CHECKED, NOT ON THE SAFE SIDE: no rule",
+        "NOT ON THE SAFE SIDE: the jumpers are left out",
+        "NOT ON THE SAFE SIDE: the wind is left out",
+        "A definition",
+    ];
+    let said = |from: usize, to: usize| counts(&notes[from..to]);
+    let (one, two) = ("1 not checked", "2 not on the safe side");
+    assert_eq!(said(0, 4), Some(format!("{one}, {two}")));
+    assert_eq!(said(0, 1).as_deref(), Some(one));
+    assert_eq!(said(1, 3).as_deref(), Some(two));
+    assert_eq!(said(3, 4), None);
+}
+
+/// A note put together of parts: its short line is of what it says and where;
+/// its category may be given.
+#[test]
+fn a_note_told_in_parts() {
+    let what = "NOT ON THE SAFE SIDE: the pad is taken as rigid; it bends";
+    let note = Told {
+        category: Some(Category::NotSafe(About::Methods)),
+        parts: Some(Parts {
+            what,
+            place: "all 4 feet",
+            ..Parts::default()
+        }),
+        ..Told::new(Weight::Red, "Bearing: the whole of it")
+    };
+    let open = Told {
+        category: Some(Category::NotChecked),
+        parts: Some(Parts {
+            of: "Sliding on the base",
+            what: "no answer: nothing presses on the ground there",
+            place: "",
+        }),
+        ..Told::new(Weight::Red, "Sliding on the base: no answer: …")
+    };
+    let heads = headings_of(&[note, open]);
+    assert_eq!(heads.len(), 2);
+    assert_eq!(
+        heads[0].groups[0].entries[0].short,
+        "Sliding on the base: no answer: nothing presses on the ground there"
+    );
+    assert_eq!(
+        heads[1].groups[0].category.title(),
+        "The methods themselves"
+    );
+    let e = &heads[1].groups[0].entries[0];
+    assert_eq!(e.short, "The pad is taken as rigid (all 4 feet)");
+    assert_eq!(e.text, "Bearing: the whole of it");
 }
 
 /// The same said of other objects is one entry with their names; another
@@ -120,6 +202,20 @@ fn short_lines() {
             "\"a: b\": rebound factor 2 is not published",
         ),
         (
+            "NOT ALL CHECKED: 2 row(s) without a value left out (no line value, no area, …): the …",
+            "2 row(s) without a value left out: the loads are too low by them",
+        ),
+        (
+            "member capacities: ASCE 10-97; 40 member(s) with data assumed on the safe side; 261 \
+             member(s) NOT ON THE SAFE SIDE: part of their check not done (…)",
+            "261 member(s): part of their check not done, their usage may be too low",
+        ),
+        (
+            "Case ice incomplete: section S3 not solved (did not converge) — the line's forces at \
+             T2 lack its wires, the values (and the results of the case) are too low; not checked.",
+            "Case ice incomplete: the line's forces lack wires that did not solve",
+        ),
+        (
             "NOT ON THE SAFE SIDE: section(s) S1, S2, S3, S4, S5 are joined to another; …",
             "Section(s) S1, S2 and 3 more are joined to another",
         ),
@@ -155,6 +251,16 @@ fn short_lines() {
         (
             "They may be stale: the file knows nothing of the network after 2026-12-29 — …",
             "The other lines may be stale: changes on the network since the export are not in them",
+        ),
+        (
+            "\"wind\": not solved: section S1 not solved: no usable solution: 1703 m of its 3085 m \
+             of wire are missing in it. The wire solved hangs higher than …",
+            "\"wind\": section S1 not solved: 1703 m of its 3085 m of wire are missing in it",
+        ),
+        (
+            "S1: NOT CHECKED: not solved: no usable solution: 1703 m of its 3085 m of wire are \
+             missing in it. The wire solved hangs higher than …",
+            "S1: not solved: 1703 m of its 3085 m of wire are missing in it",
         ),
         ("NOT CHECKED", "NOT CHECKED"),
     ] {

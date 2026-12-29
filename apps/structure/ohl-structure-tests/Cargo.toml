@@ -17,6 +17,7 @@ ohl-structure-export.workspace = true
 ohl-bom.workspace = true
 ohl-cables.workspace = true
 ohl-core.workspace = true
+ohl-document.workspace = true
 ohl-line.workspace = true
 ohl-loads.workspace = true
 ohl-member-check.workspace = true

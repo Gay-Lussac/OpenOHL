@@ -296,14 +296,19 @@ fn picked_run_and_out_of_date_after_a_change() {
     assert!(has(&h, "Calculated, not checked: no design code asked"));
     assert!(!has(&h, "Verdict"), "no verdict without a design code");
     assert!(
-        has(&h, "To settle: ") && has(&h, "What to do: "),
+        has(&h, "Not checked (") && has(&h, "What to do: "),
         "what is not calculated is counted"
     );
     // What the structure leaves out of its loads has a count and a list of its
-    // own, in the report too.
-    let own = "of the structure's loads: ";
-    let list = "NOT ON THE SAFE SIDE, of the structure's loads: all ";
-    assert!(has(&h, "NOT ON THE SAFE SIDE here: ") && has(&h, own) && has(&h, list));
+    // own, in the report too; what its methods leave out also.
+    for heading in [
+        "Not on the safe side (",
+        "The foundation (",
+        "The structure's loads (",
+        "The methods themselves (",
+    ] {
+        assert!(has(&h, heading), "{heading}");
+    }
     let report = h.state().panel.report().unwrap();
     assert!(report.contains(&ohl_document::esc(
         "NOT ON THE SAFE SIDE, of the structure's loads: "
@@ -384,11 +389,7 @@ fn judged_by_a_plugin_as_the_command_line_judges() {
     let table = h.get_by_label("Verdict").rect().top();
     // The verdicts are in view too, however long the names of clauses are.
     assert!(h.get_by_label("Verdict").rect().right() < 560.0);
-    for text in [
-        "To settle first: ",
-        "To settle: ",
-        "NOT ON THE SAFE SIDE here: ",
-    ] {
+    for text in ["To settle first: ", "Not checked (", "The foundation ("] {
         assert!(bottom(&h, text) < table, "{text}");
     }
     let shown = h.state().panel.outcome().unwrap().to_owned();
@@ -692,15 +693,13 @@ fn the_feet_give() {
         assert!(report.contains("no prediction") || loads.failed.is_empty());
     }
     assert!(has(&h, "16 states of the feet") && has(&h, "Not moving"));
-    // Of the notes a line with their number; one click opens them.
+    // Of the notes the headings with their numbers; they open to all of them.
     let note = "Left out: what its lean and settlement do to the wires";
     assert!(!has(&h, note));
-    h.query_all_by_label_contains("NOT ON THE SAFE SIDE here: ")
-        .next()
-        .unwrap()
-        .click();
-    h.run_steps(4);
+    click(&mut h, ohl_ui::notes::OPEN_ALL);
     assert!(has(&h, note));
+    click(&mut h, ohl_ui::notes::CLOSE_ALL);
+    assert!(!has(&h, note));
     look_at_the_feet(&mut h, 4.0);
     h.set_size(egui::vec2(1500.0, 1300.0));
     h.run_steps(4);
@@ -776,7 +775,7 @@ fn feet_that_have_moved() {
     run(&mut h);
     let loads = h.state().panel.loads().unwrap();
     assert_eq!(loads.cases.len(), 2 * firm);
-    assert!(has(&h, "NOT ON THE SAFE SIDE here: "));
+    assert!(has(&h, "The foundation ("));
     let report = h.state().panel.report().unwrap();
     assert!(report.contains("a slip took of it"));
     // The strength it has left, typed in for the ground.
@@ -1439,6 +1438,25 @@ fn the_slope_as_a_whole() {
     assert_eq!(h.state().panel.outcome().unwrap(), without);
     assert!(has(&h, "The slope as a whole: F = "));
     screen_shot(&mut h, "foundation-slope");
+    // With all that said the window is too low for the results: the page
+    // scrolls to them, and they keep some rows.
+    let wheel = |h: &mut Harness<'static, FoundationsApp>, by: f32| {
+        h.event(egui::Event::PointerMoved(egui::pos2(300.0, 640.0)));
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, by),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(12);
+    };
+    wheel(&mut h, -1e4);
+    let head = h.get_by_label("Demand / resistance").rect();
+    assert!(
+        head.top() > 54.0 && head.bottom() < 900.0 - 100.0,
+        "{head:?}"
+    );
+    wheel(&mut h, 1e4);
     let report = h.state().panel.report().unwrap();
     for said in [
         "The slope as a whole: F = ",
@@ -1555,12 +1573,7 @@ fn boreholes_one_a_column() {
     click(&mut h, "Calculation");
     run(&mut h);
     until(&mut h, "calculated", |h| has(h, "The calculation in short"));
-    for list in ["Notes: all", "NOT ON THE SAFE SIDE here: all"] {
-        h.get_by_label_contains(list).scroll_to_me();
-        h.run_steps(3);
-        h.get_by_label_contains(list).click();
-        h.run_steps(4);
-    }
+    click(&mut h, ohl_ui::notes::OPEN_ALL);
     assert!(has(&h, "taken straight between the boreholes"));
 }
 

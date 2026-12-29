@@ -314,20 +314,18 @@ pub fn is_warning(note: &str) -> bool {
 }
 
 /// The head line `text` of a result with how many of `notes`, which stand
-/// below it, say NOT ON THE SAFE SIDE ("…; 3 notes NOT ON THE SAFE SIDE
-/// below"; none: as it is): nobody reads or quotes the line without it.
+/// below it, are not checked and how many not on the safe side, split as
+/// their headings are ("…; 1 not checked, 8 not on the safe side: see below";
+/// none: as it is): nobody reads or quotes the line without it.
 pub fn head_line<S: AsRef<str>>(text: &str, notes: &[S]) -> String {
-    let unsafe_side = |n: &&S| n.as_ref().contains(ohl_document::NOT_SAFE);
-    let n = notes.iter().filter(unsafe_side).count();
-    if n == 0 {
+    let Some(counts) = ohl_document::notes::counts(notes) else {
         return text.to_owned();
-    }
+    };
     let (text, end) = match text.strip_suffix('.') {
         Some(t) => (t, "."),
         None => (text, ""),
     };
-    let s = if n == 1 { "" } else { "s" };
-    format!("{text}; {n} note{s} {} below{end}", ohl_document::NOT_SAFE)
+    format!("{text}; {counts}: see below{end}")
 }
 
 /// Whether `note` is a rule's [`Why::NoCase`].
@@ -1042,10 +1040,10 @@ mod tests {
         assert_eq!(rows[1].span.unwrap().length, 100.0);
     }
 
-    /// A note is found wherever its words stand; the head line counts those
-    /// not on the safe side, what was not checked is counted apart.
+    /// A note is found wherever its words stand; the head line counts what was
+    /// not checked and what is not on the safe side as the headings do.
     #[test]
-    fn a_head_line_counts_the_notes_not_on_the_safe_side() {
+    fn a_head_line_counts_the_notes_as_their_headings_do() {
         let notes = [
             "S1: a part left out, NOT ON THE SAFE SIDE".to_owned(),
             "S2: NOT CHECKED".into(),
@@ -1055,14 +1053,14 @@ mod tests {
         let warnings: Vec<bool> = notes.iter().map(|n| is_warning(n)).collect();
         assert_eq!(warnings, [true, true, true, false]);
         assert_eq!(left_out(&notes), 2);
-        assert_eq!(head_line("All met", &notes[1..2]), "All met");
+        assert_eq!(head_line("All met", &notes[3..]), "All met");
         assert_eq!(
-            head_line("All met", &notes[..2]),
-            "All met; 1 note NOT ON THE SAFE SIDE below"
+            head_line("All met", &notes[..1]),
+            "All met; 1 not on the safe side: see below"
         );
         assert_eq!(
             head_line("All met.", &notes),
-            "All met; 2 notes NOT ON THE SAFE SIDE below."
+            "All met; 2 not checked, 1 not on the safe side: see below."
         );
     }
 }

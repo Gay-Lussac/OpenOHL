@@ -12,7 +12,7 @@ use ohl_foundation_model::problem::Problem;
 use ohl_foundation_model::steel::mm;
 use ohl_ui::rows;
 
-use crate::notes::Words;
+use crate::notes::{self, Tone, Words};
 
 /// How many lines of what is not given are shown before the rest.
 const SOME: usize = 6;
@@ -54,9 +54,8 @@ pub(crate) fn show(f: &SteelInside, ui: &mut egui::Ui) -> Option<String> {
     if f.clashes.is_empty() {
         ui.weak("No clash found.");
     }
-    for c in &f.clashes {
-        ui.colored_label(warn, Words::default().of(&clash_words(c, feet)));
-    }
+    let clashes = (f.clashes.iter()).map(|c| Words::default().of(&clash_words(c, feet)));
+    notes::show(ui, "foundation-clashes", 160.0, clashes, Tone::Warning);
     for (k, o) in f.inside.open.iter().enumerate() {
         if k == SOME {
             egui::CollapsingHeader::new(format!("{} more not given", f.inside.open.len() - k))
@@ -109,9 +108,8 @@ pub(crate) fn show(f: &SteelInside, ui: &mut egui::Ui) -> Option<String> {
             for (name, t) in f.tables() {
                 small_table(ui, name, &t);
             }
-            for n in &f.quantities.not_counted {
-                ui.colored_label(warn, format!("Not counted: {n}"));
-            }
+            let not = (f.quantities.not_counted.iter()).map(|n| format!("Not counted: {n}"));
+            notes::show(ui, "foundation-not-counted", 120.0, not, Tone::Warning);
             if ui
                 .button("Quantities (CSV)\u{2026}")
                 .on_hover_text("These tables as a file for a spreadsheet")

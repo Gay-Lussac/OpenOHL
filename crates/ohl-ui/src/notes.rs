@@ -5,20 +5,18 @@
 //! Lists of a height the user drags, and the notes of a result in one
 //! (2026-12-26).
 //!
-//! **A red note never lies hidden below the edge of its box**: [`toned`]
-//! puts the red ones first, then those in the warning colour, then the
-//! rest, each group in the order the notes came in; when the red ones do not
-//! all fit, [`notes`] says in red above the box how many there are. Which
-//! notes are red is the caller's to say: no words are decided here.
-//!
 //! [`short_notes`] (2026-12-29): the headings with their numbers, in red; a
 //! click opens one to a short line per note, a click on that its long text.
 //! With more than [`FEW`] red lines those not on the safe side stand under
 //! what they are about. The headings and the short lines are made by
-//! [`ohl_document::notes`].
+//! [`ohl_document::notes`]; which notes are red is the caller's to say.
+//!
+//! **A red line never lies hidden below the edge of its box**: the headings
+//! stand the worst first; when the red lines do not all fit, one in red above
+//! the box says how many there are.
 
 use eframe::egui;
-use ohl_document::notes::{Category, Entry, Group, Heading, Weight};
+use ohl_document::notes::{Category, Entry, Group, Heading, Parts, Told, Weight};
 
 /// The height a list of a check window starts with, px (before: 220–360);
 /// [`list`] lets the user change it.
@@ -65,7 +63,7 @@ pub fn list<R>(
     out.inner
 }
 
-/// How a note of [`notes`] is written.
+/// How a note of [`short_notes`] is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Tone {
     /// Something not checked, not on the safe side, over a limit: red.
@@ -78,7 +76,7 @@ pub enum Tone {
     Weak,
 }
 
-/// `notes` with their `tone`, for the box of [`notes`]: the red ones first,
+/// `notes` with their `tone`, for [`short_notes`]: the red ones first,
 /// then those in the warning colour, then the rest, each group in the order
 /// the notes came in.
 pub fn toned<S: AsRef<str>>(
@@ -93,55 +91,7 @@ pub fn toned<S: AsRef<str>>(
     out
 }
 
-/// `notes` in a [`list`], small, in the order given ([`toned`]: the red ones
-/// first). When a red one lies below the edge of the box, a red line above
-/// it says how many there are.
-pub fn notes(
-    ui: &mut egui::Ui,
-    id: impl std::hash::Hash + std::fmt::Debug + Copy,
-    default: f32,
-    notes: &[(Tone, String)],
-) {
-    let red = ui.visuals().error_fg_color;
-    let hidden = egui::Id::new(("check-notes-red-hidden", id));
-    let below = ui.data(|d| d.get_temp::<bool>(hidden)).unwrap_or(false);
-    let reds = notes.iter().filter(|(t, _)| *t == Tone::Red).count();
-    if below && reds > 0 {
-        ui.colored_label(red, egui::RichText::new(red_words(reds)).small());
-    }
-    let height = list_height(ui.ctx(), id, default);
-    let out = egui::ScrollArea::vertical()
-        .id_salt(id)
-        .auto_shrink([false, true])
-        .max_height(height)
-        .show(ui, |ui| {
-            let top = ui.cursor().top();
-            // How far down the last red note ends, wherever it is scrolled.
-            let mut end = 0.0_f32;
-            for (tone, n) in notes {
-                let text = egui::RichText::new(n).small();
-                let r = match tone {
-                    Tone::Red => ui.colored_label(red, text),
-                    Tone::Warning => ui.colored_label(ui.visuals().warn_fg_color, text),
-                    Tone::Plain => ui.label(text),
-                    Tone::Weak => ui.label(text.weak()),
-                };
-                if *tone == Tone::Red {
-                    end = r.rect.bottom() - top;
-                }
-            }
-            end
-        });
-    list_handle(ui, id, height, out.inner_rect.width());
-    let now = out.inner > out.inner_rect.height() + 1.0;
-    if now != below {
-        ui.data_mut(|d| d.insert_temp(hidden, now));
-        ui.ctx()
-            .request_discard("red notes below the edge of their box");
-    }
-}
-
-/// The line above a [`notes`] box whose red notes do not all fit.
+/// The line above a [`short_notes`] box whose red lines do not all fit.
 fn red_words(n: usize) -> String {
     format!("{n} note{} in red, scroll", if n == 1 { "" } else { "s" })
 }
@@ -168,21 +118,57 @@ struct Shown {
 #[derive(Default)]
 struct Grouping;
 
-type Toned<'a> = &'a [(Tone, String)];
+impl From<Tone> for Weight {
+    fn from(tone: Tone) -> Self {
+        match tone {
+            Tone::Red => Self::Red,
+            Tone::Warning => Self::Warning,
+            Tone::Plain | Tone::Weak => Self::Plain,
+        }
+    }
+}
 
-impl egui::cache::ComputerMut<Toned<'_>, std::sync::Arc<Shown>> for Grouping {
-    fn compute(&mut self, notes: Toned<'_>) -> std::sync::Arc<Shown> {
-        let weighed: Vec<(Weight, &str)> = (notes.iter())
-            .map(|(t, n)| {
-                let w = match t {
-                    Tone::Red => Weight::Red,
-                    Tone::Warning => Weight::Warning,
-                    Tone::Plain | Tone::Weak => Weight::Plain,
-                };
-                (w, n.as_str())
-            })
-            .collect();
-        let headings = ohl_document::notes::headings(&weighed);
+/// What [`short_notes`] shows.
+pub trait Line: std::hash::Hash {
+    /// The note, with what is known of it besides its words.
+    fn told(&self) -> Told<'_>;
+}
+
+impl Line for (Tone, String) {
+    fn told(&self) -> Told<'_> {
+        Told::new(self.0.into(), &self.1)
+    }
+}
+
+/// A note put together of several parts, or of a category known from more than
+/// its words.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Note {
+    /// How it is written.
+    pub tone: Tone,
+    /// The whole text.
+    pub text: String,
+    /// [`Told::category`].
+    pub category: Option<Category>,
+    /// What it is put together of: what its short line begins with, what it
+    /// says, where ([`Told::parts`]).
+    pub parts: Option<[String; 3]>,
+}
+
+impl Line for Note {
+    fn told(&self) -> Told<'_> {
+        Told {
+            category: self.category,
+            parts: (self.parts.as_ref()).map(|[of, what, place]| Parts { of, what, place }),
+            ..Told::new(self.tone.into(), &self.text)
+        }
+    }
+}
+
+impl<N: Line> egui::cache::ComputerMut<&[N], std::sync::Arc<Shown>> for Grouping {
+    fn compute(&mut self, notes: &[N]) -> std::sync::Arc<Shown> {
+        let told: Vec<Told> = notes.iter().map(Line::told).collect();
+        let headings = ohl_document::notes::headings_of(&told);
         let names = (headings.iter())
             .map(|h| h.groups.iter().map(|g| kept_names(&g.entries)).collect())
             .collect();
@@ -239,7 +225,7 @@ pub fn short_notes(
     ui: &mut egui::Ui,
     id: impl std::hash::Hash + std::fmt::Debug + Copy,
     default: f32,
-    notes: &[(Tone, String)],
+    notes: &[impl Line],
 ) {
     if notes.is_empty() {
         return;
@@ -261,7 +247,8 @@ pub fn short_notes(
 
     let hidden = egui::Id::new(("check-notes-red-hidden", id));
     let below = ui.data(|d| d.get_temp::<bool>(hidden)).unwrap_or(false);
-    let reds = notes.iter().filter(|(t, _)| *t == Tone::Red).count();
+    let red_one = |n: &Told| (n.category).map_or(n.weight == Weight::Red, Category::is_red);
+    let reds = notes.iter().map(Line::told).filter(red_one).count();
     if lines > 1 || (below && reds > 0) {
         ui.horizontal(|ui| {
             if lines > 1 {
@@ -295,7 +282,7 @@ pub fn short_notes(
                     .on_hover_text("Every note whole, to the clipboard")
                     .clicked()
                 {
-                    let all: Vec<&str> = notes.iter().map(|(_, n)| n.as_str()).collect();
+                    let all: Vec<&str> = notes.iter().map(|n| n.told().text).collect();
                     ui.ctx().copy_text(all.join("\n"));
                 }
             }
@@ -434,7 +421,13 @@ fn with_lead(lead: &str, short: &str) -> String {
 /// after its lead it can be a small one: its first word is one of
 /// the text, no name.
 fn lowered(short: &str) -> bool {
-    let first = short.split([' ', ':']).next().unwrap_or_default();
+    let mut words = short.split([' ', ':']);
+    let first = words.next().unwrap_or_default();
+    // ("A load case …", not "A at N1", "A 12".)
+    if first == "A" {
+        let next = words.next().unwrap_or_default();
+        return next.chars().count() > 2 && next.chars().all(char::is_lowercase);
+    }
     let mut c = first.chars();
     c.next().is_some_and(char::is_uppercase)
         && first.chars().count() > 1
@@ -552,28 +545,70 @@ mod tests {
         assert_eq!(words, ["r2", "r1", "w2", "w1", "b", "a"]);
     }
 
-    /// The line above a box of notes counts the red ones when one of them
-    /// lies below its edge, also once scrolled, and goes when all fit.
+    /// The line above a box of notes counts the red ones when a red line of
+    /// it lies below its edge, also once scrolled, and goes when all fit.
     #[test]
     fn red_notes_below_the_edge_are_counted() {
         let shown = |reds: usize| {
             let list: Vec<(Tone, String)> = (0..reds)
-                .map(|k| (Tone::Red, format!("red {k}")))
-                .chain((0..30).map(|k| (Tone::Plain, format!("plain {k}"))))
+                .map(|k| (Tone::Red, format!("The file {k}{k} does not read")))
+                .chain((0..30).map(|k| (Tone::Plain, format!("Plain {k}: defined so"))))
                 .collect();
-            let mut h = Harness::new_ui(move |ui| notes(ui, "red-notes", 80.0, &list));
+            let mut h = Harness::new_ui(move |ui| short_notes(ui, "red-notes", 80.0, &list));
+            h.run();
+            // (Closed, the headings fit.)
+            assert!(h.query_by_label_contains("in red, scroll").is_none());
+            h.get_by_label(OPEN_ALL).click();
             h.run();
             let before = h.query_by_label_contains("in red, scroll").is_some();
-            h.get_by_label("plain 29").scroll_to_me();
+            h.get_by_label("Plain 29: defined so").scroll_to_me();
             h.run();
             let after = h.query_by_label_contains("in red, scroll").is_some();
             assert_eq!(before, after, "{reds}");
             before
         };
-        assert!(!shown(0) && !shown(2));
+        assert!(!shown(0));
         assert!(shown(12));
         assert_eq!(red_words(12), "12 notes in red, scroll");
         assert_eq!(red_words(1), "1 note in red, scroll");
+    }
+
+    /// A note put together of parts stands in the category given, with where
+    /// it is said after its short line; the text opened is the whole.
+    #[test]
+    fn a_note_of_parts_says_where() {
+        use ohl_document::notes::About;
+        let of = |category, what: &str, place: &str| Note {
+            tone: Tone::Red,
+            text: format!("Bearing: {what} [{place}]"),
+            category: Some(category),
+            parts: Some(["", what, place].map(str::to_owned)),
+        };
+        let list = vec![
+            of(
+                Category::Over,
+                "the load is above what the ground holds",
+                "foot A",
+            ),
+            of(
+                Category::NotSafe(About::Methods),
+                "NOT ON THE SAFE SIDE: the pad is taken as rigid. It bends",
+                "all 4 feet",
+            ),
+        ];
+        let mut h = Harness::new_ui(move |ui| short_notes(ui, "parts", 200.0, &list));
+        h.run();
+        h.get_by_label("⏵ Limits exceeded (1)").click();
+        h.run();
+        h.get_by_label("⏵ Not on the safe side (1)").click();
+        h.run();
+        h.get_by_label("⏵ The load is above what the ground holds (foot A)");
+        h.get_by_label("⏵ The pad is taken as rigid (all 4 feet)")
+            .click();
+        h.run();
+        h.get_by_label(
+            "Bearing: NOT ON THE SAFE SIDE: the pad is taken as rigid. It bends [all 4 feet]",
+        );
     }
 
     fn many() -> Vec<(Tone, String)> {

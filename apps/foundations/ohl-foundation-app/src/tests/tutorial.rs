@@ -269,22 +269,27 @@ fn a_foundation_from_nothing() {
 
     // One note settled.
     let counted = |t: &Tutorial| {
-        let all =
-            t.h.query_all_by_label_contains("NOT ON THE SAFE SIDE here: ");
+        let all = t.h.query_all_by_label_contains("The foundation (");
         let mut n = all.filter_map(|n| {
             use egui_kittest::kittest::NodeT;
-            n.accesskit_node().label()?.rsplit(' ').next()?.parse().ok()
+            let label = n.accesskit_node().value()?;
+            label.split_once(" (")?.1.strip_suffix(')')?.parse().ok()
         });
         n.next().unwrap_or(0_usize)
     };
     let before = counted(&t);
-    let list = format!("NOT ON THE SAFE SIDE here: {before}");
+    let list = format!("The foundation ({before})");
     t.says(8, &format!("*{list}*"));
-    click(&mut t.h, &list);
-    t.shows(
-        8,
-        &["no stresses: they need the modulus of elasticity of the steel"],
-    );
+    click(&mut t.h, &format!("⏵ {list}"));
+    let note = "No stresses: they need the modulus of elasticity of the steel";
+    t.shows(8, &[note]);
+    let line = {
+        use egui_kittest::kittest::NodeT;
+        let mut all = t.h.query_all_by_label_contains(note);
+        all.next().unwrap().accesskit_node().value().unwrap()
+    };
+    click(&mut t.h, &line);
+    assert!(has(&t.h, "no stresses: they need"));
     t.shot("notes", Some(left()));
     t.press(8, "Measures");
     let nth = |k: usize| move |f: &str| (f.to_owned(), k);
@@ -294,9 +299,9 @@ fn a_foundation_from_nothing() {
     t.press(8, "Calculation");
     t.shows(8, &["Out of date"]);
     run(&mut t.h);
-    t.says(8, &format!("*NOT ON THE SAFE SIDE here: {}*", counted(&t)));
+    t.says(8, &format!("*The foundation ({})*", counted(&t)));
     assert!(counted(&t) < before);
-    assert!(!has(&t.h, "no stresses: they need"));
+    assert!(!has(&t.h, note) && !has(&t.h, "no stresses: they need"));
     click(&mut t.h, "* Measures");
     t.save(8, &pad);
     click(&mut t.h, "Calculation");
@@ -339,7 +344,8 @@ fn a_foundation_from_nothing() {
         &[
             "Pulled up: weight, and the piles or the ground they stand in",
             "0.64, 1 open",
-            "NOT ON THE SAFE SIDE here",
+            "Not on the safe side",
+            "The foundation",
         ],
     );
     assert!(!has(&t.h, "no resistance"));

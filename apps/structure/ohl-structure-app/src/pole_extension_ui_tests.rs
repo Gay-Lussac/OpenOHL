@@ -33,6 +33,11 @@ fn rings(h: &egui_kittest::Harness<'static, crate::app::StructureApp>) -> Vec<(f
         .unwrap_or_default()
 }
 
+/// Clicks the line that has `words`.
+fn click_containing(h: &egui_kittest::Harness<'static, crate::app::StructureApp>, words: &str) {
+    h.get_by_label_contains(words).click();
+}
+
 #[test]
 fn a_pole_outline_is_edited() {
     let path = copy_of("type-05.ohls", "pole-ui");
@@ -69,6 +74,11 @@ fn a_pole_outline_is_edited() {
     // Design › Pole design: read, with what its capacities leave out.
     menu(&mut h, "Design", "Pole design");
     assert_eq!(h.state_mut().focused(), Some(Panel::PoleDesign));
+    click_containing(
+        &h,
+        "⏵ Not on the safe side: moment capacities given check bending only",
+    );
+    h.run();
     h.get_by_label_contains("moment capacities given (a maker's table) check bending only");
     let t = h.state().file.as_ref().unwrap().structure().clone();
     assert_eq!(t.detail(), Detail::Design);
@@ -103,7 +113,14 @@ fn a_pole_without_its_elasticity_is_not_ready() {
     h.run();
     assert_eq!(h.state_mut().focused(), Some(Panel::PoleDesign));
     // Said in Pole design too, with the wood's bending-only check.
-    h.get_by_label_contains("a fibre stress or a moment capacity checks bending only");
+    h.get_by_label("⏵ Not on the safe side (2)").click();
+    h.run();
+    click_containing(
+        &h,
+        "⏵ A fibre stress or a moment capacity checks bending only",
+    );
+    h.run();
+    h.get_by_label_contains(": a fibre stress or a moment capacity checks bending only");
     h.get_by_label_contains("The arms are drawn only");
     // The class offers its modulus.
     let set = |h: &mut egui_kittest::Harness<'static, crate::app::StructureApp>,
@@ -201,6 +218,13 @@ fn a_pole_without_a_density_says_so() {
         h.run();
     }
     assert_eq!(density(&h), None);
+    // (Its short line; a click opens the whole text.)
+    assert!(h.query_by_label(said).is_none());
+    click_containing(
+        &h,
+        "⏵ Not on the safe side: no density: the pole's own weight",
+    );
+    h.run();
     h.get_by_label(said);
     assert!(
         h.state_mut()

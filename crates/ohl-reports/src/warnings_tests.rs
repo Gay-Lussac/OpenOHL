@@ -55,17 +55,20 @@ fn asked(name: &str, r: impl Into<Shown>, takes_notes: bool) {
         unreachable!()
     };
     assert_eq!(*words, r.verdict, "{name}");
-    let n = (r.not_safe.iter())
+    let (open, rest): (Vec<&String>, Vec<_>) =
+        (r.not_safe.iter()).partition(|n| ohl_document::is_open(n));
+    let n = (rest.iter())
         .filter(|n| n.contains("NOT ON THE SAFE SIDE"))
         .count();
-    let counted = match n {
-        0 => String::new(),
-        1 => "; 1 note NOT ON THE SAFE SIDE below".to_owned(),
-        n => format!("; {n} notes NOT ON THE SAFE SIDE below"),
+    let counted = match (open.len(), n) {
+        (0, 0) => String::new(),
+        (o, 0) => format!("; {o} not checked: see below"),
+        (0, n) => format!("; {n} not on the safe side: see below"),
+        (o, n) => format!("; {o} not checked, {n} not on the safe side: see below"),
     };
     let end = words.strip_suffix('.').unwrap_or(words);
     assert!(end.ends_with(&counted), "{name}: {words}");
-    assert_eq!(words.contains("NOT ON THE SAFE SIDE below"), n > 0);
+    assert_eq!(words.contains(": see below"), !counted.is_empty());
     if !r.not_safe.is_empty() {
         assert_eq!(
             r.document.blocks.get(k + 1),

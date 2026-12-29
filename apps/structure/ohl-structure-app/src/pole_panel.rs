@@ -570,12 +570,7 @@ impl StructureApp {
                 .into_iter()
                 .flatten()
                 .collect();
-            for n in &notes {
-                ui.add(
-                    egui::Label::new(egui::RichText::new(*n).color(crate::notes::colour(ui, n)))
-                        .wrap(),
-                );
-            }
+            crate::notes::show(ui, "pole-design-notes", 120.0, &notes);
             if notes.is_empty() && trouble.is_none() {
                 ui.colored_label(
                     crate::app::ok_color(ui),
@@ -625,7 +620,7 @@ impl StructureApp {
                     .map(|m| (m.id.clone(), m.density)),
             );
         }
-        ui.colored_label(crate::notes::colour(ui, NO_DENSITY), NO_DENSITY);
+        crate::notes::show(ui, "pole-density-note", 80.0, [NO_DENSITY]);
         if materials.is_empty() {
             return;
         }
