@@ -3291,6 +3291,39 @@ which the window stands still; every frame after it took 3 to 20 ms.
 A search writes every row once, on every core: it is the one step that
 takes as long as before.
 
+## Files for maps, and the tree check of `ohl` (2026-12-29)
+
+Built, in active development (not approved yet). A KML and a shapefile
+were made whole in memory, their points beside them; now a point is made
+when it is written ([what was decided](decisions.md)). The same report of
+4.6 million points as above (16 points a m²), of which some 2.5 GB is
+there before a file is written:
+
+| | Before | After |
+|---|---|---|
+| KML (2.9 GB) | 11.9 s, 6 782 MB | 11.5 s, 2 581 MB |
+| Shapefiles (158 MB zipped) | not written, an error after 36 s; 11 359 MB | 37.4 s, 2 610 MB |
+
+The KML is the same byte for byte. The shapefile could not be written
+before (its table is 5.2 GB, over the 4 GB of a plain zip), so the two are
+compared with the first 1.5 million points: every file unpacked from the
+zip has the same length and checksum. (A zip of files up to 64 MB each is
+the same byte for byte; above, the packing differs in some bytes.)
+
+`ohl lidar vegetation` held every vegetation point along the line, 16
+bytes each. Beyond 16 million it now reads them again and checks them 4
+million at a time. The synthetic line with invented points 50 m to each
+side:
+
+| | Vegetation points | Memory before | after | Time before | after |
+|---|---|---|---|---|---|
+| 16 points a m² | 2.6 million | 146 MB | 146 MB | 5.8 s | 6.1 s |
+| 160 points a m² | 26 million | 641 MB | 482 MB | 42.7 s | 50.9 s |
+
+The second reading is in the time (3.4 s for one of these). The memory
+does not grow with more points; what is left follows the length of the line and the
+points found too near. The tables written are the same byte for byte.
+
 ## OHL-Server, the Routes and Branches pages (2026-12-24)
 
 The two pages (ROADMAP R6b, C9) on the 12 000-pylon synthetic country

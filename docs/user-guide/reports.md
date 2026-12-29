@@ -731,7 +731,11 @@ some five million rows a new search and the CSV take two to three seconds, a sor
 half a second
 ([measured](../development/performance.md#the-danger-tree-reports-table-of-points-2026-12-28)).
 Its GIS layers are those of `ohl lidar vegetation --shapefile`: the findings,
-the sites with their outlines and the questionable trees.
+the sites with their outlines and the questionable trees. They are written a
+point at a time, so five million take no more memory than five. The table of a
+shapefile takes some 1.1 kB a point, more than 2 GB from about 1.9 million
+points: not every program reads one so large; the KML and the CSV have no such
+limit.
 
 ![The Reports window, Results tab: the vegetation and danger trees of invented trees along the synthetic example, a row per work site, the questionable trees counted above](../images/reports/reports-danger-trees.png)
 

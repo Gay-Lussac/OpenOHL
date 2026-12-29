@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (files for maps and `ohl lidar vegetation`: written and read a piece at a time)
+
+Built, in active development (not approved yet).
+[Measured](performance.md#files-for-maps-and-the-tree-check-of-ohl-2026-12-29), roadmap O52.
+
+- **A KML and a shapefile are written a point at a time**, by the *Reports* window, *Vegetation & danger trees*, `ohl report` and
+  `ohl lidar vegetation`. Before, all their points were made and held, then the whole file: up to 9 GB more for 4.6 million points.
+- **Put right with it:** a shapefile of more than some 3.9 million points could not be written at all (*Large file option has not been
+  set*): its table is over 4 GB. The zip now notes such a size in the way made for it.
+- **The same files, byte for byte**; tests compare them with files written whole, as before. One exception, in the packing alone: where a
+  file inside the shapefiles' zip is over 64 MB (a table of some 60 000 points), the zip can differ in some bytes; what is unpacked
+  from it is the same.
+- **A map file takes its name once it is whole**: it is written beside it, and one that cannot be finished leaves what was there.
+- **`ohl lidar vegetation` holds at most 16 million vegetation points** (256 MB). When there are more it reads them a second time and
+  checks 4 million at a time. The results are the same to the letter, which a test holds; the second reading takes the time of a reading.
+- **The points of the work sites** (`--site-points`, *Full report (CSV)…*) are written a row at a time too.
+- **Left as they are**, since they follow the wires worked on and not the survey: the fit of the wires to the points (16 bytes for each
+  point near a wire of the routes worked on) and *Follow and snap* (the points round one span, jumper or structure). `ohl lidar classify`
+  needs every point at once and has its own limit (`--max-points`).
+
 ## 2026-12-28 (the line summary says what the wires' solve leaves out; the departure angles in their own words)
 
 Built, in active development (not approved yet). No file format and no result changes.
@@ -113,7 +133,7 @@ Built, in active development (not approved yet).
   the CSV. Tests compare them with the table as it was made before, on every report of the window.
 - **Every report's tables are read this way in the window** (the other reports still hold their rows, once instead of three
   times).
-- **Still whole in memory:** a KML or a shapefile while it is written.
+- **Still whole in memory:** a KML or a shapefile while it is written (put right on 2026-12-29).
 
 ## 2026-12-28 (foundations: water by foot under a frame)
 

@@ -16220,6 +16220,10 @@ of a route at 160 points a m²):
     read stretch by stretch since 2026-12-27, with the same results; the
     temperature window along each section where there are more than 16 million
     (built, in active development, not approved yet);
+  - [x] the danger tree report's rows, its KML and shapefiles, and the points
+    `ohl lidar vegetation` checks: written and read a piece at a time since
+    2026-12-29, the same files (built, in active development, not approved
+    yet; [measured](docs/development/performance.md#files-for-maps-and-the-tree-check-of-ohl-2026-12-29));
   - [ ] the coarsest level of detail has ten times the points, so the 3D
     view reaches less far with the same number: 124 squares of 256 m
     instead of 407 from 600 m up. One or two coarser levels more; a change
