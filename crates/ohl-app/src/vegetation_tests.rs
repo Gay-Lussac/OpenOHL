@@ -954,6 +954,30 @@ fn only_the_blowouts_is_said_not_on_the_safe_side() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
+/// Unbalanced ice whose solves fail is said in the results as not checked
+/// (2026-12-29: before, only the number of those that did not).
+#[test]
+fn unbalanced_ice_left_out_is_said() {
+    let (file, mut h) = opened("veg-ice-left-out");
+    let r = h.state_mut().ready().unwrap();
+    // 1 km of ice, the most its field takes: the solves end without a
+    // solution.
+    r.vegetation.settings.ice = (crate::vegetation::Ice::Thickness, 1e6);
+    run(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    let Some(Ok(report)) = r.vegetation.result().0 else {
+        panic!("a report");
+    };
+    let mark = ohl_clearance::not_checked::MARK;
+    let said = format!("{mark}: unbalanced ice: ");
+    assert!(
+        (report.notes.iter()).any(|n| n.starts_with(&said) && n.contains("solves left out")),
+        "{:#?}",
+        report.notes
+    );
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
 /// Grow-in by a rectangle chosen in the window (2026-12-25): its two
 /// fields in place of c; every point found radially found with both
 /// distances c; the table, the CSV and the saved run (version 3) with the

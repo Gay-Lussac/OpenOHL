@@ -1440,7 +1440,6 @@ impl VegetationWindow {
             if blowouts_only {
                 notes.push(BLOWOUTS_ONLY.to_owned());
             }
-            notes.extend(positions.notes.iter().cloned());
             notes.extend(scope_note);
             if let Some(mode) = ice {
                 // (Read for this, none held, and again to be checked.)
@@ -1473,6 +1472,8 @@ impl VegetationWindow {
                 // A wire with more ice on its own span swings further out.
                 width = width.max(params.read_width(&positions, &covered));
             }
+            // (After the unbalanced ice: its solves left out are said too.)
+            notes.extend(positions.notes.iter().cloned());
             // Where the cloud has no points as far as the check looks
             // (2026-12-26).
             let gaps = source.gaps(
@@ -1518,7 +1519,12 @@ impl VegetationWindow {
             notes.extend(check.too_tall_note().map(|n| format!("warning: {n}")));
             notes.extend(ground_notes);
             if params.fall_in && ground.is_none() {
-                notes.push("no ground surface: no fall-in check".into());
+                notes.push(format!(
+                    "{}: trees that could fall onto a wire: no ground surface to take their \
+                     height from. A tree outside the clearance can still reach a wire when it \
+                     falls. Safe: a ground surface",
+                    ohl_clearance::not_checked::MARK
+                ));
             } else if check.without_ground > 0 {
                 notes.push(format!(
                     "{} points without a tree base (no fall-in check): {} with no ground below them, {} with no ground point within the distance",

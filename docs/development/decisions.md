@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (danger trees in the window: what was not looked at is said)
+
+Built, in active development (not approved yet). Words only: no result changes. [Guide](../user-guide/vegetation.md).
+
+- **Unbalanced ice left out.** Where a span with ice alone could not be solved, the window of the danger trees gave only the number of the solves that went through. It says now,
+  as *NOT CHECKED, NOT ON THE SAFE SIDE*, how many were left out and why, as the command line does.
+- **No ground surface.** The trees that could fall onto a wire were not looked at, with a grey note. The note is marked now.
+
 ## 2026-12-29 (working sets: what a change hides goes with it, what it shows comes)
 
 Built, in active development (not approved yet). No new message, no schema step: removals and rows as they are. [The rules](server-security-review.md#a-working-sets-rows-after-a-change-2026-12-28),
