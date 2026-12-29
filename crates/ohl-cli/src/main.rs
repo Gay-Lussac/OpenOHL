@@ -2645,6 +2645,18 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             alignments: alignments.clone(),
             ..Default::default()
         };
+        // The routes and alignments chosen only (decided 2026-10-27).
+        let scope = if routes.is_empty() && alignments.is_empty() {
+            None
+        } else {
+            zones_run::known_routes(
+                &line,
+                routes,
+                alignments,
+                ["--clearance-route", "--clearance-alignment"],
+            )?;
+            Some(line.wires_on(routes, alignments))
+        };
         let mut prepared = clearance_run::prepare(
             &line,
             &clearance_run::Options {
@@ -2666,19 +2678,13 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 insulators: insulator_dir,
                 project: (file.extension().and_then(|e| e.to_str()) == Some("ohl"))
                     .then_some(file.as_path()),
+                scope,
+                // (The viewer and the drawings show the ground.)
+                whole_ground: html.is_some() || drawings.is_some() || !drawing_specs.is_empty(),
             },
         )?;
         if let Some(p) = weather {
             prepared.see_cases(&ohl_weather::WeatherCases::load(p)?.cases);
-        }
-        if !routes.is_empty() || !alignments.is_empty() {
-            zones_run::known_routes(
-                &line,
-                routes,
-                alignments,
-                ["--clearance-route", "--clearance-alignment"],
-            )?;
-            prepared.scope = Some(line.wires_on(routes, alignments));
         }
         // The structures' local conditions, which it leaves out: the wind
         // for strength of its tensions, for clearances of its rules.

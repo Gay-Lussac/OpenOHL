@@ -788,6 +788,8 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                     insulators: &libs.insulators,
                     project: (a.model.file.extension().and_then(|e| e.to_str()) == Some("ohl"))
                         .then_some(a.model.file.as_path()),
+                    scope: None,
+                    whole_ground: false,
                 },
             )?;
             p.see_cases(&cases);

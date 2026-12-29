@@ -14,6 +14,8 @@
 //! (their swing and the distance required), it is read again as far
 //! ([`Prepared::read_for`], 2026-12-26).
 
+use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -59,6 +61,32 @@ pub struct Options<'a> {
     /// The project file the line is read from (its terrain surfaces, for
     /// the ground rules naming one); none: a line file.
     pub project: Option<&'a Path>,
+    /// The sections and jumpers checked; none: every wire. The point cloud
+    /// is read along them alone.
+    pub scope: Option<WiresOn>,
+    /// The ground is drawn too: read along the whole line.
+    pub whole_ground: bool,
+}
+
+/// The sections and jumpers on the routes and alignments chosen
+/// ([`ohl_line::Line::wires_on`]).
+pub type WiresOn = (BTreeSet<String>, BTreeSet<String>);
+
+/// The sections the cloud is read along for `scope`: its own, and those at
+/// the ends of its jumpers, which hang from them (how far a jumper is looked
+/// at is measured from those ends, [`ohl_clearance::reach::Chords`]). None:
+/// every section, also where the scope has none.
+fn read_along(line: &Line, (sections, jumpers): &WiresOn) -> Option<BTreeSet<String>> {
+    let mut at: BTreeSet<String> = BTreeSet::new();
+    for j in line.jumpers.iter().filter(|j| jumpers.contains(&j.id)) {
+        at.extend(line.end_structures(&j.from));
+        at.extend(line.end_structures(&j.to));
+    }
+    let ids: BTreeSet<String> = (line.sections.iter())
+        .filter(|s| sections.contains(&s.id) || s.points.iter().any(|p| at.contains(&p.structure)))
+        .map(|s| s.id.clone())
+        .collect();
+    (!ids.is_empty() && ids.len() < line.sections.len()).then_some(ids)
 }
 
 /// A point in whole millimetres from the line's origin, and its class.
@@ -79,11 +107,25 @@ struct Cloud {
     read: f64,
     max_edge: f64,
     thin: Option<f64>,
+    /// The sections it is read along ([`read_along`]); none: every one.
+    along: Option<BTreeSet<String>>,
+    /// The ground along the whole line all the same.
+    whole_ground: bool,
 }
 
 impl Cloud {
+    /// `line` with the sections the points are read along.
+    fn part<'l>(&self, line: &'l Line) -> Cow<'l, Line> {
+        let Some(ids) = &self.along else {
+            return Cow::Borrowed(line);
+        };
+        let mut part = line.clone();
+        part.sections.retain(|s| ids.contains(&s.id));
+        Cow::Owned(part)
+    }
+
     /// The ground and the points of the classes needed, as far beside the
-    /// spans of `line` as [`Cloud::read`] says; the points in millimetres
+    /// spans of `line` ([`Cloud::part`]) as [`Cloud::read`] says; the points in millimetres
     /// from `origin`; for point rules the places without points there. What
     /// was read is printed (`scheme`: the class scheme's name).
     fn take(
@@ -105,7 +147,12 @@ impl Cloud {
             .collect();
         // Corridor around the spans' chords (attachment to attachment):
         // the same for every weather case.
-        let corridor = ohl_lidar::Corridor::along_spans(line, self.read);
+        let near = ohl_lidar::Corridor::along_spans(&self.part(line), self.read);
+        // (The points of the rules never farther than along what is checked.)
+        let wider = (self.whole_ground && self.along.is_some())
+            .then(|| ohl_lidar::Corridor::along_spans(line, self.read));
+        let corridor = wider.as_ref().unwrap_or(&near);
+        let kept = |x: f64, y: f64| wider.is_none() || near.contains(x, y);
         // Exit clause: ~1 min per 10⁸ points from LAZ; 30 min is far beyond.
         let budget =
             ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(1800));
@@ -116,16 +163,16 @@ impl Cloud {
             if is_ground[c as usize] {
                 ground_points.add(x, y, z);
             }
-            if is_needed[c as usize] {
+            if is_needed[c as usize] && kept(x, y) {
                 points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
             }
         };
         let (stats, gaps) = if self.needed.is_empty() {
-            let stats = (self.source).visit(Some(&corridor), Some(&wanted), &budget, &mut take)?;
+            let stats = (self.source).visit(Some(corridor), Some(&wanted), &budget, &mut take)?;
             (stats, None)
         } else {
             let (stats, gaps) = self.source.visit_and_gaps(
-                &corridor,
+                corridor,
                 &wanted,
                 &self.noise,
                 &budget,
@@ -149,6 +196,19 @@ impl Cloud {
         );
         if let Some(n) = ohl_clearance::reach::read_within(self.read, self.corridor, &self.asked) {
             println!("  {n}");
+        }
+        if let Some(ids) = &self.along {
+            println!(
+                "  read along {} of {} sections, those checked and those their jumpers hang \
+                 from{}",
+                ids.len(),
+                line.sections.len(),
+                if self.whole_ground {
+                    "; the ground, which is drawn, along all of them"
+                } else {
+                    ""
+                }
+            );
         }
         let words = match self.thin {
             Some(c) => {
@@ -208,10 +268,7 @@ pub struct Prepared {
     /// The sections and jumpers on the routes and alignments chosen
     /// (`--route`, `--alignment`; [`ohl_line::Line::wires_on`]); none:
     /// every wire.
-    pub scope: Option<(
-        std::collections::BTreeSet<String>,
-        std::collections::BTreeSet<String>,
-    )>,
+    pub scope: Option<WiresOn>,
     /// The parameter set some sections are checked again under now
     /// ([`check_again`]): only their results are taken.
     again: Option<Again>,
@@ -256,7 +313,7 @@ impl Prepared {
             return Ok(());
         };
         let rules = (self.rules.iter()).filter(|r| ohl_clearance::applies(r, case));
-        let width = ohl_clearance::reach::read_width(line, rules, wires);
+        let width = ohl_clearance::reach::read_width(&cloud.part(line), rules, wires);
         let Some(farther) = ohl_clearance::reach::read_again(width, cloud.read) else {
             return Ok(());
         };
@@ -703,6 +760,8 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
                 read: o.corridor,
                 max_edge: o.max_edge,
                 thin: o.thin,
+                along: o.scope.as_ref().and_then(|s| read_along(line, s)),
+                whole_ground: o.whole_ground,
             };
             let (ground, near, without) = from.take(line, origin, &scheme.name)?;
             points = near;
@@ -810,7 +869,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         missing,
         said,
         gone: NotChecked::default(),
-        scope: None,
+        scope: o.scope.clone(),
         again: None,
     })
 }

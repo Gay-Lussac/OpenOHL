@@ -438,6 +438,8 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             insulators: &insulators,
             // Its terrain surfaces, for the ground rules naming one.
             project: crate::project::is_project(&a.file).then_some(a.file.as_path()),
+            scope: None,
+            whole_ground: false,
         },
     )?;
     for n in prepared.method_notes(&line) {

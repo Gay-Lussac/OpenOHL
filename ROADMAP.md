@@ -16238,6 +16238,11 @@ of a route at 160 points a m²):
     the time estimated since 2026-12-29, and Stop or the limit keeps the
     sections finished, the others NOT CHECKED by name (built, in active
     development, not approved yet);
+  - [x] `ohl line` with routes chosen read the points along the whole line:
+    along the routes chosen only since 2026-12-29 (built, in active
+    development, not approved yet);
+  - [ ] `ohl line` still holds all points of the rules along these routes at
+    once; the clearance windows read them stretch by stretch;
   - [ ] the coarsest level of detail has ten times the points, so the 3D
     view reaches less far with the same number: 124 squares of 256 m
     instead of 407 from 600 m up. One or two coarser levels more; a change

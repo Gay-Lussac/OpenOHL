@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (`ohl line`: with routes chosen, only the points along them are read)
+
+Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/terrain.md).
+
+- **`--clearance-route` and `--clearance-alignment` limit the reading too**: the points are read along the sections chosen, and along those
+  their jumpers hang from. Before, they limited the results only, and a country file held the points along the whole line.
+- **The clearances are the same**: a test compares every row. The strip is as wide as the rules look from the wires checked. The ground is made
+  of the points read; where four ground points lie exactly on one circle (a regular grid) either diagonal is right, and fewer points can
+  give the other one.
+- **The ground is still read along the whole line where it is drawn** (`--html`, `--drawings`, `ohl drawing`); the points of the rules are not.
+- **The output says so**: *read along 2 of 40 sections*.
+
 ## 2026-12-29 (the tree check in the window: only the points along the sections ticked are read)
 
 Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/vegetation.md).
