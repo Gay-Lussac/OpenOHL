@@ -83,6 +83,9 @@ pub struct Site<'a> {
     /// Per row of its piles what the ground holds on each along its axis, N
     /// (none: the ground is the same beside the foot as below it).
     pub(crate) along: Option<Vec<Vec<Result<f64, Missing>>>>,
+    /// The structure's ground and where the foot is in it, m (none: that is
+    /// the same beside the foot as below it, or it has no piles).
+    pub(crate) whole: Option<(&'a GroundProfile, [f64; 3])>,
 }
 
 /// The ground under a base.
@@ -335,6 +338,7 @@ impl<'a> Site<'a> {
             lies: 0.0,
             tied: 0.0,
             along: None,
+            whole: None,
         })
     }
 
@@ -616,6 +620,12 @@ impl<'a> Site<'a> {
         [a, b, down]
     }
 
+    /// It has piles, and `ground`, the structure's, can be another where they
+    /// stand than below its middle.
+    pub(crate) fn differs_round(&self, ground: &GroundProfile) -> bool {
+        !self.piles().is_empty() && Round::differs(ground)
+    }
+
     /// What the ground holds on each of its piles along its axis; `ground`: that
     /// of the structure, `foot`: where the foot is in it, m.
     pub(crate) fn bonds_along(
@@ -623,7 +633,7 @@ impl<'a> Site<'a> {
         ground: &GroundProfile,
         foot: [f64; 3],
     ) -> Option<Vec<Vec<Result<f64, Missing>>>> {
-        if self.piles().is_empty() || !Round::differs(ground) {
+        if !self.differs_round(ground) {
             return None;
         }
         let round = self.all_round(ground, foot);
@@ -634,6 +644,36 @@ impl<'a> Site<'a> {
             row.at.iter().map(bond).collect()
         };
         Some(self.piles().iter().map(of).collect())
+    }
+
+    /// The pile of `row` with its head there as a beam in the ground along its
+    /// own axis, as [`Self::beam_of_pile`]: one for each way the surface can
+    /// fall to, and that way (nothing: the ground is the same everywhere).
+    pub(crate) fn beams_along(
+        &self,
+        row: &PileRow,
+        head: &[Length; 2],
+        parts: &[(f64, f64, f64)],
+    ) -> Result<Vec<(Option<f64>, Beam)>, Missing> {
+        let Some((ground, foot)) = self.whole else {
+            return Ok(Vec::new());
+        };
+        let bare = Site {
+            low: None,
+            levels: Vec::new(),
+            along: None,
+            notes: Vec::new(),
+            ..self.clone()
+        };
+        let head = self.mirrored(head.map(Length::si));
+        (self.all_round(ground, foot)).beams(row, head, self.axis(row), |ground, depth, ends| {
+            let there = Site {
+                ground,
+                depth: depth - self.top,
+                ..bare.clone()
+            };
+            there.beam_within(row, parts, ends)
+        })
     }
 
     /// The structure's `ground` as its piles see it.
@@ -1100,12 +1140,23 @@ impl<'a> Site<'a> {
     /// at most what Broms gives, the ground above the underside weighing
     /// nothing.
     pub fn beam_of_pile(&self, row: &PileRow, parts: &[(f64, f64, f64)]) -> Result<Beam, Missing> {
-        let (down, long, wide) = (row.axis()[2], row.length.si(), row.diameter.si());
+        self.beam_within(row, parts, [0.0, row.length.si()])
+    }
+
+    /// The same from `ends[0]` to `ends[1]` m along it alone.
+    fn beam_within(
+        &self,
+        row: &PileRow,
+        parts: &[(f64, f64, f64)],
+        ends: [f64; 2],
+    ) -> Result<Beam, Missing> {
+        let (down, long, wide) = (row.axis()[2], ends[1], row.diameter.si());
         let (ground, _) = self.below(long * down)?;
         let mut cuts: Vec<f64> = (ground.iter().flat_map(|b| [b.from / down, b.to / down]))
             .chain(parts.iter().flat_map(|p| [p.0, p.1]))
-            .chain([broms::LEFT_OUT * wide / down])
-            .filter(|s| (0.0..=long).contains(s))
+            .chain([broms::LEFT_OUT * wide / down, -self.depth / down])
+            .chain(ends)
+            .filter(|s| (ends[0]..=ends[1]).contains(s))
             .collect();
         in_order(&mut cuts);
         // The weight of the ground from the underside down to `z`.
@@ -1118,6 +1169,19 @@ impl<'a> Site<'a> {
             .map(|w| {
                 let mid = 0.5 * (w[0] + w[1]);
                 let z = [w[0] * down, w[1] * down];
+                let bending = (parts.iter())
+                    .find(|p| (p.0..p.1).contains(&mid))
+                    .map_or(0.0, |p| p.2);
+                // (Beside a foot on a slope: out of the ground.)
+                if self.depth + mid * down <= 0.0 {
+                    return Ok(Stretch {
+                        from: w[0],
+                        to: w[1],
+                        bending: [bending; 2],
+                        springs: [0.0; 2],
+                        limits: Some([0.0; 2]),
+                    });
+                }
                 let k = self.ground.layer_at(self.top + self.depth + mid * down);
                 let side = self.side(k, 0.0, 0.0)?;
                 let layer = &self.ground.layers[k];
@@ -1130,9 +1194,7 @@ impl<'a> Site<'a> {
                 Ok(Stretch {
                     from: w[0],
                     to: w[1],
-                    bending: [(parts.iter())
-                        .find(|p| (p.0..p.1).contains(&mid))
-                        .map_or(0.0, |p| p.2); 2],
+                    bending: [bending; 2],
                     springs: z.map(|z| side.modulus(self.depth + z) * PI / 4.0 * wide),
                     limits: lower(sand, clay),
                 })

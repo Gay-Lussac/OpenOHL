@@ -1855,10 +1855,10 @@ source of its own.
 - **No answer** where the axis goes through a layer without a bond strength, as where one lies below the foot.
 - **NOT ON THE SAFE SIDE** where a pile ends past the boreholes: the ground of the nearest place between them is carried on level. It is
   said by how far.
-- **NOT ON THE SAFE SIDE** where the ground gets weaker the way a pile leans: how it bends and buckles, and the ground the group
-  lifts, are still calculated in the layers below the foot's middle. Said with [how much a layer lies higher or
-  lower](#the-loads-and-the-ground) at the pad's edge; safe with that much added to the undersides of the weaker layers. (A pile
-  bends near its head, where it stands under the pad or close beside it.)
+- How a pile [bends](#axial-force-and-bending-together) and [buckles](#buckling-in-the-ground) is calculated along its axis too.
+- **NOT ON THE SAFE SIDE** where the ground gets weaker to one side: the block of ground the group lifts is still calculated in the layers
+  below the foot's middle. Said with [how much a layer lies higher or lower](#the-loads-and-the-ground) at the pad's edge; safe with that
+  much added to the undersides of the weaker layers.
 
 Where the ground is level and the same everywhere both are one, and nothing changes.
 
@@ -1939,6 +1939,13 @@ stresses.
   can come nearer to each other below. Every pair is looked at; where one comes nearer than at its
   heads and within 7 diameters, the nearest of those is said with the place. Safe with 7 diameters
   all the way down.
+- *Conservative:* **the ground along each pile's own axis.** On a slope, between boreholes or where a layer falls by itself the
+  piles are calculated twice: all in the ground below the foot's middle, and each in the ground [along its own
+  axis](#what-the-ground-holds-on-a-pile), its springs and the most they carry in steps of at most 0.25 m, in each the lower of both ends. The
+  worse counts. Both are needed: a pile in softer ground bends more, and one in firmer ground than the others draws more of the
+  force. Where the ground is the same everywhere it is calculated once.
+- *Conservative:* **a slope without the way it falls to:** the second of the two for 16 ways all round, the worst counts. It takes about eight
+  times as long as with the way given (tried with fewer: the six ways nearest to the line of the push alone missed up to 0.4 %).
 - **NOT ON THE SAFE SIDE:** across a raked pile the ground is taken as beside an upright one. No
   source for the difference was read. Safe with a factor, or with upright rows.
 - **A push bends the pile further** as it moves aside. It is whole down to the bond length and falls
@@ -1974,6 +1981,8 @@ part carries, \\(R_s\\) being its steel and grout; its factor of safety is left 
   along.
 - *Conservative:* the curve lowers the strength in firm ground too, where the source leaves
   buckling out altogether (\\(E_s\\) above its limit): by a quarter at \\(P_{cr} = R_s\\).
+- *Conservative:* the softest place below the foot's middle and along the pile's own axis, on a slope whose way is not given for each of 16 ways.
+  A raked pile can reach a soft layer that none reaches below the foot.
 - \\(E_s\\) comes from the ground's subgrade modulus over the pile's width, the same springs as for
   the bending. The source's tables of moduli by kind of ground are not built in.
 - **Pulled piles** do not buckle: their steel alone counts.

@@ -836,6 +836,51 @@ impl Beam {
         out
     }
 
+    /// The same with the bending stiffness that `other`, as long, has there; it
+    /// is the same all over each of its stretches.
+    pub(crate) fn bending_as(&self, other: &Self) -> Self {
+        let mut out = self.clone();
+        for s in &mut out.stretches {
+            let mid = f64::midpoint(s.from, s.to);
+            if let Some(o) = other.stretches.iter().find(|o| mid < o.to) {
+                s.bending = o.bending;
+            }
+        }
+        out
+    }
+
+    /// From `ends[0]` to `ends[1]` m below the head the softer and weaker of
+    /// this ground and that of `other`, the same pole.
+    pub(crate) fn weaker(&self, other: &Self, ends: [f64; 2]) -> Vec<Stretch> {
+        let mut cuts: Vec<f64> = (self.stretches.iter().chain(&other.stretches))
+            .flat_map(|s| [s.from, s.to])
+            .chain(ends)
+            .filter(|z| (ends[0]..=ends[1]).contains(z))
+            .collect();
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup_by(|b, a| *b - *a < 1e-9);
+        let at = |beam: &Self, mid: f64| beam.stretches.iter().find(|s| mid < s.to).copied();
+        (cuts.windows(2))
+            .filter_map(|w| {
+                let mid = f64::midpoint(w[0], w[1]);
+                let (a, b) = (at(self, mid)?, at(other, mid)?);
+                let both =
+                    |x: [f64; 2], y: [f64; 2]| [w[0], w[1]].map(|z| a.at(x, z).min(b.at(y, z)));
+                Some(Stretch {
+                    from: w[0],
+                    to: w[1],
+                    bending: [w[0], w[1]].map(|z| a.at(a.bending, z)),
+                    springs: both(a.springs, b.springs),
+                    limits: match (a.limits, b.limits) {
+                        (Some(x), Some(y)) => Some(both(x, y)),
+                        (x, y) => (x.map(|x| [w[0], w[1]].map(|z| a.at(x, z))))
+                            .or(y.map(|y| [w[0], w[1]].map(|z| b.at(y, z)))),
+                    },
+                })
+            })
+            .collect()
+    }
+
     /// The springs' stiffness at `z` m below the head, N/m², and the most
     /// the ground pushes back with there, N/m (on a boundary: of the upper
     /// stretch).

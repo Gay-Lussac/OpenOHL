@@ -215,7 +215,7 @@ Nothing goes back into the structure's file or the line.
   foundation and ground with what is left; `calculate`, `with_law` and what a plugin is sent all take
   it from there, once (`taken_times`).
 - **Feet on micropiles** (`on_piles::OnPiles`): the pad and its piles of `bending` at their softest
-  (`Softest`); a stiff one stands still. `Law::holds` gives nothing: beyond what a pile holds there is no result.
+  (`Softest`, beside each the weakest ground of all `Set`s); a stiff one stands still. `Law::holds` gives nothing: beyond what a pile holds there is no result.
 - Not built: the line solved on the leaning structure.
 
 ### What OHL-Design shows of it
@@ -402,6 +402,9 @@ optionally a largest rotation, and gives `Results`.
   as the heads now ask), until nothing changes. A state of the pad can so be found where single
   piles have reached what the ground holds beside them, because their heads are moved, not
   pushed.
+  `Across::sets` has the piles in the ground below the foot's middle and, where that is another (`Site::whole`), each in the
+  ground along its own axis (`Site::beams_along`, `pile_axis::Round::beams`, `Beam::weaker`), one `Set` per way the surface can fall to.
+  The load cases go over the cores (`methods::cases_at_once`).
 - **The ground beside a footing** (`Site::beside_pad`) gives a force and its height, or
   the reason why it is not counted, which becomes an assumption of the method.
   `CaseResult::ratio_without_beside` keeps the ratio without it.

@@ -21,6 +21,7 @@ use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::piles::PileRow;
 
+use crate::beam::Beam;
 use crate::column::looked_to;
 
 /// The ground is looked at every so many metres along a raked pile, and at
@@ -196,6 +197,43 @@ impl Round<'_> {
             least = least.min(sum);
         }
         Ok(PI * row.diameter.si() * least)
+    }
+
+    /// A pile of `row` as a beam in the ground along its axis, for each way the
+    /// surface can fall to. `there`: from so many to so many m along it in ground
+    /// that is everywhere as at one place, the underside so many m deep in it.
+    /// Between two places the softer and weaker of both.
+    pub fn beams(
+        &self,
+        row: &PileRow,
+        head: [f64; 2],
+        axis: [f64; 3],
+        there: impl Fn(&GroundProfile, f64, [f64; 2]) -> Result<Beam, Missing>,
+    ) -> Result<Vec<(Option<f64>, Beam)>, Missing> {
+        let long = row.length.si();
+        let leans = axis[0].hypot(axis[1]);
+        let place = |s: f64, way| {
+            let place = self.place([0, 1].map(|i| head[i] + s * axis[i]), s * axis[2], way)?;
+            Ok::<_, Missing>((place.depth - s * axis[2], place.ground))
+        };
+        let of = |way| {
+            let mut from = place(0.0, way)?;
+            if leans <= 1e-9 {
+                return Ok((way, there(&from.1, from.0, [0.0, long])?));
+            }
+            let parts = (long / STEP).max(long * leans / IN_PLAN).ceil();
+            let (mut stretches, mut k) = (Vec::new(), 0.0);
+            while k < parts {
+                let ends = [k, k + 1.0].map(|k| long * k / parts);
+                let to = place(ends[1], way)?;
+                let [a, b] = [&from, &to].map(|(deep, ground)| there(ground, *deep, ends));
+                stretches.extend(a?.weaker(&b?, ends));
+                (from, k) = (to, k + 1.0);
+            }
+            let down = 0.0;
+            Ok((way, Beam { stretches, down }))
+        };
+        self.ways().into_iter().map(of).collect()
     }
 
     /// Where a pile of `row` ends, at the deepest it can.

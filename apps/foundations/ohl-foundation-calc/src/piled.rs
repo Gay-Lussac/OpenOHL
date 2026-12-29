@@ -763,6 +763,7 @@ fn buckles(site: &Site) -> Vec<Assumption> {
              bending together\"",
         ),
     ];
+    out.extend(bending::along_the_axes(site));
     out.extend(shadowed(site));
     if (site.piles().iter())
         .filter_map(|r| r.casing.as_ref())

@@ -36,6 +36,7 @@ use crate::plane::{self, Load, Section};
 use crate::result::{
     Assumption, CaseResult, Demand, FootResult, InsideResult, PartForces, Results, Value,
 };
+use crate::search::in_parallel;
 use crate::uphill::Push;
 use crate::{Input, value};
 
@@ -267,20 +268,40 @@ impl<'a> Of<'a> {
         foot: usize,
         mut f: impl FnMut(&mut CaseResult, usize, &FootLoad),
     ) -> Vec<CaseResult> {
-        (self.input.loads.cases.iter().enumerate())
-            .map(|(k, c)| {
-                let load = &c.feet[foot];
-                let [x, y] = load.moment_at(0.0);
-                let demand = Demand {
-                    horizontal: load.horizontal(),
-                    moment: x.hypot(y),
-                    vertical: -load.force[2],
-                };
-                let mut out = CaseResult::new(k, c, demand);
+        (0..self.input.loads.cases.len())
+            .map(|k| {
+                let (mut out, load) = self.case(foot, k);
                 f(&mut out, k, load);
                 out
             })
             .collect()
+    }
+
+    /// The same shared out over the computer's cores.
+    fn cases_at_once(
+        &self,
+        foot: usize,
+        f: impl Fn(&mut CaseResult, usize) + Sync,
+    ) -> Vec<CaseResult> {
+        let numbers: Vec<usize> = (0..self.input.loads.cases.len()).collect();
+        in_parallel(&numbers, |&k| {
+            let mut out = self.case(foot, k).0;
+            f(&mut out, k);
+            out
+        })
+    }
+
+    /// The load case `k` before anything is found, and the load on `foot`.
+    fn case(&self, foot: usize, k: usize) -> (CaseResult, &FootLoad) {
+        let c = &self.input.loads.cases[k];
+        let load = &c.feet[foot];
+        let [x, y] = load.moment_at(0.0);
+        let demand = Demand {
+            horizontal: load.horizontal(),
+            moment: x.hypot(y),
+            vertical: -load.force[2],
+        };
+        (CaseResult::new(k, c, demand), load)
     }
 
     /// The stresses of a section with `bars` under `load`.

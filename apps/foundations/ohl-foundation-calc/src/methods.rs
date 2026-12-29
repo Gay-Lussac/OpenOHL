@@ -21,6 +21,7 @@ use crate::result::{
     Assumption, CaseResult, Demand, EQUILIBRIUM, Head, Kind, MethodResult, Side, Station, Value,
 };
 use crate::root;
+use crate::search::in_parallel;
 use crate::site::Site;
 use crate::springs::{Body, Load, State};
 use crate::sulzberger::Block;
@@ -386,6 +387,20 @@ pub(crate) fn cases(
             Ok(r)
         })
         .collect()
+}
+
+/// The same with the cases shared out over the computer's cores.
+pub(crate) fn cases_at_once(
+    site: &Site,
+    input: &Input,
+    f: impl Fn(&mut CaseResult, &FootLoad) + Sync,
+) -> Vec<CaseResult> {
+    let numbers: Vec<usize> = (0..input.loads.cases.len()).collect();
+    in_parallel(&numbers, |&k| {
+        let (mut r, load) = case(site, k, &input.loads.cases[k]);
+        f(&mut r, &load);
+        r
+    })
 }
 
 fn friction(site: &Site) -> Result<f64, Missing> {

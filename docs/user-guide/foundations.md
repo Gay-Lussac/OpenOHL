@@ -203,6 +203,9 @@ share. Pad and piles share the load by their stiffness; the resistances are neve
   Take the casing out of the example: the bar alone does not get through the soft clay.
   *No equilibrium* means that the ground beside gives way or a pile buckles.
 - *Piles: buckling in the ground* above 1: a casing through the soft layers, or more piles.
+- On a slope or between boreholes each pile bends and buckles in the ground [along its own
+  axis](../theory/foundations.md#axial-force-and-bending-together) too, and the worse counts. A raked pile can leave its casing in a soft layer that
+  ends higher up below the foot. Give the way the slope falls to (`slope_direction`): without it 16 ways are calculated and the worst counts, which takes longer.
 
 ```bash
 ohl-foundation loads examples/tutorial-structures/tutorial-pylon.ohls -o pylon-loads.json
@@ -456,7 +459,7 @@ reaction at 2 m depth, growing with the depth in proportion) or instead `subgrad
 (the same at every depth of the layer), `rock_strength`, and `bond_strength`: the most it holds
 on the grout of a micropile, per area of the drilled hole's side. Only layers the bond length goes through
 need one, straight below the foot and [along each pile's own axis](../theory/foundations.md#what-the-ground-holds-on-a-pile),
-which on a slope or between boreholes can meet others. It depends on the drilling and grouting as much as on the ground: best from a load
+which on a slope or between boreholes can meet others. The subgrade modulus is needed there too. It depends on the drilling and grouting as much as on the ground: best from a load
 test at the site. Every number here is invented.
 
 `stiffness_upper` beside `stiffness` is the highest stiffness to be expected, `stiffness` then the

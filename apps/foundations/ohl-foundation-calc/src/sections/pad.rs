@@ -347,12 +347,12 @@ impl Pad<'_> {
         out
     }
 
-    fn found(&self, about: About, mut f: impl FnMut(&mut CaseResult, usize)) -> MethodResult {
+    fn found(&self, about: About, f: impl Fn(&mut CaseResult, usize) + Sync) -> MethodResult {
         let missing = self.missing();
         let cases: Found = if missing.is_empty() {
             Ok((
                 self.inputs(),
-                self.of.cases(self.foot, |r, k, _| {
+                self.of.cases_at_once(self.foot, |r, k| {
                     f(r, k);
                     r.notes.extend(self.not_bent(k).map(str::to_owned));
                     if r.values.is_empty() && r.open.is_none() {

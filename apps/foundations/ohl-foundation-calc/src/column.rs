@@ -327,7 +327,9 @@ pub(crate) fn notes(columns: &[Column], sites: &[Site], input: &Input) -> Vec<St
              to the undersides of the weaker layers{}",
             match toes.is_empty() {
                 true => "",
-                false => " (of its piles the bond is calculated along their own axis)",
+                false =>
+                    " (its piles are calculated in the ground along their own axis too; the block \
+                          of ground they lift is not)",
             }
         ));
     }

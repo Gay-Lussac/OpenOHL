@@ -21,7 +21,7 @@ use crate::fine::Fine;
 use crate::footings::{self, over, waters};
 use crate::group::{Base, Group, Load, Shares};
 use crate::methods::{
-    Method, SOFTER_CLAY, SOFTER_SAND, both, cases, neutral, not_safe, not_safe_here, safe,
+    Method, SOFTER_CLAY, SOFTER_SAND, both, cases_at_once, neutral, not_safe, not_safe_here, safe,
 };
 use crate::piled::{self, Piled, carries, not_held};
 use crate::result::{Assumption, CaseResult, Kind, MethodResult, OnBase, Value};
@@ -87,7 +87,12 @@ impl Part {
     /// The most it carries pushed in that ground, N: the source's column
     /// curve (equations 5-31 and 5-32) written with the push that buckles it.
     fn buckled(&self, beam: &Beam, left: f64) -> f64 {
-        let (whole, critical) = (self.along[1], self.buckles_at(beam, left));
+        self.pushed(self.buckles_at(beam, left))
+    }
+
+    /// The same where it buckles at `critical`, N.
+    fn pushed(&self, critical: f64) -> f64 {
+        let whole = self.along[1];
         if critical >= whole / 2.0 {
             whole * (1.0 - whole / (4.0 * critical))
         } else {
@@ -111,7 +116,6 @@ pub fn buckling(
     let least_left = any_way(plan);
     for (k, row) in site.piles().iter().enumerate() {
         let title = row.title(k);
-        let beam = &across.beams[k][0];
         let left = (across.row.iter().zip(&least_left))
             .filter(|(row, _)| **row == k)
             .fold(1.0, |a: f64, (_, l)| a.min(*l));
@@ -124,6 +128,23 @@ pub fn buckling(
         let mut least = [f64::INFINITY; 2];
         for p in &across.parts[k] {
             let of = |what: &str| format!("a pile of {title}, {} part: {what}", p.name);
+            // (Below the foot's middle, and along the axis of each of its piles.)
+            let at = |sets: &[Set]| {
+                (sets.iter())
+                    .flat_map(|set| set.beams.iter().zip(&across.row))
+                    .filter(|(_, row)| **row == k)
+                    .map(|([beam, _], _)| p.buckles_at(beam, left))
+                    .fold(f64::INFINITY, f64::min)
+            };
+            let (critical, below) = (at(&across.sets), at(&across.sets[..1]));
+            if critical < below {
+                inputs.push(value(
+                    &of("with the ground below the foot's middle it buckled at"),
+                    "P_cr,0",
+                    below,
+                    "N",
+                ));
+            }
             inputs.extend([
                 value(
                     &of("carries pushed, held all along"),
@@ -134,20 +155,12 @@ pub fn buckling(
                 value(
                     &of("buckles in its softest ground at"),
                     "P_cr",
-                    p.buckles_at(beam, left),
+                    critical,
                     "N",
                 ),
-                value(
-                    &of("carries pushed there"),
-                    "R_b",
-                    p.buckled(beam, left),
-                    "N",
-                ),
+                value(&of("carries pushed there"), "R_b", p.pushed(critical), "N"),
             ]);
-            least = [
-                least[0].min(p.along[0]),
-                least[1].min(p.buckled(beam, left)),
-            ];
+            least = [least[0].min(p.along[0]), least[1].min(p.pushed(critical))];
         }
         rows.push(least);
     }
@@ -374,19 +387,67 @@ struct Worst {
 }
 
 /// A way the piles are calculated: grout whole or not counted, heads that
-/// can turn or not.
+/// can turn or not, and which of [`Across::sets`].
 #[derive(Clone, Copy, PartialEq)]
 struct Way {
     whole: bool,
     hinged: bool,
+    set: usize,
+}
+
+/// The piles of a footing as beams in their ground.
+#[derive(Clone)]
+struct Set {
+    /// Not in the ground below the foot's middle, but along its own axis each.
+    along: bool,
+    /// The way the surface falls to, from ahead to the right (none: as given).
+    falls: Option<f64>,
+    /// Per pile, steel alone and with the grout, as if no other were near.
+    beams: Vec<[Beam; 2]>,
+}
+
+/// Two sets of beams push back the same.
+fn alike(a: &[[Beam; 2]], b: &[[Beam; 2]]) -> bool {
+    let near = |a: [f64; 2], b: [f64; 2]| {
+        (a.iter().zip(b)).all(|(a, b)| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()))
+    };
+    (a.iter().zip(b)).all(|([a, _], [b, _])| {
+        a.stretches.len() == b.stretches.len()
+            && (a.stretches.iter().zip(&b.stretches)).all(|(a, b)| {
+                near([a.from, a.to], [b.from, b.to])
+                    && near(a.springs, b.springs)
+                    && near(a.limits.unwrap_or_default(), b.limits.unwrap_or_default())
+                    && a.limits.is_some() == b.limits.is_some()
+            })
+    })
+}
+
+/// Beside each pile the weakest of all sets.
+fn weakest(sets: Vec<Set>) -> Option<Set> {
+    sets.into_iter().reduce(|a, b| {
+        let beams = (a.beams.iter().zip(&b.beams))
+            .map(|(a, b)| {
+                [0, 1].map(|k| Beam {
+                    stretches: a[k].weaker(&b[k], [0.0, a[k].length()]),
+                    down: 0.0,
+                })
+            })
+            .collect();
+        Set {
+            along: true,
+            falls: None,
+            beams,
+        }
+    })
 }
 
 /// The piles of a footing across their axes.
 struct Across {
     /// Per row its parts.
     parts: Vec<Vec<Part>>,
-    /// Per row, steel alone and with the grout: a pile with no other near.
-    beams: Vec<[Beam; 2]>,
+    /// All in the ground below the foot's middle, then, where that is another,
+    /// each in that along its own axis, once for each way the surface can fall to.
+    sets: Vec<Set>,
     /// Per pile its row.
     row: Vec<usize>,
     /// Per row where the bond length begins, m along the pile.
@@ -399,29 +460,50 @@ impl Across {
     fn new(site: &Site) -> Result<Self, Missing> {
         let rows = site.piles();
         let parts = (rows.iter().map(parts)).collect::<Result<Vec<_>, _>>()?;
-        let beams = (rows.iter().zip(&parts))
-            .map(|(row, parts)| {
-                let of = |k: usize| {
-                    let parts: Vec<_> =
-                        parts.iter().map(|p| (p.from, p.to, p.bending[k])).collect();
-                    site.beam_of_pile(row, &parts)
-                };
-                Ok([of(0)?, of(1)?])
-            })
-            .collect::<Result<Vec<_>, Missing>>()?;
+        let mut sets = vec![Set {
+            along: false,
+            falls: None,
+            beams: Vec::new(),
+        }];
+        for (row, parts) in rows.iter().zip(&parts) {
+            let stiff = |k: usize| -> Vec<_> {
+                parts.iter().map(|p| (p.from, p.to, p.bending[k])).collect()
+            };
+            let of = |k: usize| site.beam_of_pile(row, &stiff(k));
+            let below = [of(0)?, of(1)?];
+            for at in &row.at {
+                sets[0].beams.push(below.clone());
+                let along = site.beams_along(row, at, &stiff(0))?;
+                for (k, (falls, bare)) in along.into_iter().enumerate() {
+                    let whole = bare.bending_as(&below[1]);
+                    if sets.len() < k + 2 {
+                        sets.push(Set {
+                            along: true,
+                            falls,
+                            beams: Vec::new(),
+                        });
+                    }
+                    sets[k + 1].beams.push([bare, whole]);
+                }
+            }
+        }
+        let below = sets[0].beams.clone();
+        sets.retain(|s| !s.along || !alike(&s.beams, &below));
         let grout = rows.iter().any(|r| r.grout_elasticity.is_some());
         let open = rows.iter().any(|r| r.head.is_none());
         let mut ways = Vec::new();
-        for whole in [true, false] {
-            for hinged in [false, true] {
-                if (grout || !whole) && (open || !hinged) {
-                    ways.push(Way { whole, hinged });
+        for set in 0..sets.len() {
+            for whole in [true, false] {
+                for hinged in [false, true] {
+                    if (grout || !whole) && (open || !hinged) {
+                        ways.push(Way { whole, hinged, set });
+                    }
                 }
             }
         }
         Ok(Self {
             parts,
-            beams,
+            sets,
             row: (rows.iter().enumerate())
                 .flat_map(|(k, r)| r.at.iter().map(move |_| k))
                 .collect(),
@@ -433,9 +515,9 @@ impl Across {
 
     /// Pad and piles calculated one way.
     fn bent(&self, group: &Group, load: &Load, left: &[f64], way: Way) -> Result<Bent, Falls> {
-        let beams: Vec<(Beam, f64)> = (self.row.iter().zip(left))
-            .map(|(row, left)| {
-                let beam = &self.beams[*row][usize::from(way.whole)];
+        let beams: Vec<(Beam, f64)> = (self.row.iter().zip(left).zip(&self.sets[way.set].beams))
+            .map(|((row, left), both)| {
+                let beam = &both[usize::from(way.whole)];
                 (beam.weakened(*left), self.bond[*row])
             })
             .collect();
@@ -447,11 +529,11 @@ impl Across {
 
     /// Where the steel is nearest to its limit: N / R + M / (W f_y). `left`:
     /// per pile what is left of the ground beside it.
-    fn worst(&self, bent: &Bent, left: &[f64]) -> Option<Worst> {
+    fn worst(&self, bent: &Bent, left: &[f64], set: usize) -> Option<Worst> {
         let mut out: Option<Worst> = None;
         for (pile, (solved, heads)) in bent.piles.iter().enumerate() {
             let n = bent.shares.piles[pile];
-            let beam = &self.beams[self.row[pile]][0];
+            let beam = &self.sets[set].beams[pile][0];
             for part in &self.parts[self.row[pile]] {
                 let carries = if n > 0.0 {
                     part.buckled(beam, left[pile])
@@ -488,12 +570,17 @@ impl Softest {
     const WAY: Way = Way {
         whole: false,
         hinged: true,
+        set: 0,
     };
 
     /// `plan`: as for [`buckling`].
     pub fn new(site: &Site, plan: &[([f64; 2], f64)]) -> Result<Self, Missing> {
+        let mut across = Across::new(site)?;
+        // (Beside each pile the weakest of all.)
+        let sets = std::mem::take(&mut across.sets);
+        across.sets.extend(weakest(sets));
         Ok(Self {
-            across: Across::new(site)?,
+            across,
             left: any_way(plan),
         })
     }
@@ -518,11 +605,12 @@ impl Softest {
     /// large the load, and nothing that bends them further.
     pub fn in_proportion(&self, group: &Group, load: &Load) -> Result<Shares, String> {
         let mut group = group.clone();
-        for ((pile, row), left) in (group.piles.iter_mut())
+        for (((pile, row), left), [bare, _]) in (group.piles.iter_mut())
             .zip(&self.across.row)
             .zip(&self.left)
+            .zip(&self.across.sets[Self::WAY.set].beams)
         {
-            let beam = self.across.beams[*row][0].weakened(*left);
+            let beam = bare.weakened(*left);
             let k = Yielding::new(&beam, self.across.bond[*row])
                 .answer()
                 .map_err(|_| "the ground beside its piles does not hold them".to_owned())?;
@@ -559,11 +647,15 @@ fn softer(site: &Site) -> Vec<String> {
         .map(|r| r.length.si() * r.axis()[2])
         .fold(0.0, f64::max);
     let below = site.below(reach).map(|b| b.0).unwrap_or_default();
+    // (Beside the foot any layer can be met.)
+    let round = site.whole.map_or(&[][..], |(ground, _)| &ground.layers);
     let mut out = Vec::new();
-    if below.iter().any(|b| b.undrained.is_some()) {
+    if below.iter().any(|b| b.undrained.is_some())
+        || round.iter().any(|l| l.undrained_strength.is_some())
+    {
         out.push(SOFTER_CLAY.into());
     }
-    if below.iter().any(|b| b.friction) {
+    if below.iter().any(|b| b.friction) || round.iter().any(|l| l.friction_angle.is_some()) {
         out.push(SOFTER_SAND.into());
     }
     out
@@ -624,6 +716,7 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
         ),
     ];
     out.push(waters());
+    out.extend(along_the_axes(site));
     out.extend(piled::shadowed(site));
     if rows.iter().any(|r| r.head.is_none()) {
         out.push(safe(
@@ -696,16 +789,29 @@ pub fn method(site: &Site, input: &Input) -> MethodResult {
             let across = Across::new(site)?;
             let soft = softer(site);
             let heads = states[0].1.plan();
-            let cases = cases(site, input, |r, _, load| {
+            let cases = cases_at_once(site, input, |r, load| {
                 footings::worse(&states, r, |(site, p), r| {
                     one(site, p, &across, &heads, load, r);
                 });
                 r.notes.extend(soft.iter().cloned());
-                Ok(())
-            })?;
+            });
             Ok((inputs(site, &across), cases))
         },
     )
+}
+
+/// What is said of the ground along the axes, for the bending and for the
+/// buckling.
+pub(crate) fn along_the_axes(site: &Site) -> Option<Assumption> {
+    site.whole.is_some().then(|| {
+        safe(
+            "the ground is not the same everywhere: calculated once with every pile in the ground \
+             below the foot's middle and once with each in that along its own axis, as deep below \
+             the surface as it is there; the worse counts. Where the way the surface falls to is not \
+             given (page Ground layers, *It falls towards*: `slope_direction`) that is done for 16 \
+             ways all round",
+        )
+    })
 }
 
 fn inputs(site: &Site, across: &Across) -> Vec<Value> {
@@ -753,7 +859,7 @@ fn one(
         match across.bent(p.group(), &at, &left, *way) {
             Ok(b) => {
                 r.base.push(on_base(p, &b, load, above));
-                if let Some(w) = across.worst(&b, &left)
+                if let Some(w) = across.worst(&b, &left, way.set)
                     && worst.as_ref().is_none_or(|(o, ..)| w.ratio > o.ratio)
                 {
                     worst = Some((w, *way, b));
@@ -868,7 +974,10 @@ fn without_pad(
         match across.bent(&group, at, left, *way) {
             Ok(b) => {
                 r.base.push(on_base(p, &b, load, above));
-                most = f64::max(most, across.worst(&b, left).map_or(0.0, |w| w.ratio));
+                most = f64::max(
+                    most,
+                    across.worst(&b, left, way.set).map_or(0.0, |w| w.ratio),
+                );
             }
             Err(_) => {
                 r.notes.push(
@@ -900,6 +1009,21 @@ fn said(way: Way, across: &Across) -> String {
             "the whole grout stiff"
         } else {
             "the steel alone stiff"
+        });
+    }
+    let set = &across.sets[way.set];
+    let falls;
+    if across.sets.len() > 1 {
+        out.push(match (set.along, set.falls) {
+            (false, _) => "the ground as below the foot's middle",
+            (_, None) => "the ground along each pile's own axis",
+            (_, Some(way)) => {
+                falls = format!(
+                    "the ground along each pile's own axis, falling to {:.1}° from ahead to the right",
+                    way.to_degrees()
+                );
+                &falls
+            }
         });
     }
     out.join(", ")

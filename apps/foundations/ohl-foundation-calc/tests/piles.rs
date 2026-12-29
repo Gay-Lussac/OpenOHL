@@ -813,6 +813,84 @@ fn a_raked_pile_goes_through_the_layers_it_meets() {
     );
 }
 
+/// Four upright piles as far to the right as each other, over clay whose
+/// underside falls 1 in 2: they bend as in level ground with the clay of where
+/// they stand, and never better than in that below the foot's middle.
+#[test]
+fn upright_piles_bend_in_the_ground_where_they_stand() {
+    let aside = PILED.replace(
+        "[[\"0.7 m\", \"0.7 m\"], [\"-0.7 m\", \"0.7 m\"], [\"-0.7 m\", \"-0.7 m\"], [\"0.7 m\", \"-0.7 m\"]]",
+        "[[\"0.7 m\", \"0.7 m\"], [\"0.7 m\", \"-0.7 m\"], [\"0.7 m\", \"0.2 m\"], [\"0.7 m\", \"-0.2 m\"]]",
+    );
+    assert_ne!(aside, PILED);
+    let load = [all([-15e3, 3e3, 100e3])];
+    let ratio = |clay: &str| {
+        let ground = clay_over_gravel("slope = \"0 deg\"", clay);
+        of(&run(&aside, &ground, &load), 1, "pile-bending")
+            .ratio
+            .unwrap()
+    };
+    let level = |to: f64| ratio(&format!("to = \"{to} m\""));
+    let deg = 0.5f64.atan().to_degrees();
+    let falls = |to: f64, way: f64| {
+        ratio(&format!(
+            "to = \"{to} m\"\nslope = \"{deg} deg\"\nslope_direction = \"{way} deg\""
+        ))
+    };
+    // The foot on the right at x = 3 m, its piles at 3.7 m.
+    let [below, thicker, thinner] = [2.5, 2.85, 2.15].map(level);
+    assert!(thicker > 1.01 * below && below > 1.01 * thinner);
+    near(falls(1.0, 90.0), thicker, 1e-7);
+    near(falls(4.0, 270.0), below, 1e-7);
+}
+
+/// Firm ground over soft clay that a raked pile reaches, and one below the
+/// foot's middle would not: the push that buckles it by hand, and the lower
+/// one counts.
+#[test]
+fn a_raked_pile_buckles_in_the_softest_ground_it_meets() {
+    let ground = |surface: &str, firm: &str| {
+        clay_over_gravel(surface, firm)
+            .replace("\"5 MN/m3\"", "\"firm\"")
+            .replace("\"25 MN/m3\"", "\"5 MN/m3\"")
+            .replace("\"firm\"", "\"25 MN/m3\"")
+    };
+    let run = |ground: &str| run(RAKED, ground, &[all([0.0, 0.0, -300e3])]);
+    let pi = std::f64::consts::PI;
+    let ei = 200e9 * pi / 64.0 * (4.0 * 800e-6 / pi).powi(2);
+    let by_hand = |k: f64| 2.0 * (ei * k * pi / 4.0 * 0.15).sqrt();
+    let of = |r: &Results, foot: usize, symbol: &str| {
+        let all = &method(r, foot, "pile-buckling").inputs;
+        all.iter().find(|v| v.symbol == symbol).map(|v| v.value)
+    };
+    // On the right the soft layer begins 12 − 0.5 x deep: 10.5 m below the foot's
+    // middle, 8.9 m where the pile ends, itself 1.6 + 8 cos 20° = 9.1 m deep. On
+    // the left it lies deeper the way the pile goes.
+    let deg = 0.5f64.atan().to_degrees();
+    let falls = format!("to = \"12 m\"\nslope = \"{deg} deg\"\nslope_direction = \"270 deg\"");
+    let r = run(&ground("slope = \"0 deg\"", &falls));
+    near(of(&r, 1, "P_cr").unwrap(), by_hand(5e6), 1e-9);
+    near(of(&r, 1, "P_cr,0").unwrap(), by_hand(25e6), 1e-9);
+    near(of(&r, 0, "P_cr").unwrap(), by_hand(25e6), 1e-9);
+    assert_eq!(of(&r, 0, "P_cr,0"), None);
+    let says = |r: &Results| {
+        (method(r, 1, "pile-buckling").assumptions.iter()).any(|a| a.text.contains("its own axis"))
+    };
+    assert!(says(&r));
+    // The surface falls 1 in 5, the soft layer 9.5 m below it everywhere: a pile
+    // raked uphill ends 9.1 + 0.2 (0.5 + 8 sin 20°) = 9.8 m deep. Nobody gave the
+    // way: that can be any of them.
+    let deg = 0.2f64.atan().to_degrees();
+    let slope = format!("slope = \"{deg} deg\"");
+    let way = format!("{slope}\nslope_direction = \"90 deg\"");
+    let [open, right] = [&slope, &way].map(|s| run(&ground(s, "to = \"9.5 m\"")));
+    let falls = |r: &Results, foot| Some(of(r, foot, "P_cr")? / of(r, foot, "P_cr,0")?);
+    near(falls(&right, 0).unwrap(), 0.2f64.sqrt(), 1e-9);
+    assert_eq!(falls(&right, 1), None);
+    (0..4).for_each(|k| near(falls(&open, k).unwrap(), 0.2f64.sqrt(), 1e-9));
+    assert!(!says(&run(SAND)));
+}
+
 /// A pile that ends past the boreholes, and where they end less deep than
 /// below the foot: both said.
 #[test]

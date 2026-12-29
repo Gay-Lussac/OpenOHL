@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: piles bend and buckle in the ground along their own axis)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#axial-force-and-bending-together).
+
+- **Calculated instead of said:** on a slope, between boreholes and where a layer falls by itself, the piles bend and buckle once in the ground
+  below the foot's middle and once each in that along its own axis. The worse counts, as for the bond.
+- **Where it matters:** a raked pile that leaves its casing in soft clay it does not meet below the foot. On an invented slope of 20° the ratio of the
+  buckling rose up to 2.8 times, that of the bending by up to 59 %. With a casing 1 m longer by less than 1 %. Level ground: no change.
+- **A slope whose way is not given:** all 16 ways. Fewer were tried: the weakest ground of all ways at once was up to 10 % too favourable, the
+  six ways nearest to the push up to 0.4 %.
+- **Time:** the load cases go over the computer's cores, the pad's bars too. 100 load cases on four feet with four piles each on 10 cores: 0.6 s on
+  level ground (before 2.5 s), 1.7 s on a slope with its way given (before 4.4 s), 13 to 17 s without it (before 4.5 s).
+- **Left:** the block of ground a pulled group lifts is still that below the foot's middle, and said.
+
+> **Open question:** the push that buckles a pile is the least for any thickness of the soft layer, on the safe side. For a few centimetres of clay that is
+> hard, and the source has the thickness in its formula. Count it?
+
 ## 2026-12-29 (foundations: the ground soft under some feet of a frame and stiff under others)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).
