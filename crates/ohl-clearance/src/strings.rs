@@ -788,6 +788,29 @@ fn several_sets_note(posts: &[PostCase]) -> Option<String> {
     })
 }
 
+/// The posts of `posts` not checked for every combination of their jumpers'
+/// parameter sets ([`ohl_loads::post_sets::more`]), in words.
+fn combinations_note(line: &Line, posts: &[PostCase]) -> Option<String> {
+    let checked = |structure: &str, label: &str| {
+        (posts.iter().flat_map(|(_, _, of)| of.iter()))
+            .any(|p| p.structure == structure && p.label == label)
+    };
+    let more: Vec<String> = (ohl_loads::post_sets::more(line).into_iter())
+        .filter(|(structure, label, _)| checked(structure, label))
+        .map(|(structure, label, n)| format!("{label} on {structure} ({n} combinations)"))
+        .collect();
+    (!more.is_empty()).then(|| {
+        format!(
+            "NOT ALL CHECKED, NOT ON THE SAFE SIDE: Parameters per route: of the sets of the \
+             jumpers on a post insulator {} combinations are taken (those with every jumper \
+             under one set at a time first); left out: the others, one of which can load the \
+             post more; safe: the same parameters on the routes these jumpers are on: {}",
+            ohl_loads::each_set::MAX_STATES,
+            more.join(", ")
+        )
+    })
+}
+
 /// Checks `solved` — per weather case (its name), the line's sections
 /// solved in it — and `posts`, the fixed posts' loads in the same cases,
 /// against `rules`. A string shared by two sections (a TAK's) is checked
@@ -811,6 +834,7 @@ pub fn check(
     if posts.iter().any(|(_, _, p)| !p.is_empty()) {
         report.notes.extend(clamp_moment_note(line));
         report.notes.extend(several_sets_note(posts));
+        report.notes.extend(combinations_note(line, posts));
         report
             .notes
             .extend(ohl_line::post::turning_clamp_note(line));
@@ -1741,6 +1765,58 @@ mod tests {
         assert_eq!(note(&with(1, Estimate, Pull)), None);
         assert_eq!(note(&with(2, Pull, Estimate)), right);
         assert_eq!(note(&with(2, Estimate, Pull)), None);
+    }
+
+    /// Six jumpers from a post's clamp, each on two routes of different
+    /// parameters, make 64 combinations: all checked. Seven make 128: 64 of
+    /// them, and the answer says that not all are.
+    #[test]
+    fn as_many_combinations_of_a_posts_jumpers_as_the_limit_and_the_post_said() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let calm = WeatherCase::still("calm", Temperature::from_celsius(10.0));
+        for (n, not_all) in [(6, false), (7, true)] {
+            let mut json: serde_json::Value = serde_json::from_str(&on_a_post().to_json()).unwrap();
+            json["routes"] = serde_json::json!([{"id": "main"}, {"id": "branch"}]);
+            let jumpers = (0..n).map(|k| {
+                serde_json::json!({"id": format!("J{k}"), "cable": "acsr-drake-26-7",
+                    "from": {"structure": "T2", "set": 1}, "to": {"structure": "T2", "set": 9},
+                    "sag": 0.8 + 0.05 * f64::from(k), "temperature": 15.0})
+            });
+            json["jumpers"] = jumpers.collect();
+            let fixed =
+                serde_json::json!({"label": "FIX", "position": [300.0, 2.0, 29.0], "set": 9});
+            json["structures"][1]["wires"]
+                .as_array_mut()
+                .unwrap()
+                .push(fixed);
+            let mut line = Line::from_json(&json.to_string()).unwrap();
+            let mut p = line.parameters();
+            p.defaults.jumper_exit_angle_deg = 80.0;
+            line.routes[1].parameters = Some(p);
+            for s in &mut line.structures {
+                s.routes = vec!["main".into(), "branch".into()];
+            }
+            line.validate().unwrap();
+            let shapes = solved(&line, &calm);
+            let posts = ohl_loads::post_sets::post_loads(&line, &library, &calm, &shapes);
+            assert_eq!(posts.len(), 64);
+            let r = check(
+                &line,
+                &[("calm", None, &shapes)],
+                &[("calm", None, &posts)],
+                &[StringRule::blank("own")],
+                &Default::default(),
+            );
+            let said: Vec<&String> = (r.notes.iter())
+                .filter(|n| n.starts_with("NOT ALL CHECKED"))
+                .collect();
+            assert_eq!(said.len(), usize::from(not_all), "{said:?}");
+            for note in said {
+                assert!(note.ends_with("on T2 (128 combinations)"), "{note}");
+                assert!(ohl_document::is_open(note), "{note}");
+            }
+        }
     }
 
     /// A post's own ice (2026-12-26): with its ice diameter its weight is in

@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (parameters per route: at most 64 combinations of a post's jumpers)
+
+Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). No file format changes.
+
+- **What was missing.** The string check takes every combination of the parameter sets a fixed post's jumpers may be under. Their number doubles
+  with each jumper between two routes at the same post, without a limit: with 20 of them a million per weather case.
+- **Now** at most 64 per post and weather case, the limit of the structure loads, those with every jumper under one set at a time first. Up to six
+  jumpers between two routes, nothing changes. Above, the notes name the post and the number: **NOT ALL CHECKED**, **not on the safe side**, and the
+  answer is no longer green.
+
 ## 2026-12-29 (parameters per route: a jumper's stiffness and angles shown are those it is solved with)
 
 Built, in active development (not approved yet). [Guide](../user-guide/route-parameters.md). No result and no file format changes.

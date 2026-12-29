@@ -7,7 +7,7 @@
 //! before, the string check took every jumper on a post under the line's): each
 //! jumper's force and moment there under every set of its routes.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_line::jumper::{JumperShape, end_loads, solve_one_jumper};
 use ohl_line::post::{PostLoad, jumper_end_force};
@@ -15,40 +15,16 @@ use ohl_line::solve::SectionShape;
 use ohl_line::{Line, LineError};
 use ohl_weather::WeatherCase;
 
+use crate::each_set::{MAX_STATES, combinations};
 use crate::jumper_sets::{of, under_set};
 
 /// What a jumper puts on a post's top under one set: its forces there, N, and
 /// its moments, N·m, in turn; else why it is not solved.
 type OnTop = Result<Vec<([f64; 3], [f64; 3])>, LineError>;
 
-/// The loads on every fixed post of `line` in weather case `case`, the sections
-/// solved there as `shapes` ([`ohl_line::post::post_loads`]), each jumper at a
-/// post under the parameters of its routes (`jumper_sets`). A post with jumpers
-/// that may be under several sets is given **once for every combination** of
-/// them: a check keeps the worst. Without parameters per route: that function
-/// itself.
-///
-/// Expected cost: that function's, the jumpers at posts solved once for each
-/// set they may be under, and a copy of the line for each of these sets.
-/// (Combinations: two for a jumper between two routes; the few jumpers of a
-/// post multiply.)
-pub fn post_loads(
-    line: &Line,
-    library: &ohl_cables::Library,
-    case: &WeatherCase,
-    shapes: &[SectionShape],
-) -> Vec<PostLoad> {
-    let sets = (!line.jumpers.is_empty() && line.has_route_parameters())
-        .then(|| line.parameter_sets())
-        .filter(|s| !s.is_trivial());
-    let Some(sets) = sets else {
-        return ohl_line::post::post_loads(line, library, case, shapes);
-    };
-    // The posts with the wires' and their own loads alone, and the jumpers at
-    // each: those ending there, then those passing through its clamp.
-    let mut bare = line.clone();
-    bare.jumpers.clear();
-    let posts = ohl_line::post::post_loads(&bare, library, case, shapes);
+/// The jumpers (their numbers) at each fixed post of `line`, by its structure
+/// and label: those ending there, then those passing through its clamp.
+fn jumpers_at(line: &Line) -> BTreeMap<(&str, &str), Vec<usize>> {
     let mut at: BTreeMap<(&str, &str), Vec<usize>> = BTreeMap::new();
     let mut add = |structure: &str, wire: &str, k: usize| {
         let Some(s) = line.structure(structure) else {
@@ -78,6 +54,94 @@ pub fn post_loads(
             add(c.structure_id(j), &c.wire, k);
         }
     }
+    at
+}
+
+/// The combinations taken of the sets each of a post's jumpers may be under
+/// (`own`, per jumper), a set per jumper each: all of them up to
+/// [`MAX_STATES`]; of more, those with every jumper that may be under one set
+/// under it first.
+fn ways(own: &[&[usize]]) -> Vec<Vec<usize>> {
+    let sizes: Vec<usize> = own.iter().map(|o| o.len()).collect();
+    let all = combinations(&sizes)
+        .map(|c| -> Vec<usize> { c.iter().zip(own).map(|(&i, o)| o[i]).collect() });
+    if count(own) <= MAX_STATES {
+        return all.collect();
+    }
+    let sets: BTreeSet<usize> = own.iter().copied().flatten().copied().collect();
+    let one = sets.iter().map(|i| -> Vec<usize> {
+        let under = |o: &&[usize]| if o.contains(i) { *i } else { o[0] };
+        own.iter().map(under).collect()
+    });
+    let mut taken: Vec<Vec<usize>> = Vec::with_capacity(MAX_STATES);
+    for way in one.chain(all) {
+        if taken.len() == MAX_STATES {
+            break;
+        }
+        if !taken.contains(&way) {
+            taken.push(way);
+        }
+    }
+    taken
+}
+
+/// How many combinations of them there are.
+fn count(own: &[&[usize]]) -> usize {
+    own.iter().fold(1, |n, o| n.saturating_mul(o.len()))
+}
+
+/// The fixed posts of `line` (structure, label) whose jumpers' sets make more
+/// than the [`MAX_STATES`] combinations [`post_loads`] gives, and how many:
+/// one left out can load the post more than those given.
+///
+/// Expected cost: none without parameters per route; else the line's sets once
+/// and a pass over its jumpers.
+pub fn more(line: &Line) -> Vec<(String, String, usize)> {
+    if line.jumpers.is_empty() || !line.has_route_parameters() {
+        return Vec::new();
+    }
+    let sets = line.parameter_sets();
+    if sets.is_trivial() {
+        return Vec::new();
+    }
+    let own = of(line, &sets);
+    (jumpers_at(line).into_iter())
+        .filter_map(|((structure, label), there)| {
+            let of_each: Vec<&[usize]> = there.iter().map(|&k| own[k].as_slice()).collect();
+            let n = count(&of_each);
+            (n > MAX_STATES).then(|| (structure.to_owned(), label.to_owned(), n))
+        })
+        .collect()
+}
+
+/// The loads on every fixed post of `line` in weather case `case`, the sections
+/// solved there as `shapes` ([`ohl_line::post::post_loads`]), each jumper at a
+/// post under the parameters of its routes (`jumper_sets`). A post with jumpers
+/// that may be under several sets is given **once for every combination** of
+/// them, at most [`MAX_STATES`] ([`more`] names the posts with more): a check
+/// keeps the worst. Without parameters per route: that function itself.
+///
+/// Expected cost: that function's, the jumpers at posts solved once for each
+/// set they may be under, and a copy of the line for each of these sets.
+/// (Combinations: two for a jumper between two routes; those of a post's
+/// jumpers multiply.)
+pub fn post_loads(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    shapes: &[SectionShape],
+) -> Vec<PostLoad> {
+    let sets = (!line.jumpers.is_empty() && line.has_route_parameters())
+        .then(|| line.parameter_sets())
+        .filter(|s| !s.is_trivial());
+    let Some(sets) = sets else {
+        return ohl_line::post::post_loads(line, library, case, shapes);
+    };
+    // The posts with the wires' and their own loads alone.
+    let mut bare = line.clone();
+    bare.jumpers.clear();
+    let posts = ohl_line::post::post_loads(&bare, library, case, shapes);
+    let at = jumpers_at(line);
     if at.is_empty() {
         return posts;
     }
@@ -123,14 +187,8 @@ pub fn post_loads(
     for p in &posts {
         let post = (p.structure.as_str(), p.label.as_str());
         let there = at.get(&post).map_or(&[][..], Vec::as_slice);
-        // Every combination of the sets its jumpers may be under.
-        let mut ways: Vec<Vec<usize>> = vec![Vec::new()];
-        for &k in there {
-            ways = (ways.iter())
-                .flat_map(|w| own[k].iter().map(move |&i| [w.as_slice(), &[i]].concat()))
-                .collect();
-        }
-        for way in ways {
+        let of_each: Vec<&[usize]> = there.iter().map(|&k| own[k].as_slice()).collect();
+        for way in ways(&of_each) {
             let mut load = p.clone();
             for (&k, i) in there.iter().zip(way) {
                 match on_top.get(&(post.0, post.1, k, i)) {

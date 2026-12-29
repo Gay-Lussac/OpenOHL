@@ -424,7 +424,11 @@ modelled for), the envelope may miss the mixed state.
   computed under each set of the routes of its two ends. A post whose
   jumpers may be under several sets is checked for every combination of them
   and the largest usage is kept (Conservative assumption: as for a jumper's own load);
-  the notes name these posts. Before, the check took every jumper at a post
+  the notes name these posts. At most 64 combinations per post and weather case are taken, those
+  with every jumper under one set at a time first; above (seven jumpers between two
+  routes at one post) the result says **NOT ALL CHECKED**, **NOT ON THE SAFE SIDE**, and names the
+  post: one left out can load it more; safe: the same parameters on the routes
+  these jumpers are on. Before, the check took every jumper at a post
   under the line's own parameters, too small (**not on the safe side**: 141 N
   across a post's axis where it is 832 N on an invented line, the jumper leaving
   its ends at 90° on its route, 30° on the line) or too large (553 N where it is

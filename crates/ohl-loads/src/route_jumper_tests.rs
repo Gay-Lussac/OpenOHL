@@ -704,13 +704,13 @@ fn a_post_with_jumpers_between_two_routes_is_loaded_under_each_combination() {
         l.top_force
     };
     let near = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| (a[k] - b[k]).abs() < 1e-6);
-    for jumpers in [1, 2] {
-        if jumpers == 2 {
-            let mut second = line.jumpers[0].clone();
-            second.id = "J2".into();
-            std::mem::swap(&mut second.from, &mut second.to);
-            second.length = second.length.map(|l| l + 0.5);
-            line.jumpers.push(second);
+    for jumpers in [1, 2, 7] {
+        while line.jumpers.len() < jumpers {
+            let mut next = line.jumpers[0].clone();
+            next.id = format!("J{}", line.jumpers.len() + 1);
+            std::mem::swap(&mut next.from, &mut next.to);
+            next.length = next.length.map(|l| l + 0.5);
+            line.jumpers.push(next);
         }
         line.validate().unwrap();
         let of = |k: usize| {
@@ -721,6 +721,21 @@ fn a_post_with_jumpers_between_two_routes_is_loaded_under_each_combination() {
         assert!(!near(first, second), "{first:?} {second:?}");
         let got = crate::post_sets::post_loads(&line, &library, case, &shapes);
         let got: Vec<[f64; 3]> = got.iter().map(top).collect();
+        let more = crate::post_sets::more(&line);
+        if jumpers == 7 {
+            // Of 128 as many as the limit, those with all under one set first;
+            // each once.
+            assert_eq!(more, [("T3".to_owned(), "JI".to_owned(), 128)]);
+            assert_eq!(got.len(), crate::each_set::MAX_STATES);
+            assert!(near(got[0], first) && near(got[1], second));
+            assert!(
+                got[2..]
+                    .iter()
+                    .all(|g| !near(*g, first) && !near(*g, second))
+            );
+            continue;
+        }
+        assert!(more.is_empty(), "{more:?}");
         println!("{jumpers} jumper(s): {got:.1?}; both under one set {first:.1?}, {second:.1?}");
         assert_eq!(got.len(), 1 << jumpers);
         assert!(near(got[0], first) && near(got[got.len() - 1], second));

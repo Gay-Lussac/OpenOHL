@@ -108,7 +108,8 @@ first, then the routes' in their order), and:
   tick the routes you need in **Versions › Working on…** first;
 - the **string check** takes a jumper on a **fixed post insulator** under the
   parameters of its route, and where its two ends are on routes of different
-  parameters under each, the largest usage kept; the notes name these posts
+  parameters under each, the largest usage kept (at most 64 combinations per post; above, the result
+  says **NOT ALL CHECKED** and names the post); the notes name these posts
   (since 2026-12-29; before, under the line's: **run the string check again** on a line
   whose routes carry another angle, stiffness or way of loading for the jumpers and
   that has jumpers on fixed posts);
