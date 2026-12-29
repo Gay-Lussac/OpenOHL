@@ -12,19 +12,22 @@
 //! structures and the rows sent with the same worked out whole, and
 //! refuses the change where they differ; here none may be refused so, no
 //! row may come of an object its user may not see, and each replica must
-//! hold what the server's model does. Without PostgreSQL's binaries the
-//! test says so and passes.
+//! hold after every change what the server's model does of its set, as far
+//! as its user may see it then: what joining anew gives, which twins of
+//! the members (the same rights) do. Without PostgreSQL's binaries the
+//! tests say so and pass.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use ohl_session::rights::{Permission, Placement, Scope, Target};
+use ohl_session::rights::{HIDDEN_REFUSAL, Scope, UserRights};
 use ohl_session::working_set::{Pick, WorkingSetSpec};
 use ohl_session::{Command, Kind, Session};
 use ohl_store_pg::Network;
 use ohl_store_pg::rights::{DbResolve, RightsCommand as R};
 
 use crate::client::{Joined, NetJoin, join_network, take_rows};
+use crate::network_rights::{Places, visible};
 use crate::network_tests::{add_user, local, moved, net_options};
 use crate::rights_tests::pump;
 use crate::routes_tests::{admin, give, one_model, route_scope};
@@ -48,10 +51,15 @@ struct Member {
     picks: Vec<Pick>,
     j: Joined,
     replica: Session,
-    /// Objects of its set its user could not see at some time since it
-    /// joined: their rows are not sent then (a copy keeps such an object
-    /// as its user last saw it, until it changes while they see it).
-    hidden: BTreeSet<(Kind, String)>,
+    /// The perimeter of its set: none once its user may not see all that
+    /// lies in it.
+    perimeter: f64,
+    /// The objects taken from it so far because they were hidden, and
+    /// those it was given again.
+    taken: usize,
+    given: usize,
+    /// The notices it was sent.
+    told: usize,
 }
 
 fn join(server: &Server, who: &'static str, picks: Vec<Pick>, dir: &Path) -> Member {
@@ -83,7 +91,10 @@ fn try_join(
         picks,
         j,
         replica: Session::open(&file).unwrap(),
-        hidden: BTreeSet::new(),
+        perimeter: ohl_session::working_set::PERIMETER_M,
+        taken: 0,
+        given: 0,
+        told: 0,
     })
 }
 
@@ -115,10 +126,33 @@ fn ask(j: &Joined, n: &mut u64, line: &str, op: Op) -> Result<String, String> {
     result.clone()
 }
 
+type Objects = BTreeSet<(Kind, String)>;
+
+/// The set of `picks` that `rights` may see of `s` within `perimeter` (the
+/// objects of its extent and of its own), and whether something of it, or
+/// of its perimeter alone, is hidden.
+fn seen_set(
+    s: &mut Session,
+    places: &Places,
+    rights: &UserRights,
+    picks: &[Pick],
+    perimeter: f64,
+) -> (Objects, Objects, bool, bool) {
+    let e = s.extent_within(picks, perimeter);
+    let mut sees = |k: &(Kind, String)| visible(rights, "CH", s, places, k.0, &k.1);
+    let keep: BTreeSet<(Kind, String)> = e.keep.iter().filter(|k| sees(k)).cloned().collect();
+    let wanted = e.wanted.intersection(&keep).cloned().collect();
+    let hidden = |near: bool| (e.keep.difference(&keep)).any(|k| e.near.contains(k) == near);
+    let (own, near) = (hidden(false), hidden(true));
+    (keep, wanted, own, near)
+}
+
 /// Everything sent up to the network's position now taken by each member:
 /// no row of an object its user may not see, and its replica what the
-/// server's model holds of its set (what was always seen of it).
-fn settle(url: &str, members: &mut [Member], at: &str) -> usize {
+/// server's model holds of its set as far as they see it. With `anew`, each
+/// member's twin joins now: refused where the set reaches what is hidden,
+/// else given the same.
+fn settle(url: &str, server: &Server, dir: &Path, members: &mut [Member], at: &str, anew: bool) {
     let net = Network::connect(url).unwrap();
     let (seq, step) = net.position().unwrap();
     let now = crate::Position {
@@ -126,7 +160,8 @@ fn settle(url: &str, members: &mut [Member], at: &str) -> usize {
         step: step as u32,
     };
     let mut s = Session::open_on(Box::new(net.store("CH").unwrap()), "CH").unwrap();
-    let mut sent = 0;
+    let places = Places::of_session(&mut s);
+    let all = s.held();
     for m in members {
         let got = pump(
             &m.j,
@@ -134,97 +169,119 @@ fn settle(url: &str, members: &mut [Member], at: &str) -> usize {
             |x| matches!(x, ServerMsg::Heartbeat { at: h, .. } if *h >= now),
         );
         let rights = net.rights().unwrap().compile(m.who, &DbResolve(&net));
-        let mut may_see = |k: Kind, id: &str| {
-            let routes: Vec<String> = (s.object_routes(&[(k, id.to_owned())]))
-                .remove(0)
-                .into_iter()
-                .collect();
-            let bounds = s.spatial_entry(k, id).map(|e| e.bounds);
-            rights.allows(
-                Permission::See,
-                &Target::object(
-                    "CH",
-                    k,
-                    id,
-                    Placement {
-                        bounds,
-                        routes: &routes,
-                    },
-                ),
-            )
-        };
+        let mut taken = 0;
         for r in got.iter() {
-            let ServerMsg::Rows(r) = r else { continue };
-            sent += 1;
+            let r = match r {
+                ServerMsg::Rows(r) => r,
+                ServerMsg::Notice { text } => {
+                    assert!(text.contains("NOT ON THE SAFE SIDE"), "{at}: {text}");
+                    m.told += 1;
+                    continue;
+                }
+                _ => continue,
+            };
             for p in &r.rows.puts {
                 assert!(
-                    may_see(p.kind, &p.id),
+                    visible(&rights, "CH", &mut s, &places, p.kind, &p.id),
                     "{at}: {} is sent {:?} {}, hidden from them",
                     m.who,
                     p.kind,
                     p.id
                 );
+                m.given += usize::from(!m.replica.has_object(p.kind, &p.id));
             }
+            taken += (r.rows.deletes.iter())
+                .filter(|(k, id)| s.has_object(*k, id))
+                .count();
             take_rows(&mut m.replica, m.who, r).unwrap();
         }
-        let e = s.extent_within(
-            &m.picks,
-            if m.who == "vera" {
-                ohl_session::working_set::PERIMETER_M
-            } else {
-                0.0
-            },
-        );
-        let mut may = |k: &(Kind, String)| {
-            let routes: Vec<String> = (s.object_routes(std::slice::from_ref(k)))
-                .remove(0)
-                .into_iter()
-                .collect();
-            let bounds = s.spatial_entry(k.0, &k.1).map(|e| e.bounds);
-            rights.allows(
-                Permission::See,
-                &Target::object(
-                    "CH",
-                    k.0,
-                    &k.1,
-                    Placement {
-                        bounds,
-                        routes: &routes,
-                    },
-                ),
-            )
-        };
-        let seen: BTreeSet<(Kind, String)> = e.keep.iter().filter(|k| may(k)).cloned().collect();
-        m.hidden.extend(e.keep.difference(&seen).cloned());
-        let truth: BTreeMap<_, _> = (s.held().into_iter())
-            .filter(|(k, _)| seen.contains(k))
-            .collect();
+        m.taken += taken;
+        let mut set = seen_set(&mut s, &places, &rights, &m.picks, m.perimeter);
+        if m.perimeter > 0.0 && set.3 {
+            m.perimeter = 0.0;
+            set = seen_set(&mut s, &places, &rights, &m.picks, 0.0);
+        }
+        let (keep, wanted, hidden, _) = set;
         let held = m.replica.held();
-        if matches!(m.who, "vera" | "rosa" | "tina") {
-            let said: Vec<String> = (truth.keys().chain(held.keys()))
-                .collect::<BTreeSet<_>>()
-                .into_iter()
-                .filter(|k| truth.get(k) != held.get(k) && !m.hidden.contains(k))
-                .map(|k| {
-                    let what = match (truth.contains_key(k), held.contains_key(k)) {
-                        (true, true) => "is old",
-                        (true, false) => "is missing",
-                        _ => "should not be there",
-                    };
-                    format!(
-                        "{:?} {} {what} (on {:?}, given {:?}, in the set {})",
-                        k.0,
-                        k.1,
-                        s.object_routes(std::slice::from_ref(k)).remove(0),
-                        s.line().structure(&k.1).map(|x| x.routes.clone()),
-                        e.keep.contains(k)
-                    )
-                })
-                .collect();
-            assert!(said.is_empty(), "{at}: {}'s replica: {said:?}", m.who);
+        let said: Vec<String> = (keep.iter().chain(held.keys()))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .filter(|k| all.get(k).filter(|_| keep.contains(k)) != held.get(k))
+            .map(|k| {
+                let what = match (keep.contains(k), held.contains_key(k)) {
+                    (true, true) => "is old",
+                    (true, false) => "is missing",
+                    _ => "should not be there",
+                };
+                let on = s.object_routes(std::slice::from_ref(k)).remove(0);
+                format!("{:?} {} {what} (on {on:?})", k.0, k.1)
+            })
+            .collect();
+        assert!(said.is_empty(), "{at}: {}'s replica: {said:?}", m.who);
+        assert_eq!(
+            m.replica.part(),
+            Some(&wanted),
+            "{at}: {}'s working set",
+            m.who
+        );
+        // Nothing it holds refers to a line object it does not.
+        for (k, id) in held.keys() {
+            for (of, other, _) in m.replica.object_refs(*k, id) {
+                assert!(
+                    m.replica.has_object(of, &other),
+                    "{at}: {}'s replica holds {k:?} {id}, not {of:?} {other} it refers to",
+                    m.who
+                );
+            }
+        }
+        if !anew {
+            continue;
+        }
+        let twin = twin(m.who);
+        match try_join(server, twin, m.picks.clone(), dir) {
+            Err(e) => assert!(hidden, "{at}: {twin} joining anew: {e}"),
+            Ok(mut t) => {
+                assert!(!hidden, "{at}: {twin} joined a set reaching what is hidden");
+                // (A perimeter once left out stays so until one joins anew.)
+                let full = ohl_session::working_set::PERIMETER_M;
+                let near = seen_set(&mut s, &places, &rights, &m.picks, full).3;
+                if near || m.perimeter > 0.0 {
+                    assert!(
+                        t.replica.held() == held,
+                        "{at}: {} holds not what {twin} is given",
+                        m.who
+                    );
+                    assert_eq!(t.replica.part(), m.replica.part(), "{at}: {twin}");
+                    assert_eq!(
+                        t.replica.part_users(),
+                        m.replica.part_users(),
+                        "{at}: {twin}"
+                    );
+                }
+                t.told = 0;
+                drop(t);
+                let started = std::time::Instant::now();
+                while server.peers().iter().any(|p| p.user == twin) {
+                    assert!(started.elapsed() < crate::tests::WAIT);
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+            }
         }
     }
-    sent
+}
+
+/// The members' twins: users of the same rights.
+fn twin(who: &str) -> &'static str {
+    match who {
+        "vera" => "vera2",
+        "rosa" => "rosa2",
+        "tina" => "tina2",
+        "paul" => "paul2",
+        "rita" => "rita2",
+        "pia" => "pia2",
+        "tom" => "tom2",
+        _ => "dan2",
+    }
 }
 
 #[test]
@@ -268,55 +325,89 @@ fn sets_are_fed_as_if_worked_out_whole_whatever_the_rights() {
         // vera sees everything; rosa designs the first route, tina both,
         // paul a part of the first (its ends given), rita a region around
         // it, dan the line but one structure of another route.
-        add_user(&net, "vera", "viewer", Scope::line("CH"));
-        add_user(&net, "rosa", "designer", route_scope(&two[0]));
-        add_user(&net, "tina", "designer", route_scope(&two[0]));
-        add_user(
-            &net,
-            "paul",
-            "designer",
-            Scope {
-                route: Some(two[0].clone()),
-                from_structure: Some(from.clone()),
-                to_structure: Some(to.clone()),
-                ..Scope::default()
-            },
-        );
+        // (Each with a twin of the same rights, to join anew.)
         let g = 3000.0;
-        add_user(
-            &net,
-            "rita",
-            "viewer",
-            Scope {
-                region: Some(vec![
-                    [b[0] - g, b[1] - g],
-                    [b[2] + g, b[1] - g],
-                    [b[2] + g, b[3] + g],
-                    [b[0] - g, b[3] + g],
-                ]),
-                ..Scope::default()
-            },
-        );
-        add_user(&net, "dan", "viewer", Scope::line("CH"));
+        let region = vec![
+            [b[0] - g, b[1] - g],
+            [b[2] + g, b[1] - g],
+            [b[2] + g, b[3] + g],
+            [b[0] - g, b[3] + g],
+        ];
+        for n in ["", "2"] {
+            let named = |who: &str| format!("{who}{n}");
+            add_user(&net, &named("vera"), "viewer", Scope::line("CH"));
+            add_user(&net, &named("rosa"), "designer", route_scope(&two[0]));
+            add_user(&net, &named("tina"), "designer", route_scope(&two[0]));
+            give(&url, &named("tina"), "designer", route_scope(&two[1]));
+            add_user(
+                &net,
+                &named("paul"),
+                "designer",
+                Scope {
+                    route: Some(two[0].clone()),
+                    from_structure: Some(from.clone()),
+                    to_structure: Some(to.clone()),
+                    ..Scope::default()
+                },
+            );
+            // tom designs the second route: of the first, his set holds the
+            // tower they share.
+            add_user(&net, &named("tom"), "designer", route_scope(&two[1]));
+            // (paul sees the whole route, and designs its part.)
+            give(&url, &named("paul"), "viewer", route_scope(&two[0]));
+            add_user(
+                &net,
+                &named("rita"),
+                "viewer",
+                Scope {
+                    region: Some(region.clone()),
+                    ..Scope::default()
+                },
+            );
+            // pia sees the line but a part of the first route, away from
+            // the tower it shares with the second, hers.
+            add_user(&net, &named("pia"), "viewer", Scope::line("CH"));
+            let i = ids.iter().position(|x| *x == shared).unwrap();
+            let (a, b) = if i > ids.len() / 2 {
+                (0, 3)
+            } else {
+                (ids.len() - 4, ids.len() - 1)
+            };
+            admin(
+                &url,
+                "admin",
+                R::Assign {
+                    subject: ohl_session::rights::Subject::User(named("pia")),
+                    role: None,
+                    deny: true,
+                    scope: Scope {
+                        route: Some(two[0].clone()),
+                        from_structure: Some(ids[a].clone()),
+                        to_structure: Some(ids[b].clone()),
+                        ..Scope::default()
+                    },
+                    note: String::new(),
+                },
+            )
+            .unwrap();
+            add_user(&net, &named("dan"), "viewer", Scope::line("CH"));
+            admin(
+                &url,
+                "admin",
+                R::Assign {
+                    subject: ohl_session::rights::Subject::User(named("dan")),
+                    role: None,
+                    deny: true,
+                    scope: Scope {
+                        object: Some(far.clone()),
+                        ..Scope::default()
+                    },
+                    note: String::new(),
+                },
+            )
+            .unwrap();
+        }
     }
-    give(&url, "tina", "designer", route_scope(&two[1]));
-    // (paul sees the whole route, and designs its part.)
-    give(&url, "paul", "viewer", route_scope(&two[0]));
-    admin(
-        &url,
-        "admin",
-        R::Assign {
-            subject: ohl_session::rights::Subject::User("dan".into()),
-            role: None,
-            deny: true,
-            scope: Scope {
-                object: Some(far),
-                ..Scope::default()
-            },
-            note: String::new(),
-        },
-    )
-    .unwrap();
     let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
     let boss = join_network(
         &server.invitation_for("admin"),
@@ -346,6 +437,8 @@ fn sets_are_fed_as_if_worked_out_whole_whatever_the_rights() {
         paul,
         join(&server, "rita", vec![route(&two[0])], &dir),
         join(&server, "dan", vec![route(&two[0])], &dir),
+        join(&server, "pia", vec![route(&two[1])], &dir),
+        join(&server, "tom", vec![route(&two[1])], &dir),
     ];
     let mut n = 0;
     let mut r = Rng(0x5eed_1234);
@@ -358,8 +451,8 @@ fn sets_are_fed_as_if_worked_out_whole_whatever_the_rights() {
         },
     };
     let mut done: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut sent = 0;
-    for step in 0..45usize {
+    settle(&url, &server, &dir, &mut members, "joined", true);
+    for step in 0..63usize {
         let now = open();
         let line = now.line().clone();
         let near: Vec<&ohl_line::Structure> = (line.structures.iter())
@@ -371,7 +464,7 @@ fn sets_are_fed_as_if_worked_out_whole_whatever_the_rights() {
         let by = [0.01, 0.5, 4.0, 90.0][r.below(4)];
         let p = any.position;
         // Every kind in turn, the ordinary ones oftener.
-        let (what, op) = match step % 15 {
+        let (what, op) = match step % 21 {
             0 => {
                 let p = line.structure(&shared).map_or(p, |x| x.position);
                 (
@@ -388,7 +481,10 @@ fn sets_are_fed_as_if_worked_out_whole_whatever_the_rights() {
             }
             2 => {
                 let mut x = (*any).clone();
-                x.routes = vec![two[r.below(2)].clone()];
+                x.routes = match r.below(3) {
+                    2 => two.clone(),
+                    k => vec![two[k].clone()],
+                };
                 let v = serde_json::to_value(&x).unwrap();
                 ("a structure's routes", put(Kind::Structure, &x.id, v))
             }
@@ -490,12 +586,38 @@ fn sets_are_fed_as_if_worked_out_whole_whatever_the_rights() {
                     },
                 )
             }
+            // An alignment bent away from what stands beside it, a tower
+            // moved out of the region: each back, and again.
+            14 | 18 => {
+                let own: Vec<_> = (line.alignments.iter())
+                    .filter(|a| a.route == two[0] && a.points.len() > 2)
+                    .collect();
+                let a = own[r.below(own.len())];
+                let index = 1 + r.below(a.points.len() - 2);
+                let at = (line.alignment_points.iter())
+                    .find(|x| x.id == a.points[index])
+                    .unwrap()
+                    .position;
+                (
+                    "an alignment bent",
+                    Op::Do {
+                        command: Command::MoveAlignmentPoint {
+                            route: a.id.clone(),
+                            index,
+                            position: [at[0] + 700.0, at[1] + 500.0, at[2]],
+                        },
+                    },
+                )
+            }
+            16 => ("moved far", moved(&any.id, [p[0] + 9000.0, p[1], p[2]])),
+            15 | 17 | 19 => ("undone", Op::Undo),
             _ => ("moved", moved(&any.id, [p[0] + by, p[1] - by, p[2]])),
         };
         if ask(&boss, &mut n, "main", op).is_ok() {
             *done.entry(what).or_default() += 1;
         }
-        sent += settle(&url, &mut members, &format!("step {step}, {what}"));
+        let at = format!("step {step}, {what}");
+        settle(&url, &server, &dir, &mut members, &at, step % 3 == 1);
         // Rights changed: she is let go; joined again, the same holds.
         if step == 30 {
             admin(
@@ -523,7 +645,13 @@ fn sets_are_fed_as_if_worked_out_whole_whatever_the_rights() {
             drop(join(&server, "tina", vec![route(&two[1])], &dir));
         }
     }
-    println!("{done:?}, {sent} sets sent rows");
+    println!("{done:?}");
+    for m in &members {
+        println!(
+            "{}: {} objects taken, {} came, {} notices",
+            m.who, m.taken, m.given, m.told
+        );
+    }
     for what in [
         "moved",
         "a shared tower moved",
@@ -536,11 +664,259 @@ fn sets_are_fed_as_if_worked_out_whole_whatever_the_rights() {
         "a system",
         "a route renamed",
         "a branch merged",
+        "an alignment bent",
+        "moved far",
     ] {
         assert!(done.contains_key(what), "none applied: {what} ({done:?})");
     }
-    assert!(sent > 50, "{sent}");
+    // The rights by route, by a part and by region: each lost something to
+    // a change, was told so, and was given something.
+    for who in ["rosa", "rita", "pia"] {
+        let m = members.iter().find(|m| m.who == who).unwrap();
+        assert!(m.taken > 0 && m.given > 0 && m.told > 0, "{who}");
+    }
+    let vera = members.iter().find(|m| m.who == "vera").unwrap();
+    assert_eq!(vera.told, 0);
     drop(members);
+    drop(boss);
+    server.stop();
+}
+
+/// A tower of a designer's set put on a route they may not see, while
+/// edits of theirs are on the way: the tower and what hangs on it are taken
+/// from the replica, the edit of it is refused and changes nothing, the
+/// edit of another tower stands; put back on its route, all of it comes
+/// again, whole.
+#[test]
+fn an_edit_of_an_object_taken_away_is_refused_the_others_stand() {
+    let Some((cluster, url)) = one_model("taken", 240) else {
+        return;
+    };
+    let dir = cluster.scratch().join("taken");
+    std::fs::create_dir_all(&dir).unwrap();
+    let net = Network::connect(&url).unwrap();
+    let mut s = Session::open_on(Box::new(net.store("CH").unwrap()), "CH").unwrap();
+    let line = s.line().clone();
+    let keys: Vec<(Kind, String)> = (line.structures.iter())
+        .map(|x| (Kind::Structure, x.id.clone()))
+        .collect();
+    let on = s.object_routes(&keys);
+    let alone: BTreeMap<&str, &str> = (keys.iter().zip(&on))
+        .filter(|(_, r)| r.len() == 1)
+        .map(|((_, id), r)| (id.as_str(), r.first().unwrap().as_str()))
+        .collect();
+    // A route with three towers of its own, and another route.
+    let route = (line.routes.iter())
+        .map(|r| r.id.as_str())
+        .find(|r| {
+            alone.values().filter(|x| *x == r).count() > 3
+                && !s.route_detail(r).unwrap().structures.is_empty()
+        })
+        .expect("a route of its own towers")
+        .to_owned();
+    let other = (line.routes.iter())
+        .find(|r| r.id != route)
+        .unwrap()
+        .id
+        .clone();
+    let own: Vec<&ohl_line::Structure> = (line.structures.iter())
+        .filter(|x| alone.get(x.id.as_str()) == Some(&route.as_str()))
+        .collect();
+    add_user(&net, "rosa", "designer", route_scope(&route));
+    let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
+    let boss = join_network(
+        &server.invitation_for("admin"),
+        "admin",
+        &NetJoin::default(),
+        &mut |_| {},
+    )
+    .unwrap();
+    let mut rosa = join(
+        &server,
+        "rosa",
+        vec![Pick::Route {
+            route: route.clone(),
+        }],
+        &dir,
+    );
+    let mut n = 0;
+    let gone = own[0].clone();
+    let kept = own[own.len() - 1].clone();
+    let before = rosa.replica.held();
+    // (Their view is where the tower stands.)
+    let look_there = |j: &Joined| {
+        let around = crate::network_tests::tiles_around(gone.position, 1);
+        let tiles = (around.iter())
+            .map(|k| crate::HeldTile {
+                tile: *k,
+                rev: None,
+            })
+            .collect();
+        let routes = Vec::new();
+        j.link.send(ClientMsg::Interest { routes, tiles }).unwrap();
+        let mut came = 0;
+        pump(j, &mut Vec::new(), |m| {
+            came += usize::from(matches!(m, ServerMsg::Tile(_)));
+            came == around.len()
+        });
+    };
+    look_there(&rosa.j);
+    let mut away = gone.clone();
+    away.routes = vec![other];
+    ask(
+        &boss,
+        &mut n,
+        "main",
+        Op::Do {
+            command: Command::Put {
+                kind: Kind::Structure,
+                id: gone.id.clone(),
+                value: serde_json::to_value(&away).unwrap(),
+                ord: None,
+            },
+        },
+    )
+    .unwrap();
+    // Theirs, sent before they read of it.
+    let edits = [
+        moved(&gone.id, [gone.position[0] + 1.0, gone.position[1], 0.0]),
+        moved(
+            &kept.id,
+            [kept.position[0] + 1.0, kept.position[1], kept.position[2]],
+        ),
+    ];
+    for (i, op) in edits.into_iter().enumerate() {
+        rosa.j
+            .link
+            .send(ClientMsg::RequestOn {
+                id: 100 + i as u64,
+                model: "CH".into(),
+                op,
+                line: "main".into(),
+            })
+            .unwrap();
+    }
+    let got = pump(&rosa.j, &mut Vec::new(), |m| {
+        matches!(m, ServerMsg::Response { id: 101, .. })
+    });
+    let answer = |id: u64| {
+        (got.iter())
+            .find_map(|m| match m {
+                ServerMsg::Response { id: i, result } if *i == id => Some(result.clone()),
+                _ => None,
+            })
+            .unwrap()
+    };
+    // The tower's new place and route: told to nobody who sees it no more.
+    assert!((got.iter()).any(|m| matches!(m, ServerMsg::TilesChanged { .. })));
+    for m in &got {
+        if let ServerMsg::Change(c) = m {
+            assert!(!format!("{:?}", c.op).contains(&gone.id), "{c:?}");
+        }
+    }
+    let why = answer(100).unwrap_err();
+    assert!(
+        why.contains(HIDDEN_REFUSAL) && !why.contains(&gone.id),
+        "{why}"
+    );
+    answer(101).unwrap();
+    // The rows came first, then what is said of them, then the answers.
+    let place = |f: &dyn Fn(&ServerMsg) -> bool| got.iter().position(f).unwrap();
+    let rows = place(&|m| matches!(m, ServerMsg::Rows(_)));
+    let said = place(&|m| matches!(m, ServerMsg::Notice { .. }));
+    let refused = place(&|m| matches!(m, ServerMsg::Response { id: 100, .. }));
+    assert!(rows < said && said < refused, "{rows} {said} {refused}");
+    for m in &got {
+        if let ServerMsg::Rows(r) = m {
+            take_rows(&mut rosa.replica, "rosa", r).unwrap();
+        }
+    }
+    assert!(!rosa.replica.has_object(Kind::Structure, &gone.id));
+    let at = |s: &Session, id: &str| s.line().structure(id).map(|x| x.position);
+    assert_eq!(
+        at(&rosa.replica, &kept.id),
+        Some([kept.position[0] + 1.0, kept.position[1], kept.position[2]])
+    );
+    settle(
+        &url,
+        &server,
+        &dir,
+        std::slice::from_mut(&mut rosa),
+        "taken",
+        false,
+    );
+    // Back on its route: whole again.
+    ask(
+        &boss,
+        &mut n,
+        "main",
+        Op::Do {
+            command: Command::Put {
+                kind: Kind::Structure,
+                id: gone.id.clone(),
+                value: serde_json::to_value(&gone).unwrap(),
+                ord: None,
+            },
+        },
+    )
+    .unwrap();
+    settle(
+        &url,
+        &server,
+        &dir,
+        std::slice::from_mut(&mut rosa),
+        "back",
+        false,
+    );
+    assert!(before.keys().eq(rosa.replica.held().keys()));
+    assert_eq!(at(&rosa.replica, &gone.id), Some(gone.position));
+    // Moved out of the region somebody sees: neither its new place nor the
+    // move is told to them.
+    let b = (line.structures.iter()).fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, x| {
+        let [e, n, _] = x.position;
+        [b[0].min(e), b[1].min(n), b[2].max(e), b[3].max(n)]
+    });
+    let (w, s, e, n_) = (b[0] - 3e3, b[1] - 3e3, b[2] + 3e3, b[3] + 3e3);
+    add_user(
+        &net,
+        "rita",
+        "viewer",
+        Scope {
+            region: Some(vec![[w, s], [e, s], [e, n_], [w, n_]]),
+            ..Scope::default()
+        },
+    );
+    let rita = join(&server, "rita", vec![Pick::Route { route }], &dir);
+    assert!(rita.replica.has_object(Kind::Structure, &gone.id));
+    look_there(&rita.j);
+    let far = [e + 20e3, gone.position[1], gone.position[2]];
+    ask(&boss, &mut n, "main", moved(&gone.id, far)).unwrap();
+    // (Refused, a viewer's; what was sent before it has come with it.)
+    rita.j
+        .link
+        .send(ClientMsg::RequestOn {
+            id: 200,
+            model: "CH".into(),
+            op: moved(&kept.id, kept.position),
+            line: "main".into(),
+        })
+        .unwrap();
+    let got = pump(&rita.j, &mut Vec::new(), |m| {
+        matches!(m, ServerMsg::Response { id: 200, .. })
+    });
+    let taken = (got.iter()).any(|m| match m {
+        ServerMsg::Rows(r) => (r.rows.deletes).contains(&(Kind::Structure, gone.id.clone())),
+        _ => false,
+    });
+    assert!(taken, "still in their set");
+    assert!((got.iter()).any(|m| matches!(m, ServerMsg::TilesChanged { .. })));
+    for m in &got {
+        if let ServerMsg::Change(c) = m {
+            assert!(!format!("{:?}", c.op).contains(&gone.id), "{c:?}");
+        }
+    }
+    drop(rita);
+    drop(rosa);
     drop(boss);
     server.stop();
 }

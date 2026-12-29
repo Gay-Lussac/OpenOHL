@@ -1944,6 +1944,30 @@ impl Look<'_> {
         })
     }
 
+    /// The rows of `keys`, as far as the session holds them.
+    pub fn rows_of<'k>(&self, keys: impl IntoIterator<Item = &'k (Kind, String)>) -> Vec<Row> {
+        keys.into_iter().filter_map(|k| self.row(k)).collect()
+    }
+
+    /// `objects` with every line object drawn by one of them: what refers
+    /// to it (the sections on a structure, the alignment through a point,
+    /// the elements given a route), what refers to these, and so on — all
+    /// that a user may see or not because of them.
+    pub fn drawn_by(&self, objects: BTreeSet<(Kind, String)>) -> BTreeSet<(Kind, String)> {
+        let mut next: Vec<(Kind, String)> = objects.iter().cloned().collect();
+        let mut out = objects;
+        while let Some((k, id)) = next.pop() {
+            let Some(of) = of_kind(k) else { continue };
+            for (of, id) in (self.index).referrers(&ohl_line::index::Target::Object(of, id)) {
+                let key = (kind_of(*of), id.clone());
+                if out.insert(key.clone()) {
+                    next.push(key);
+                }
+            }
+        }
+        out
+    }
+
     /// The rows a replica of extent `old` needs to become the replica of
     /// `new` after the objects `changed` (puts and deletes of this
     /// session's last command, or of a library) changed: what changed in

@@ -1568,6 +1568,38 @@ impl UserRights {
             || self.also.as_ref().is_some_and(|o| o.by_place(line))
     }
 
+    /// The objects that came to or left the parts of routes the user's
+    /// assignments are on since `before` (the same assignments, compiled
+    /// earlier on the model as it was then), those of the user seen as
+    /// counted too; `None`: the assignments are others.
+    pub fn parts_moved(&self, before: &UserRights) -> Option<BTreeSet<(Kind, String)>> {
+        type Part = (i64, Option<Arc<HashSet<(Kind, String)>>>);
+        let parts = |r: &UserRights| -> Vec<Part> {
+            (r.grants.iter().chain(&r.denies))
+                .map(|c| (c.id, c.members.clone()))
+                .collect()
+        };
+        let (now, was) = (parts(self), parts(before));
+        if !now.iter().map(|x| x.0).eq(was.iter().map(|x| x.0)) {
+            return None;
+        }
+        let mut out = BTreeSet::new();
+        for ((_, now), (_, was)) in now.iter().zip(&was) {
+            match (now, was) {
+                (None, None) => {}
+                (Some(a), Some(b)) if Arc::ptr_eq(a, b) => {}
+                (Some(a), Some(b)) => out.extend(a.symmetric_difference(b).cloned()),
+                _ => return None,
+            }
+        }
+        match (&self.also, &before.also) {
+            (None, None) => {}
+            (Some(a), Some(b)) => out.extend(a.parts_moved(b)?),
+            _ => return None,
+        }
+        Some(out)
+    }
+
     /// The same rights (two compilations agree on everything).
     pub fn same_as(&self, o: &UserRights) -> bool {
         type Key = (

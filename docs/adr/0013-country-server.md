@@ -770,7 +770,8 @@ of another route within the network's **perimeter** (`perimeter_m`,
 setting) of its own structures and spans, with what solving it reads —
 the section beyond the meeting point in full, each section solved under
 its own route's parameters; the routes met are named. A user who may not
-see all of it gets no perimeter (left out, counted). An **export of
+see all of it gets no perimeter (left out, counted), also when a change
+hides part of it while the set is open. An **export of
 chosen routes** (`ohl network export-routes`) is an offline working set
 of whole routes, recorded with its routes' revisions at the base and
 its perimeter (network schema 12). Its **work comes back as new

@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (working sets: what a change hides goes with it, what it shows comes)
+
+Built, in active development (not approved yet). No new message, no schema step: removals and rows as they are. [The rules](server-security-review.md#a-working-sets-rows-after-a-change-2026-12-28),
+[in the user guide](../user-guide/working-set.md#working-in-it).
+
+- **A change may alter what a member may see**: a structure put on another route, out of a region or into a part of a route, an alignment bent away from what
+  stood beside it. The member's open set follows with that change: what is hidden is taken out of it, what is shown comes whole.
+- **Which objects are asked about again**: those the change named, those that lie elsewhere since, those that came to or left a part of a route, and all that is
+  drawn by these. The rights' one function decides each; what the member was sent says what to take back.
+- **Seen means drawn whole, all the way down**: a section is seen with the structures it hangs on, and a structure with the routes it names. So a copy never holds
+  something that names what it lacks.
+- **A perimeter goes whole** when something of it is hidden, as for a member who joins then. It does not come back by itself: joining again (or picking the set
+  again) brings it. A set picked again takes the network's perimeter setting as joining does.
+- **The member is told**, NOT ON THE SAFE SIDE: how many objects went, that the checks no longer hold them, and to have the checks run on the server.
+- **An edit on its way** to an object just taken away or deleted is refused; OHL-Design names the object, the other edits stand.
+- **Who uses the towers of a set** is told again also when a wire of another route comes to such a tower or goes, the set's own routes untouched.
+
 ## 2026-12-29 (foundations: a beam wider than it is long)
 
 Built, in active development (not approved yet).

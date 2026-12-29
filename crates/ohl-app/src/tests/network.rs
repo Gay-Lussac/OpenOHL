@@ -343,6 +343,171 @@ fn signing_in_to_a_local_network() {
 /// a tower shared by two lines.
 const PYLONS: usize = 150;
 
+/// Someone else deletes a structure of the working set while an edit of it
+/// is on its way: refused, the structure named; the edit of another one
+/// after it stands.
+#[test]
+fn an_edit_of_what_others_took_is_refused_by_name() {
+    use crate::edit::EditError;
+    use ohl_server::client::{NetJoin, join_network};
+    use ohl_server::network::NetOptions;
+    use ohl_server::server::{Options, Server};
+    use ohl_server::{ClientMsg, Op, ServerMsg, client::Incoming};
+    use ohl_session::Kind;
+    use ohl_session::rights::{Scope, Subject};
+    use ohl_store_pg::Network;
+    use ohl_store_pg::import::{ImportOptions, import};
+    use ohl_store_pg::rights::RightsCommand as R;
+    let Some(cluster) = ohl_store_pg::testing::Cluster::start("app-taken") else {
+        return;
+    };
+    cluster.create_db("net");
+    let url = cluster.url("net");
+    let dir = cluster.scratch();
+    let ex = root().join("examples/synthetic-line");
+    let line = ohl_line::Line::load(&ex.join("synthetic-line.ohl.json")).unwrap();
+    let file = dir.join("line.ohl");
+    (Session::open(&file).unwrap())
+        .import(&line, "tester")
+        .unwrap();
+    {
+        let net = Network::connect_writer(&url).unwrap();
+        let mut o = ImportOptions::new("A", "tester");
+        o.revision = false;
+        import(&net, &file, &o).unwrap();
+        for c in [
+            R::Bootstrap {
+                user: "tester".into(),
+            },
+            R::AddUser {
+                name: "bob".into(),
+                display: None,
+            },
+            R::Assign {
+                subject: Subject::User("bob".into()),
+                role: Some("designer".into()),
+                deny: false,
+                scope: Scope::line("A"),
+                note: String::new(),
+            },
+        ] {
+            net.rights_command("tester", &c).unwrap();
+        }
+    }
+    cluster.wait_for_locks_gone("net");
+    let server = Server::start_network(
+        Options {
+            bind: "127.0.0.1:0".parse().unwrap(),
+            code: Some("abcd2345".into()),
+            newcomers: None,
+            ..Options::default()
+        },
+        NetOptions {
+            database: url.clone(),
+            idle_solve: false,
+            ..NetOptions::default()
+        },
+    )
+    .unwrap();
+    let bob = join_network(
+        &server.invitation_for("bob"),
+        "bob",
+        &NetJoin::default(),
+        &mut |_| {},
+    )
+    .unwrap();
+    let spec = WorkingSetSpec {
+        name: String::new(),
+        model: "A".into(),
+        picks: vec![Pick::Route {
+            route: line.routes[0].id.clone(),
+        }],
+    };
+    let replica = dir.join("replica.ohl");
+    let invitation = server.invitation_for("tester");
+    let joined = join_network(
+        &invitation,
+        "tester",
+        &NetJoin {
+            working_set: Some(spec.clone()),
+            file: Some(replica.clone()),
+            ..NetJoin::default()
+        },
+        &mut |_| {},
+    )
+    .unwrap();
+    let mut m = model::load(
+        Sources {
+            file: replica,
+            point_budget: 1000,
+            corridor: 60.0,
+            user: Some("tester".into()),
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap();
+    let mut remote = crate::remote::Remote::new(joined, invitation, false);
+    remote.network = Some(Box::new(crate::network_window::NetState::new(spec)));
+    m.attach(remote);
+    // Of the working set's route itself: its first and its last structure.
+    let routes = line.structure_routes();
+    let held: Vec<(String, [f64; 3])> = (m.session().unwrap().line().structures.iter())
+        .filter(|s| routes[&s.id] == [line.routes[0].id.clone()])
+        .map(|s| (s.id.clone(), s.position))
+        .collect();
+    let (gone, kept) = (held[0].clone(), held[held.len() - 1].clone());
+    bob.link
+        .send(ClientMsg::RequestOn {
+            id: 7,
+            model: "A".into(),
+            op: Op::Do {
+                command: Command::DeleteStructure {
+                    id: gone.0.clone(),
+                    confirm: true,
+                },
+            },
+            line: "main".into(),
+        })
+        .unwrap();
+    let started = std::time::Instant::now();
+    loop {
+        assert!(started.elapsed().as_secs() < 120, "no answer");
+        match bob.link.recv_timeout(std::time::Duration::from_millis(50)) {
+            Some(Incoming::Msg(ServerMsg::Response { id: 7, result })) => {
+                result.unwrap();
+                break;
+            }
+            Some(Incoming::Closed(why)) => panic!("{why}"),
+            _ => {}
+        }
+    }
+    // (Not read here yet: the model still shows it.)
+    assert!(
+        (m.session().unwrap()).has_object(Kind::Structure, &gone.0),
+        "read already"
+    );
+    let to = |s: &(String, [f64; 3])| Op::Do {
+        command: Command::MoveStructure {
+            id: s.0.clone(),
+            position: [s.1[0] + 0.5, s.1[1], s.1[2]],
+        },
+    };
+    let Err(EditError::Refused(why)) = m.remote_request("moved", to(&gone)) else {
+        panic!("the edit of a structure gone was taken")
+    };
+    assert!(
+        why.starts_with(&format!("structure {}: not in your working set", gone.0)),
+        "{why}"
+    );
+    assert!(!(m.session().unwrap()).has_object(Kind::Structure, &gone.0));
+    m.remote_request("moved", to(&kept)).unwrap();
+    let now = m.session().unwrap().line().structure(&kept.0).unwrap();
+    assert_eq!(now.position[0], kept.1[0] + 0.5);
+    drop((m, bob));
+    server.stop();
+}
+
 #[test]
 fn offline_working_set_window_on_a_local_network() {
     use crate::network_offline::{Exported, OfflineWindow, Step};

@@ -110,6 +110,21 @@ alignments) is in the line too but **cannot be edited** in it.
   Others' edits touching your working set arrive the same way, with who
   made them in the status bar. Deleting or renaming is decided by the
   server on the whole line.
+- **What you may see can change while you work** (2026-12-29, built, in
+  active development, not approved yet): somebody moves a structure to
+  another route, or out of the part or region you have rights on. It then
+  leaves your working set with that change, and everything on it with it
+  (its sections, their jumpers and spacers). The status bar says how many
+  objects went, in one line; the
+  [Working set window](#the-working-set-window) says the rest. This is
+  **not on the safe side**: your checks no longer hold them, so a load or a
+  clearance near them may be missing — have the checks run on the network's
+  server, on the whole line. Moved back, they come again, as they are then.
+  If something of the perimeter goes out of your sight, the whole perimeter
+  goes, as when you open the set.
+- **An edit on its way to something just taken out** (by such a change, or
+  deleted by somebody) is refused, and OHL-Design names it: "structure T12:
+  not in your working set any more". Your other edits stand.
 - **The context** around the camera (about 5 km across, tiles of 1 024 m)
   is drawn grey in the 3D view and the plan (layer **Context (network, a
   drawing)**): other lines' structures as sticks, their wires, their
@@ -147,6 +162,7 @@ connection is lost. Built, in active development (not approved yet).
 | *context: N tiles kept (x MB)* | How much of the context around the camera is kept in memory. |
 | **Add a route**: *ROUTE (line LINE)*, *, in view*, **Add this route** | The routes of the network not in your working set: those of your line, and those of other lines drawn in the view (*in view*). **Add this route** adds a route of your line: it comes, caught up with everyone's edits, and nothing else of your working set changes. Greyed for another line's route: *A working set is on one line: open that line's own working set (File › Connect to…)*. |
 | **Save as** (a name) and **Save** | Saves the working set as it is now under that name on the server, for you (it is then in **Your saved working sets** of the Pick a working set window). Greyed while the name is empty. |
+| *Not on the safe side: N object(s) taken from your working set …* (2026-12-29) | A change by somebody put objects of your set where you have no access ([what happens then](#working-in-it)): a short line in red; a click on it opens the long text. Several stand under the heading *Not on the safe side*, the newest first, with **Open all** and **Copy all** (the last five are kept until you join again). The same for a perimeter that is gone. |
 | A grey or red line | The server's last answer to this window (a refusal in red). |
 
 **What is kept, and what can be lost**:

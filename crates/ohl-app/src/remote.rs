@@ -173,6 +173,19 @@ fn merge(applied: Vec<Applied>) -> Option<Applied> {
     Some(first)
 }
 
+/// An edit refused because others took `gone` out of the working set while
+/// it was on its way.
+fn edit_of_gone(gone: &[(ohl_session::Kind, String)]) -> String {
+    let names: Vec<String> = (gone.iter())
+        .map(|(k, id)| format!("{} {id}", k.as_str().replace('_', " ")))
+        .collect();
+    format!(
+        "{}: not in your working set any more — someone else's change deleted it or took it where \
+         you have no access; your change to it was not made (your other changes stand)",
+        names.join(", ")
+    )
+}
+
 impl Model {
     /// Joined: edits go to the server from now on.
     pub fn attach(&mut self, remote: Remote) {
@@ -425,10 +438,11 @@ impl Model {
                 None
             }
             ServerMsg::Notice { text } => {
+                // (Its first line in the status bar; whole in the window.)
+                others.push(text.lines().next().unwrap_or_default().to_owned());
                 if let Some(n) = self.remote.as_mut().and_then(|r| r.network.as_mut()) {
-                    n.note = Some((text.clone(), true));
+                    n.tell(text);
                 }
-                others.push(text);
                 None
             }
             // 2026-12-08: the plugin set and this user's match.
@@ -724,6 +738,15 @@ impl Model {
         if let Some(why) = &r.closed {
             return Err(EditError::ReadOnly(format!("disconnected: {why}")));
         }
+        // What it edits of the working set, to name what someone else takes
+        // out of it before the answer.
+        let network = r.network.is_some();
+        let edited: Vec<(ohl_session::Kind, String)> = (op.targets().filter(|_| network))
+            .into_iter()
+            .flatten()
+            .filter(|(k, id)| self.session().is_some_and(|s| s.has_object(*k, id)))
+            .collect();
+        let r = (self.remote.as_mut()).ok_or_else(|| EditError::ReadOnly("not joined".into()))?;
         let id = match &r.network {
             Some(n) => {
                 let model = n.model.clone();
@@ -765,7 +788,16 @@ impl Model {
         };
         match answer {
             Ok(done) => Ok(synced.unwrap_or(done)),
-            Err(e) => Err(EditError::Refused(e)),
+            Err(e) => {
+                let gone: Vec<(ohl_session::Kind, String)> = (edited.into_iter())
+                    .filter(|(k, id)| self.session().is_some_and(|s| !s.has_object(*k, id)))
+                    .collect();
+                Err(EditError::Refused(if gone.is_empty() {
+                    e
+                } else {
+                    edit_of_gone(&gone)
+                }))
+            }
         }
     }
 

@@ -7079,7 +7079,8 @@ rights' one function — `network` lists the lines its user may see
 something of and the routes they may see (bounds and counts of what they
 see), `tile` holds what they may see (packages kept per rights class),
 `change` goes only to who may see all of it, `rows` and `extent` hold
-nothing hidden, the users' presence and the soft locks (`peers`,
+nothing hidden (an object a change hides from the user is among that
+change's `deletes`, one it shows is put whole; no field added), the users' presence and the soft locks (`peers`,
 `locks`, the welcome) are left out for users who do not see everything,
 and an error naming an object its user may not see is "refused: it
 touches objects you have no access to (ask a network admin)". A client

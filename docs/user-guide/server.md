@@ -449,7 +449,10 @@ exporting it need a right on the **whole line**. What a user may not see
 never reaches them — not in the tiles, the changes, the catch-ups, a
 working set, a route's structures, the users' list or an error message
 ("refused: it touches objects you have no access to"); a working set
-reaching something they may not see is refused.
+reaching something they may not see is refused, and what a change takes
+out of their sight leaves [the set they have open](working-set.md#working-in-it).
+Whoever sees an object sees all that it is drawn by: a section with every
+structure it hangs on, a structure with every route it names.
 
 Rights are managed on the command line, or in the admin app
 [OHL-Server](ohl-server.md) (since 2026-11-28, in active development:

@@ -384,6 +384,16 @@ fn apart<'b>(a: &str, b: &'b str) -> Option<(usize, usize, &'b str)> {
 /// `{pulls}`: the names or the numbers in it).
 const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
     (
+        "taken from your working set (no access any more)",
+        Some(About::Values),
+        Some("{}"),
+    ),
+    (
+        "your working set has no perimeter any more",
+        Some(About::Values),
+        Some("Your working set has no perimeter any more: checks near its edge can be incomplete"),
+    ),
+    (
         "for the loads at the ends of the jumpers below",
         Some(About::Jumpers),
         Some("Jumper pull missing in the loads{pulls}"),

@@ -18,14 +18,16 @@
 //!   refusal puts everything back (the session's unit, the database's
 //!   savepoint).
 //! - **The see side** ([`visible`]): a section is seen when it and every
-//!   structure it hangs on are (its wires are drawn at their points); an
-//!   alignment when it, its route and every point of it are. Tile
+//!   structure it hangs on are (its wires are drawn at their points), a
+//!   structure when it and the routes it names are; an alignment when it,
+//!   its route and every point of it are. Tile
 //!   packages are kept per rights class (the exact set of what a client
 //!   may not see in the tile; none for most).
 //! - **Error messages** ([`sanitise`]): a refusal naming an object the
 //!   user may not see becomes [`HIDDEN_REFUSAL`] (no id, no place).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::{Arc, RwLock};
 
 use ohl_core::grid::Bounds;
@@ -54,6 +56,38 @@ pub(crate) struct Places {
     /// ([`ohl_session::rights::is_one_word`]): looked for as they are
     /// written.
     worded: HashSet<(Kind, String)>,
+}
+
+/// The objects lying elsewhere after a change: what a user may see may
+/// have changed with them.
+#[derive(Debug, Default)]
+pub(crate) struct Moved {
+    /// On other routes than before, new or gone.
+    pub(crate) routes: BTreeSet<(Kind, String)>,
+    /// On the same routes, within other bounds.
+    pub(crate) bounds: BTreeSet<(Kind, String)>,
+}
+
+impl Moved {
+    fn note(&mut self, key: &(Kind, String), was: Option<&Place>, now: Option<&Place>) {
+        match (was, now) {
+            (None, None) => {}
+            (Some(a), Some(b)) if a.routes == b.routes => {
+                if a.bounds != b.bounds {
+                    self.bounds.insert(key.clone());
+                }
+            }
+            _ => {
+                self.routes.insert(key.clone());
+            }
+        }
+    }
+
+    /// And those of a change before.
+    pub(crate) fn add(&mut self, o: Moved) {
+        self.routes.extend(o.routes);
+        self.bounds.extend(o.bounds);
+    }
 }
 
 /// The kinds with routes (the line's elements).
@@ -99,8 +133,25 @@ impl Places {
         p
     }
 
-    /// `objects` placed again as `s` holds them now (gone: removed).
-    pub(crate) fn update(&mut self, s: &mut Session, objects: &[(Kind, String)]) {
+    /// Every object `before` placed otherwise, or not at all, and those
+    /// only it placed.
+    pub(crate) fn moved_from(&self, before: &Places) -> Moved {
+        let mut moved = Moved::default();
+        for (k, p) in &self.map {
+            moved.note(k, before.map.get(k), Some(p));
+        }
+        for (k, p) in &before.map {
+            if !self.map.contains_key(k) {
+                moved.note(k, Some(p), None);
+            }
+        }
+        moved
+    }
+
+    /// `objects` placed again as `s` holds them now (gone: removed): those
+    /// that lie elsewhere now.
+    pub(crate) fn update(&mut self, s: &mut Session, objects: &[(Kind, String)]) -> Moved {
+        let mut moved = Moved::default();
         let routed: Vec<(Kind, String)> = objects
             .iter()
             .filter(|(k, id)| ROUTED.contains(k) && s.has_object(*k, id))
@@ -114,7 +165,7 @@ impl Places {
             .collect();
         for key in objects {
             if !s.has_object(key.0, &key.1) {
-                self.map.remove(key);
+                moved.note(key, self.map.remove(key).as_ref(), None);
                 self.worded.remove(key);
                 continue;
             }
@@ -125,8 +176,10 @@ impl Places {
             if ROUTED.contains(&key.0) && !is_one_word(&key.1) {
                 self.worded.insert(key.clone());
             }
+            moved.note(key, self.map.get(key), Some(&place));
             self.map.insert(key.clone(), place);
         }
+        moved
     }
 
     pub(crate) fn get(&self, kind: Kind, id: &str) -> Option<&Place> {
@@ -178,10 +231,12 @@ pub(crate) fn sees(
 }
 
 /// May `rights` see object `kind`/`id` of model `line` as drawn: the
-/// object and what it refers to — a section with every structure it hangs
-/// on, an alignment with its route and every point of it, an alignment
-/// point with the structure it is tied to (its place is the structure's),
-/// a jumper or a spacer with its sections and structures.
+/// object and what it refers to, each seen as drawn itself — a structure
+/// with the routes it names, a section with every structure it hangs on, an
+/// alignment with its route and every point of it, an alignment point with
+/// the structure it is tied to (its place is the structure's), a jumper or
+/// a spacer with its sections and structures. So who sees an object sees
+/// all that it refers to: a replica holds nothing of what it lacks.
 pub(crate) fn visible(
     rights: &UserRights,
     line: &str,
@@ -193,12 +248,33 @@ pub(crate) fn visible(
     visible_to(
         rights,
         line,
-        &mut |k, i| s.object_refs(k, i),
+        &mut |k, i| s.object_refs(k, i).into(),
         places,
         kind,
         id,
-        2,
+        DEEPEST,
     )
+}
+
+/// What objects refer to, kept while many users are asked about the same
+/// ones: read once, not once per user.
+pub(crate) type KeptRefs = HashMap<(Kind, String), Rc<[Ref]>>;
+
+/// [`visible`], what the objects refer to `kept` (of the model as it is).
+pub(crate) fn visible_kept(
+    rights: &UserRights,
+    line: &str,
+    (s, kept): (&mut Session, &mut KeptRefs),
+    places: &Places,
+    kind: Kind,
+    id: &str,
+) -> bool {
+    let mut refs_of = |k: Kind, i: &str| {
+        (kept.entry((k, i.to_owned())))
+            .or_insert_with(|| s.object_refs(k, i).into())
+            .clone()
+    };
+    visible_to(rights, line, &mut refs_of, places, kind, id, DEEPEST)
 }
 
 /// [`visible`], the model only read: many objects asked about side by side.
@@ -213,16 +289,23 @@ pub(crate) fn visible_in(
     visible_to(
         rights,
         line,
-        &mut |k, i| look.object_refs(k, i),
+        &mut |k, i| look.object_refs(k, i).into(),
         places,
         kind,
         id,
-        2,
+        DEEPEST,
     )
 }
 
+/// How far what an object is drawn by is followed: a jumper tapped on a
+/// jumper (and that on another), on a section, on a structure, on a route.
+const DEEPEST: u8 = 8;
+
 /// What an object refers to ([`Session::object_refs`]).
-type Refs<'a> = dyn FnMut(Kind, &str) -> Vec<(Kind, String, Option<u32>)> + 'a;
+type Refs<'a> = dyn FnMut(Kind, &str) -> Rc<[Ref]> + 'a;
+
+/// One of them.
+type Ref = (Kind, String, Option<u32>);
 
 fn visible_to(
     rights: &UserRights,
@@ -236,15 +319,17 @@ fn visible_to(
     if !sees(rights, line, kind, id, places.get(kind, id)) {
         return false;
     }
-    if depth == 0 || !ROUTED.contains(&kind) {
+    if !ROUTED.contains(&kind) {
         return true;
     }
+    // (Deeper than anything drawn goes: not seen.)
+    if depth == 0 {
+        return false;
+    }
     let refs = refs_of(kind, id);
-    refs.iter().all(|(k, rid, _)| match k {
-        Kind::AlignmentPoint => visible_to(rights, line, refs_of, places, *k, rid, depth - 1),
-        k if ROUTED.contains(k) => sees(rights, line, *k, rid, places.get(*k, rid)),
-        _ => true,
-    })
+    refs.iter()
+        .filter(|(k, _, _)| ROUTED.contains(k))
+        .all(|(k, rid, _)| visible_to(rights, line, refs_of, places, *k, rid, depth - 1))
 }
 
 /// The users' compiled rights, shared with the models' sessions (their

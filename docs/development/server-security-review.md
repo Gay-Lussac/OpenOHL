@@ -578,11 +578,21 @@ No new message. After a change a working set is worked out again only as far as 
 - **The places the rights are decided on follow each change**: also of the structures beside an alignment that moved, their sections, jumpers and spacers, and of the route itself.
 - **Rights that depend on the place** (a part of a route, a region): the users of all the set's structures are worked out again at every change that touches the set.
 - **A change of rights** lets the member go, who joins again under the new ones: no kept set lives on under other rights.
+- **What a change hides from a member leaves their open set with it** (2026-12-29), and what it shows comes whole, before the change's own message. Asked
+  about again: what the change named, what lies elsewhere since, what came to or left a part of a route the member has rights on, and all that is drawn by
+  these. What the member was sent says what is to be taken back. A perimeter of which something is hidden goes whole.
+- **Who sees an object sees all that it refers to** (a section's structures, the routes a structure names, …, all the way down): nothing in a copy
+  names what the copy may not hold.
+- **An edit of an object taken away** is refused like that of any object out of sight, naming nothing; the member's own program, which held it, names it.
+- **The notice says how many** objects went, never which nor where to.
 - **Checked against the whole**: debug builds and tests work out every set of the model again after every change, whole and by looking at every object, and
-  compare what it holds, the users told, the rows sent and the places kept; a difference refuses the change.
+  compare what it holds, the users told, the rows sent and the places kept; a difference refuses the change. Every object of the set is asked about for it,
+  whatever the change named.
 
-Tests: `sets_are_fed_as_if_worked_out_whole_whatever_the_rights` (a viewer of all, designers of a route, of a part and of a region, one with a deny; every
-kind of edit, undone and done again, a merge, rights changed in between), `a_set_kept_is_the_set_worked_out_whole`.
+Tests: `sets_are_fed_as_if_worked_out_whole_whatever_the_rights` (a viewer of all, designers of a route, of two and of a part, a viewer of a region, denies on
+an object and on a part of a route; every kind of edit, undone and done again, a merge, rights changed in between; after each, every copy is what its member may
+see of the set, and twins with the same rights who join anew get the same), `an_edit_of_an_object_taken_away_is_refused_the_others_stand`,
+`a_set_kept_is_the_set_worked_out_whole`; in OHL-Design `an_edit_of_what_others_took_is_refused_by_name`.
 
 ## Not reviewed here
 

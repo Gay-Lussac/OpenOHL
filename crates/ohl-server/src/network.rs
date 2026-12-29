@@ -484,6 +484,9 @@ struct Model {
     /// What each route brings to a working set, as far as one needed it
     /// and no change since may have reached it.
     parts: RouteParts,
+    /// The objects placed otherwise since the working sets were last fed:
+    /// what a user may see may have changed with them.
+    moved: nr::Moved,
     /// Phase 9: what each element of its main branch uses of the
     /// libraries, as of the last command (the use index's rows written
     /// only when they change; a new use of a withdrawn entry told apart).
@@ -588,6 +591,8 @@ struct Ws {
     /// Its perimeter, m (O17's C4: the network's, or 0 when its user may
     /// not see all that it takes in — left out whole, counted).
     perimeter: f64,
+    /// Its user's rights as its rows were last filtered by.
+    rights: Arc<UserRights>,
     /// Protocol 5: its routes out of date as last told
     /// ([`ServerMsg::OutOfDate`]; `None`: not told yet).
     out_of_date: Option<BTreeMap<String, Stale>>,
@@ -599,10 +604,83 @@ struct Ws {
 /// Objects, and whether a user may see each.
 type Asked<'a> = (&'a [(Kind, String)], Vec<bool>);
 
+/// The objects of a working set its user may see now and could not
+/// before, or the other way round, after a change: each is asked about
+/// again, whether the change names it or not.
+#[derive(Clone)]
+enum Again {
+    /// None (the user sees the whole line).
+    Nothing,
+    /// These, as far as the set holds them.
+    These(Arc<Shown>),
+    /// Every one.
+    All,
+}
+
+/// Objects to be asked about again, and the structures whose users
+/// (`part_users`) they may be.
+struct Shown {
+    objects: BTreeSet<(Kind, String)>,
+    structures: Vec<(Kind, String)>,
+}
+
+impl Again {
+    /// Whether one of them is in `extent`, or uses a structure of it.
+    fn meets(&self, extent: &Extent) -> bool {
+        match self {
+            Again::Nothing => false,
+            Again::These(s) => {
+                s.objects.iter().any(|k| extent.keep.contains(k))
+                    || s.structures.iter().any(|k| extent.wanted.contains(k))
+            }
+            Again::All => true,
+        }
+    }
+}
+
+/// What the rights left out of a working set's rows.
+#[derive(Debug, Default, Clone, Copy)]
+struct Hidden {
+    /// Rows not sent.
+    left_out: usize,
+    /// Objects its replica held, taken back.
+    taken: usize,
+    /// Objects sent again that its user may see again (or for the first
+    /// time), though the change did not name them.
+    given: usize,
+    /// Objects the perimeter alone takes in.
+    near: usize,
+}
+
+/// Said to a user whose set lost objects to a change that put them where
+/// the user has no access: `n` of them (a short line, then what it means).
+fn taken_note(n: usize) -> String {
+    format!(
+        "NOT ON THE SAFE SIDE: {n} object(s) taken from your working set (no access any more)\n\
+         A change put them where you have no access: another route, a part or a region that is \
+         not yours. The checks here no longer hold them, so a load, a pull or a clearance near \
+         them may be missing. Have the checks run on the network's server, on the whole line."
+    )
+}
+
+/// Said where a perimeter is left out whole: `n` of its objects hidden.
+fn near_note(n: usize) -> String {
+    format!(
+        "the perimeter's sections of other routes left out: {n} object(s) you have no access to \
+         (checks near them are not all checked). NOT ON THE SAFE SIDE where a jumper joins your \
+         wires to theirs: its load and their pull are missing, so a clamp may hang elsewhere and \
+         a clearance come out too large — have the checks run on the network's server, on the \
+         whole line"
+    )
+}
+
 /// A working set being fed after a change.
 struct Fed {
     client: u64,
     ws: Ws,
+    rights: Option<Arc<UserRights>>,
+    /// What its user may see or not because of the change.
+    again: Again,
     /// What its user may see depends on where things lie.
     by_place: bool,
     /// Its rows, and its extent where it was worked out again whole.
@@ -615,6 +693,7 @@ struct Fed {
 #[cfg(debug_assertions)]
 struct FedWhole {
     extent: Extent,
+    perimeter: f64,
     users: BTreeMap<String, Vec<User>>,
     rows: ohl_session::working_set::Rows,
 }
@@ -628,6 +707,7 @@ impl Ws {
         extent: Extent,
         users: BTreeMap<String, Vec<User>>,
         perimeter: f64,
+        rights: Arc<UserRights>,
     ) -> Self {
         let mut ws = Ws {
             spec,
@@ -637,6 +717,7 @@ impl Ws {
             area: false,
             sent: BTreeMap::new(),
             perimeter,
+            rights,
             out_of_date: None,
             told_from: None,
         };
@@ -729,6 +810,10 @@ struct Stats {
     rows_routes: Vec<f64>,
     /// Why they were, with how many so far.
     rows_why: BTreeMap<&'static str, usize>,
+    /// Of each set fed: the objects taken back (its user may not see them
+    /// any more) and given (seen again), named by the change or not.
+    rows_taken: Vec<f64>,
+    rows_given: Vec<f64>,
     /// Protocol 5: the working sets told which of their routes are out of
     /// date, after a change or at a join, µs.
     told_us: Vec<f64>,
@@ -1138,6 +1223,7 @@ impl NetHost {
                     libs: None,
                     places,
                     parts: RouteParts::default(),
+                    moved: nr::Moved::default(),
                     uses,
                     plugins,
                     plugins_refused: Vec::new(),
@@ -1806,32 +1892,51 @@ impl NetHost {
         }
     }
 
-    /// The rows `rights` may hold of model `code` (a working set's): what
-    /// it may not see left out — puts, the working set, the users of its
-    /// structures; deletes only of what it was sent (`sent`).
+    /// The rows `rights` may hold of model `code` (a working set's of
+    /// `extent`), its replica holding `sent`: what it may not see left out
+    /// — puts, the working set, the users of its structures; deletes only
+    /// of what it was sent. The objects of `again` are asked about too,
+    /// named by the change or not: one it holds and may not see any more
+    /// is taken back, one it may see and does not hold is sent.
     fn filter_rows(
         &mut self,
         rights: &UserRights,
         code: &str,
         rows: &mut ohl_session::working_set::Rows,
         sent: &BTreeMap<(Kind, String), u64>,
-    ) -> usize {
+        extent: &Extent,
+        again: &Again,
+    ) -> Hidden {
+        let mut hidden = Hidden::default();
         if rights.sees_everything() {
-            return 0;
+            return hidden;
         }
         let Some(Model {
             session, places, ..
         }) = self.models.get_mut(code)
         else {
             *rows = Default::default();
-            return 0;
+            return hidden;
         };
         // Each object asked about by the rights' one function, many side
         // by side (a set worked out whole has tens of thousands).
         let look = session.look();
-        let asked: Vec<(Kind, String)> = (rows.puts.iter().map(|p| (p.kind, p.id.clone())))
-            .chain(rows.wanted.iter().flatten().cloned())
-            .collect();
+        let puts = rows.puts.len();
+        let mut asked: Vec<(Kind, String)> =
+            (rows.puts.iter().map(|p| (p.kind, p.id.clone()))).collect();
+        let named: BTreeSet<&(Kind, String)> = asked.iter().collect();
+        let more: Vec<(Kind, String)> = match again {
+            Again::Nothing => Vec::new(),
+            Again::These(s) => (s.objects.iter())
+                .filter(|k| extent.keep.contains(k) && !named.contains(k))
+                .cloned()
+                .collect(),
+            Again::All => (extent.keep.iter())
+                .filter(|k| !named.contains(k))
+                .cloned()
+                .collect(),
+        };
+        asked.extend(more);
         let mut parts: Vec<Asked<'_>> = asked.chunks(500).map(|c| (c, Vec::new())).collect();
         side_by_side(&mut parts, |(of, seen)| {
             *seen = (of.iter())
@@ -1839,27 +1944,58 @@ impl NetHost {
                 .collect();
         });
         let seen: Vec<bool> = parts.into_iter().flat_map(|(_, s)| s).collect();
-        #[cfg(debug_assertions)]
-        for ((k, id), seen) in asked.iter().zip(&seen) {
-            assert_eq!(
-                *seen,
-                nr::visible(rights, code, session, places, *k, id),
-                "{k:?} {id} of model {code}: asked about side by side"
-            );
-        }
-        let mut seen = seen.into_iter();
-        let mut next = || seen.next().unwrap_or(false);
-        let before = rows.puts.len();
-        rows.puts.retain(|_| next());
-        let left_out = before - rows.puts.len();
         rows.deletes.retain(|k| sent.contains_key(k));
+        let mut given: Vec<&(Kind, String)> = Vec::new();
+        let mut taken: Vec<&(Kind, String)> = Vec::new();
+        // Whether one of the working set's own came or went so.
+        let mut own = false;
+        for (n, (k, seen)) in asked.iter().zip(&seen).enumerate() {
+            let held = sent.contains_key(k);
+            if *seen {
+                if n >= puts && !held {
+                    given.push(k);
+                }
+            } else {
+                hidden.left_out += usize::from(n < puts);
+                hidden.near += usize::from(extent.near.contains(k));
+                if held {
+                    taken.push(k);
+                }
+            }
+            own |= *seen != held && extent.wanted.contains(k);
+        }
+        hidden.given = given.len();
+        hidden.taken = taken.len();
+        let mut n = 0;
+        rows.puts.retain(|_| {
+            n += 1;
+            seen[n - 1]
+        });
+        if !given.is_empty() {
+            rows.puts.extend(look.rows_of(given));
+            rows.puts
+                .sort_by(|a, b| (a.kind, &a.id).cmp(&(b.kind, &b.id)));
+        }
+        if !taken.is_empty() {
+            rows.deletes.extend(taken.into_iter().cloned());
+            rows.deletes.sort();
+        }
+        // The working set: what the replica holds of it with these rows.
+        if own && rows.wanted.is_none() {
+            rows.wanted = Some(extent.wanted.iter().cloned().collect());
+        }
         if let Some(w) = &mut rows.wanted {
-            w.retain(|_| next());
+            let gone: BTreeSet<&(Kind, String)> = rows.deletes.iter().collect();
+            let came: BTreeSet<(Kind, &str)> =
+                rows.puts.iter().map(|p| (p.kind, p.id.as_str())).collect();
+            w.retain(|k| {
+                came.contains(&(k.0, k.1.as_str())) || (sent.contains_key(k) && !gone.contains(k))
+            });
         }
         if let Some(u) = rows.users.take() {
             rows.users = Some(self.filter_users(rights, code, u));
         }
-        left_out
+        hidden
     }
 
     /// The users of a working set's structures `rights` may see (each
@@ -2066,46 +2202,26 @@ impl NetHost {
         let ws = match &o.working_set {
             Some(spec) => {
                 let started = Instant::now();
-                // O17's C4: the network's perimeter around it.
-                let mut perimeter = self.net.perimeter().map_err(|e| e.to_string())?;
                 let first = !(self.clients.values())
                     .any(|c| c.ws.as_ref().is_some_and(|w| w.spec.model == spec.model));
-                let m = self.models.get_mut(&spec.model).expect("checked");
                 if first {
                     // What changed before the first set is worked out from
                     // the line as it is now reached none.
+                    let m = self.models.get_mut(&spec.model).expect("checked");
                     m.session.reach_taken();
                     m.parts.follow(None);
+                    m.moved = nr::Moved::default();
                 }
-                let extent = m
-                    .session
-                    .pick_extent_within(&spec.picks, perimeter)
-                    .map_err(|e| e.to_string());
-                let mut extent = match extent {
+                let (extent, perimeter) = match self.extent_for(&rights, spec) {
                     Ok(e) => e,
-                    Err(e) => return Err(self.sanitise(&rights, &e)),
+                    Err((why, hidden)) => {
+                        if hidden {
+                            let on = format!("working set on line {}", spec.model);
+                            self.audit_refused(user, &on, &why);
+                        }
+                        return Err(why);
+                    }
                 };
-                if let Err(why) = self.check_extent(&rights, &spec.model, &extent) {
-                    self.audit_refused(user, &format!("working set on line {}", spec.model), &why);
-                    return Err(why);
-                }
-                // What the perimeter alone takes in, when its user may not
-                // see all of it: left out whole (as an export's neighbours
-                // are), counted in the notes.
-                let hidden = self.hidden_near(&rights, &spec.model, &extent);
-                if hidden > 0 {
-                    perimeter = 0.0;
-                    let m = self.models.get_mut(&spec.model).expect("checked");
-                    extent = m.session.extent_within(&spec.picks, 0.0);
-                    extent.summary.notes.push(format!(
-                        "the perimeter's sections of other routes left out: {hidden} object(s) \
-                         you have no access to (checks near them are not all checked). NOT ON \
-                         THE SAFE SIDE where a jumper joins your wires to theirs: its load and \
-                         their pull are missing, so a clamp may hang elsewhere and a clearance \
-                         come out too large — have the checks run on the network's server, on \
-                         the whole line"
-                    ));
-                }
                 let m = self.models.get_mut(&spec.model).expect("checked");
                 let users = m.session.extent_users(&extent);
                 let sent = m.session.hashes_of(&extent.keep);
@@ -2114,7 +2230,7 @@ impl NetHost {
                     &mut self.stats.replica_ms,
                     started.elapsed().as_secs_f64() * 1e3,
                 );
-                let mut ws = Ws::new(spec.clone(), extent, users, perimeter);
+                let mut ws = Ws::new(spec.clone(), extent, users, perimeter, rights.clone());
                 ws.sent = sent;
                 Some(ws)
             }
@@ -2227,9 +2343,37 @@ impl NetHost {
         })
     }
 
-    /// Refuses a working set reaching what `rights` may not see (its
-    /// objects and what its replica holds beside them); the refusal names
-    /// none of them.
+    /// The working set of `spec` as `rights` may have it, and the perimeter
+    /// it is taken with: the network's (O17's C4), or none where its user
+    /// may not see all that the perimeter alone takes in — left out whole
+    /// (as an export's neighbours are), counted in the notes. Refused when
+    /// its picks do not hold, or (`true`) when it reaches what the user may
+    /// not see.
+    fn extent_for(
+        &mut self,
+        rights: &UserRights,
+        spec: &WorkingSetSpec,
+    ) -> Result<(Extent, f64), (String, bool)> {
+        let perimeter = self.net.perimeter().map_err(|e| (e.to_string(), false))?;
+        let extent = match self.models.get_mut(&spec.model) {
+            Some(m) => (m.session)
+                .pick_extent_within(&spec.picks, perimeter)
+                .map_err(|e| e.to_string()),
+            None => Err(format!("the network has no line {}", spec.model)),
+        };
+        let extent = extent.map_err(|e| (self.sanitise(rights, &e), false))?;
+        self.check_extent(rights, &spec.model, &extent)
+            .map_err(|e| (e, true))?;
+        let hidden = self.hidden_near(rights, &spec.model, &extent);
+        if hidden == 0 {
+            return Ok((extent, perimeter));
+        }
+        let m = self.models.get_mut(&spec.model).expect("checked");
+        let mut extent = m.session.extent_within(&spec.picks, 0.0);
+        extent.summary.notes.push(near_note(hidden));
+        Ok((extent, 0.0))
+    }
+
     /// How many objects the perimeter alone takes into `extent` (of model
     /// `code`) that `rights` may not see.
     fn hidden_near(&mut self, rights: &UserRights, code: &str, extent: &Extent) -> usize {
@@ -2243,8 +2387,8 @@ impl NetHost {
             .count()
     }
 
-    /// Whether `rights` sees every object of `extent` of model `code`
-    /// (refused otherwise, naming nothing); what the perimeter alone takes
+    /// Whether `rights` sees every object of `extent` of model `code` and
+    /// what its replica holds beside them (refused otherwise, naming none); what the perimeter alone takes
     /// in is not asked here ([`Self::hidden_near`]).
     fn check_extent(
         &mut self,
@@ -2435,6 +2579,7 @@ impl NetHost {
         };
         // What the change reached of what they are worked out from.
         let reach = m.session.reach_taken();
+        let moved = std::mem::take(&mut m.moved);
         let ids: Vec<u64> = self
             .clients
             .iter()
@@ -2452,11 +2597,26 @@ impl NetHost {
         // Taken out while their rows are worked out (put back below), in
         // the clients' order.
         let mut sets: Vec<Fed> = Vec::new();
-        for id in ids {
+        let (shown, seeds) = self.shown_again(code, &ids, &moved, &reach, changed);
+        // The structures whose users may show otherwise.
+        let touched: BTreeSet<String> =
+            (self.models.get_mut(code).expect("checked").session.look())
+                .users_touched(&reach, &seeds);
+        let used: Vec<(Kind, String)> = (touched.iter())
+            .map(|id| (Kind::Structure, id.clone()))
+            .collect();
+        // (A user that went, or stands elsewhere now, is one last told.)
+        let told = |ws: &Ws| {
+            (ws.users.values().flatten()).any(|u| seeds.contains(&(u.kind, u.id.clone())))
+        };
+        for (id, (rights, again)) in ids.into_iter().zip(shown) {
             let Some(ws) = self.clients.get_mut(&id).and_then(|c| c.ws.take()) else {
                 continue;
             };
             let touches = all
+                || again.meets(&ws.extent)
+                || used.iter().any(|k| ws.extent.wanted.contains(k))
+                || told(&ws)
                 || settings
                 || ws.area
                 || reach.on_any(&ws.routes)
@@ -2468,11 +2628,12 @@ impl NetHost {
                         .is_some_and(|m| m.session.changes_near(changed, b))
                 });
             if touches {
-                let by_place = (self.client_rights(id)).is_some_and(|r| r.by_place(code));
                 sets.push(Fed {
                     client: id,
                     ws,
-                    by_place,
+                    by_place: rights.as_ref().is_some_and(|r| r.by_place(code)),
+                    rights,
+                    again,
                     rows: None,
                     users_whole: false,
                 });
@@ -2573,14 +2734,10 @@ impl NetHost {
                 f.rows = Some((Some(new), rows));
             });
         }
-        let touched = if sets.iter().any(|f| !f.users_whole) {
-            look.users_touched(&reach, changed)
-        } else {
-            BTreeSet::new()
-        };
         keep(&mut self.stats.rows_sets, sets.len() as f64);
         keep(&mut self.stats.rows_whole, whole as f64);
         let mut out = Vec::new();
+        let mut said: Vec<(u64, String)> = Vec::new();
         for f in sets {
             let Fed {
                 client: id,
@@ -2588,15 +2745,17 @@ impl NetHost {
                 rows,
                 users_whole,
                 by_place,
+                rights,
+                again,
             } = f;
-            let (new, mut rows) = rows.expect("worked out above");
+            let (mut new, mut rows) = rows.expect("worked out above");
             // (Given always by `rows_held`: sent only when it changed.)
             if (rows.wanted.as_ref()).is_some_and(|w| w.iter().eq(ws.extent.wanted.iter())) {
                 rows.wanted = None;
             }
             // Phase 7: only what its user may see (what came into its
             // extent that the user may not see is left out of the replica).
-            let rights = self.client_rights(id);
+            let mut notes: Vec<String> = Vec::new();
             if !users_whole {
                 // The users of its structures the change may show
                 // otherwise; every structure's where the user's rights are
@@ -2623,15 +2782,43 @@ impl NetHost {
             if let Some(rights) = &rights {
                 // (Its users filtered above already.)
                 let filtered = if users_whole { None } else { rows.users.take() };
-                let left = self.filter_rows(rights, code, &mut rows, &ws.sent);
+                let extent = new.as_ref().unwrap_or(&ws.extent);
+                let mut hidden =
+                    self.filter_rows(rights, code, &mut rows, &ws.sent, extent, &again);
                 if !users_whole {
                     rows.users = filtered;
                 }
-                if left > 0 {
+                if hidden.near > 0 && ws.perimeter > 0.0 {
+                    // Its user no longer sees all that the perimeter takes
+                    // in: left out whole, as for one joining now.
+                    notes.push(format!(
+                        "NOT ON THE SAFE SIDE: your working set has no perimeter any more\n{}",
+                        near_note(hidden.near)
+                    ));
+                    ws.perimeter = 0.0;
+                    let session = &mut self.models.get_mut(code).expect("checked").session;
+                    let extent = session.extent_within(&ws.spec.picks, 0.0);
+                    rows = session.rows_against(&ws.sent, &extent);
+                    if (rows.wanted.iter().flatten()).eq(ws.extent.wanted.iter()) {
+                        rows.wanted = None;
+                    }
+                    hidden =
+                        self.filter_rows(rights, code, &mut rows, &ws.sent, &extent, &Again::All);
+                    new = Some(extent);
+                }
+                if hidden.taken > 0 {
+                    notes.push(taken_note(hidden.taken));
+                }
+                keep(&mut self.stats.rows_taken, hidden.taken as f64);
+                keep(&mut self.stats.rows_given, hidden.given as f64);
+                if hidden.left_out + hidden.taken + hidden.given > 0 {
                     log(&format!(
-                        "client {id}: {left} objects left out of its working set's rows (no access)"
+                        "client {id}: {} objects left out of its working set's rows, {} taken \
+                         back (no access), {} given (access now)",
+                        hidden.left_out, hidden.taken, hidden.given
                     ));
                 }
+                ws.rights = rights.clone();
             }
             if rows.users.as_ref() == Some(&ws.users) {
                 rows.users = None;
@@ -2650,9 +2837,11 @@ impl NetHost {
             if !rows.is_empty() {
                 out.push((id, rows));
             }
+            said.extend(notes.into_iter().map(|text| (id, text)));
         }
         #[cfg(debug_assertions)]
         self.check_fed(code, what, whole_way, &out);
+        // (Its rows, then what is to be said of them.)
         for (id, rows) in out {
             let what = self
                 .client_rights(id)
@@ -2672,10 +2861,81 @@ impl NetHost {
                 }))),
             );
         }
+        for (id, text) in said {
+            self.push(id, None, None, Some(ServerMsg::Notice { text }));
+        }
         keep(
             &mut self.stats.rows_ms,
             started.elapsed().as_secs_f64() * 1e3,
         );
+    }
+
+    /// The rights of each of `ids` (clients with a working set on model
+    /// `code`), and which objects they are to be asked about again after a
+    /// change that placed `moved` otherwise, by `reach` and `changed`: the
+    /// objects changed, those placed otherwise (elsewhere only for rights
+    /// that go by place), those that came to or left a part of a route the
+    /// user has rights on — with all that is drawn by them. Then the
+    /// objects whose users may show otherwise to the others.
+    #[allow(clippy::type_complexity)]
+    fn shown_again(
+        &mut self,
+        code: &str,
+        ids: &[u64],
+        moved: &nr::Moved,
+        reach: &ohl_session::places::Reach,
+        changed: &BTreeSet<(Kind, String)>,
+    ) -> (
+        Vec<(Option<Arc<UserRights>>, Again)>,
+        BTreeSet<(Kind, String)>,
+    ) {
+        let rights: Vec<Option<Arc<UserRights>>> =
+            ids.iter().map(|id| self.client_rights(*id)).collect();
+        let mut seeds: BTreeSet<(Kind, String)> = changed.clone();
+        seeds.extend(reach.changed().iter().chain(&moved.routes).cloned());
+        let look = self.models.get_mut(code).expect("checked").session.look();
+        let shown = |objects: BTreeSet<(Kind, String)>| {
+            let objects = look.drawn_by(objects);
+            let structures = (look.users_touched(reach, &objects).into_iter())
+                .map(|id| (Kind::Structure, id))
+                .collect();
+            Again::These(Arc::new(Shown {
+                objects,
+                structures,
+            }))
+        };
+        let mut by_routes: Option<Again> = None;
+        let mut by_bounds: Option<Again> = None;
+        let placed =
+            || -> BTreeSet<(Kind, String)> { seeds.iter().chain(&moved.bounds).cloned().collect() };
+        let all = (ids.iter().zip(rights))
+            .map(|(id, rights)| {
+                let Some(r) = &rights else {
+                    return (rights, Again::Nothing);
+                };
+                if r.sees_everything() || r.sees_whole_line(code) {
+                    return (rights, Again::Nothing);
+                }
+                if !reach.names_all() {
+                    return (rights, Again::All);
+                }
+                let ws = self.clients.get(id).and_then(|c| c.ws.as_ref());
+                let again = match ws.and_then(|w| r.parts_moved(&w.rights)) {
+                    Some(parts) if !parts.is_empty() => {
+                        let mut objects = placed();
+                        objects.extend(parts);
+                        shown(objects)
+                    }
+                    Some(_) if r.by_place(code) => {
+                        by_bounds.get_or_insert_with(|| shown(placed())).clone()
+                    }
+                    Some(_) => (by_routes.get_or_insert_with(|| shown(seeds.clone()))).clone(),
+                    None => Again::All,
+                };
+                (rights, again)
+            })
+            .collect();
+        (all, seeds)
     }
 
     /// Debug builds and tests: what a change gives every working set on
@@ -2703,32 +2963,64 @@ impl NetHost {
             };
             let session = &mut self.models.get_mut(code).expect("checked").session;
             session.set_whole_scan(true);
-            let extent = session.extent_within(&ws.spec.picks, ws.perimeter);
-            let mut rows = if all {
-                session.rows_against(&ws.sent, &extent)
-            } else {
-                session.rows_for(&ws.extent, &ws.users, &extent, changed)
-            };
-            if all && (rows.wanted.as_ref()).is_some_and(|w| w.iter().eq(ws.extent.wanted.iter())) {
-                rows.wanted = None;
-            }
-            let users = session.extent_users(&extent);
+            let mut extent = session.extent_within(&ws.spec.picks, ws.perimeter);
             session.set_whole_scan(false);
             let rights = self.client_rights(id);
+            let sees = |host: &mut Self, k: &(Kind, String)| {
+                (rights.as_ref()).is_none_or(|r| host.visible(r, code, k.0, &k.1))
+            };
+            // A perimeter not all seen: none.
+            let mut perimeter = ws.perimeter;
+            if perimeter > 0.0 && !extent.near.iter().all(|k| sees(self, k)) {
+                perimeter = 0.0;
+                let session = &mut self.models.get_mut(code).expect("checked").session;
+                session.set_whole_scan(true);
+                extent = session.extent_within(&ws.spec.picks, 0.0);
+                session.set_whole_scan(false);
+            }
+            // Each object asked about, whatever the change named.
+            let seen: BTreeSet<(Kind, String)> = (extent.keep.iter())
+                .filter(|k| sees(self, k))
+                .cloned()
+                .collect();
+            let session = &mut self.models.get_mut(code).expect("checked").session;
+            session.set_whole_scan(true);
+            let users = session.extent_users(&extent);
+            session.set_whole_scan(false);
+            let named = !all && perimeter == ws.perimeter;
+            let hashes = session.hashes_of(&seen);
+            let puts: Vec<&(Kind, String)> = (seen.iter())
+                .filter(|k| match ws.sent.get(*k) {
+                    None => true,
+                    Some(_) if named => changed.contains(k),
+                    Some(had) => hashes.get(*k) != Some(had),
+                })
+                .collect();
+            let flips = |k: &&(Kind, String)| seen.contains(*k) != ws.sent.contains_key(*k);
+            let rows = ohl_session::working_set::Rows {
+                puts: session.look().rows_of(puts),
+                deletes: (ws.sent.keys())
+                    .filter(|k| !seen.contains(*k))
+                    .cloned()
+                    .collect(),
+                wanted: (extent.wanted != ws.extent.wanted
+                    || extent.wanted.iter().any(|k| flips(&k)))
+                .then(|| extent.wanted.intersection(&seen).cloned().collect()),
+                users: None,
+            };
             let users = match &rights {
                 Some(r) => self.filter_users(r, code, users),
                 None => users,
             };
-            rows.users = None;
-            if let Some(r) = &rights {
-                self.filter_rows(r, code, &mut rows, &ws.sent);
-            }
-            rows.users = (users != ws.users).then(|| users.clone());
-
+            let rows = ohl_session::working_set::Rows {
+                users: (users != ws.users).then(|| users.clone()),
+                ..rows
+            };
             out.insert(
                 id,
                 FedWhole {
                     extent,
+                    perimeter,
                     users,
                     rows,
                 },
@@ -2796,6 +3088,7 @@ impl NetHost {
                 ws.users == whole.users,
                 "{said}: the users of its structures are not those worked out whole"
             );
+            assert_eq!(ws.perimeter, whole.perimeter, "{said}: the perimeter");
             let none = ohl_session::working_set::Rows::default();
             let rows = (out.iter())
                 .find(|(c, _)| *c == id)
@@ -2823,15 +3116,17 @@ impl NetHost {
                         picks.len()
                     ));
                 }
+                let spec = WorkingSetSpec {
+                    name: String::new(),
+                    model: model.clone(),
+                    picks,
+                };
                 let result = match self.seen_line(&rights, &model) {
-                    Ok(m) => m.session.pick_extent(&picks).map_err(|e| e.to_string()),
-                    Err(e) => Err(e),
+                    Ok(_) => (self.extent_for(&rights, &spec))
+                        .map(|(e, _)| e.summary)
+                        .map_err(|(why, _)| why),
+                    Err(e) => Err(self.sanitise(&rights, &e)),
                 };
-                let result = match result {
-                    Ok(e) => self.check_extent(&rights, &model, &e).map(|()| e.summary),
-                    Err(e) => Err(e),
-                };
-                let result = result.map_err(|e| self.sanitise(&rights, &e));
                 ServerMsg::Extent { id, model, result }
             }
             NetAsk::RouteDetail { model, route } => {
@@ -2890,20 +3185,16 @@ impl NetHost {
                         ));
                     }
                 }
-                let new = {
-                    let m = self
-                        .models
-                        .get_mut(&spec.model)
-                        .ok_or_else(|| format!("the network has no line {}", spec.model))?;
-                    m.session
-                        .pick_extent(&spec.picks)
-                        .map_err(|e| e.to_string())
+                let (new, perimeter) = match self.extent_for(&rights, &spec) {
+                    Ok(e) => e,
+                    Err((why, hidden)) => {
+                        if hidden {
+                            let on = format!("working set on line {}", spec.model);
+                            self.audit_refused(user, &on, &why);
+                        }
+                        return Err(why);
+                    }
                 };
-                let new = new.map_err(|e| self.sanitise(&rights, &e))?;
-                if let Err(why) = self.check_extent(&rights, &spec.model, &new) {
-                    self.audit_refused(user, &format!("working set on line {}", spec.model), &why);
-                    return Err(why);
-                }
                 let (old_extent, old_users, sent) = {
                     let ws = self.clients[&client].ws.as_ref().expect("checked");
                     (ws.extent.clone(), ws.users.clone(), ws.sent.clone())
@@ -2914,7 +3205,8 @@ impl NetHost {
                     .expect("checked")
                     .session
                     .rows_for(&old_extent, &old_users, &new, &BTreeSet::new());
-                self.filter_rows(&rights, &spec.model, &mut rows, &sent);
+                let model = &spec.model;
+                self.filter_rows(&rights, model, &mut rows, &sent, &new, &Again::Nothing);
                 if rows.users.as_ref() == Some(&old_users) {
                     rows.users = None;
                 }
@@ -2928,6 +3220,8 @@ impl NetHost {
                 }
                 ws.note_sent(&rows);
                 ws.extent = new;
+                ws.perimeter = perimeter;
+                ws.rights = rights.clone();
                 ws.spec = spec.clone();
                 ws.note_routes();
                 keep(
@@ -2967,8 +3261,9 @@ impl NetHost {
                     .ok_or_else(|| format!("the network has no line {model}"))?
                     .session
                     .rows_against(&held, &extent);
-                // What it holds, as it says: deletes only of those.
-                self.filter_rows(&rights, &model, &mut rows, &held);
+                // What it holds, as it says: deletes only of those, and of
+                // what its user may not see any more.
+                self.filter_rows(&rights, &model, &mut rows, &held, &extent, &Again::All);
                 let ws = self
                     .clients
                     .get_mut(&client)
@@ -2976,6 +3271,7 @@ impl NetHost {
                     .ok_or("not joined")?;
                 ws.sent = held;
                 ws.note_sent(&rows);
+                ws.rights = rights.clone();
                 keep(
                     &mut self.stats.replica_ms,
                     started.elapsed().as_secs_f64() * 1e3,
@@ -4432,8 +4728,16 @@ impl NetHost {
             .map_err(e)?;
         // Who may not see it (on what it touched as it is now, and as it
         // was for what went), then the places moved on.
-        let restricted =
-            self.restricted_clients(code, line, op, &touched_objects, &routes, whole || library);
+        let mut kept = nr::KeptRefs::new();
+        let mut restricted = HashSet::new();
+        self.restrict_clients(
+            (code, line, op),
+            &touched_objects,
+            &routes,
+            whole || library,
+            &mut kept,
+            &mut restricted,
+        );
         // Phase 10: the results using what it touched are stale.
         if line == main {
             self.stale_checks(code, user, &touched_objects, &touched, whole || library);
@@ -4441,6 +4745,19 @@ impl NetHost {
             self.export_landed(code, &touched_objects, &touched, whole || library);
         }
         self.update_places(code, line, op, whole, &objects);
+        // Nor who sees it no more where it lies now.
+        if line == main && !whole && !library {
+            let session = &self.models.get(code).expect("checked").session;
+            touched_objects.retain(|(k, id)| session.has_object(*k, id));
+            self.restrict_clients(
+                (code, line, op),
+                &touched_objects,
+                &routes,
+                false,
+                &mut kept,
+                &mut restricted,
+            );
+        }
         let tiles: Vec<TileKey> = touched.into_iter().collect();
         let large = whole || tiles.len() > self.options.large_tiles;
         Ok((
@@ -4466,24 +4783,25 @@ impl NetHost {
         ))
     }
 
-    /// The connected clients that may not see a change of model `code`
-    /// (project line `line`) touching `objects` and `routes` (`at_large`:
-    /// a merge, a library file, …): they read the tiles it touched again,
-    /// through the filter. Worked out once per user.
-    fn restricted_clients(
+    /// Adds to `out` the connected clients that may not see the change `op`
+    /// of model `code` (project line `line`) touching `objects` and `routes`
+    /// (`at_large`: a merge, a library file, …): they read the tiles it
+    /// touched again, through the filter. Worked out once per user, what the
+    /// objects refer to once for all (`kept`).
+    fn restrict_clients(
         &mut self,
-        code: &str,
-        line: &str,
-        op: &Op,
+        (code, line, op): (&str, &str, &Op),
         objects: &[(Kind, String)],
         routes: &[String],
         at_large: bool,
-    ) -> HashSet<u64> {
+        kept: &mut nr::KeptRefs,
+        out: &mut HashSet<u64>,
+    ) {
         let started = Instant::now();
-        let mut out = HashSet::new();
         let ids: Vec<(u64, String, Option<String>)> = self
             .clients
             .iter()
+            .filter(|(id, _)| !out.contains(id))
             .map(|(id, c)| (*id, c.user.clone(), c.see_as.clone()))
             .collect();
         let mut by_user: HashMap<(String, Option<String>), bool> = HashMap::new();
@@ -4494,7 +4812,8 @@ impl NetHost {
                 None => {
                     let h = match self.client_rights(id) {
                         Some(r) => {
-                            !self.may_see_change(&r, code, line, op, objects, routes, at_large)
+                            let what = (code, line, op);
+                            !self.may_see_change(&r, what, objects, routes, at_large, kept)
                         }
                         None => true,
                     };
@@ -4510,20 +4829,17 @@ impl NetHost {
             &mut self.stats.rights_change_us,
             started.elapsed().as_secs_f64() * 1e6,
         );
-        out
     }
 
-    /// Whether `rights` may see a change (see [`NetHost::restricted_clients`]).
-    #[allow(clippy::too_many_arguments)]
+    /// Whether `rights` may see a change (see [`NetHost::restrict_clients`]).
     fn may_see_change(
         &mut self,
         rights: &UserRights,
-        code: &str,
-        line: &str,
-        op: &Op,
+        (code, line, op): (&str, &str, &Op),
         objects: &[(Kind, String)],
         routes: &[String],
         at_large: bool,
+        kept: &mut nr::KeptRefs,
     ) -> bool {
         if rights.sees_everything() {
             return true;
@@ -4533,26 +4849,22 @@ impl NetHost {
         }
         match op {
             Op::Do { .. } | Op::Undo | Op::Redo => {
-                for (k, id) in objects {
-                    let exists = self
-                        .models
-                        .get(code)
-                        .is_some_and(|m| m.session.has_object(*k, id));
-                    let seen = if exists {
-                        self.visible(rights, code, *k, id)
-                    } else {
+                let Some(m) = self.models.get_mut(code) else {
+                    return false;
+                };
+                let places = &m.places;
+                let there: Vec<bool> = (objects.iter())
+                    .map(|(k, id)| m.session.has_object(*k, id))
+                    .collect();
+                let mut sees = |k: Kind, id: &str| {
+                    nr::visible_kept(rights, code, (&mut m.session, kept), places, k, id)
+                };
+                (routes.iter()).all(|r| sees(Kind::Route, r))
+                    && (objects.iter().zip(there)).all(|((k, id), there)| match there {
+                        true => sees(*k, id),
                         // Gone: as it was.
-                        self.models
-                            .get(code)
-                            .is_some_and(|m| nr::sees(rights, code, *k, id, m.places.get(*k, id)))
-                    };
-                    if !seen {
-                        return false;
-                    }
-                }
-                routes
-                    .iter()
-                    .all(|r| self.visible(rights, code, Kind::Route, r))
+                        false => nr::sees(rights, code, *k, id, places.get(*k, id)),
+                    })
             }
             Op::SetSetting { .. } => {
                 rights.allows(Permission::See, &nr::target(code, Kind::Meta, "line", None))
@@ -4594,7 +4906,10 @@ impl NetHost {
             return;
         };
         if whole {
-            m.places = Places::of_session(&mut m.session);
+            let places = Places::of_session(&mut m.session);
+            let was = std::mem::replace(&mut m.places, places);
+            m.moved.add(m.places.moved_from(&was));
+            self.parts_again(code);
             return;
         }
         if line != ohl_session::versions::MAIN {
@@ -4667,10 +4982,18 @@ impl NetHost {
         list.sort();
         list.dedup();
         let Model {
-            session, places, ..
+            session,
+            places,
+            moved,
+            ..
         } = m;
-        places.update(session, &list);
-        // Route parts on this model: resolved again when next asked.
+        moved.add(places.update(session, &list));
+        self.parts_again(code);
+    }
+
+    /// The rights on parts of routes of model `code`, which changed: worked
+    /// out again when next asked.
+    fn parts_again(&self, code: &str) {
         self.compiled_mut().retain(|_, r| !r.has_route_parts(code));
     }
 
@@ -4780,6 +5103,7 @@ impl NetHost {
                     m.rev += 1;
                     m.libs_rev += 1;
                 }
+                self.parts_again(code);
                 let stale: Vec<Placed> = self
                     .placed
                     .keys()
@@ -5327,6 +5651,8 @@ impl NetHost {
                 stats["rows_whole"] = serde_json::json!(self.stats.rows_whole);
                 stats["rows_routes"] = serde_json::json!(self.stats.rows_routes);
                 stats["rows_why"] = serde_json::json!(self.stats.rows_why);
+                stats["rows_taken"] = serde_json::json!(self.stats.rows_taken);
+                stats["rows_given"] = serde_json::json!(self.stats.rows_given);
                 stats["told_us"] = serde_json::json!(self.stats.told_us);
                 stats["lines_awake"] = (self.models.values())
                     .map(|m| m.session.lines_awake())

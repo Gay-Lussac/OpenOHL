@@ -161,6 +161,12 @@ impl Session {
         self.part.as_ref()
     }
 
+    /// The objects outside this replica using its structures, by structure
+    /// (`part_users`), as last noted.
+    pub fn part_users(&self) -> &std::collections::BTreeMap<String, Vec<crate::shared::User>> {
+        &self.part_users
+    }
+
     /// Reads the part noted in the project file, if any.
     pub(crate) fn read_part(&mut self) -> Result<(), SessionError> {
         self.part = match self.conn.meta(PART_KEY)? {

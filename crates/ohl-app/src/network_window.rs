@@ -34,6 +34,9 @@ pub const PICK_GUIDE: (&str, &str) = ("user-guide/working-set", "the-pick-a-work
 /// The manual's section of File › Working set.
 pub const WORKING_SET_GUIDE: (&str, &str) = ("user-guide/working-set", "the-working-set-window");
 
+/// How many of the server's notices on the working set are kept.
+const TOLD_KEPT: usize = 5;
+
 /// What a desktop joined to a network keeps beside its replica.
 #[derive(Default)]
 pub struct NetState {
@@ -55,6 +58,10 @@ pub struct NetState {
     pub save_name: String,
     /// The last answer of the server to the window (a refusal).
     pub note: Option<(String, bool)>,
+    /// What the server said of the working set itself (objects gone out of
+    /// the user's sight): a short line, then what it means; the last
+    /// [`TOLD_KEPT`] kept until joined again.
+    pub told: Vec<String>,
     /// Joining again after the connection was lost (with what the
     /// replica holds: only what differs comes).
     #[allow(clippy::type_complexity)]
@@ -93,6 +100,18 @@ impl NetState {
             spec,
             window: true,
             ..Self::default()
+        }
+    }
+
+    /// A notice of the server: one of several lines is about the working
+    /// set itself, and kept; the others are answers to the window.
+    pub(crate) fn tell(&mut self, text: String) {
+        if text.contains('\n') {
+            self.told.push(text);
+            let more = self.told.len().saturating_sub(TOLD_KEPT);
+            self.told.drain(..more);
+        } else {
+            self.note = Some((text, true));
         }
     }
 }
@@ -1228,6 +1247,11 @@ pub fn working_set_window(ctx: &egui::Context, remote: &mut Remote) -> Option<(S
                     send = Some(ClientMsg::SaveWorkingSet { spec });
                 }
             });
+            // Short, in red; the long text opens under it.
+            let told: Vec<_> = (n.told.iter().rev())
+                .map(|t| (crate::check_help::Tone::Red, t.clone()))
+                .collect();
+            crate::check_help::notes(ui, "working-set-told", 160.0, &told);
             if let Some((text, error)) = &n.note {
                 if *error {
                     crate::menu::error_label(ui, text);

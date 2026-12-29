@@ -7089,7 +7089,7 @@ Almost all of it finds again what was known before the edit: a move changes no r
 - **A section added or deleted no longer has the whole line read again** (about 2 s) where the circuits stay the same.
 - **A library file** no longer has every set compared object by object.
 - **The import has the database count its table of references** as it does the others: before, each edit searched the whole table until the database counted it by itself (about 60 ms an edit).
-- **In doubt a set is worked out whole**, and the server counts how often and why (`rows_whole`, `rows_why`, `rows_routes` of its statistics). In the runs
+- **In doubt a set is worked out whole**, and the server counts how often and why (`rows_whole`, `rows_why`, `rows_routes` of its statistics; `rows_taken` and `rows_given`, since 2026-12-29: the objects a change hid from a member and took out of their set, or showed them). In the runs
   below that was only after objects were added, deleted or connected otherwise.
 
 **The same result:** debug builds and tests work out every set whole after every change, looking at every object, and compare what it holds, the
@@ -7137,7 +7137,35 @@ Sets of one route, half of the members see the whole line: a structure moved 10 
   "after" is slower than it would be alone: the rows took 4 ms of the 48 ms.
 - **The longest edit left**, 0.4 s (once 0.8 s), is a section added across two routes: 18 of the 50 sets are put together again, and the first one
   after a start works out 66 routes.
-- **Merging a branch** still holds everybody for 11 to 16 s on this country (28 to 43 s in the busiest run), one structure moved on it. Feeding the sets is 0.04 s of it; the rest is the merge itself, not looked into here.
+- **With the rows following what each member may see** (2026-12-29: what a change hides goes, what it shows comes), measured again with
+  nothing beside: no slower. The whole edit, median / largest, in the order of the tables' rows: 17 / 36, 17 / 20, 33 / 36, 5 / 5, 122 / 227, 327 / 546, 158 / 161 and
+  32 / 36 ms (half see the whole line); 18 / 39, 17 / 19, 34 / 35, 5 / 5, 52 / 55, 70 / 77, 52 / 53 and 27 / 31 ms (their own routes only). What the
+  objects of a change refer to is read once for all members, not once for each.
+- **Merging a branch** still holds everybody for 10 to 12 s on this country, one structure moved on it. The next section has its steps.
+
+### Where the time of a merge goes (2026-12-29)
+
+Timed only, nothing changed yet. The same country (12 000 pylons) and 50 members; a branch with one structure moved, merged into the main branch: 18 merges
+where the main branch had not moved on, 15 where it had (three-way). Nothing beside. Median, ms:
+
+| Step | Main branch as it was | Main branch moved on |
+|---|---|---|
+| Rights, nothing uncommitted | 9 | 9 |
+| The plan: histories read, states compared and merged | 38 | 41 |
+| The change applied and logged | 241 | 239 |
+| The revision, the histories of the routes | 6 | 33 |
+| The index of library entries in use, whole line: database | 1 412 | 1 419 |
+| The same in memory | 315 | 316 |
+| Every object's routes and references worked out | 292 | 293 |
+| The same written to the database | 8 044 | 8 133 |
+| Every object placed in its map tiles again | 132 | 134 |
+| Every object's place for the rights | 320 | 319 |
+| The log of changes, the commit, the rest | 39 | 39 |
+| The working sets fed | 32 | 32 |
+| All of it (median of the merges) | 10 957 (10 494–11 909) | 11 099 (10 289–11 691) |
+
+About 10.5 s of the 11 s write or work out again what one moved structure did not change: after a merge the server renews its indexes for the
+whole line, after an edit only for the objects changed.
 
 ## Jumpers of routes with parameters of their own (2026-12-29)
 

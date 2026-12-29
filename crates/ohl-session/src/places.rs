@@ -243,6 +243,16 @@ impl Reach {
         }
     }
 
+    /// Whether it names every object the commands changed.
+    pub fn names_all(&self) -> bool {
+        !self.unfollowed
+    }
+
+    /// The objects the commands changed.
+    pub fn changed(&self) -> &BTreeSet<(Kind, String)> {
+        &self.changed
+    }
+
     /// Whether something may differ on one of `routes` (as far as it was
     /// followed).
     pub fn on_any(&self, routes: &BTreeSet<String>) -> bool {
