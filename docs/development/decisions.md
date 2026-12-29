@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (structure loads: only the jumpers whose load is taken there are solved)
+
+Built, in active development (not approved yet). [Measured](performance.md#structure-loads-with-jumpers-of-their-own-2026-12-29). No result changes,
+to the last bit; no file format changes.
+
+- **What was slow.** For a jumper that ends where no section does, or in a fixed post's clamp, the structure loads solved every jumper of the line, once per
+  parameter set of the routes: over half of the run with 5 sets.
+- **Now** only such jumpers of the set, and those they hang on. As in the clearance checks, all of them where one is at a structure whose hinged post
+  holds jumpers alone, and where jumpers hang on each other in a ring. A line without parameters per route gains too.
+
 ## 2026-12-29 (wires read per route: the line's wires worked out once, not for each row)
 
 Built, in active development (not approved yet). [Measured](performance.md#the-rows-of-the-jumpers-table-2026-12-29). No result and no file format
@@ -184,7 +194,8 @@ changes, to the last bit; no file format changes.
 - **Now** only the jumpers of the set are solved, and those they hang on. The others stay in the line, for what they put on the clamps
   is in a jumper's cut. The time no longer grows with the number of sets: with 20, 5 to 7 s instead of 79 s on the invented line.
 - **Still all of them:** a set with a jumper at a structure whose hinged post holds jumpers alone (they turn it together), and a line whose jumpers
-  hang on each other in a ring. The structure loads, computed once per set, still solve every jumper each time.
+  hang on each other in a ring. The structure loads
+  did so too until later that day (the entry on them further up).
 
 ## 2026-12-29 (the internal check grows with the line, not with its cube)
 

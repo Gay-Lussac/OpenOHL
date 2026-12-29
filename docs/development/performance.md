@@ -7149,6 +7149,25 @@ Apple M1 Max, other builds running (load 14 to 24 before; 20 to 60 after, two ru
 - **Read with care:** the runs after were on a busier computer. The row with one set is the same code before and after, and took twice as long.
 - **Making the sets ready** (once per run) takes 4 ms with 5 sets and 10 ms with 20.
 
+### Structure loads with jumpers of their own (2026-12-29)
+
+A jumper that ends where no section does, or in a fixed post's clamp, loads the structure itself. Before, one such jumper made the structure loads solve every
+jumper of the line, once per parameter set; now only such jumpers are solved. The line above with one more jumper per route, to a point fixed to its tower
+(320 jumpers, 20 of them such), one load case; the best of three, two runs each, other builds running (load 11 to 28):
+
+```bash
+cargo test --profile bench-fast -p ohl-clearance --test route_jumper_speed structure_loads -- --ignored --nocapture
+```
+
+| Sets | Before | Now | With the jumpers' own pull (`PULL=1`, one run): before | now |
+|---|---|---|---|---|
+| 1 | 0.35, 0.40 s | 0.26, 0.47 s | 1.1 s | 1.7 s |
+| 5 | 0.78, 1.16 s | 0.33, 0.52 s | 1.7 s | 1.8 s |
+| 20 | 3.0, 3.5 s | 1.2, 1.4 s | 5.3 s | 4.3 s |
+
+The results are the same to the last bit in every row. With the jumpers' own pull the sections are solved with their jumpers, which takes most of the time
+and is not changed; the differences at 1 and 5 sets there are within what the other builds make.
+
 ### The rows of the Jumpers table (2026-12-29)
 
 The table shows a jumper's stiffness factor and angles as its route has them. Measured on an invented line of 20 routes, 19 of them with parameters of their

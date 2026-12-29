@@ -494,8 +494,8 @@ fn a_checks_jumpers_hang_under_their_routes_parameters() {
 /// whose hinged post turns with its jumper.
 #[test]
 fn a_sets_jumpers_alone_are_as_among_all() {
-    use crate::jumper_sets::Drawn;
-    use ohl_line::jumper::{JumperShape, WindPath, solve_jumpers_on};
+    use crate::jumper_sets::{Drawn, solve_these};
+    use ohl_line::jumper::{JumperShape, WindPath, solve_jumpers, solve_jumpers_on};
     use ohl_line::solve::{SectionShape, solve_line};
     use ohl_line::{JumperEnd, SectionPoint, Tap};
     // At T3, from a section's clamp each: one of route main's (set 1 there),
@@ -596,6 +596,18 @@ fn a_sets_jumpers_alone_are_as_among_all() {
                     let solved = solve_jumpers_on(under, &library, &case, &shapes, path);
                     for &k in on {
                         all[k] = Some(solved[k].clone());
+                    }
+                    // As the structure loads take them, one alone too.
+                    for on in [on, &on[..1]]
+                        .into_iter()
+                        .filter(|_| falling_from.is_none())
+                    {
+                        let still = solve_jumpers(under, &library, &case, &shapes);
+                        let these = solve_these(under, &library, &case, &shapes, on);
+                        for &k in on {
+                            let these = these[k].as_ref().unwrap();
+                            assert_eq!(format!("{these:?}"), format!("{:?}", still[k]), "{what}");
+                        }
                     }
                 }
                 for threads in [1, 4] {

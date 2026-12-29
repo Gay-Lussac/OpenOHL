@@ -3873,20 +3873,24 @@ fn loads_of_open(
     let mut known: own_pull::Known = BTreeMap::new();
     for (under, on) in &jumpers {
         let under = &**under;
-        if !on.iter().any(|&k| takes(&under.jumpers[k])) {
+        // Those alone (2026-12-29; before, every jumper of the line once per set).
+        let mut on = on.clone();
+        on.retain(|&k| takes(&under.jumpers[k]));
+        if on.is_empty() {
             continue;
         }
-        let shapes = ohl_line::jumper::solve_jumpers(under, library, w, &solved);
+        let mut shapes = jumper_sets::solve_these(under, library, w, &solved, &on);
         // As the sections take them on their clamps: estimated, or the
         // jumpers' own pull ([`ohl_line::post::jumper_end_force`]).
         let estimate = ohl_line::jumper::end_loads(under, w, |id| library.get(id));
         // The hinged posts holding jumpers only: every jumper's pull and
         // moment there summed, one solve of the post (2026-11-15).
         let mut on_hinged: BTreeMap<(String, String), HingedTop> = BTreeMap::new();
-        for (number, (j, shape)) in under.jumpers.iter().zip(shapes).enumerate() {
-            if on.binary_search(&number).is_err() || !takes(j) {
+        for &number in &on {
+            let j = &under.jumpers[number];
+            let Some(shape) = shapes[number].take() else {
                 continue;
-            }
+            };
             if under.solver.jumper_loads == ohl_line::JumperLoads::Estimate {
                 known.insert(number, shape.clone().map_err(|e| e.to_string()));
             }

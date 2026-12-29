@@ -269,3 +269,77 @@ fn speed() {
     }
     eprintln!("{text}");
 }
+
+/// The structure loads of one load case on the line of [`speed`] with a jumper
+/// on every route (`ENDING`, 1) from a section's clamp to a point fixed to its
+/// tower: what takes such a jumper's load solves it (2026-12-29; before, every
+/// jumper of the line, once per set). `PULL=1`: with the jumpers' own pull, the
+/// loads then of the jumpers' solves; their hash tells two versions apart.
+#[test]
+#[ignore]
+fn structure_loads() {
+    let (routes, spans, times) = (env("ROUTES", 20), env("SPANS", 24), env("TIMES", 3));
+    let library = ohl_cables::Library::load(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
+    )
+    .unwrap();
+    let mut line = routes_side_by_side(routes, spans);
+    for r in 0..routes {
+        for n in 1..=env("ENDING", 1).min(spans / PER_SECTION - 1) {
+            let id = format!("T{r}-{}", n * PER_SECTION);
+            let tower = line.structures.iter_mut().find(|s| s.id == id).unwrap();
+            let clamp = tower.wire_at_set(1).unwrap().position;
+            tower.wires.push(ohl_line::WirePoint {
+                description: String::new(),
+                label: "FIX".into(),
+                position: [clamp[0], clamp[1] - 3.0, clamp[2] - 1.0],
+                set: Some(99),
+                weight: 0.0,
+            });
+            let mut j = line.jumpers[0].clone();
+            j.id = format!("E{r}-{n}");
+            j.from = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new(id.clone(), 1));
+            j.to = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new(id, 99));
+            j.sag = Some(0.8);
+            line.jumpers.push(j);
+        }
+    }
+    line.validate().unwrap();
+    if env("PULL", 0) == 1 {
+        line.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+    }
+    let mut windy = WeatherCase::still("high wind", Temperature::from_celsius(15.0));
+    windy.wind_pressure = Stress::from_si(650.0);
+    let weather = [windy];
+    let cases = [ohl_loads::LoadCase::from_weather("high wind")];
+    let budget = ohl_wirefe::default_fe_budget();
+    eprintln!(
+        "{routes} routes, {} sections, {} jumpers",
+        line.sections.len(),
+        line.jumpers.len()
+    );
+    for sets in [1, 5, 20] {
+        let line = under_sets(&line, sets);
+        let run = || {
+            let mut of = vec![line.clone()];
+            of.extend((ohl_loads::parameter_sets::load_variants(&line).into_iter()).map(|v| v.1));
+            (of.iter())
+                .map(|l| {
+                    let loads =
+                        ohl_loads::structure_loads(l, &library, &weather, &cases, &budget).unwrap();
+                    assert!(loads[0].failed.is_empty(), "{:?}", loads[0].failed);
+                    loads
+                })
+                .collect::<Vec<_>>()
+        };
+        drop(run());
+        let (all, loads) = best(times, run);
+        let mut bits = std::collections::hash_map::DefaultHasher::new();
+        std::hash::Hash::hash(&format!("{loads:?}"), &mut bits);
+        eprintln!(
+            "{sets} sets: {} run(s) of the structure loads {all:.2?}, results {:016x}",
+            loads.len(),
+            std::hash::Hasher::finish(&bits)
+        );
+    }
+}

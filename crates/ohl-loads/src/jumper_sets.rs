@@ -274,6 +274,29 @@ fn one_by_one(line: &Line, levels: &[Vec<usize>], on: &[usize]) -> Option<Vec<Ve
     (!order.iter().flatten().any(beside)).then_some(order)
 }
 
+/// The jumpers `on` of `line` solved in `case` on the sections' `shapes`, by
+/// their numbers (None: not one of them, nor one they hang on): each as
+/// [`ohl_line::jumper::solve_jumpers`] solves it among all of them, which is
+/// what is done where they are solved together ([`one_by_one`]).
+pub(crate) fn solve_these(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    shapes: &[SectionShape],
+    on: &[usize],
+) -> Vec<Option<Result<JumperShape, LineError>>> {
+    let levels = line.jumper_order().ok();
+    match levels.and_then(|l| one_by_one(line, &l, on)) {
+        Some(order) => {
+            let (path, threads) = (WindPath::default(), ohl_core::parallel::count());
+            solve_in_order(line, library, case, shapes, path, &order, threads)
+        }
+        None => (ohl_line::jumper::solve_jumpers(line, library, case, shapes).into_iter())
+            .map(Some)
+            .collect(),
+    }
+}
+
 /// The jumpers `jumper` hangs on (by id).
 fn hosts(jumper: &ohl_line::Jumper) -> impl Iterator<Item = &str> {
     jumper.taps().filter_map(|t| match t {
