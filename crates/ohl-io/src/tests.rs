@@ -718,6 +718,37 @@ fn project_plugin_reads_a_bundle() {
     );
 }
 
+/// An import that clips in leaves a section in the blocks whose lengths are
+/// less wire than it is strung with (2026-12-29): clipped in with them,
+/// nothing would tell the missing wire any more.
+#[test]
+fn a_section_that_lost_wire_is_not_clipped_in() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let example = root.join("examples/synthetic-line/synthetic-line.ohl.json");
+    let mut line = ohl_line::Line::load(&example).unwrap();
+    let typed = ohl_line::Stringing::tension(2000.0, 15.0);
+    line.sections[0].stringing = typed.clone();
+    let mut wires: Vec<std::path::PathBuf> = std::fs::read_dir(root.join("libraries/cables"))
+        .unwrap()
+        .map(|f| f.unwrap().path())
+        .filter(|f| {
+            f.extension()
+                .is_some_and(|e| e == ohl_cables::WIRE_FILE_EXTENSION)
+        })
+        .collect();
+    wires.sort();
+    let mut p = crate::projects::ImportedProject {
+        line,
+        libraries: crate::projects::read_library_files(&wires).unwrap(),
+        notes: Vec::new(),
+    };
+    let (n, failed) = p.clip_in();
+    assert_eq!(n, 1, "S3; S2 is clipped in already");
+    assert_eq!(p.line.sections[0].stringing, typed);
+    let said = |f: &String| f.starts_with("S1: no usable solution") && f.contains("equal H");
+    assert!(failed.len() == 1 && said(&failed[0]), "{failed:?}");
+}
+
 /// A survey file imported as a surface keeps its points with their codes
 /// (O28 question 1); the import's filter (O37) marks the points left out,
 /// counts them by reason and keeps them; a mesh format refuses the filter.

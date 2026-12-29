@@ -19,7 +19,7 @@ use std::time::Duration;
 use ohl_cables::Library;
 use ohl_core::budget::Budget;
 use ohl_line::Line;
-use ohl_line::sagging::{SaggingOptions, sagging_table};
+use ohl_line::sagging::SaggingOptions;
 
 /// What a pull's offsets are made for.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -168,7 +168,7 @@ fn pull_in(
         if let Some(t) = &cancel {
             budget = budget.cancel_token(t.clone());
         }
-        let table = sagging_table(
+        let table = ohl_loads::implausible::sagging_table(
             line,
             section,
             cable,
@@ -179,7 +179,7 @@ fn pull_in(
             },
             &budget,
         )
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("section {id}: {e}"))?;
         tensions.push((id.clone(), table.horizontal_tension));
         for w in table.warnings {
             out.warnings.push(format!("section {id}: {w}"));
@@ -243,6 +243,7 @@ fn pull_in(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ohl_line::sagging::sagging_table;
 
     /// A pull of one section gives its Sagging panel's offsets, each at
     /// the structure after its span; dead-ends zero.

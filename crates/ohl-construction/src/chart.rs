@@ -30,7 +30,7 @@ use ohl_cables::Library;
 use ohl_core::budget::{Budget, CancelToken};
 use ohl_core::units::{Force, ForcePerLength, Length, Temperature};
 use ohl_line::condition::Condition;
-use ohl_line::sagging::{SaggingOptions, sagging_table};
+use ohl_line::sagging::SaggingOptions;
 use ohl_line::{Line, Section};
 use ohl_sagtension::{Catenary, SpanGeometry};
 use ohl_weather::WeatherCase;
@@ -407,7 +407,7 @@ pub fn section_chart(
         }
     }
     let blocks_at = |t: Option<f64>| {
-        sagging_table(
+        ohl_loads::implausible::sagging_table(
             line,
             section,
             cable,
@@ -418,7 +418,6 @@ pub fn section_chart(
             },
             &sagging_budget(cancel),
         )
-        .map_err(|e| e.to_string())
     };
     // The spans as strung: from the first table in the blocks (at the
     // stringing temperature when that state is not asked).
@@ -495,7 +494,15 @@ pub fn section_chart(
             },
             Some(condition) => StateChart {
                 state,
-                values: as_solved(line, section, cable, condition, options, out.weight, cancel),
+                values: as_solved(
+                    (line, library),
+                    section,
+                    cable,
+                    condition,
+                    options,
+                    out.weight,
+                    cancel,
+                ),
                 warnings: Vec::new(),
             },
         };
@@ -528,9 +535,10 @@ fn spans_of(section: &Section, table: &ohl_line::sagging::SaggingTable) -> Vec<C
 }
 
 /// The section solved in still air at each temperature in `condition`
-/// (its method and stringing kept).
+/// (its method and stringing kept). An error where a solve lost some of its
+/// wire ([`ohl_loads::implausible`]).
 fn as_solved(
-    line: &Line,
+    (line, library): (&Line, &Library),
     section: &Section,
     cable: &ohl_cables::Cable,
     condition: Condition,
@@ -545,6 +553,9 @@ fn as_solved(
         let case = WeatherCase::still("stringing chart", Temperature::from_celsius(t));
         let shape = ohl_line::solve::solve_section(line, &s, cable, &case, &solve_budget(cancel))
             .map_err(|e| format!("at {t} °C: {e}"))?;
+        if let Some(why) = ohl_loads::implausible::section(line, &s, library, &case, &shape) {
+            return Err(format!("at {t} °C: {why}"));
+        }
         let mut row = Vec::with_capacity(shape.spans.len());
         for sp in &shape.spans {
             let (Some(a), Some(b)) = (sp.points.first(), sp.points.last()) else {
@@ -581,6 +592,7 @@ fn as_solved(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ohl_line::sagging::sagging_table;
 
     #[test]
     fn temperatures_take_both_ends() {

@@ -561,11 +561,6 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
 /// sagging data nor a wire length.
 const NOT_ALL_WIRE: &str = ohl_clearance::not_checked::MARK;
 
-/// The sag over the span from which on a section's wire is compared with what
-/// it is strung with, where its length is not asked for: half of the least at
-/// which any was lost ([`ohl_clearance::implausible`]).
-const VERY_SLACK: f64 = 0.1;
-
 /// One section's row: its sagging data and its wire length as asked. Where
 /// its solve lost wire, neither: why in their place. The line, the line with
 /// its routes' wires, and these by section.
@@ -612,13 +607,18 @@ fn section_row(
             &run.cancel,
         );
         row.ruling_span = chart.ruling_span;
+        // (Its solve lost wire: marked, as its length.)
+        let why_not = |e: &String| match e.find(ohl_loads::implausible::NO_SOLUTION) {
+            Some(at) => format!("{NOT_ALL_WIRE}: {}", &e[at..]),
+            None => e.clone(),
+        };
         row.sagging = Some(match (&chart.error, chart.states.first()) {
-            (Some(e), _) => Err(e.clone()),
+            (Some(e), _) => Err(why_not(e)),
             (None, None) => Err("not made".into()),
             (None, Some(p)) => {
                 row.warnings.clone_from(&p.warnings);
                 match &p.values {
-                    Err(e) => Err(e.clone()),
+                    Err(e) => Err(why_not(e)),
                     Ok(v) => Ok(v
                         .first()
                         .map(|values| {
@@ -641,11 +641,7 @@ fn section_row(
             }
         });
     }
-    let slack = row
-        .sagging
-        .as_ref()
-        .is_some_and(|r| (r.as_ref()).is_ok_and(|r| r.iter().any(|s| s.sag > VERY_SLACK * s.span)));
-    if options.wire_lengths || slack {
+    if options.wire_lengths {
         // As the bill of materials: the section as the route's wire
         // library reads it.
         let s = read.sections.iter().find(|x| x.id == s.id).unwrap_or(s);
@@ -666,24 +662,16 @@ fn section_row(
                         .map_or(Ok(l), |why| Err(format!("{NOT_ALL_WIRE}: {why}")))
                 }),
         };
-        if let Err(why) = &lengths
-            && why.starts_with(NOT_ALL_WIRE)
-            && row.sagging.is_some()
-        {
-            row.sagging = Some(Err(why.clone()));
-        }
-        row.length = options.wire_lengths.then(|| {
-            lengths.map(|(spans, temperature, method)| {
-                let per_wire: f64 = spans.iter().sum();
-                WireLength {
-                    total: per_wire * f64::from(s.bundle.max(1)),
-                    spans,
-                    temperature,
-                    method,
-                    per_wire,
-                }
-            })
-        });
+        row.length = Some(lengths.map(|(spans, temperature, method)| {
+            let per_wire: f64 = spans.iter().sum();
+            WireLength {
+                total: per_wire * f64::from(s.bundle.max(1)),
+                spans,
+                temperature,
+                method,
+                per_wire,
+            }
+        }));
     }
     row
 }

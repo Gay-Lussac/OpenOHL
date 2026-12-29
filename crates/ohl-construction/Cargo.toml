@@ -13,6 +13,7 @@ ohl-core.workspace = true
 ohl-document.workspace = true
 ohl-cables.workspace = true
 ohl-line.workspace = true
+ohl-loads.workspace = true
 ohl-structures.workspace = true
 ohl-sagtension.workspace = true
 ohl-weather.workspace = true

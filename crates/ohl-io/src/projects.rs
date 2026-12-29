@@ -33,7 +33,9 @@ impl ImportedProject {
     /// unstressed length of its stringing condition (as programs that sag
     /// a section and then solve it with fixed lengths do). The cables come
     /// from the project's wire library files. Returns how many sections
-    /// were clipped in, and those that could not be (with why).
+    /// were clipped in, and those that could not be (with why; also one whose
+    /// lengths are less wire than it is strung with,
+    /// [`ohl_loads::implausible`]): these stay in the blocks.
     pub fn clip_in(&mut self) -> (usize, Vec<String>) {
         let mut library = ohl_cables::Library::default();
         let mut failed = Vec::new();
@@ -51,6 +53,7 @@ impl ImportedProject {
         let wires = line.route_wires();
         // (The line's lookups made once, not once per section.)
         ohl_line::lookups::indexed(&line, Some(&library), || {
+            let strung = ohl_loads::implausible::Strung::of(&line);
             for (s, wire) in self.line.sections.iter_mut().zip(&wires.sections) {
                 if s.stringing.clipped() {
                     continue;
@@ -62,7 +65,7 @@ impl ImportedProject {
                     ));
                     continue;
                 };
-                match ohl_line::solve::clip_lengths(&line, s, cable) {
+                match strung.clip_lengths(s, cable) {
                     Ok((lengths, temperature)) => {
                         s.stringing = ohl_line::Stringing::UnstressedLengths {
                             lengths,

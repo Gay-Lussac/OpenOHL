@@ -133,7 +133,9 @@ pub struct SectionLength {
     /// At this temperature, °C.
     pub temperature: f64,
     /// How the lengths were found: `"given"` (clipped in), `"stringing"`
-    /// (sagged to the section's condition), `"chord"` (estimate: the
+    /// (sagged to the section's condition), `"simplified"` (the same, by the
+    /// simplified model with one horizontal tension: the section is too slack
+    /// to be solved over its suspension clamps), `"chord"` (estimate: the
     /// section could not be solved).
     pub method: String,
     /// Cut length per wire, m: the sum of [`SectionLength::spans_m`].
@@ -426,6 +428,19 @@ pub fn bill_of_materials_ordered(
     })
 }
 
+/// The lengths of the spans of `section` that hold all its wire, and their
+/// temperature, where those solved, `held`, are less than it is strung with
+/// ([`ohl_loads::implausible`]); none: they are not.
+fn all_the_wire(
+    strung: &ohl_loads::implausible::Strung<'_>,
+    library: &ohl_cables::Library,
+    section: &ohl_line::Section,
+    held: &[f64],
+) -> Option<(Vec<f64>, f64)> {
+    strung.missing(section, library, held)?;
+    strung.as_typed(section, library.get(&section.cable)?)
+}
+
 /// [`bill_of_materials_ordered`] of a line whose wires are read
 /// ([`Line::reading_wires`]).
 fn bill_read(
@@ -490,6 +505,7 @@ fn bill_read(
     let mut spacers = 0;
     let mut dampers = 0;
     let mut spans = BTreeSet::new();
+    let strung = ohl_loads::implausible::Strung::of(line);
     for s in &line.sections {
         for w in s.points.windows(2) {
             if w[0].structure != w[1].structure {
@@ -521,6 +537,18 @@ fn bill_read(
                         ohl_line::solve::clip_lengths(line, s, c).map_err(|e| e.to_string())
                     });
                 match solved {
+                    // Less wire than it is strung with: what is ordered is
+                    // the wire as strung, by the model that has it all.
+                    Ok((l, _)) if let Some((whole, t)) = all_the_wire(&strung, library, s, &l) => {
+                        notes.push(format!(
+                            "section {}: too slack to be solved rolling over its suspension \
+                             clamps; its wire is counted as strung, by Calculation options › \
+                             Sections in the blocks › Simplified (equal H). Its total is right, \
+                             the share of each span is not exact",
+                            s.id
+                        ));
+                        (whole, t, "simplified")
+                    }
                     Ok((l, t)) => (l, t, "stringing"),
                     Err(e) => {
                         notes.push(format!(
