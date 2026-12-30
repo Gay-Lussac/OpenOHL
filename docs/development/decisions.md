@@ -8,6 +8,11 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: tied feet in the tutorial)
+
+- **The tutorial** has a chapter for the three kinds under four legs: a footing for each, feet tied two by two and all four tied, made from the pad's file with **Type of foundation**.
+- **Shown as usual in practice,** with the wide beam in the place of the pad; which one to take is left to whoever designs.
+
 ## 2026-12-30 (foundations: how a slab's bars are held, and its moments drawn)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#how-a-slab-bends).

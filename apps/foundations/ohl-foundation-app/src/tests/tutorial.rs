@@ -18,6 +18,7 @@
 use std::collections::BTreeSet;
 
 use egui::{Key, Modifiers, vec2};
+use ohl_foundation_ui::TYPE;
 
 use super::tools::{button, click_at, draw, go, handle, key, metres};
 use super::*;
@@ -34,6 +35,8 @@ const IMAGES: &[&str] = &[
     "notes",
     "piles",
     "piles-answer",
+    "pairs",
+    "tied",
 ];
 
 fn docs() -> PathBuf {
@@ -165,6 +168,21 @@ impl Tutorial {
             [part.min.x, part.min.y, part.width(), part.height()].map(|v| v.max(0.0) as u32);
         all.crop(x, y, w, t).save(&file).unwrap();
     }
+}
+
+/// [`choose`] in the `nth` box named so.
+fn choose_nth(h: &mut Harness<'static, FoundationsApp>, label: &str, nth: usize, entry: &str) {
+    use egui::accesskit::Role;
+    let find = |h: &Harness<'static, FoundationsApp>, f: &dyn Fn(egui_kittest::Node)| {
+        let mut all = h.query_all_by_role_and_label(Role::ComboBox, label);
+        f(all.nth(nth).unwrap());
+    };
+    find(h, &|n| n.scroll_to_me());
+    h.run_steps(3);
+    find(h, &|n| n.click());
+    h.run_steps(3);
+    last(h, entry).click();
+    h.run_steps(3);
 }
 
 /// The panel at the left, and the 3D view.
@@ -351,13 +369,61 @@ fn a_foundation_from_nothing() {
     assert!(!has(&t.h, "no resistance"));
     assert_eq!(std::fs::read(&pad).unwrap(), was, "the pad stays");
 
+    // Two by two, from another copy.
+    t.new_one(10, 0);
+    t.press(10, "Start from a copy\u{2026}");
+    t.press(10, "tutorial-pad");
+    t.says(10, "`tutorial-pairs`");
+    typed(&mut t.h, "Id of the copy", 0, "tutorial-pairs");
+    t.press(10, "Copy");
+    let kind = "Feet tied two by two, along the line";
+    t.says(10, &format!("**{TYPE}**: **{kind}**"));
+    choose(&mut t.h, TYPE, kind);
+    assert!(!has(&t.h, "Pad under each leg"));
+    for row in t.table(10, 1) {
+        // (The fill has a "Values from" too, below.)
+        if row[0] == "Values from" {
+            choose_nth(&mut t.h, &row[0], 0, &row[1]);
+        } else {
+            typed(&mut t.h, &row[0], 0, &row[1]);
+        }
+    }
+    // (The beams, not the bars in them.)
+    click(&mut t.h, "Steel inside");
+    look_at_the_feet(&mut t.h, 3.2);
+    t.shot("pairs", Some(view()));
+    let pairs = dir.join("tutorial-pairs.ohlfo");
+    t.save(10, &pairs);
+    t.press(10, "Calculation");
+    run(&mut t.h);
+    t.shows(10, &["Tipping over of the single footing", "0.67"]);
+
+    // All four, and back.
+    t.press(10, "Measures");
+    let kind = "All four feet tied";
+    t.says(10, &format!("**{TYPE}**: **{kind}**"));
+    choose(&mut t.h, TYPE, kind);
+    t.fill_first(10, 2);
+    look_at_the_feet(&mut t.h, 3.2);
+    t.shot("tied", Some(view()));
+    click(&mut t.h, "Steel inside");
+    click(&mut t.h, "Calculation");
+    run(&mut t.h);
+    t.shows(10, &["0.84"]);
+    click(&mut t.h, "* Measures");
+    t.press(10, "Undo");
+    t.press(10, "Undo");
+    assert_eq!(metres(&t.h, "Width of a beam"), 2.6);
+    assert_eq!(std::fs::read(&pad).unwrap(), was, "the pad stays");
+    click(&mut t.h, "Calculation");
+
     // The choice.
-    pick(&mut t.h, "tutorial-piles", "tutorial-pad");
+    pick(&mut t.h, "tutorial-pairs", "tutorial-pad");
     assert!(has(&t.h, "Out of date"));
     run(&mut t.h);
-    t.says(10, "**Report\u{2026}**");
+    t.says(11, "**Report\u{2026}**");
     assert!(!is_disabled(&t.h, "Report\u{2026}"));
-    t.press(10, "Use for this structure");
+    t.press(11, "Use for this structure");
     assert!(!is_ticked(&t.h, "Confirmed for this structure"));
     key(&mut t.h, Modifiers::NONE, Key::Escape);
     let mut made: Vec<String> = (std::fs::read_dir(&dir).unwrap().flatten())
@@ -365,12 +431,13 @@ fn a_foundation_from_nothing() {
         .filter(|n| n.starts_with("tutorial-") && (n.ends_with("ohlfo") || n.ends_with("ohlgr")))
         .collect();
     made.sort();
-    let three = [
+    let four = [
         "tutorial-ground.ohlgr",
         "tutorial-pad.ohlfo",
+        "tutorial-pairs.ohlfo",
         "tutorial-piles.ohlfo",
     ];
-    assert_eq!(made, three);
+    assert_eq!(made, four);
 }
 
 /// Every picture the page shows is made here and is there, and every one made

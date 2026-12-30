@@ -41,7 +41,7 @@ Each on its own; you need no line and none of the chapters above.
 |---|---|
 | [Design a lattice pylon from nothing](structure-lattice.md) | points, body, loads, steel, check, joints, copy and paste (about 30 minutes) |
 | [Design a pole from nothing](structure-pole.md) | a steel pole checked by its code, then wood with its density and elasticity (about 15 minutes) |
-| [A foundation from nothing](foundation.md) | in OHL-Foundations: ground with boreholes, pads with bars, the answer read, micropiles instead (about 25 minutes) |
+| [A foundation from nothing](foundation.md) | in OHL-Foundations: ground with boreholes, pads with bars, the answer read, micropiles instead, feet tied by beams (about 35 minutes) |
 
 **Help › Start from scratch (tutorial)…** opens this page. The pictures
 are made by a test that does every step, so they match the program.

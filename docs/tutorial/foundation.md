@@ -2,8 +2,9 @@
 
 In this tutorial you make the foundation of a small lattice pylon in
 OHL-Foundations: the ground with two boreholes, a concrete pad under each
-leg with its bars, and the same on micropiles instead. You calculate both
-and read what the answer says. It takes about 25 minutes.
+leg with its bars, the same on micropiles, and the feet tied together by
+beams instead. You calculate all of them and read what the answer says. It
+takes about 35 minutes.
 
 ![This is what you will build: a pad with bars under each leg of the example
 pylon, and its answer](../images/tutorial-foundation/answer.png)
@@ -327,7 +328,71 @@ and with a drilling rig on the site. Which of the two is better the program
 does not say, and 0.63 is no pass either. The piles brought notes of their own;
 read them under *Not on the safe side*, *The foundation*, as in step 8.
 
-## 10. Keep the one you choose
+## 10. Feet tied together
+
+Under a pylon with four legs three kinds are usual in practice:
+
+| Kind | What holds the leg |
+|---|---|
+| **One footing for each foot** | A pad under each leg, thick enough to spread its load. It is what you have made. |
+| **Feet tied two by two** | One wide beam under two legs. Usually no pad: the beam is the foundation, and is made wider for it. |
+| **All four feet tied** | The same with four beams round. A leg that is pulled hangs on the three others. |
+
+First two by two, from the pad again:
+
+1. On the page **Calculation**, beside **Foundation**, click **New…**, then
+   **Start from a copy…**. Pick **tutorial-pad**, type the **Id of the
+   copy**, `tutorial-pairs`, and click **Copy**.
+2. On the page **Measures** choose under **Type of foundation**: **Feet tied
+   two by two, along the line**. The pads are gone; two beams lie there, as
+   wide, as high and as deep as they were. The bars you set stay under each
+   leg; the beams have none yet.
+3. Under **Beams from foot to foot** type:
+
+   | Field | Type |
+   |---|---|
+   | **Width of a beam** | 2.6 m |
+   | **Values from** | assumed |
+   | **Elasticity of the concrete** | 30 GPa |
+   | **Stiffness left once cracked** | 0.4 |
+
+   The beam is wider than the pad was. In a wind from the side both legs of a
+   pair are pulled up together or pressed down together, and all that holds
+   them is the weight and the width of their beam.
+
+![Two wide beams under the pylon, each with two legs on it, no pad
+below](../images/tutorial-foundation/pairs.png)
+
+4. Click **Save**, then go to **Calculation** and click **Run**. It takes a
+   little longer: the beams bend on the ground, and the four legs are
+   calculated together.
+
+What governs is *Tipping over of the single footing*, at *0.67*. *Single
+footing* is here the piece of beam under one leg, with the share of the load
+that the beam leaves it.
+
+Now all four:
+
+5. Go back to **Measures** and choose under **Type of foundation**: **All four
+   feet tied**. Type the new width; with four beams each can be narrower:
+
+   | Field | Type |
+   |---|---|
+   | **Width of a beam** | 2 m |
+
+![Four beams round under the pylon, a leg on each
+corner](../images/tutorial-foundation/tied.png)
+
+6. Go to **Calculation** and click **Run**. Now it is *0.84*.
+7. On the page **Measures** click **Undo** twice: the width and the type are
+   as they were, and the file you saved has not changed.
+
+None of this says which kind is right here. That depends on the ground, on how
+far the legs may move against each other, on what can be dug and on what the
+beams need for bars: **Set bars…** has them too. More about each kind: [a foundation of
+beams](../user-guide/foundations-app.md#a-foundation-of-beams).
+
+## 11. Keep the one you choose
 
 1. Under **Foundation** pick the one you want. The answer goes out of date:
    it was the other one's. **Run** again.
@@ -339,8 +404,9 @@ read them under *Not on the safe side*, *The foundation*, as in step 8.
    somebody who has looked whether the ground is the one there. This one is
    invented.
 
-You have saved three files beside the pylon: the ground, the pad, and the
-pad on micropiles. Each can be used for other structures too.
+You have saved four files beside the pylon: the ground, the pad, the pad on
+micropiles, and the feet tied in pairs. Each can be used for other
+structures too.
 
 ## When something is not as here
 
