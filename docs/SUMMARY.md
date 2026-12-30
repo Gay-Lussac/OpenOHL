@@ -26,6 +26,7 @@
 - [10. Saving and versions](tutorial/10-saving.md)
 - [11. LiDAR points](tutorial/11-lidar.md)
 - [12. Drawings and exports](tutorial/12-drawings.md)
+- [13. Working together](tutorial/13-together.md)
 
 # Tutorial, part 3: your own structure and foundation
 

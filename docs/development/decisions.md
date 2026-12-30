@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (the tutorial: working together)
+
+Built, in active development (not approved yet). [Chapter 13](../tutorial/13-together.md). No calculation, no file format and no program change.
+
+- **Two windows on one computer**, one hosting the tutorial's project and one joining it: no database, no second person and no network are needed to see an edit of one arrive at the
+  other. For a server that stays and several lines the chapter points to the first network of the guide, which needs a database.
+- The test does it with two applications, the second one joining through **Connect to…** as *reviewer*, and reads the operation log of the project file afterwards.
+
 ## 2026-12-30 (the tutorial: drawings and exports; an export says in the status bar what it wrote)
 
 Built, in active development (not approved yet). [Chapter 12](../tutorial/12-drawings.md). No calculation and no file format changes.

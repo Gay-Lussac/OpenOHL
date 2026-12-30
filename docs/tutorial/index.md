@@ -34,6 +34,7 @@ structure T4](../images/tutorial/tutorial-finished.png)
 | [10. Saving and versions](10-saving.md) | saving, branches, the operation log |
 | [11. LiDAR points](11-lidar.md) | a scan imported, a ground made from it, trees near the wires |
 | [12. Drawings and exports](12-drawings.md) | profile sheets as a PDF, the staking table, the line as an Excel workbook |
+| [13. Working together](13-together.md) | the project hosted; a second window joins it and changes the line |
 
 ## Part 3: your own structure and its foundation
 

@@ -9,7 +9,8 @@
 //! bring, six sections strung, the result looked at, the jumpers at the
 //! angle structure, the results in detail, the checks, the load cases per
 //! group, the project saved and opened again, LiDAR points ([`lidar`]), the profile
-//! sheets, the staking table and the line exported ([`drawings`]).
+//! sheets, the staking table and the line exported ([`drawings`]), the
+//! project hosted and joined from a second window ([`server`]).
 //! Each step names its chapter: a UI change that breaks the tutorial fails
 //! here.
 //!
@@ -35,6 +36,7 @@ use crate::tools::Tool;
 
 mod drawings;
 mod lidar;
+mod server;
 
 /// The alignment points of the tutorial (chapter 2): E, N in metres, on
 /// the starter's invented ground (each on a survey point); an angle at
@@ -134,6 +136,13 @@ pub(crate) const IMAGES: &[&str] = &[
     "drawings-done",
     "staking-table",
     "export-line",
+    // chapter 13
+    "host-project",
+    "people-hosting",
+    "connect-to",
+    "people-two",
+    "second-window",
+    "stop-hosting",
 ];
 
 /// The folder the pictures go to, when they are made.
@@ -1357,6 +1366,8 @@ fn the_tutorial_builds_a_first_line() {
     lidar::chapter(&mut h, &dir);
     // Chapter 12: drawings and exports.
     drawings::chapter(&mut h, &dir);
+    // Chapter 13: working together.
+    server::chapter(&mut h, &dir);
     drop(h);
     std::fs::remove_dir_all(&dir).ok();
 }

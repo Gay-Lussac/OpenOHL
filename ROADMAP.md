@@ -2859,7 +2859,8 @@ whole network. The program hands over the cable's values for such a study.
 ### Done and taken out of this list
 Built, in active development (not approved yet); the details are in the
 user guide, the theory and the [decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md).
-- **O1. Tutorial "Start from scratch"** (2026-10-25; LiDAR points, drawings and exports 2026-12-30): thirteen chapters in
+- **O1. Tutorial "Start from scratch"** (2026-10-25; LiDAR points, drawings and exports, working
+  together 2026-12-30): fourteen chapters in
   `docs/tutorial/`, Help › Start from scratch in both applications, each
   chapter's steps run by a test (`crates/ohl-app/src/tests/tutorial.rs`).
 - **O16. Background maps imported into the project** (2026-10-25): an

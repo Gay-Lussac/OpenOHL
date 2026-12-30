@@ -124,4 +124,4 @@ Read more: [Profile sheets](../user-guide/profile-sheets.md),
 [Staking table](../user-guide/staking-table.md),
 [Import and export](../user-guide/import-export.md).
 
-Back to the [tutorial's contents](index.md).
+Next: [13. Working together](13-together.md).
