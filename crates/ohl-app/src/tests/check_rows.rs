@@ -58,9 +58,7 @@ fn cells(h: &Harness<'_, App>, text: &str) -> usize {
 fn wire_tensions_shows_the_rows_of_the_new_run() {
     use ohl_clearance::tension::TensionRule;
     let mut h = window(synthetic());
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-{}-rows-tensions", std::process::id())),
-    );
+    let dir = crate::tests::place("rows-tensions");
     std::fs::create_dir_all(&dir).unwrap();
     {
         let r = h.state_mut().ready().unwrap();
@@ -126,9 +124,7 @@ fn wire_tensions_shows_the_rows_of_the_new_run() {
 fn string_checks_shows_the_rows_of_the_new_run() {
     use ohl_clearance::strings::{StringKind, StringRule};
     let mut h = window(synthetic());
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-{}-rows-strings", std::process::id())),
-    );
+    let dir = crate::tests::place("rows-strings");
     std::fs::create_dir_all(&dir).unwrap();
     {
         let r = h.state_mut().ready().unwrap();
@@ -196,9 +192,7 @@ fn string_checks_say_when_no_strength_factor_is_applied() {
         }
     }
     let mut h = window(model);
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-{}-strength", std::process::id())),
-    );
+    let dir = crate::tests::place("strength");
     std::fs::create_dir_all(&dir).unwrap();
     {
         let r = h.state_mut().ready().unwrap();

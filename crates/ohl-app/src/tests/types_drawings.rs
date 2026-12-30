@@ -27,9 +27,7 @@ pub(crate) fn typed_project_edited(
 ) -> model::Model {
     let edit_line = line;
     let ex = root().join("examples/synthetic-line");
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id())),
-    );
+    let dir = crate::tests::place(name);
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Structures")).unwrap();
     for e in std::fs::read_dir(ex.join("Structures")).unwrap() {

@@ -40,9 +40,7 @@ fn example() -> Option<PathBuf> {
 fn app(tag: &str) -> Option<Harness<'static, App>> {
     let plugin = example()?;
     let ex = root().join("examples/synthetic-line");
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-{}-line-cases-{tag}", std::process::id())),
-    );
+    let dir = crate::tests::place(&format!("line-cases-{tag}"));
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Structures")).unwrap();
     for f in std::fs::read_dir(ex.join("Structures")).unwrap().flatten() {

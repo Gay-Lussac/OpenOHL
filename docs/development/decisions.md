@@ -17,6 +17,7 @@ Built, in active development (not approved yet). [Guide](../user-guide/vegetatio
 - **The note on questionable trees names Build from LiDAR** where the point cloud has ground points and the checks do not use a ground built from them.
 - **"1 file"** where one file was imported or written, not "1 files".
 - **The round buttons and ticks in the table of terrain surfaces** have a name for a screen reader: the surface and the column.
+- **Each test has a folder of its own** for its project, also where two tests take the same name: two of them emptied each other's.
 
 ## 2026-12-30 (an older project read without a copy of its LiDAR points)
 

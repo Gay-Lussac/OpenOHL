@@ -1868,9 +1868,7 @@ mod tests {
     /// without a user directory nothing is written.
     #[test]
     fn plugin_settings_are_shared() {
-        let user = crate::temp_dirs::removed_at_end(
-            std::env::temp_dir().join(format!("ohl-app-shared-{}", std::process::id())),
-        );
+        let user = crate::tests::place("shared");
         let _ = std::fs::remove_dir_all(&user);
         let path = ohl_plugins::PluginSettings::path(&user);
         ohl_plugins::PluginSettings {

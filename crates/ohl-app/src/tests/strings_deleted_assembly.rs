@@ -194,9 +194,7 @@ pub(super) fn project(
     edit: impl FnOnce(&mut ohl_line::Line),
 ) -> model::Model {
     let ex = root().join("examples/synthetic-line");
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id())),
-    );
+    let dir = crate::tests::place(name);
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Insulators")).unwrap();
     for a in library {

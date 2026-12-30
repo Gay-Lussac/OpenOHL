@@ -220,9 +220,7 @@ fn closing_a_clearance_window_takes_its_marks_off() {
         .with_size(egui::vec2(1400.0, 1000.0))
         .build_eframe(|_| App::with_model(synthetic(), None));
     harness.run();
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-{}-zone-close", std::process::id())),
-    );
+    let dir = crate::tests::place("zone-close");
     std::fs::create_dir_all(&dir).unwrap();
     {
         let r = harness.state_mut().ready().unwrap();

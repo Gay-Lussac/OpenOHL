@@ -490,9 +490,7 @@ fn two_applications_share_a_hosted_project() {
         },
     )
     .unwrap();
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-shared-{}", std::process::id())),
-    );
+    let dir = crate::tests::place("shared");
     let open = |user: &str| {
         let mut app = App::empty(Sources::default(), None);
         app.joined_dir = dir.join(user);

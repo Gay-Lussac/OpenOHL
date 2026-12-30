@@ -243,7 +243,7 @@ fn what_the_concrete_and_its_bars_take_is_said_and_marked() {
     if !with_wind() {
         return;
     }
-    let dir = folder("sections");
+    let dir = folder("steel-sections");
     let mut h = open(&dir.join("tutorial-pylon.ohls"));
     pick(&mut h, PICK, "pad-with-stub");
     pick(&mut h, PICK, "gravel");

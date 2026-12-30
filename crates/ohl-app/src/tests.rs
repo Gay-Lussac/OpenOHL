@@ -145,6 +145,21 @@ pub(crate) fn line_menu(h: &mut Harness<'_, App>, sub: &str) {
     submenu(h, "Project", sub);
 }
 
+/// The folder `name` of the running test in the temporary folder, removed
+/// when the test ends: no other test's, also where that one takes the same
+/// name (2026-12-30: two tests shown the same window emptied each other's
+/// project); the same test gets the same folder again.
+pub(crate) fn place(name: &str) -> PathBuf {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut test = DefaultHasher::new();
+    std::thread::current().name().hash(&mut test);
+    crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
+        "ohl-app-{}-{:08x}-{name}",
+        std::process::id(),
+        test.finish() as u32
+    )))
+}
+
 pub(crate) fn root() -> PathBuf {
     PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }

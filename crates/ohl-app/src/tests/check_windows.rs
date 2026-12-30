@@ -20,9 +20,7 @@ use egui_kittest::kittest::NodeT;
 #[test]
 fn use_local_conditions_is_one_switch_kept_with_the_check() {
     let mut h = window();
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-{}-local-switch", std::process::id())),
-    );
+    let dir = crate::tests::place("local-switch");
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("t.string-rules.ohlr");
     {
@@ -529,10 +527,7 @@ fn an_internal_rule_takes_an_insulation_condition() {
     };
     use ohl_line::electrical::InsulationLevel;
     let mut h = window();
-    let dir = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
-        "ohl-app-{}-internal-insulation",
-        std::process::id()
-    )));
+    let dir = crate::tests::place("internal-insulation");
     std::fs::create_dir_all(&dir).unwrap();
     {
         let r = h.state_mut().ready().unwrap();

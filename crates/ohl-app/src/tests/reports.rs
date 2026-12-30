@@ -599,9 +599,7 @@ factor = 0.5
 fn the_check_windows_write_the_whole_rule_file_back() {
     use ohl_clearance::RuleSet;
     let model = crate::bench::synthetic();
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-{}-whole-rule-file", std::process::id())),
-    );
+    let dir = crate::tests::place("whole-rule-file");
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("everything.ohlr");
     std::fs::write(&file, EVERY_TABLE).unwrap();

@@ -28,9 +28,7 @@ fn legs_project(name: &str) -> model::Model {
 /// [`legs_project`] with its line changed first (`edit`).
 fn legs_project_with(name: &str, edit: impl FnOnce(&mut ohl_line::Line)) -> model::Model {
     let ex = root().join("examples/synthetic-line");
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id())),
-    );
+    let dir = crate::tests::place(name);
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Structures")).unwrap();
     for e in std::fs::read_dir(ex.join("Structures")).unwrap() {

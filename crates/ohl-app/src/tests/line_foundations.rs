@@ -26,10 +26,7 @@ fn app(tag: &str) -> Harness<'static, App> {
 /// As [`app`], with `more` structures beside the line.
 fn app_of(tag: &str, more: usize) -> Harness<'static, App> {
     let ex = root().join("examples/synthetic-line");
-    let dir = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
-        "ohl-app-{}-line-foundations-{tag}",
-        std::process::id()
-    )));
+    let dir = crate::tests::place(&format!("line-foundations-{tag}"));
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Structures")).unwrap();
     for f in std::fs::read_dir(ex.join("Structures")).unwrap().flatten() {

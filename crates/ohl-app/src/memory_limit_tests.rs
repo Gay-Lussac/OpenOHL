@@ -345,9 +345,7 @@ fn the_views_memory_at_several_limits() {
 /// An invented country in the project file `name`, with LiDAR ground points
 /// every 8 m beside every span.
 fn country_with_ground(name: &str, pylons: usize) -> std::path::PathBuf {
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-{name}-{}", std::process::id())),
-    );
+    let dir = crate::tests::place(name);
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("country.ohl");
     let country = ohl_synth::country(&ohl_synth::Settings {
