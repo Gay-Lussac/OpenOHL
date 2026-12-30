@@ -73,6 +73,27 @@ pub struct Fitted {
     pub notes: Vec<String>,
 }
 
+/// `solved` (a result per section of `line`, each in its case of `cases`)
+/// with one that is no real wire, or lost some of it, as not solved
+/// ([`ohl_loads::implausible`]).
+fn real_ones(
+    line: &ohl_line::Line,
+    library: &ohl_cables::Library,
+    cases: &ohl_line::solve::LineCases,
+    solved: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
+) -> Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>> {
+    let strung = ohl_loads::implausible::Strung::of(line);
+    (line.sections.iter().zip(solved).enumerate())
+        .map(|(k, (section, r))| {
+            let shape = r?;
+            match strung.section(section, library, cases.of(k), &shape) {
+                Some(why) => Err(ohl_line::LineError::Invalid(why)),
+                None => Ok(shape),
+            }
+        })
+        .collect()
+}
+
 /// The shapes of `solved` (a result per section of `line`) of the sections
 /// `on` says, and what of them did not solve, in words.
 fn compared_with(
@@ -456,6 +477,8 @@ impl WireFitWindow {
                 ),
                 None => ohl_line::solve::solve_line(&line, &library, &case),
             };
+            let cases = own.unwrap_or_else(|| ohl_line::solve::LineCases::uniform(case));
+            let solved = real_ones(&line, &library, &cases, solved);
             let (shapes, mut notes) = compared_with(&line, solved, &|id| on.checks(id));
             let mut c = WireCollector::new(wires_of(&line, &shapes, &[]), &classes, params.clone());
             let (file, name) = ohl_lidar::cloud_spec(&spec);
@@ -997,5 +1020,18 @@ mod tests {
         );
         let (_, notes) = compared_with(&line, solved(), &|id| id != first);
         assert!(notes.is_empty());
+        // One that lost some of its wire (2026-12-30: compared with the
+        // points), in one case and in its own.
+        let mut slack = line.clone();
+        slack.sections[0].stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+        let one = ohl_line::solve::LineCases::uniform(case.clone());
+        for cases in [one.clone(), one.with_section(0, case.clone())] {
+            let budget = ohl_loads::default_budget();
+            let solved = ohl_line::solve::solve_line_cases(&slack, &library, &cases, &budget);
+            let solved = real_ones(&slack, &library, &cases, solved);
+            let (shapes, notes) = compared_with(&slack, solved, &|_| true);
+            assert_eq!(shapes.len(), line.sections.len() - 1);
+            assert!(notes[0].contains(" of wire are missing in it"), "{notes:?}");
+        }
     }
 }

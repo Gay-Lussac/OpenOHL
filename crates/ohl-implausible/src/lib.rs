@@ -138,7 +138,7 @@ impl<'l> Strung<'l> {
     /// The unstressed wire `section` is strung with, m. None: as
     /// [`Strung::as_typed`].
     fn whole(&self, section: &Section, library: &Library) -> Option<f64> {
-        let cable = library.get(wire(self.line, section))?;
+        let cable = library.get(&wire(self.line, section))?;
         let (lengths, _) = self.as_typed(section, cable)?;
         Some(lengths.iter().sum())
     }
@@ -246,6 +246,33 @@ impl<'l> Strung<'l> {
     pub fn missing(&self, section: &Section, library: &Library, held: &[f64]) -> Option<String> {
         short_of(section, self.whole(section, library)?, held)
     }
+
+    /// [`section`]; the line is copied once for all its sections asked of the
+    /// same [`Strung`].
+    pub fn section(
+        &self,
+        section: &Section,
+        library: &Library,
+        case: &WeatherCase,
+        shape: &SectionShape,
+    ) -> Option<String> {
+        let far = (shape.spans.iter().enumerate()).find_map(|(k, s)| Some((k, off(&s.points)?)));
+        if let Some((k, span)) = far {
+            return Some(words(
+                &format!("the wire of its span {}", k + 1),
+                span,
+                "its tension first (its stringing), then its wire type",
+            ));
+        }
+        let gone = lost(self, section, library, case, shape)?;
+        // (Those with a wire: not a broken one.)
+        let spans = shape.spans.iter().filter(|s| !s.points.is_empty());
+        let solved = format!(
+            ": {} in this weather case",
+            pulls_words(spans.map(|s| s.horizontal_tension))
+        );
+        Some(lost_words(section, gone, &solved))
+    }
 }
 
 /// Why the unstressed lengths `held` of the spans of `section` are less than
@@ -275,10 +302,15 @@ pub fn sagging_table(
     }
 }
 
-/// The wire of `section` as `line` reads it.
-fn wire<'a>(line: &'a Line, section: &'a Section) -> &'a str {
-    let there = line.sections.iter().find(|s| s.id == section.id);
-    there.map_or(&section.cable, |s| &s.cable)
+/// The wire of `section` as `line` reads it, by its route's own wire library
+/// too.
+fn wire(line: &Line, section: &Section) -> String {
+    let there = line.sections.iter().position(|s| s.id == section.id);
+    match there {
+        Some(k) if line.route_libraries.has_wires() => line.route_wires().sections.swap_remove(k),
+        Some(k) => line.sections[k].cable.clone(),
+        None => section.cable.clone(),
+    }
 }
 
 /// How much wire the solution `shape` of `section` in `case` lost and how
@@ -289,7 +321,7 @@ fn wire<'a>(line: &'a Line, section: &'a Section) -> &'a str {
 /// condition besides. With a wire broken only the wire missing at the
 /// stringing condition is found, not one lost in this case alone.
 fn lost(
-    line: &Line,
+    strung: &Strung<'_>,
     section: &Section,
     library: &Library,
     case: &WeatherCase,
@@ -304,10 +336,10 @@ fn lost(
     {
         return None;
     }
-    let whole = Strung::of(line).whole(section, library)?;
-    let own = line.for_section_alone(section);
-    let line = own.as_deref().unwrap_or(line);
-    let cable = library.get(wire(line, section))?;
+    let whole = strung.whole(section, library)?;
+    let own = strung.line.for_section_alone(section);
+    let line = own.as_deref().unwrap_or(strung.line);
+    let cable = library.get(&wire(line, section))?;
     // (The ruling span's own solve does not share the length out so.)
     if section.calculation.method() == Method::Fe
         && let Ok((held, _)) = clip_lengths(line, section, cable)
@@ -404,22 +436,7 @@ pub fn section(
     case: &WeatherCase,
     shape: &SectionShape,
 ) -> Option<String> {
-    let far = (shape.spans.iter().enumerate()).find_map(|(k, s)| Some((k, off(&s.points)?)));
-    if let Some((k, span)) = far {
-        return Some(words(
-            &format!("the wire of its span {}", k + 1),
-            span,
-            "its tension first (its stringing), then its wire type",
-        ));
-    }
-    let gone = lost(line, section, library, case, shape)?;
-    // (Those with a wire: not a broken one.)
-    let spans = shape.spans.iter().filter(|s| !s.points.is_empty());
-    let solved = format!(
-        ": {} in this weather case",
-        pulls_words(spans.map(|s| s.horizontal_tension))
-    );
-    Some(lost_words(section, gone, &solved))
+    Strung::of(line).section(section, library, case, shape)
 }
 
 /// Why the solved jumper `shape` is no real wire; none: it is one.
@@ -452,8 +469,14 @@ pub fn real_sections<E: std::fmt::Display>(
     case: &WeatherCase,
     solved: Vec<Result<SectionShape, E>>,
 ) -> Vec<Result<SectionShape, String>> {
+    let strung = Strung::of(line);
     (line.sections.iter().zip(solved))
-        .map(|(s, r)| real_section(line, s, library, case, r))
+        .map(|(s, r)| {
+            let shape = r.map_err(|e| e.to_string())?;
+            strung
+                .section(s, library, case, &shape)
+                .map_or(Ok(shape), Err)
+        })
         .collect()
 }
 
@@ -466,10 +489,12 @@ pub fn as_solved(
     case: &WeatherCase,
     solved: Vec<Result<SectionShape, LineError>>,
 ) -> Vec<Result<SectionShape, LineError>> {
+    let strung = Strung::of(line);
     (line.sections.iter().zip(solved))
         .map(|(of, r)| {
             let shape = r?;
-            section(line, of, library, case, &shape)
+            strung
+                .section(of, library, case, &shape)
                 .map_or(Ok(shape), |why| Err(LineError::Invalid(why)))
         })
         .collect()
@@ -638,6 +663,48 @@ mod tests {
                 assert!(slack > 80.0, "{what}: {slack}");
             }
         }
+    }
+
+    /// A route's own version of the wire type, lighter than the line's: a
+    /// section on it is measured with that one (2026-12-30: with the line's,
+    /// so it had lost wire it never had).
+    #[test]
+    fn the_wire_of_the_routes_own_library() {
+        use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+        let (mut line, mut library) = example();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let wires = root.join("libraries/cables/acsr-examples.ohlw");
+        let own = std::fs::read_to_string(&wires).unwrap();
+        let (own, at) = (own.replace("-26-7\"", "-26-7__2\""), "own.ohlw");
+        let own = own.replace("\"1.094 lbm/ft\"", "\"0.9 lbm/ft\"");
+        library.add_toml(std::path::Path::new(at), &own).unwrap();
+        for s in &mut line.structures {
+            let route = if matches!(s.id.as_str(), "T6" | "T7") {
+                "branch"
+            } else {
+                "main"
+            };
+            s.routes = vec![route.into()];
+        }
+        let cable = line.sections[0].cable.clone();
+        let entry = [(cable.clone(), format!("{cable}__2"))].into();
+        line.route_libraries = std::sync::Arc::new(RouteLibraries {
+            sets: vec![RouteLibrary {
+                routes: vec!["main".into()],
+                entries: [("cables".into(), entry)].into(),
+                words: String::new(),
+            }],
+            ..RouteLibraries::default()
+        });
+        assert_eq!(line.route_wires().sections[0], format!("{cable}__2"));
+        let mut solved = |pull: f64| {
+            line.sections[0].stringing = Stringing::tension(pull, 15.0);
+            let shapes = ohl_line::solve::solve_line(&line, &library, &still(15.0));
+            as_solved(&line, &library, &still(15.0), shapes).swap_remove(0)
+        };
+        let sound = solved(4000.0);
+        assert!(sound.is_ok(), "{sound:?}");
+        assert!(solved(1500.0).is_err());
     }
 
     /// Two spans of 60 and 500 m strung with 3 000 N have their wire in still

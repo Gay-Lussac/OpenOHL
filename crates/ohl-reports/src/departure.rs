@@ -224,6 +224,7 @@ pub fn departure(inp: &Inputs<'_>, run: &Run<'_>) -> Departure {
                     }
                     let mut shapes = Vec::new();
                     let solved = ohl_line::solve::solve_line_with(line, inp.library, &c, &budget);
+                    let solved = ohl_loads::implausible::as_solved(line, inp.library, &c, solved);
                     for (s, r) in line.sections.iter().zip(solved) {
                         match r {
                             Ok(shape) if taken(&s.id) => shapes.push(shape),
@@ -996,6 +997,43 @@ mod tests {
         // An end of the section: one side only.
         let end = of("T1", "everyday", "");
         assert!(end.sides[0].is_none() && end.sides[1].is_some() && end.turned.is_none());
+    }
+
+    /// A section whose solve lost some of its wire (2026-12-30: its angles and
+    /// its blowout were given, of too little wire): NOT CHECKED, no value of
+    /// it; by the simplified model it has them.
+    #[test]
+    fn a_section_that_lost_wire_is_not_checked() {
+        let (mut line, library, cases) = example();
+        line.sections[0].stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+        for blocks in [
+            ohl_line::InTheBlocks::Sheaves,
+            ohl_line::InTheBlocks::EqualH,
+        ] {
+            line.solver.blocks = blocks;
+            let d = departure(
+                &Inputs {
+                    line: &line,
+                    whole: &line,
+                    library: &library,
+                    cases: &cases[..1],
+                    calculations: &[None],
+                    sections: None,
+                    notes: &[],
+                },
+                &Run::default(),
+            );
+            let lost = blocks == ohl_line::InTheBlocks::Sheaves;
+            assert_eq!(d.failed.len(), usize::from(lost), "{:?}", d.failed);
+            assert_ne!(d.angles.iter().any(|r| r.at.0 == "S1"), lost);
+            assert_ne!(d.blowout.iter().any(|r| r.at.0 == "S1"), lost);
+            if lost {
+                let notes = not_safe(&d, &against(&line, &d, &Limits::default()));
+                let said = notes.iter().find(|n| n.contains("section S1")).unwrap();
+                assert!(said.starts_with("NOT CHECKED"), "{said}");
+                assert!(said.contains("Simplified (equal H) solves it"), "{said}");
+            }
+        }
     }
 
     /// The blowout is the right-of-way check's with no width allowed.

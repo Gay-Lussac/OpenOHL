@@ -90,10 +90,7 @@ pub fn run(a: &LightningArgs) -> Result<Verdict, String> {
         crate::local::TO_TAKE,
     );
     let solve = |line: &ohl_line::Line, case: &ohl_weather::WeatherCase| -> lightning::Solved {
-        ohl_line::solve::solve_line(line, &library, case)
-            .into_iter()
-            .map(|r| r.map_err(|e| e.to_string()))
-            .collect()
+        crate::solved::each(line, &library, case)
     };
     let mut report = lightning::run(
         &line,

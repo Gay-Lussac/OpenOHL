@@ -586,6 +586,44 @@ fn engineering_impact_solves_both_sides() {
     assert!(none.stopped.is_some());
 }
 
+/// A section strung so slack that its solve loses some of its wire
+/// (2026-12-30: its sag and clearance were those of too little wire): no
+/// figures on that side, and why.
+#[test]
+fn engineering_impact_has_no_figures_of_too_little_wire() {
+    let (_, mut s) = with_branch("impact-lost-wire");
+    let a = s.working_state().unwrap();
+    let mut s1 = s.line().sections[0].clone();
+    s1.stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+    let command = Command::Put {
+        kind: Kind::Section,
+        id: s1.id.clone(),
+        value: serde_json::to_value(&s1).unwrap(),
+        ord: None,
+    };
+    s.apply("ana", command).unwrap();
+    let b = s.working_state().unwrap();
+    let cables = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables");
+    let cables = ohl_cables::Library::load(&cables).unwrap();
+    let case =
+        ohl_weather::WeatherCase::still("15 °C", ohl_core::units::Temperature::from_celsius(15.0));
+    let opts = crate::impact::ImpactOptions {
+        case: &case,
+        cases: std::slice::from_ref(&case),
+        fallback_cables: Some(&cables),
+        ground: None,
+        max_sections: 50,
+        time_limit: std::time::Duration::from_secs(30),
+    };
+    let impact = crate::impact::engineering_impact(&a, &b, &diff(&a, &b), &opts);
+    let s1 = impact.sections.iter().find(|s| s.section == "S1").unwrap();
+    assert!(s1.before.is_some() && s1.after.is_none(), "{:?}", s1.after);
+    let [why] = &s1.errors[..] else {
+        panic!("{:?}", s1.errors);
+    };
+    assert!(why.starts_with("after: no usable solution"), "{why}");
+}
+
 #[test]
 fn offline_branch_comes_back_through_a_bundle() {
     let (path, mut s) = with_branch("bundle");

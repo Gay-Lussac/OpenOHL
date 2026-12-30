@@ -4,7 +4,9 @@
 
 //! The string and tension checks and the structure loads of a section whose
 //! solve lost some of its wire (2026-12-29): NOT CHECKED, with the way out,
-//! and no pass. S1 of the INVENTED example, strung with 2 000 N.
+//! and no pass; the line parameters, the fields, the shielding, the ice
+//! shedding and an edit of a project have it as not solved too (2026-12-30).
+//! S1 of the INVENTED example, strung with 2 000 N.
 
 mod common;
 use common::{example, ohl_in, root, text};
@@ -62,4 +64,124 @@ fn its_strings_tensions_and_loads_are_not_checked() {
         let (_, said) = run(check);
         assert!(!said.contains("not solved"), "{check}: {said}");
     }
+}
+
+/// `args` run on the example's line `file`, its first section strung slack,
+/// with the sheaves and with the simplified model: the exit status and the
+/// lines that name S1 as not solved.
+fn both(dir: &std::path::Path, file: &std::path::Path, args: &[&str]) -> [(i32, String); 2] {
+    let mut line = ohl_line::Line::load(file).unwrap();
+    line.sections[0].stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+    [
+        ohl_line::InTheBlocks::Sheaves,
+        ohl_line::InTheBlocks::EqualH,
+    ]
+    .map(|blocks| {
+        line.solver.blocks = blocks;
+        std::fs::write(dir.join("l.ohl.json"), line.to_json()).unwrap();
+        let out = ohl_in(dir, args);
+        let said = text(&out);
+        let named = (said.lines())
+            .filter(|l| l.contains("S1") && l.contains(" of wire are missing in it"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        (out.status.code().unwrap(), named)
+    })
+}
+
+#[test]
+fn its_field_its_shielding_and_its_ice_jump_are_not_checked() {
+    let dir = temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-slack-others-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let cables = root().join("libraries/cables").display().to_string();
+    let weather = example("weather-cases.ohlwc").display().to_string();
+    let line = example("synthetic-line.ohl.json");
+    let shielded = root().join("examples/lightning/shielded-line.ohl.json");
+    std::fs::write(
+        dir.join("r.ohlr"),
+        "[[ice_shedding_rule]]\nname = \"jump\"\ncases = [\"glaze ice\"]\n\
+         distance = \"0.01 m\"\n\n[[lightning_rule]]\nname = \"rule\"\n\
+         cases = [\"max temperature\"]\nmethod = \"angle\"\nouter_angle = 89.0\n\
+         inner_angle = 89.0\n",
+    )
+    .unwrap();
+    let checks: [(&str, &std::path::Path, &[&str], i32); 5] = [
+        ("parameters", &line, &["electrical", "parameters"], 0),
+        (
+            "magnetic",
+            &line,
+            &[
+                "electrical",
+                "magnetic",
+                "--two-d",
+                "--current",
+                "*=1",
+                "--limit",
+                "1000",
+            ],
+            3,
+        ),
+        (
+            "electric",
+            &line,
+            &["electrical", "electric", "--two-d", "--limit", "1000"],
+            3,
+        ),
+        (
+            "lightning",
+            &shielded,
+            &["lightning", "--rules", "r.ohlr"],
+            3,
+        ),
+        ("ice", &line, &["ice-shedding", "--rules", "r.ohlr"], 3),
+    ];
+    for (name, file, args, status) in checks {
+        let mut args = args.to_vec();
+        let at = if args[0] == "electrical" { 2 } else { 1 };
+        args.insert(at, "l.ohl.json");
+        args.extend(["--library", &cables]);
+        if at == 1 {
+            args.extend(["--weather", &weather]);
+        }
+        let [(slack, named), (simplified, none)] = both(&dir, file, &args);
+        assert_eq!(slack, status, "{name}: {named}");
+        assert!(named.contains("Simplified (equal H) solves it"), "{name}");
+        assert_eq!((simplified, none.as_str()), (0, ""), "{name}");
+    }
+}
+
+/// `ohl project apply --solve` names it.
+#[test]
+fn an_edit_that_makes_it_so_says_it() {
+    let dir = temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-slack-edit-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = example("synthetic-line.ohl.json");
+    let args = [
+        "project",
+        "import",
+        file.to_str().unwrap(),
+        "--into",
+        "p.ohl",
+    ];
+    let made = ohl_in(&dir, &[&args[..], &["--user", "ana"]].concat());
+    assert!(made.status.success(), "{}", text(&made));
+    let mut s1 = ohl_line::Line::load(&file).unwrap().sections.swap_remove(0);
+    s1.stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+    let command = serde_json::json!({
+        "op": "put", "kind": "section", "id": "S1", "value": s1, "ord": null
+    });
+    let command = command.to_string();
+    let args = [
+        "project", "apply", "p.ohl", "--user", "ana", &command, "--solve",
+    ];
+    let said = text(&ohl_in(&dir, &args));
+    assert!(said.contains("; 1 sections fail to solve"), "{said}");
+    assert!(
+        said.contains("  section S1 not solved: no usable solution"),
+        "{said}"
+    );
 }

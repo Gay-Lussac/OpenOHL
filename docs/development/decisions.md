@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (a section that lost some of its wire: the places left)
+
+Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-section-too-slack-for-its-suspension-clamps). No file format
+changes. No result changes but for sections that lost wire.
+
+- **The places that still took such a wire as solved** now have it as not solved, with why: the departure angles and blowout, ice shedding
+  by command line, the line parameters, fields and shielding by command line, the as-built comparison, the web viewer and a country server's tiles, the
+  engineering impact of a version or a branch, `ohl project apply --solve`. A check of it is NOT CHECKED (exit status 3).
+- **Ice shedding over time** solves its section itself, with ice on every span and with some of them bare. Both solves are now looked at as well. (Two
+  sections of the example at eleven pulls, every choice of bare spans: each lost wire in all of them or in none.) The windows took the views' answer for the rest already.
+- **The wire is that of the route's own library.** Where a route has its own version of a wire type, a slack section on it was measured with the line's version,
+  and could be named as one that lost wire though it had not.
+- **A crate of its own, `ohl-implausible`**, for what was a module of `ohl-loads`: the session and the server need it without the plugins the loads bring along.
+- **What it costs** (an invented line of 20 routes and 360 sections, best of seven): 0.7 ms beside a solve of 160 ms, or of 600 ms with a parameter set
+  per route. Only a section that hangs by more than a tenth of its length costs more: 5 to 10 ms each, and 0.1 s for one that lost wire, whose sheaves
+  are solved at the stringing condition again. The web viewer and an edit of the project pay it for those sections alone.
+
 ## 2026-12-30 (the headings of the notes in the other lists and on paper; no green where nothing was compared)
 
 Built, in active development (not approved yet). [Guide](../user-guide/desktop-app.md#the-notes-of-a-result),

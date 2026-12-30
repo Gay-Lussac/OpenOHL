@@ -1066,6 +1066,34 @@ fn a_scene_reads_the_strings_assemblies_without_types() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A section whose solve lost some of its wire (2026-12-30: drawn too high):
+/// without a wire, and why; the others have theirs.
+#[test]
+fn a_scene_does_not_draw_a_section_that_lost_wire() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut line =
+        ohl_line::Line::load(&repo.join("examples/synthetic-line/synthetic-line.ohl.json"))
+            .unwrap();
+    line.sections[0].stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+    let dir = temp("web-lost-wire");
+    let source = crate::server::SceneSource {
+        revision: 1,
+        seq: 1,
+        line,
+        libraries: Default::default(),
+    };
+    let (s, _) = super::scene(source, &dir);
+    let why = s.wires[0].error.as_ref().unwrap();
+    assert!(why.contains(" of wire are missing in it"), "{why}");
+    assert!(s.wires[0].spans.is_empty());
+    assert!(
+        s.wires[1..]
+            .iter()
+            .all(|w| w.error.is_none() && !w.spans.is_empty())
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A string whose assembly neither the project nor the shipped library has
 /// (2026-12-24): the scene is made, its section says why it has no wire, the
 /// others have theirs.

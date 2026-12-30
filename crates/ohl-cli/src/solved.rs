@@ -15,14 +15,23 @@ use ohl_weather::WeatherCase;
 /// What did not solve: its id, why.
 pub type Failed = Vec<(String, String)>;
 
+/// What the solve of each section in `case` gives, in the line's order.
+pub fn each(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+) -> Vec<Result<SectionShape, String>> {
+    let results = ohl_line::solve::solve_line(line, library, case);
+    ohl_clearance::implausible::real_sections(line, library, case, results)
+}
+
 /// Its sections solved in `case`.
 pub fn sections(
     line: &Line,
     library: &ohl_cables::Library,
     case: &WeatherCase,
 ) -> (Vec<SectionShape>, Failed) {
-    let results = ohl_line::solve::solve_line(line, library, case);
-    let results = ohl_clearance::implausible::real_sections(line, library, case, results);
+    let results = each(line, library, case);
     split(line.sections.iter().map(|s| &s.id).zip(results))
 }
 

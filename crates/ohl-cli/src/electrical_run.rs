@@ -728,16 +728,9 @@ fn parameters(a: &ParametersArgs) -> Result<(), String> {
     ) {
         println!("note: {n}");
     }
-    let mut shapes = Vec::new();
-    for (section, r) in line
-        .sections
-        .iter()
-        .zip(ohl_line::solve::solve_line(&line, &library, &case))
-    {
-        match r {
-            Ok(s) => shapes.push(s),
-            Err(e) => println!("  section {} not solved: {e}", section.id),
-        }
+    let (shapes, not) = crate::solved::sections(&line, &library, &case);
+    for (section, e) in not {
+        println!("  section {section} not solved: {e}");
     }
     let terrain = match (&a.terrain, &a.surface) {
         (Some(path), _) => Some(ohl_terrain::Terrain::load(path).map_err(|e| e.to_string())?),
@@ -1301,11 +1294,7 @@ fn solve(
     let mut solved: Vec<(String, Vec<Result<ohl_line::solve::SectionShape, String>>)> = Vec::new();
     for c in std::iter::once(&case).chain(per.iter().map(|p| &p.1)) {
         if !solved.iter().any(|s| s.0 == c.name) {
-            let r = ohl_line::solve::solve_line(&line, &library, c)
-                .into_iter()
-                .map(|r| r.map_err(|e| e.to_string()))
-                .collect();
-            solved.push((c.name.clone(), r));
+            solved.push((c.name.clone(), crate::solved::each(&line, &library, c)));
         }
     }
     let (mut shapes, mut failed) = (Vec::new(), Vec::new());

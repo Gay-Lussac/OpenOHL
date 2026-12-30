@@ -798,6 +798,16 @@ fn calculate(
         &options,
         budget,
     )?;
+    // (Each span has the temperature of the iced case in both.)
+    for shape in [&prepared.iced, &prepared.after] {
+        let why = crate::implausible::section(&g.line, task.section, ask.library, g.case, shape);
+        if let Some(why) = why {
+            return Err(NoResult::Refused(format!(
+                "section {}: {why}",
+                task.section.id
+            )));
+        }
+    }
     for &n in &task.spans {
         let w = &g.wires[n];
         let own = &prepared.iced.spans[w.span];

@@ -1083,7 +1083,10 @@ fn shape(
     {
         return (s.0.clone(), s.1.clone(), true);
     }
-    let (spans, error) = match ohl_line::solve::solve_one(&sub, section, &libs.cables, case) {
+    let solved = ohl_line::solve::solve_one(&sub, section, &libs.cables, case);
+    // (One that is no real wire, or lost some of it, as not solved.)
+    let solved = ohl_implausible::real_section(&sub, section, &libs.cables, case, solved);
+    let (spans, error) = match solved {
         Ok(shape) => (
             shape
                 .spans
@@ -1099,7 +1102,7 @@ fn shape(
                 .collect::<Vec<_>>(),
             None,
         ),
-        Err(e) => (Vec::new(), Some(e.to_string())),
+        Err(e) => (Vec::new(), Some(e)),
     };
     let bytes = 256
         + spans
@@ -1408,6 +1411,63 @@ mod tests {
         assert!(!said.contains("invented") && !said.contains('|'), "{said}");
         for plain in ["span 3\nof S1", "usage 98 % | 1", ""] {
             assert_eq!(told(plain), plain);
+        }
+    }
+
+    /// A section whose solve lost some of its wire (2026-12-30: drawn too
+    /// high): in the package without a wire, with why, from the kept shapes
+    /// too.
+    #[test]
+    fn a_section_that_lost_wire_is_not_drawn() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let example = root.join("examples/synthetic-line/synthetic-line.ohl.json");
+        let mut line = Line::load(&example).unwrap();
+        line.sections[0].stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+        let ids = |of: &mut dyn Iterator<Item = &String>| of.cloned().collect::<Vec<_>>();
+        let (structures, sections) = (
+            ids(&mut line.structures.iter().map(|s| &s.id)),
+            ids(&mut line.sections.iter().map(|s| &s.id)),
+        );
+        let job = BuildJob {
+            tile: TileKey(2, 0, 0),
+            rev: Position::default(),
+            bounds: Bounds::new([-1e7, -1e7], [1e7, 1e7]),
+            parts: vec![Part {
+                model: "L001".into(),
+                line: Arc::new(line),
+                typed: false,
+                libs_rev: 1,
+                libs: Arc::new(LibFiles {
+                    files: BTreeMap::new(),
+                }),
+                structures,
+                sections,
+                alignments: Vec::new(),
+            }],
+            case: Arc::new(ohl_weather::WeatherCase::still(
+                "15 °C, no wind",
+                ohl_core::units::Temperature::from_celsius(15.0),
+            )),
+            threads: 1,
+        };
+        let caches = Caches::new(1, 4);
+        for from_the_cache in [0, 3] {
+            let built = build(&job, &caches, std::path::Path::new("unused"));
+            assert_eq!(built.cached, from_the_cache);
+            let ServerMsg::Tile(p) = serde_json::from_str(built.text.as_str()).unwrap() else {
+                panic!("{}", built.text);
+            };
+            let [s1, others @ ..] = &p.wires[..] else {
+                panic!("{:?}", p.notes);
+            };
+            assert_eq!((s1.section.as_str(), s1.spans.len()), ("S1", 0));
+            let why = s1.error.as_ref().unwrap();
+            assert!(why.contains(" of wire are missing in it"), "{why}");
+            assert!(
+                others
+                    .iter()
+                    .all(|w| w.error.is_none() && !w.spans.is_empty())
+            );
         }
     }
 

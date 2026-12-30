@@ -85,6 +85,7 @@ Every core module is a Rust crate under `crates/` (workspace members, with `apps
 | `ohl-project-file` | How a project file is opened, for the three crates that keep tables in it (`ohl-session`, `ohl-pointcloud`, `ohl-background`): the connection's settings, what a file may define, how much a packed value may become |
 | `ohl-pointcloud` | Point clouds in the project file (chunk × class blocks with levels of detail), COPC read and write, point-source interface |
 | `ohl-clearance` | Clearances of solved wires by rule (`.ohlr`: ground, points, other lines, same line), envelopes; galloping ellipses, blowout against the right of way, vegetation, as-built wire fits |
+| `ohl-implausible` | Solutions of a wire that are no real wire, or lost some of it: they count as not solved, with why (taken by the checks, the views, the loads, the session and the server) |
 | `ohl-ice-drop` | The jump of a conductor over time when its ice drops (in active development; used by the ice shedding rules with `method = "dynamic"`): a section as point masses joined by elastic bars, started where the line's own solve puts it; its own checks of energy and division, or no result |
 | `ohl-thermal` | Thermal rating: IEEE 738, CIGRE TB 601 / TB 207, transient, solar position, ambient cases (`.ohlta`), clearance-limited temperature |
 | `ohl-spotting` | Optimum structure spotting: least-cost structure positions, types and extensions along a route profile (dynamic programming) |

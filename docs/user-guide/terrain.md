@@ -869,6 +869,18 @@ network, `ohl line` and the line summary say so. So do:
 | Clipping in (section window, Sections table, import) | refused, with the reason: with its lengths fixed so, nothing could tell the missing wire any more |
 | Bill of materials | counted with all the wire it is strung with, by *Simplified (equal H)*, said in a note |
 
+Since 2026-12-30 (built, in active development, not approved yet) also:
+
+| Where | Such a section |
+|---|---|
+| Report *Departure angles and blowout* | no angle and no blowout of it; **NOT CHECKED** with the reason |
+| Ice shedding, the simplified jump and the jump over time | no distance of it, **NOT CHECKED** with the reason; over time also where it loses wire only once part of its spans have shed |
+| `ohl electrical` (line parameters, fields), `ohl lightning` | not among the wires, named with the reason; with a limit to check, exit status 3 (not all checked) |
+| As-built wires | its spans are not compared: **NOT ALL COMPARED** with the reason |
+| Web viewer, a country server's tiles | not drawn; named with the reason |
+| Versions, a branch's **engineering impact** | no sag, tension or clearance on that side; the reason instead |
+| `ohl project apply --solve` | counted among those that fail to solve, and named |
+
 **NOT ON THE SAFE SIDE: with a broken wire, wire lost in that case alone is
 not found.** *Left out:* where a load case breaks the whole phase in a span,
 how much wire the other spans should hold is not known; only wire missing

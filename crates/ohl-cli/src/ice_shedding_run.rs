@@ -89,21 +89,12 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
         .iter()
         .map(|(case, calc)| {
             let l = ohl_clearance::calculation::line_for(&line, *calc);
-            let mut shapes = Vec::new();
-            for (section, r) in l
-                .sections
-                .iter()
-                .zip(ohl_line::solve::solve_line(&l, &library, case))
-            {
-                match r {
-                    Ok(s) => shapes.push(s),
-                    Err(e) => failed.push(ice_shedding::Failed {
-                        label: ohl_clearance::calculation::label(&case.name, *calc),
-                        section: section.id.clone(),
-                        why: e.to_string(),
-                    }),
-                }
-            }
+            let (shapes, not) = crate::solved::sections(&l, &library, case);
+            failed.extend(not.into_iter().map(|(section, why)| ice_shedding::Failed {
+                label: ohl_clearance::calculation::label(&case.name, *calc),
+                section,
+                why,
+            }));
             shapes
         })
         .collect();

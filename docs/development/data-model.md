@@ -4035,7 +4035,8 @@ it, or the jumper's own pull with `JumperLoads::Pull` and for a riser).
 output only, never stored): per structure and jumper the force the
 estimate leaves out there, from 1 kN on, with the wire's length and the
 case, and why a jumper has no size (not solved, no real wire by
-`ohl_loads::implausible`, over its wire's rated strength); `merge`,
+`ohl_loads::implausible`, since 2026-12-30 the crate `ohl-implausible`,
+which `ohl-session` and `ohl-server` take too, over its wire's rated strength); `merge`,
 `retain`, `own_pull::note` (the words, which begin with
 `own_pull::MISSING`), `own_pull::say` (the same words in every case of a
 run). OHL-Structure and OHL-Foundations read them back from the case's

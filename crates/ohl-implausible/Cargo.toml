@@ -1,0 +1,21 @@
+[package]
+name = "ohl-implausible"
+description = "OpenOHL solutions of a wire that are no real wire, or lost some of it: those count as not solved"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+ohl-core.workspace = true
+ohl-cables.workspace = true
+ohl-line.workspace = true
+ohl-weather.workspace = true
+
+[dev-dependencies]
+ohl-wirefe.workspace = true
+
+[lints]
+workspace = true

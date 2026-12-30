@@ -13,6 +13,7 @@ ohl-session.workspace = true
 ohl-line.workspace = true
 ohl-core.workspace = true
 ohl-cables.workspace = true
+ohl-implausible.workspace = true
 ohl-structures.workspace = true
 ohl-weather.workspace = true
 # The tiles of a network's terrain background (fetch.rs).

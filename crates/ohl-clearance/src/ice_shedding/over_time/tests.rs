@@ -399,6 +399,30 @@ fn a_refused_section_is_never_all_checked() {
     assert!(b.spans.len() == 2 && b.calculated.iter().all(|c| c.no_result.is_none()));
 }
 
+/// A section strung so slack that its solve loses some of its wire has no
+/// distance: it hangs higher in it than it does (2026-12-30: calculated, and
+/// checked). With the simplified solve of its blocks, which keeps the wire,
+/// that is not why.
+#[test]
+fn a_section_that_lost_wire_is_not_checked() {
+    let mut e = example();
+    e.line.sections[0].stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+    let rules = [rule("over time", 0.01)];
+    let lost = |e: &Example| {
+        let report = e.check(&rules, &["S1", "S3"], &Budget::new(), |_, r| r.unwrap());
+        let said = (report.notes.iter())
+            .find(|n| n.starts_with(MARK) && n.contains(" of wire are missing"))
+            .cloned();
+        (said, report)
+    };
+    let (said, report) = lost(&e);
+    let said = said.unwrap_or_else(|| panic!("{:?}", report.notes));
+    assert!(said.contains("section S1"), "{said}");
+    assert!(!report.rows.is_empty() && report.rows.iter().all(|r| r.section == "S3"));
+    e.line.solver.blocks = ohl_line::InTheBlocks::EqualH;
+    assert_eq!(lost(&e).0, None);
+}
+
 /// The time limit leaves what is not calculated named and not checked;
 /// Stop ends the check with no result.
 #[test]

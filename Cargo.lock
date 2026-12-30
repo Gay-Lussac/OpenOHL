@@ -4684,6 +4684,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ohl-implausible"
+version = "0.0.4"
+dependencies = [
+ "ohl-cables",
+ "ohl-core",
+ "ohl-line",
+ "ohl-weather",
+ "ohl-wirefe",
+]
+
+[[package]]
 name = "ohl-io"
 version = "0.0.4"
 dependencies = [
@@ -4752,6 +4763,7 @@ dependencies = [
  "ohl-cables",
  "ohl-core",
  "ohl-document",
+ "ohl-implausible",
  "ohl-line",
  "ohl-member-check",
  "ohl-sections",
@@ -4913,6 +4925,7 @@ dependencies = [
  "ohl-cables",
  "ohl-clearance",
  "ohl-core",
+ "ohl-implausible",
  "ohl-lidar",
  "ohl-line",
  "ohl-loads",
@@ -4967,6 +4980,7 @@ dependencies = [
  "base64 0.23.1",
  "ohl-cables",
  "ohl-core",
+ "ohl-implausible",
  "ohl-lidar",
  "ohl-line",
  "ohl-pointcloud",

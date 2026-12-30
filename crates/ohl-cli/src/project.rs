@@ -854,12 +854,8 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
             let (applied, update) = live.apply(&user, command).map_err(|e| e.to_string())?;
             let incremental = started.elapsed();
             report(&applied);
-            let failed = live
-                .solved()
-                .results(live.session().line())
-                .iter()
-                .filter(|(_, r)| r.is_err())
-                .count();
+            let not_solved = live.not_solved();
+            let failed = not_solved.len();
             println!(
                 "full solve of {} sections: {full:.1?}; after the command: {} re-solved, {} kept, {} dropped, {} jumpers in {incremental:.1?} (command, log and solve){}",
                 update.solved + update.kept,
@@ -873,6 +869,9 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
                     String::new()
                 }
             );
+            for (section, why) in not_solved {
+                println!("  section {section} not solved: {why}");
+            }
         }
         ProjectCommand::Delete {
             project,

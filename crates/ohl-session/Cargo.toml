@@ -12,6 +12,7 @@ authors.workspace = true
 base64 = "0.23"
 ohl-cables.workspace = true
 ohl-core.workspace = true
+ohl-implausible.workspace = true
 ohl-line.workspace = true
 ohl-pointcloud.workspace = true
 ohl-project-file.workspace = true

@@ -8,6 +8,8 @@
 //! re-solves only the sections it made dirty ([`SolvedLine::update`]) —
 //! what the application does while a user drags a structure.
 
+use std::collections::HashMap;
+
 use ohl_line::incremental::{SolvedLine, Update};
 use ohl_weather::WeatherCase;
 
@@ -39,6 +41,26 @@ impl Live {
     /// The solutions.
     pub fn solved(&self) -> &SolvedLine {
         &self.solved
+    }
+
+    /// The sections without a usable solution, by their ids, each with why:
+    /// not solved, or by a solution that is no real wire or lost some of it
+    /// ([`ohl_implausible`]). ([`Live::solved`] holds what the solves give.)
+    ///
+    /// Expected cost: a pass over the solved points; a section strung very
+    /// slack besides a copy of the line and its lengths as strung.
+    pub fn not_solved(&self) -> Vec<(String, String)> {
+        let line = self.session.line();
+        let sections: HashMap<&str, &ohl_line::Section> =
+            line.sections.iter().map(|s| (s.id.as_str(), s)).collect();
+        let (strung, case) = (ohl_implausible::Strung::of(line), self.solved.case());
+        let why = |id: &str, shape| strung.section(sections.get(id)?, &self.library, case, shape);
+        (self.solved.results(line).into_iter())
+            .filter_map(|(id, r)| match r {
+                Ok(shape) => Some((id.to_owned(), why(id, shape)?)),
+                Err(e) => Some((id.to_owned(), e.to_string())),
+            })
+            .collect()
     }
 
     fn refresh(&mut self, applied: Applied) -> (Applied, Update) {
@@ -121,6 +143,43 @@ mod tests {
             .map(Result::unwrap)
             .collect();
         assert_eq!(live.solved().jumper_shapes(line), jumpers);
+    }
+
+    /// A section strung so slack that its solve loses some of its wire is not
+    /// solved (2026-12-30: counted as solved), until it is undone.
+    #[test]
+    fn a_section_that_lost_wire_is_not_solved() {
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-live-lost-{}", std::process::id())),
+        );
+        std::fs::create_dir_all(&dir).unwrap();
+        let line = Line::load(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../examples/synthetic-line/synthetic-line.ohl.json"),
+        )
+        .unwrap();
+        let mut session = Session::open(&dir.join("p.ohl")).unwrap();
+        session.import(&line, "ana").unwrap();
+        let case = WeatherCase::still("15", Temperature::from_celsius(15.0));
+        let mut live = Live::new(session, library(), &case);
+        assert!(live.not_solved().is_empty());
+        let mut s1 = line.sections[0].clone();
+        s1.stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+        let command = Command::Put {
+            kind: Kind::Section,
+            id: s1.id.clone(),
+            value: serde_json::to_value(&s1).unwrap(),
+            ord: None,
+        };
+        live.apply("ana", command).unwrap();
+        let not = live.not_solved();
+        assert_eq!(not.len(), 1, "{not:?}");
+        assert!(
+            not[0].0 == "S1" && not[0].1.contains(" of wire are missing"),
+            "{not:?}"
+        );
+        live.undo("ana").unwrap();
+        assert!(live.not_solved().is_empty());
     }
 
     #[test]

@@ -952,7 +952,9 @@ pub(crate) fn scene(source: SceneSource, work: &Path) -> (Scene, Vec<String>) {
         SCENE_CASE,
         ohl_core::units::Temperature::from_celsius(15.0),
     );
-    let wires = ohl_line::solve::solve_line(&line, &cables, &case)
+    let solved = ohl_line::solve::solve_line(&line, &cables, &case);
+    // (One that is no real wire, or lost some of it, as not solved.)
+    let wires = ohl_implausible::as_solved(&line, &cables, &case, solved)
         .into_iter()
         .zip(&line.sections)
         .map(|(result, section)| match result {

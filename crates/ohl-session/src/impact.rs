@@ -130,9 +130,10 @@ fn solve(
     let Some(section) = line.sections.iter().find(|s| s.id == id) else {
         return Ok(None);
     };
-    ohl_line::solve::solve_one(line, section, lib, opts.case)
-        .map(|shape| Some(figures(&shape, opts.ground)))
-        .map_err(|e| e.to_string())
+    // (One that is no real wire, or lost some of it, as not solved.)
+    let solved = ohl_line::solve::solve_one(line, section, lib, opts.case);
+    let shape = ohl_implausible::real_section(line, section, lib, opts.case, solved)?;
+    Ok(Some(figures(&shape, opts.ground)))
 }
 
 /// The engineering impact of going from `before` to `after` (`diff`: their
