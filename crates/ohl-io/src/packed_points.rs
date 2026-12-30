@@ -9,18 +9,30 @@
 //! point of a block, 13 bytes a point. Every coordinate given back is the
 //! one taken, to the last bit: that is looked at when a block is full, and
 //! a block with one coordinate that is not on the grid is held as it came.
+//! The same for points taken as whole millimetres from a place
+//! ([`Lattice::Millimetres`]).
 
 use ohl_pointcloud::Grid;
 
-use crate::run_points::Point;
+use crate::rule_points::{Point, feed};
 
 /// Points in a block.
 const BLOCK: usize = 1 << 16;
 
+/// What the coordinates are thought to be whole steps of.
+#[derive(Debug, Clone, Copy)]
+pub enum Lattice {
+    /// The source's own grid.
+    Grid(Grid),
+    /// Millimetres from a place, as
+    /// [`metres`](crate::vegetation_batches::metres) works them out.
+    Millimetres([f64; 3]),
+}
+
 /// Points, in the order they came.
 #[derive(Debug, Default)]
-pub(crate) struct PackedPoints {
-    grid: Option<Grid>,
+pub struct PackedPoints {
+    grid: Option<Lattice>,
     full: Vec<Block>,
     /// The block begun, as the points came.
     open: Vec<Point>,
@@ -39,13 +51,20 @@ enum Block {
 }
 
 /// The coordinate `n` steps along axis `k`: as the sources work it out.
-fn at(grid: &Grid, k: usize, n: i64) -> f64 {
-    n as f64 * grid.scale[k] + grid.offset[k]
+fn at(grid: &Lattice, k: usize, n: i64) -> f64 {
+    match grid {
+        Lattice::Grid(g) => n as f64 * g.scale[k] + g.offset[k],
+        Lattice::Millimetres(from) => n as f64 / 1000.0 + from[k],
+    }
 }
 
 /// The steps of `v` along axis `k`, where that gives `v` back bit for bit.
-fn steps(grid: &Grid, k: usize, v: f64) -> Option<i64> {
-    let n = ((v - grid.offset[k]) / grid.scale[k]).round();
+fn steps(grid: &Lattice, k: usize, v: f64) -> Option<i64> {
+    let n = match grid {
+        Lattice::Grid(g) => (v - g.offset[k]) / g.scale[k],
+        Lattice::Millimetres(from) => (v - from[k]) * 1000.0,
+    }
+    .round();
     // (Beyond 2⁵³ a step is no longer whole; not a number: neither.)
     if n.is_nan() || n.abs() > 9e15 {
         return None;
@@ -56,7 +75,7 @@ fn steps(grid: &Grid, k: usize, v: f64) -> Option<i64> {
 
 /// `points` as steps of `grid`; none where one of them is not on it, or
 /// too far from the first.
-fn pack(grid: &Grid, points: &[Point]) -> Option<Block> {
+fn pack(grid: &Lattice, points: &[Point]) -> Option<Block> {
     let of = |p: &[f64; 3]| -> Option<[i64; 3]> {
         Some([
             steps(grid, 0, p[0])?,
@@ -80,7 +99,7 @@ fn pack(grid: &Grid, points: &[Point]) -> Option<Block> {
 
 impl PackedPoints {
     /// None yet; their coordinates are thought to lie on `grid`.
-    pub fn new(grid: Option<Grid>) -> Self {
+    pub fn new(grid: Option<Lattice>) -> Self {
         Self {
             grid,
             ..Self::default()
@@ -102,6 +121,11 @@ impl PackedPoints {
     /// How many.
     pub fn len(&self) -> usize {
         self.full.len() * BLOCK + self.open.len()
+    }
+
+    /// Whether there are none.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
     }
 
     /// Gives `visit` the points of the classes asked for, in the order they
@@ -141,12 +165,12 @@ impl PackedPoints {
                         }
                     }
                 }
-                (Block::Plain(points), _) => crate::run_points::feed(points, classes, visit),
+                (Block::Plain(points), _) => feed(points, classes, visit),
                 (Block::Steps { .. }, None) => unreachable!("packed on a grid"),
             }
         }
         go()?;
-        crate::run_points::feed(&self.open, classes, visit);
+        feed(&self.open, classes, visit);
         Ok(())
     }
 
@@ -173,16 +197,17 @@ mod tests {
     #[test]
     fn the_points_come_back_to_the_last_bit() {
         let scale = [0.001, 0.01, 0.000_25];
-        let plain = Grid {
+        let plain = Lattice::Grid(Grid {
             scale: [0.001; 3],
             offset: [0.0; 3],
-        };
-        let moved = Grid {
+        });
+        let moved = Lattice::Grid(Grid {
             scale,
             offset: [2_600_000.0, 1_200_000.37, -12.5],
-        };
+        });
+        let from = Lattice::Millimetres([2_600_000.4, 1_200_000.37, 512.347]);
         let n = 3 * BLOCK + 17;
-        for (grid, small) in [(plain, true), (moved, true), (plain, false)] {
+        for (grid, small) in [(plain, true), (moved, true), (from, true), (plain, false)] {
             let made: Vec<Point> = (0..n as i64)
                 .map(|i| {
                     let q = [

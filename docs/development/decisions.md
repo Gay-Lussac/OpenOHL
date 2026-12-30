@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (`ohl line`: the points of the rules a stretch at a time)
+
+Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/terrain.md).
+
+- **More than 4 million points of the rules are no longer held**: they are read a second time, 4 million at a time, and each stretch is checked in
+  every weather case, calculation and set of parameters. Fewer are held as before and read once.
+- **The code is OHL-Design's**: its reading of the points moved to `ohl-io`, and both use it. The command solves every position of the wires
+  first and then goes through the points once, not once for each weather case.
+- **The results are the same to the last bit**, and everything printed and its order too. The command goes on taking the points in whole
+  millimetres from the first structure, as before; OHL-Design takes them as the cloud gives them.
+- **Ended at its time limit** (`--time-limit`; by default as in OHL-Design, by the count of the points and the weather cases) the stretches
+  checked count, and the points not compared are said: NOT ALL CHECKED, status 3. A stretch is a part of the cloud, not of the line, so no wire is
+  complete then: the note says that any of them can have a lower clearance.
+- **`ohl thermal` holds its points as before** (13 bytes each instead of 16): it asks for them again at every temperature tried.
+
 ## 2026-12-30 (a section that lost some of its wire: sagging to the limits, the temperature at the survey, calculation level 3)
 
 Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-section-too-slack-for-its-suspension-clamps),

@@ -904,6 +904,11 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("The run ended before any section was finished: there is no result"),
     ),
     (
+        "points of the rules were compared with the wires",
+        Some(About::Ground),
+        Some("The time ran out: not every point was compared with the wires"),
+    ),
+    (
         "no structure with a suspension string has a weight span below 0",
         Some(About::Strings),
         Some("Uplift checked at the suspension strings only, not at the dead-ends"),

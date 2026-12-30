@@ -2784,7 +2784,11 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   and `check(rules, wires, stretch)` for each `Stretch` (`feed`: its points
   in the order of their source, `squares`: where they are), then
   `ohl_clearance::case::check_case_with(…, Some(point rules))`: what
-  `check_case` gives with every point at once.
+  `check_case` gives with every point at once. The reading itself is
+  `ohl_io::rule_points` (`RunPoints::by_stretches`, `Unfinished`: why it
+  ended early) with `ohl_io::packed_points`, the same for OHL-Design and
+  `ohl line` (2026-12-30; there `rule_stretches`: every position solved
+  first, `Ahead`).
   `ohl_thermal::limit::Targets::at_section` tells which section is searched
   next.
 - **Clearance presets** of design-code plugins are such rule files,

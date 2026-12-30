@@ -3351,6 +3351,22 @@ proposal. The run is longer in this build; the search alone is not in an optimis
 | Whole run | 1.27–1.32 s | 1.83–1.90 s |
 | Search alone, optimised build, 1 million targets, three cases | 485 ms | 479 ms |
 
+### `ohl line`: the points of the rules a stretch at a time (2026-12-30)
+
+The synthetic line in its weather cases, a ground rule and a rule for trees, over invented points in a project file, five sixths of
+them vegetation. `bench-fast` build, two or three times each; the same clearances to the byte, and the same text but for the times.
+
+| | Most memory, before | after | Time, before | after |
+|---|---|---|---|---|
+| 6 million points, every ground point | 920–927 MB | 980–989 MB | 2.5–2.6 s | 2.7 s |
+| the same from a LAS tile | 844–852 MB | 835–849 MB | 3.0–3.1 s | 3.6–5.2 s |
+| 60 million points, the ground's lowest per 2 m | 1.94–1.96 GB | 1.56–1.61 GB | 7.3 s | 7.3–9.3 s |
+
+**At 6 million points nothing is gained**: the ground surface takes most of the memory, three stretches of 4 million points are more
+than the 5 million there are, and the points are read twice. At 60 million a fifth of the memory is saved: 0.39 GB of it are the line
+and the ground, most of the rest is what the points are decoded in, which does not grow with them. The points held did: 16 bytes each.
+Stretches of 1 million points would take 1.39 GB and 8.1 s.
+
 ## OHL-Server, the Routes and Branches pages (2026-12-24)
 
 The two pages (ROADMAP R6b, C9) on the 12 000-pylon synthetic country

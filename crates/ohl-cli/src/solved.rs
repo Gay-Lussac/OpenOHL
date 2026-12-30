@@ -7,9 +7,11 @@
 //! solution that is no real wire counts as none
 //! ([`ohl_clearance::implausible`]).
 
-use ohl_line::Line;
+use std::time::{Duration, Instant};
+
 use ohl_line::jumper::JumperShape;
 use ohl_line::solve::SectionShape;
+use ohl_line::{Line, LineError};
 use ohl_weather::WeatherCase;
 
 /// What did not solve: its id, why.
@@ -25,13 +27,61 @@ pub fn each(
     ohl_clearance::implausible::real_sections(line, library, case, results)
 }
 
+/// The solutions of its sections and jumpers as they came, those of a wire
+/// that is no real one too.
+pub struct Raw {
+    pub sections: Vec<Result<SectionShape, LineError>>,
+    pub jumpers: Vec<Result<JumperShape, LineError>>,
+    /// How long the sections took.
+    pub took: Duration,
+}
+
+impl Raw {
+    /// Of `line` in `case`.
+    pub fn of(line: &Line, library: &ohl_cables::Library, case: &WeatherCase) -> Self {
+        let started = Instant::now();
+        let sections = ohl_line::solve::solve_line(line, library, case);
+        let took = started.elapsed();
+        let (shapes, _) = real(line, library, case, sections.clone());
+        Self {
+            jumpers: ohl_loads::jumper_sets::solve_jumpers(line, library, case, &shapes),
+            sections,
+            took,
+        }
+    }
+
+    /// As [`sections`] and [`jumpers`] give them.
+    #[allow(clippy::type_complexity)]
+    pub fn apart(
+        self,
+        line: &Line,
+        library: &ohl_cables::Library,
+        case: &WeatherCase,
+    ) -> ((Vec<SectionShape>, Failed), (Vec<JumperShape>, Failed)) {
+        (
+            real(line, library, case, self.sections),
+            real_jumpers(line, self.jumpers),
+        )
+    }
+}
+
 /// Its sections solved in `case`.
 pub fn sections(
     line: &Line,
     library: &ohl_cables::Library,
     case: &WeatherCase,
 ) -> (Vec<SectionShape>, Failed) {
-    let results = each(line, library, case);
+    let results = ohl_line::solve::solve_line(line, library, case);
+    real(line, library, case, results)
+}
+
+fn real(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    results: Vec<Result<SectionShape, LineError>>,
+) -> (Vec<SectionShape>, Failed) {
+    let results = ohl_clearance::implausible::real_sections(line, library, case, results);
     split(line.sections.iter().map(|s| &s.id).zip(results))
 }
 
@@ -42,9 +92,15 @@ pub fn jumpers(
     case: &WeatherCase,
     shapes: &[SectionShape],
 ) -> (Vec<JumperShape>, Failed) {
-    let results = ohl_loads::jumper_sets::solve_jumpers(line, library, case, shapes)
-        .into_iter()
-        .map(ohl_clearance::implausible::real_jumper);
+    let results = ohl_loads::jumper_sets::solve_jumpers(line, library, case, shapes);
+    real_jumpers(line, results)
+}
+
+fn real_jumpers(
+    line: &Line,
+    results: Vec<Result<JumperShape, LineError>>,
+) -> (Vec<JumperShape>, Failed) {
+    let results = (results.into_iter()).map(ohl_clearance::implausible::real_jumper);
     split(line.jumpers.iter().map(|j| &j.id).zip(results))
 }
 

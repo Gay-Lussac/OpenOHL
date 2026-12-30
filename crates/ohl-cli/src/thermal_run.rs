@@ -440,6 +440,9 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             project: crate::project::is_project(&a.file).then_some(a.file.as_path()),
             scope: None,
             whole_ground: false,
+            // (Asked for again at every temperature tried.)
+            held: usize::MAX,
+            time_limit: None,
         },
     )?;
     for n in prepared.method_notes(&line) {
@@ -544,9 +547,8 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
         .iter()
         .map(|(n, t)| (n.clone(), t))
         .collect();
-    let mut feed = |_: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-        prepared.feed_points(visit);
-        Ok(())
+    let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
+        prepared.feed_points(classes, visit)
     };
     let mut targets = Targets {
         ground: prepared.ground.as_ref(),
@@ -817,9 +819,8 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         .iter()
         .map(|(n, t)| (n.clone(), t))
         .collect();
-    let mut feed = |_: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-        prepared.feed_points(visit);
-        Ok(())
+    let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
+        prepared.feed_points(classes, visit)
     };
     let mut targets = Targets {
         ground: prepared.ground.as_ref(),

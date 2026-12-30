@@ -7,9 +7,12 @@
 //! [`prepare`] runs once: rules (from a file, and `--clearance` as a
 //! vertical ground rule), the class scheme, the terrain surface (survey,
 //! LiDAR tiles or a project's point cloud), the points of the classes the
-//! rules need inside a corridor around the line's spans (kept in memory as
-//! whole millimetres, exact for LiDAR), and the other lines. [`check`] then
-//! runs per weather case: wires of this case against all of that. Where
+//! rules need inside a corridor around the line's spans (as whole
+//! millimetres, exact for LiDAR), and the other lines. [`check`] then
+//! runs per weather case: wires of this case against all of that. Points
+//! more than are held at once are counted there, and checked a stretch at a
+//! time against the wires of every case solved beforehand
+//! ([`crate::rule_stretches`], 2026-12-30). Where
 //! they look farther from the spans' chords than the corridor was read
 //! (their swing and the distance required), it is read again as far
 //! ([`Prepared::read_for`], 2026-12-26).
@@ -19,12 +22,15 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+use ohl_clearance::calculation::Calc;
 use ohl_clearance::parameter_sets::{Again, EachUnder, Under, again};
 use ohl_clearance::{
     CaseTargets, NotChecked, Outcome, PairMode, PairResult, Rule, RuleSet, Skipped, Target, Wire,
     WireResult, WireSet, wires_both_shapes,
 };
 use ohl_core::text::csv_field;
+use ohl_io::packed_points::{Lattice, PackedPoints};
+use ohl_io::vegetation_batches::{metres, millimetres};
 use ohl_line::Line;
 use ohl_line::electrical::{Potential, SystemKind};
 use ohl_line::export::ViewerExtras;
@@ -33,6 +39,8 @@ use ohl_line::solve::SectionShape;
 use ohl_pointcloud::Gaps;
 use ohl_terrain::Terrain;
 use ohl_weather::WeatherCase;
+
+use crate::rule_stretches::{Ahead, Others, Place};
 
 /// Options of the clearance check.
 pub struct Options<'a> {
@@ -66,6 +74,12 @@ pub struct Options<'a> {
     pub scope: Option<WiresOn>,
     /// The ground is drawn too: read along the whole line.
     pub whole_ground: bool,
+    /// The most points of the rules held at once: more are read a stretch of
+    /// as many at a time ([`crate::rule_stretches::check_ahead`]).
+    pub held: usize,
+    /// How long that reading and checking may take (none: by the count of
+    /// the points).
+    pub time_limit: Option<std::time::Duration>,
 }
 
 /// The sections and jumpers on the routes and alignments chosen
@@ -89,22 +103,35 @@ fn read_along(line: &Line, (sections, jumpers): &WiresOn) -> Option<BTreeSet<Str
     (!ids.is_empty() && ids.len() < line.sections.len()).then_some(ids)
 }
 
-/// A point in whole millimetres from the line's origin, and its class.
-type MmPoint = ([i32; 3], u8);
+/// The points of the rules' classes one reading found.
+struct Found {
+    /// In whole millimetres from the line's origin; none: more than are
+    /// held.
+    points: Option<PackedPoints>,
+    count: u64,
+    /// Where there are none, for point rules.
+    gaps: Option<Gaps>,
+}
 
 /// The point cloud the ground and the points are read from.
-struct Cloud {
+pub(crate) struct Cloud {
     source: Box<dyn ohl_pointcloud::PointSource>,
+    /// Where it is, to be opened again, and its points as they were when
+    /// it was opened first.
+    pub place: Place,
+    pub as_it_was: ohl_pointcloud::of_spec::Held,
     /// The classes of the ground, and of the point rules that apply.
     ground: Vec<u8>,
-    needed: Vec<u8>,
+    pub needed: Vec<u8>,
     /// The classes of noise: no sign that a place was scanned.
-    noise: Vec<u8>,
+    pub noise: Vec<u8>,
+    /// The most points of the rules held.
+    pub held: usize,
     /// Half width of the corridor asked for, m, and in words.
     corridor: f64,
     asked: String,
     /// How far beside the spans' chords it is read, m.
-    read: f64,
+    pub read: f64,
     max_edge: f64,
     thin: Option<f64>,
     /// The sections it is read along ([`read_along`]); none: every one.
@@ -115,7 +142,7 @@ struct Cloud {
 
 impl Cloud {
     /// `line` with the sections the points are read along.
-    fn part<'l>(&self, line: &'l Line) -> Cow<'l, Line> {
+    pub fn part<'l>(&self, line: &'l Line) -> Cow<'l, Line> {
         let Some(ids) = &self.along else {
             return Cow::Borrowed(line);
         };
@@ -126,14 +153,15 @@ impl Cloud {
 
     /// The ground and the points of the classes needed, as far beside the
     /// spans of `line` ([`Cloud::part`]) as [`Cloud::read`] says; the points in millimetres
-    /// from `origin`; for point rules the places without points there. What
-    /// was read is printed (`scheme`: the class scheme's name).
+    /// from `origin`, no more than [`Cloud::held`]; for point rules the places
+    /// without points there. What was read is printed (`scheme`: the class
+    /// scheme's name).
     fn take(
         &self,
         line: &Line,
         origin: [f64; 3],
         scheme: &str,
-    ) -> Result<(Terrain, Vec<MmPoint>, Option<Gaps>), String> {
+    ) -> Result<(Terrain, Found), String> {
         let started = std::time::Instant::now();
         let (mut is_ground, mut is_needed) = ([false; 256], [false; 256]);
         for &c in &self.ground {
@@ -157,14 +185,20 @@ impl Cloud {
         let budget =
             ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(1800));
         let mut ground_points = ohl_lidar::LowestPerCell::new(self.thin);
-        let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
-        let mut points: Vec<MmPoint> = Vec::new();
+        let mut points = Some(PackedPoints::new(Some(Lattice::Millimetres(origin))));
+        let mut count = 0u64;
         let mut take = |x: f64, y: f64, z: f64, c: u8| {
             if is_ground[c as usize] {
                 ground_points.add(x, y, z);
             }
             if is_needed[c as usize] && kept(x, y) {
-                points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
+                count += 1;
+                match &mut points {
+                    Some(held) if held.len() < self.held => {
+                        held.push((metres(millimetres([x, y, z], origin), origin), c));
+                    }
+                    more => *more = None,
+                }
             }
         };
         let (stats, gaps) = if self.needed.is_empty() {
@@ -192,7 +226,7 @@ impl Cloud {
             stats.points_visited,
             scheme,
             ground_points.points().len(),
-            points.len()
+            count
         );
         if let Some(n) = ohl_clearance::reach::read_within(self.read, self.corridor, &self.asked) {
             println!("  {n}");
@@ -223,20 +257,33 @@ impl Cloud {
         if let Some(c) = self.thin {
             println!("  note: {}", ohl_lidar::lowest_per_cell_note(c));
         }
-        Ok((ground, points, gaps))
+        let found = Found {
+            points,
+            count,
+            gaps,
+        };
+        Ok((ground, found))
     }
 }
 
 /// What every weather case is checked against.
 pub struct Prepared {
-    rules: Vec<Rule>,
+    pub(crate) rules: Vec<Rule>,
+    /// The calculation whose rules they are now ([`Prepared::turn_to`]).
+    pub(crate) calc: Calc,
     scheme: ohl_lidar::ClassScheme,
     /// Terrain surface, if any.
     pub ground: Option<Terrain>,
     /// The terrain surfaces the ground rules name, read from the project.
     pub surfaces: Vec<(String, Terrain)>,
-    /// Points of the point rules' classes: millimetres from `origin`, class.
-    points: Vec<MmPoint>,
+    /// Points of the point rules' classes, held; none: more than that
+    /// ([`Prepared::ahead`]).
+    points: Option<PackedPoints>,
+    /// How many there are.
+    pub(crate) count: u64,
+    /// What was solved and checked ahead, a stretch of the points at a time.
+    pub(crate) ahead: Ahead,
+    pub(crate) time_limit: Option<std::time::Duration>,
     /// There is a point cloud, or a survey with coded points of the rules'
     /// classes: none of it near is "nothing there", without it a point
     /// rule is not checked.
@@ -244,17 +291,17 @@ pub struct Prepared {
     /// Where the cloud has no points along the line, for the point rules.
     pub gaps: Option<Gaps>,
     /// The cloud `ground` and `points` are read from, if any.
-    cloud: Option<Cloud>,
-    origin: [f64; 3],
+    pub(crate) cloud: Option<Cloud>,
+    pub(crate) origin: [f64; 3],
     /// Classes of each rule (empty but for point rules).
-    point_classes: Vec<Vec<u8>>,
-    other_lines: Vec<Line>,
+    pub(crate) point_classes: Vec<Vec<u8>>,
+    pub(crate) other_lines: Vec<Line>,
     /// The rule file's `[check]`: its method, and whether it asks for the
     /// structures' local conditions, are taken.
     asked: ohl_clearance::CheckScope,
     /// Section potentials of this line and of the other lines.
-    voltages: Vec<Option<Potential>>,
-    other_voltages: Vec<Option<Potential>>,
+    pub(crate) voltages: Vec<Option<Potential>>,
+    pub(crate) other_voltages: Vec<Option<Potential>>,
     /// Survey points of the rules' classes without a height, not checked.
     without_height: Option<String>,
     /// What the LiDAR points and the surfaces built from them leave out:
@@ -271,7 +318,7 @@ pub struct Prepared {
     pub scope: Option<WiresOn>,
     /// The parameter set some sections are checked again under now
     /// ([`check_again`]): only their results are taken.
-    again: Option<Again>,
+    pub(crate) again: Option<Again>,
 }
 
 impl Prepared {
@@ -318,10 +365,13 @@ impl Prepared {
             return Ok(());
         };
         cloud.read = farther;
-        let (ground, points, gaps) = cloud.take(line, self.origin, &self.scheme.name)?;
+        // (Checked in stretches, or held: as decided when it was read first.)
+        if self.points.is_some() {
+            cloud.held = usize::MAX;
+        }
+        let (ground, found) = cloud.take(line, self.origin, &self.scheme.name)?;
         self.ground = Some(ground);
-        self.points = points;
-        self.gaps = gaps;
+        (self.points, self.gaps) = (found.points, found.gaps);
         Ok(())
     }
 
@@ -416,11 +466,24 @@ impl Prepared {
         &self.scheme
     }
 
-    /// Checks with `rules` from now on (decided 2026-11-01: the rules of
-    /// one calculation at a time, [`ohl_clearance::calculation::only`];
-    /// the same rules in the same places).
+    /// Checks with those of the rules `all` of calculation `calc` from now on
+    /// (decided 2026-11-01: the rules of one calculation at a time,
+    /// [`ohl_clearance::calculation::only`]; the same rules in the same
+    /// places).
+    pub fn turn_to(&mut self, all: &[Rule], calc: Calc) {
+        self.rules = ohl_clearance::calculation::only(all, calc);
+        self.calc = calc;
+    }
+
+    /// Checks with all of the `rules` again.
     pub fn set_rules(&mut self, rules: Vec<Rule>) {
-        self.rules = rules;
+        (self.rules, self.calc) = (rules, None);
+    }
+
+    /// Whether there are more points of the rules than are held: they are
+    /// checked in stretches ([`crate::rule_stretches::check_ahead`]).
+    pub fn in_stretches(&self) -> bool {
+        self.points.is_none()
     }
 
     /// Classes of each rule (empty but for point rules).
@@ -428,16 +491,16 @@ impl Prepared {
         &self.point_classes
     }
 
-    /// Feeds the points kept in memory to `visit`.
-    pub fn feed_points(&self, visit: &mut dyn FnMut(f64, f64, f64, u8)) {
-        for (q, c) in &self.points {
-            visit(
-                self.origin[0] + q[0] as f64 / 1000.0,
-                self.origin[1] + q[1] as f64 / 1000.0,
-                self.origin[2] + q[2] as f64 / 1000.0,
-                *c,
-            );
-        }
+    /// Feeds the points held of `classes` to `visit`. An error: there are
+    /// more than were held (never checked against none).
+    pub fn feed_points(
+        &self,
+        classes: &[u8],
+        visit: &mut dyn FnMut(f64, f64, f64, u8),
+    ) -> Result<(), String> {
+        let points = (self.points.as_ref()).ok_or("the points of the rules are not held")?;
+        points.feed(classes, visit);
+        Ok(())
     }
 }
 
@@ -604,17 +667,14 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         rules = r;
     }
     // Points: a project's point cloud or LAS/LAZ tiles, one interface.
-    let source: Option<Box<dyn ohl_pointcloud::PointSource>> = match (o.pointcloud, o.lidar) {
+    let place = match (o.pointcloud, o.lidar) {
         // A project's cloud or a COPC file.
-        (Some(spec), _) => {
-            Some(ohl_pointcloud::of_spec::open_whole(spec)? as Box<dyn ohl_pointcloud::PointSource>)
-        }
-        (None, Some(dir)) => Some(Box::new(ohl_pointcloud::TileSource {
-            tiles: ohl_lidar::tiles_in(dir).map_err(|e| e.to_string())?,
-            scheme: None,
-        })),
+        (Some(spec), _) => Some(Place::Spec(spec.to_owned())),
+        (None, Some(dir)) => Some(Place::Tiles(dir.to_owned())),
         (None, None) => None,
     };
+    let as_it_was = ohl_pointcloud::of_spec::Held::of(o.pointcloud)?;
+    let source = (place.as_ref()).map(|p| p.cloud().open()).transpose()?;
     // Class scheme: given, else the one stored with the points, else ASPRS.
     let scheme = match (
         o.lidar_classes,
@@ -689,7 +749,11 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     }
 
     let origin = line.structures.first().map_or([0.0; 3], |s| s.position);
-    let mut points: Vec<MmPoint> = Vec::new();
+    let mut found = Found {
+        points: Some(PackedPoints::new(Some(Lattice::Millimetres(origin)))),
+        count: 0,
+        gaps: None,
+    };
     let started = std::time::Instant::now();
     // What a LiDAR ground of the lowest point per cell leaves out.
     let mut without_height = None;
@@ -697,7 +761,6 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     let mut coded = 0;
     let has_cloud = source.is_some();
     let mut cloud = None;
-    let mut gaps = None;
     let ground = match (o.terrain, source) {
         (Some(path), _) => {
             // Its points sorted by the scheme's survey codes (O28): those
@@ -712,9 +775,10 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
                 println!("  note: {n}");
             }
             without_height = crate::zones_run::coded_without_height(&split);
-            let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
             for t in split.targets.iter().filter(|t| needed.contains(&t.class)) {
-                points.push(([mm(t.xyz[0], 0), mm(t.xyz[1], 1), mm(t.xyz[2], 2)], t.class));
+                if let Some(held) = &mut found.points {
+                    held.push((metres(millimetres(t.xyz, origin), origin), t.class));
+                }
                 coded += 1;
             }
             if coded > 0 {
@@ -749,6 +813,9 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
             }
             let from = Cloud {
                 source,
+                place: place.ok_or("no place of the points")?,
+                as_it_was,
+                held: o.held,
                 ground,
                 needed,
                 noise: scheme.codes_with_role("noise"),
@@ -763,9 +830,8 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
                 along: o.scope.as_ref().and_then(|s| read_along(line, s)),
                 whole_ground: o.whole_ground,
             };
-            let (ground, near, without) = from.take(line, origin, &scheme.name)?;
-            points = near;
-            gaps = without;
+            let (ground, near) = from.take(line, origin, &scheme.name)?;
+            found = near;
             cloud = Some(from);
             Some(ground)
         }
@@ -856,8 +922,12 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         ground,
         surfaces,
         has_points: has_cloud || coded > 0,
-        points,
-        gaps,
+        points: found.points,
+        count: found.count,
+        gaps: found.gaps,
+        ahead: Ahead::default(),
+        time_limit: o.time_limit,
+        calc: None,
         cloud,
         origin,
         point_classes,
@@ -941,6 +1011,9 @@ pub fn not_checked<'a>(p: &Prepared, all: impl Iterator<Item = &'a CaseWires>) -
         out.merge(c.not_checked.clone());
     }
     if let Some(n) = &p.without_height {
+        out.other(n.clone());
+    }
+    if let Some(n) = &p.ahead.unfinished {
         out.other(n.clone());
     }
     for words in &p.missing {
@@ -1093,6 +1166,68 @@ fn push_rows(csv: &mut String, case: &str, rows: &str) {
     }
 }
 
+/// The wires of `line` checked: every one in both shapes, on the routes and
+/// alignments chosen only (decided 2026-10-27).
+pub(crate) fn checked_wires(
+    p: &Prepared,
+    line: &Line,
+    shapes: &[SectionShape],
+    jumpers: &[JumperShape],
+) -> Vec<Wire> {
+    let mut wires = wires_both_shapes(line, shapes, jumpers);
+    if let Some((sections, jumpers)) = &p.scope {
+        wires.retain(|w| match w.section.strip_prefix("jumper:") {
+            Some(j) => jumpers.contains(j),
+            None => sections.contains(&w.section),
+        });
+    }
+    wires
+}
+
+/// The other lines in weather case `case`, as the rules of `p` now meet them
+/// (none without rules).
+pub(crate) fn other_lines_in(
+    p: &Prepared,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+) -> Result<Others, String> {
+    let mut out = Others::default();
+    if p.rules.is_empty() {
+        return Ok(out);
+    }
+    let to_others = (p.rules.iter())
+        .filter(|r| ohl_clearance::applies(r, &case.name))
+        .any(|r| r.target == Target::OtherLines);
+    for other in &p.other_lines {
+        let solved = ohl_line::solve::solve_line(other, library, case);
+        let shapes: Vec<SectionShape> =
+            ohl_clearance::implausible::real_sections(other, library, case, solved)
+                .into_iter()
+                .collect::<Result<_, _>>()
+                .map_err(|e| format!("{}: {e}", other.name))?;
+        let jumpers: Vec<JumperShape> =
+            ohl_loads::jumper_sets::solve_jumpers(other, library, case, &shapes)
+                .into_iter()
+                .map(ohl_clearance::implausible::real_jumper)
+                .collect::<Result<_, _>>()
+                .map_err(|e| format!("{}: {e}", other.name))?;
+        if to_others {
+            for s in &shapes {
+                (out.lifted).add_called(&case.name, s, &|id| format!("{}:{id}", other.name));
+            }
+            for j in &jumpers {
+                out.still.add(&format!("{}:{}", other.name, j.jumper), j);
+            }
+        }
+        let mut w = wires_both_shapes(other, &shapes, &jumpers);
+        for wire in &mut w {
+            wire.section = format!("{}:{}", other.name, wire.section);
+        }
+        out.wires.extend(w);
+    }
+    Ok(out)
+}
+
 /// Checks one weather case: prints the report, appends CSV rows, marks
 /// violations for the viewer, adds the results to the envelope. Rules not
 /// applying to the case are skipped; wire rules with `case_pairs` run
@@ -1116,14 +1251,15 @@ pub fn check(
     let read = line.reading_wires();
     let line = &*read;
     let label = (p.again.as_ref()).map_or_else(|| case.name.clone(), |a| a.case(&case.name));
-    let mut wires = wires_both_shapes(line, shapes, jumpers);
-    // The routes and alignments chosen only (decided 2026-10-27).
-    if let Some((sections, jumpers)) = &p.scope {
-        wires.retain(|w| match w.section.strip_prefix("jumper:") {
-            Some(j) => jumpers.contains(j),
-            None => sections.contains(&w.section),
-        });
-    }
+    // (As its points were checked ahead, if they were.)
+    let (wires, others, pointed) = match p.ahead.position(&p.key(case)) {
+        Some(at) => (at.wires, at.others, Some(at.pointed)),
+        None => (
+            checked_wires(p, line, shapes, jumpers),
+            other_lines_in(p, library, case)?,
+            None,
+        ),
+    };
     // The points and the ground as far as the rules look from these wires.
     p.read_for(line, &case.name, &wires)?;
     let p = &*p;
@@ -1164,44 +1300,15 @@ pub fn check(
             }
         }
     }
-    let to_others = applying().any(|r| r.target == Target::OtherLines);
-    // Other lines in this weather case.
-    let mut other_wires: Vec<Wire> = Vec::new();
-    for other in &p.other_lines {
-        let solved = ohl_line::solve::solve_line(other, library, case);
-        let shapes: Vec<SectionShape> =
-            ohl_clearance::implausible::real_sections(other, library, case, solved)
-                .into_iter()
-                .collect::<Result<_, _>>()
-                .map_err(|e| format!("{}: {e}", other.name))?;
-        let jumpers: Vec<JumperShape> =
-            ohl_loads::jumper_sets::solve_jumpers(other, library, case, &shapes)
-                .into_iter()
-                .map(ohl_clearance::implausible::real_jumper)
-                .collect::<Result<_, _>>()
-                .map_err(|e| format!("{}: {e}", other.name))?;
-        if to_others {
-            for s in &shapes {
-                lifted.add_called(&case.name, s, &|id| format!("{}:{id}", other.name));
-            }
-            for j in &jumpers {
-                still.add(&format!("{}:{}", other.name, j.jumper), j);
-            }
-        }
-        let mut w = wires_both_shapes(other, &shapes, &jumpers);
-        for wire in &mut w {
-            wire.section = format!("{}:{}", other.name, wire.section);
-        }
-        other_wires.extend(w);
-    }
+    lifted.merge(&others.lifted);
+    still.merge(&others.still);
+    let other_wires = others.wires;
     // Point rules from the points in memory.
-    let mut points = |_: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-        p.feed_points(visit);
-        Ok(())
-    };
+    let mut points =
+        |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| p.feed_points(classes, visit);
     let surfaces: Vec<(String, &Terrain)> =
         p.surfaces.iter().map(|(n, t)| (n.clone(), t)).collect();
-    let mut checks = ohl_clearance::check_case(
+    let mut checks = ohl_clearance::case::check_case_with(
         rules,
         &case.name,
         &wires,
@@ -1215,6 +1322,7 @@ pub fn check(
             other_wires: &other_wires,
             min_reach: 0.0,
         },
+        pointed,
     )?;
     for c in &mut checks {
         let same = matches!(rules[c.rule].target, Target::SameLine { .. });
@@ -1467,14 +1575,7 @@ pub fn check_again(
     // Per case its wires under every set.
     let mut lists: Vec<Vec<Vec<Wire>>> =
         (drawn.iter()).map(|c| vec![each.drawn(&c.wires)]).collect();
-    for mut set in again(line) {
-        if let Some((sections, jumpers)) = &p.scope {
-            set.sections.retain(|s| sections.contains(s));
-            set.jumpers.retain(|j| jumpers.contains(j));
-        }
-        if set.sections.is_empty() && set.jumpers.is_empty() {
-            continue;
-        }
+    for set in checked_again(p, line) {
         println!("note: {}", set.note());
         let under = line.with_parameters(&set.parameters);
         let l = ohl_clearance::calculation::line_for(&under, calc);
@@ -1482,7 +1583,7 @@ pub fn check_again(
         p.again = Some(set.clone());
         let mut wires: Vec<CaseWires> = Vec::new();
         for case in cases {
-            let (shapes, jumpers) = solve(&l, library, case, |e| {
+            let (shapes, jumpers) = solve(p, &l, library, case, |e| {
                 not_solved.push(format!("\"{}\" under {words}: {e}", case.name));
             });
             wires.push(check(
@@ -1503,6 +1604,20 @@ pub fn check_again(
         check_each_under(line, p, &each, &lists, csv, extras, env)?;
     }
     Ok(out)
+}
+
+/// The other sets of the sections of `line` on routes of different
+/// parameters with the wires checked under each, those without one left out.
+pub(crate) fn checked_again(p: &Prepared, line: &Line) -> Vec<Again> {
+    let mut sets = again(line);
+    if let Some((sections, jumpers)) = &p.scope {
+        for set in &mut sets {
+            set.sections.retain(|s| sections.contains(s));
+            set.jumpers.retain(|j| jumpers.contains(j));
+        }
+    }
+    sets.retain(|set| !(set.sections.is_empty() && set.jumpers.is_empty()));
+    sets
 }
 
 /// The rules of `p` between the wires of `line`, each wire under a set of its
@@ -1583,18 +1698,18 @@ fn check_each_under(
 }
 
 /// The sections and jumpers of `line` in `case`, each that does not solve
-/// said to `failed`.
+/// said to `failed`; as solved ahead for the rules of `p` now, if it was.
 fn solve(
+    p: &mut Prepared,
     line: &Line,
     library: &ohl_cables::Library,
     case: &WeatherCase,
     mut failed: impl FnMut(String),
 ) -> (Vec<SectionShape>, Vec<JumperShape>) {
-    let (shapes, sections) = crate::solved::sections(line, library, case);
+    let ((shapes, sections), (jumpers, not)) = p.solved(line, library, case);
     for (id, e) in sections {
         failed(format!("section {id} not solved: {e}"));
     }
-    let (jumpers, not) = crate::solved::jumpers(line, library, case, &shapes);
     for (id, e) in not {
         failed(format!("jumper {id} not solved: {e}"));
     }
@@ -1906,15 +2021,16 @@ pub fn check_cases(
     };
     // Each calculation's rules on its own wires, with its own envelope
     // (its rules' indices).
+    crate::rule_stretches::check_ahead(p, line, library, cases)?;
     for calc in ohl_clearance::calculation::of_rules(&all_rules) {
-        p.set_rules(ohl_clearance::calculation::only(&all_rules, calc));
+        p.turn_to(&all_rules, calc);
         let l = ohl_clearance::calculation::line_for(line, calc);
         let mut case_wires: Vec<CaseWires> = Vec::new();
         let mut env = ohl_clearance::Envelope::default();
         let mut extras = ViewerExtras::default();
         let mut csv = String::new();
         for case in cases {
-            let (shapes, jumpers) = solve(&l, library, case, |e| {
+            let (shapes, jumpers) = solve(p, &l, library, case, |e| {
                 out.not_checked.other(format!("\"{}\": {e}", case.name));
             });
             case_wires.push(check(

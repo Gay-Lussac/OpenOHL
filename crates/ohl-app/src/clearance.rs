@@ -1729,7 +1729,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
     let run_cases = report.cases.clone();
     let applies = crate::run_points::applies(&run_cases, &of_check);
     let wanted = crate::run_points::classes(rules, &point_classes, &applies);
-    let mut points = crate::run_points::RunPoints::new(
+    let mut points = crate::run_points::of_run(
         input.cloud.as_deref(),
         input.survey.as_deref(),
         &wanted,
@@ -2021,6 +2021,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 |width| ohl_lidar::Corridor::along_spans(line, width),
                 &crate::run_points::ReadLimit {
                     count: input.points,
+                    most: None,
                     positions: pointed.iter().flatten().count() as u32,
                     cancel: &input.cancel,
                     progress: Some(&input.progress),

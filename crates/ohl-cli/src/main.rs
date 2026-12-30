@@ -50,6 +50,7 @@ mod pointcloud_dedup;
 mod project;
 mod reference_run;
 mod report_run;
+mod rule_stretches;
 mod safety_run;
 mod sagtension_job;
 mod sheet_run;
@@ -555,6 +556,18 @@ struct LineArgs {
     /// Write every clearance found (per rule, wire and measure) as CSV.
     #[arg(long)]
     clearance_csv: Option<PathBuf>,
+    /// How long, in seconds, the rules may be checked against the LiDAR
+    /// points where there are too many to be held at once (above some 4
+    /// million; default: 15 minutes and 20 s per million points, for each
+    /// weather case). Ended there, the points not compared are said as not
+    /// checked and the exit status is 3, or 1 where something is not kept.
+    #[arg(long, value_name = "SECONDS")]
+    time_limit: Option<u64>,
+    /// The most points of the rules held in memory (13 bytes each): more are
+    /// read a second time, a stretch of as many at a time, with the same
+    /// results.
+    #[arg(long, hide = true, default_value_t = ohl_io::rule_points::STRETCH)]
+    held_points: usize,
     /// Write a plan and profile sheet (SVG) and profile CSV per route into
     /// this directory.
     #[arg(long)]
@@ -2488,6 +2501,8 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         corridor,
         max_edge,
         thin,
+        held_points,
+        time_limit,
         clearance,
         rules,
         other_line,
@@ -2677,6 +2692,8 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 scope,
                 // (The viewer and the drawings show the ground.)
                 whole_ground: html.is_some() || drawings.is_some() || !drawing_specs.is_empty(),
+                held: *held_points,
+                time_limit: time_limit.map(std::time::Duration::from_secs),
             },
         )?;
         if let Some(p) = weather {
@@ -2704,6 +2721,9 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         for n in &local {
             println!("note: {n}");
         }
+        // More points than are held: checked before the cases are gone
+        // through, a stretch at a time.
+        rule_stretches::check_ahead(&mut prepared, &rules_line, &library, &cases)?;
         let mut clearance_rows = String::from(clearance_run::CSV_HEADER);
         // Outputs (viewer, CSV, drawings) show the first case.
         let mut first: Option<(WeatherCase, Vec<ohl_line::solve::SectionShape>)> = None;
@@ -2767,9 +2787,12 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             println!("stringing: {n}");
         }
         for case in &cases {
-            let started = std::time::Instant::now();
-            let results = ohl_line::solve::solve_line(&line, &library, case);
-            let elapsed = started.elapsed();
+            let ahead = (!own_wires).then(|| prepared.solved_ahead(case)).flatten();
+            let solved::Raw {
+                sections: results,
+                jumpers: jumper_results,
+                took: elapsed,
+            } = ahead.unwrap_or_else(|| solved::Raw::of(&line, &library, case));
             println!(
                 "{}: {} structures, {} sections — case \"{}\": {}",
                 line.name,
@@ -2798,7 +2821,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 shapes.len(),
                 line.sections.len()
             );
-            let jumpers = solve_jumpers_report(&line, &library, case, &shapes, &mut failed);
+            let jumpers = print_jumpers(&line, jumper_results, &mut failed);
             own_not_drawn.extend(ohl_drawing::not_drawn(
                 &line.name,
                 &case.name,
@@ -2808,16 +2831,13 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             // the wires solved by its own (none: the sections' own, as
             // printed above).
             for (g, calc) in groups.iter().copied().enumerate() {
-                if groups.len() > 1 {
-                    prepared.set_rules(ohl_clearance::calculation::only(&all_rules, calc));
-                }
+                prepared.turn_to(&all_rules, calc);
                 let (own_shapes, own_jumpers);
                 let l = ohl_clearance::calculation::line_for(&rules_line, calc);
                 let (gs, gj) = match calc {
                     None if !own_wires => (&shapes, &jumpers),
                     _ => {
-                        let (ss, mut failed) = solved::sections(&l, &library, case);
-                        let (js, jumpers) = solved::jumpers(&l, &library, case, &ss);
+                        let ((ss, mut failed), (js, jumpers)) = prepared.solved(&l, &library, case);
                         failed.extend(jumpers);
                         for (id, e) in failed {
                             let by = calc.map_or("the rules' own solve".into(), |c| c.label());
@@ -2861,9 +2881,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             flexible_run::report(&line, &library, &types, &sections, &cases, level);
         }
         for (g, calc) in groups.iter().copied().enumerate() {
-            if groups.len() > 1 {
-                prepared.set_rules(ohl_clearance::calculation::only(&all_rules, calc));
-            }
+            prepared.turn_to(&all_rules, calc);
             clearance_run::cross_cases(
                 &rules_line,
                 &prepared,
@@ -4089,13 +4107,11 @@ fn print_sections(
     shapes
 }
 
-/// A weather case's jumpers solved and printed; the shapes of those
-/// solved, the others with why in `failed`.
-fn solve_jumpers_report(
+/// Prints a weather case's jumpers; the shapes of those solved, the others
+/// with why in `failed`.
+fn print_jumpers(
     line: &ohl_line::Line,
-    library: &ohl_cables::Library,
-    case: &ohl_weather::WeatherCase,
-    shapes: &[ohl_line::solve::SectionShape],
+    results: Vec<Result<ohl_line::jumper::JumperShape, ohl_line::LineError>>,
     failed: &mut solved::Failed,
 ) -> Vec<ohl_line::jumper::JumperShape> {
     let mut jumpers = Vec::new();
@@ -4104,13 +4120,7 @@ fn solve_jumpers_report(
             "  {:<16} {:>10} {:>9} {:>11}",
             "jumper", "length m", "sag m", "max T (N)"
         );
-        for (jumper, result) in line
-            .jumpers
-            .iter()
-            .zip(ohl_loads::jumper_sets::solve_jumpers(
-                line, library, case, shapes,
-            ))
-        {
+        for (jumper, result) in line.jumpers.iter().zip(results) {
             match result {
                 Ok(shape) => {
                     println!(

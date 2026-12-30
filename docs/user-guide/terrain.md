@@ -971,6 +971,7 @@ cargo run --release -p ohl-cli -- line LINE.ohl.json --lidar TILES_DIR \
 | `--corridor M` | Points within M of the spans' chords are read (default 60 m), farther out where the rules look farther from the wires as they swing (2026-12-26: said, *read within … m of the spans' chords, as far as the check looks*). Every tile is read (the bounds in tile headers are not trusted); points flagged *withheld* are left out. |
 | `--max-edge M` | Longest triangle side (default 50 m): no ground is invented across larger gaps. |
 | `--thin M` | Optional: keep the lowest ground point per M × M cell. |
+| `--time-limit SECONDS` | How long the rules may be checked against the points where there are more than are held at once: above some 4 million of the rules' classes near the line they are read a second time, a stretch at a time, each checked in every weather case (since 2026-12-30; the same results, the memory of three stretches). Default: 15 minutes and 20 s per million points, for each weather case. Ended there, what was found stays, the points not compared are said as *NOT ALL CHECKED*, and the exit status is 3 (1 where something is not kept). |
 
 `ohl lidar info PATH --classes [--scheme FILE]` lists the tiles and counts the points of every class, with the scheme's names and roles (`ohl lidar info examples/synthetic-line/synthetic-lidar.las --classes`: the example's invented tile, ground, vegetation, a building and wire points).
 

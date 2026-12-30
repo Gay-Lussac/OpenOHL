@@ -9,10 +9,11 @@ use std::path::{Path, PathBuf};
 
 use ohl_clearance::RuleSet;
 use ohl_core::budget::{Budget, CancelToken};
+use ohl_io::rule_points::Unfinished;
 use ohl_lidar::Corridor;
 
 use crate::model::Model;
-use crate::run_points::{Point, ReadLimit, RunPoints, SIZES};
+use crate::run_points::{Point, ReadLimit, RunPoints, SIZES, of_run};
 
 fn project(name: &str) -> PathBuf {
     let first = crate::tests::synthetic_project(name);
@@ -46,6 +47,7 @@ fn held(points: &RunPoints) -> Vec<Point> {
 fn limit(cancel: &CancelToken) -> ReadLimit<'_> {
     ReadLimit {
         count: 1_000_000,
+        most: None,
         positions: 1,
         cancel,
         progress: None,
@@ -63,7 +65,7 @@ fn stretches_hold_every_point_once() {
     let cloud = cloud_of(&m);
     let scheme = m.scheme.clone();
     let token = CancelToken::new();
-    let new = |sizes| RunPoints::new(Some(&cloud), None, &CLASSES, 40.0, &scheme).sized(sizes);
+    let new = |sizes| of_run(Some(&cloud), None, &CLASSES, 40.0, &scheme).sized(sizes);
     let along = |w: f64| Corridor::along_spans(&m.line, w);
     let mut all = new((1, usize::MAX));
     all.read_to(52.0, along, &limit(&token)).unwrap();
@@ -109,8 +111,41 @@ fn stretches_hold_every_point_once() {
         token.cancel();
         (s.feed)(&CLASSES, &mut none)
     });
-    assert!(stopped.is_err());
+    assert!(matches!(stopped, Err(Unfinished::Failed(_))));
     assert_eq!(stretches, 1);
+    // Out of time while the first stretches are checked (the clock is looked
+    // at from tile to tile): they are whole, the first points of the
+    // reading, and counted.
+    let token = CancelToken::new();
+    let tiles = file.with_extension("tiles");
+    std::fs::create_dir_all(&tiles).unwrap();
+    for k in 0..3 {
+        let one = crate::tests::root().join("examples/synthetic-line/synthetic-lidar.las");
+        std::fs::copy(one, tiles.join(format!("{k}.las"))).unwrap();
+    }
+    let new = |sizes| {
+        let from = ohl_io::rule_points::Cloud::Tiles(&tiles);
+        RunPoints::new(Some(from), Vec::new(), &CLASSES, 40.0, Vec::new(), sizes)
+    };
+    let mut all = new((1, usize::MAX));
+    all.read_to(52.0, along, &limit(&token)).unwrap();
+    let want = held(&all);
+    let short = ReadLimit {
+        most: Some(std::time::Duration::from_millis(300)),
+        ..limit(&token)
+    };
+    let mut got = Vec::new();
+    let ended = new((want.len() / 6, 0)).by_stretches(52.0, along, &short, &mut |s| {
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        (s.feed)(&CLASSES, &mut |x, y, z, c| got.push(([x, y, z], c)))
+    });
+    let Err(Unfinished::Limit { checked, said, .. }) = ended else {
+        panic!("{ended:?}");
+    };
+    assert!(said.contains("the time limit of 0 s was reached"), "{said}");
+    std::fs::remove_dir_all(&tiles).ok();
+    assert!(!got.is_empty() && got.len() < want.len());
+    assert!(got.len() == checked as usize && got == want[..got.len()]);
 }
 
 fn rules() -> Vec<ohl_clearance::Rule> {

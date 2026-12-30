@@ -937,7 +937,7 @@ impl ThermalWindow {
                 let cases = [base.name.clone()];
                 let applies = crate::run_points::applies(&cases, &of_check);
                 let wanted = crate::run_points::classes(&rules, &classes, &applies);
-                let mut points = crate::run_points::RunPoints::new(
+                let mut points = crate::run_points::of_run(
                     cloud.as_deref(),
                     survey.as_deref(),
                     &wanted,
@@ -960,6 +960,7 @@ impl ThermalWindow {
                         |width| ohl_lidar::Corridor::along_spans(&on.along(&line), width),
                         &crate::run_points::ReadLimit {
                             count: crate::run_points::count(&counts, &wanted),
+                            most: None,
                             positions: 1,
                             cancel: &token,
                             progress: None,
@@ -981,6 +982,7 @@ impl ThermalWindow {
                         chords,
                         &crate::run_points::ReadLimit {
                             count: crate::run_points::count(&counts, &wanted),
+                            most: None,
                             positions: 1,
                             cancel: &token,
                             progress: None,

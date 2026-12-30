@@ -16273,8 +16273,11 @@ of a route at 160 points a m²):
   - [x] `ohl line` with routes chosen read the points along the whole line:
     along the routes chosen only since 2026-12-29 (built, in active
     development, not approved yet);
-  - [ ] `ohl line` still holds all points of the rules along these routes at
-    once; the clearance windows read them stretch by stretch;
+  - [x] `ohl line` held all points of the rules along these routes at once:
+    more than 4 million are read a stretch at a time since 2026-12-30, as
+    in the clearance windows (built, in active development, not approved
+    yet);
+  - [ ] `ohl thermal` holds them all still;
   - [x] an import of many files that runs for more than three hours counted
     as cut off; its time begins again with each file since 2026-12-29, and
     the limit of two hours is each file's (built, in active development,
