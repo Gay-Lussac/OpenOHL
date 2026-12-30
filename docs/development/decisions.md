@@ -8,8 +8,10 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
-## 2026-12-29 (a jumper's own pull in the loads where its end cannot give way)
+## 2026-12-30 (a jumper's own pull in the loads where its end cannot give way)
 
+**Decision (2026-12-30):** "Go ahead with both", to this repair with the lower loads where several jumpers end at one point or hang on one
+string, asked for with the results before and after (the other thing asked was no part of the program).
 Built, in active development (not approved yet). Structure loads and the loads of posts change; no wire, distance or file format does.
 Theory: [Where the clamp cannot give way](../theory/jumpers.md#where-the-clamp-cannot-give-way).
 
