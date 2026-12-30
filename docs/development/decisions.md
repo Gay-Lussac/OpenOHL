@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: one anchor bolt holds no twist)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#a-base-plate-on-anchor-bolts).
+
+- **A base plate on one bolt** has no answer across, and says why, where the leg twists it or its force passes beside the bolt. Before, the twist was left out, and a load case with
+  a twist alone was sent to a design code as "nothing acts this way", which counts as held.
+- Two bolts and more: no value changed.
+
 ## 2026-12-30 (foundations: why a pile's shear through its pad can be so high)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#a-pile-through-the-pad).

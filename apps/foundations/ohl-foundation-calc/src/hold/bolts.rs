@@ -369,9 +369,19 @@ fn cones(h: &Held) -> Vec<CaseResult> {
     })
 }
 
+/// A twist that is only rounding, N·m.
+const NO_TWIST: f64 = 1.0;
+const ONE_BOLT: &str = "one bolt holds no twist, and the leg's twist, or its force across beside the \
+                        bolt, turns the plate about it: at least two bolts are needed";
+
 fn sideways(h: &Held, key: Option<&(f64, f64, f64)>, r: &mut CaseResult, load: &FootLoad) {
     let [vx, vy, _] = load.force;
     let twist = load.moment[2];
+    if let [one] = &h.bolts[..]
+        && (twist + vx * one.at[1] - vy * one.at[0]).abs() > NO_TWIST
+    {
+        return r.open = Some(ONE_BOLT.into());
+    }
     let polar: f64 = h
         .bolts
         .iter()

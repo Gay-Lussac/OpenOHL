@@ -2404,7 +2404,8 @@ Newton's steps, the integrals exact over the pressed part.
 - **At a bolt's end** its pull presses on the area of the plate, nut or hook less the bolt's own.
 - **Across** all bolts share alike, a twist by their distance from the middle; friction under the plate
   is not counted: *conservative*. **NOT ON THE SAFE SIDE** where the holes have play: the first bolt to
-  touch takes more. A shear key takes all of the shear. Over the grout a bolt bends as a cantilever:
+  touch takes more. One bolt by itself holds no twist: then there is no answer, and that is said (before
+  2026-12-30 the twist was left out). A shear key takes all of the shear. Over the grout a bolt bends as a cantilever:
   *conservative*.
 
 ### The concrete's cone

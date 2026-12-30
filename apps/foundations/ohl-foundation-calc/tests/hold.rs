@@ -501,6 +501,51 @@ fn shear_goes_over_bolts_or_a_key() {
     near(of(c, "Vb"), part * f64::sqrt(2.0), 1e-9);
 }
 
+/// One bolt under the middle of the plate holds no twist, with a key or
+/// without: said, and neither left out nor taken for nothing that acts. The
+/// same where the force across passes beside it. Without any of it, 30 kN are
+/// its shear.
+#[test]
+fn one_bolt_holds_no_twist() {
+    let one = PLATE
+        .replace("along = 2\n    across = 2", "along = 1\n    across = 1")
+        .replace("    spacing_along = \"0.4 m\"\n", "")
+        .replace("    spacing_across = \"0.4 m\"\n", "");
+    let key = one.replace(
+        "[concrete]",
+        "[block.base_plate.shear_key]\nlength = \"150 mm\"\nwidth = \"150 mm\"\n\
+         depth = \"200 mm\"\n[concrete]",
+    );
+    let beside = one.replace("along = 1\n    across = 1", "at = [[\"0 m\", \"0.1 m\"]]");
+    let of_it = |force, twist| FootLoad {
+        force,
+        moment: [0.0, 0.0, twist],
+    };
+    let loads = [
+        of_it([0.0, 0.0, -100e3], 10e3),
+        of_it([30e3, 0.0, -100e3], 10e3),
+        of_it([30e3, 0.0, -100e3], 0.0),
+        of_it([0.0, 30e3, -100e3], 0.0),
+    ];
+    // (The last goes through the bolt beside the middle too.)
+    for (text, open) in [
+        (&one, [true, true, false, false]),
+        (&key, [true, true, false, false]),
+        (&beside, [true, true, true, false]),
+    ] {
+        let r = run(text, &Profiles::default(), &loads);
+        let m = method(&r, SHEAR);
+        assert!(m.missing.is_empty(), "{:?}", m.missing);
+        for (c, open) in m.cases.iter().zip(open) {
+            let said = c.open.as_ref().is_some_and(|o| o.contains("twist"));
+            assert_eq!(said, open, "{} {:?} {:?}", c.title, c.open, c.values);
+            assert_eq!(c.values.is_empty(), open, "{} {:?}", c.title, c.values);
+        }
+    }
+    let r = run(&one, &Profiles::default(), &loads);
+    near(of(&method(&r, SHEAR).cases[2], "Vb"), 30e3, 1e-9);
+}
+
 /// Against published tests: only with the concrete's strength, for comparison
 /// and never among what governs a foot.
 #[test]
