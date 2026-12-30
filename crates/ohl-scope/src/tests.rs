@@ -496,22 +496,30 @@ fn scoped_min_reach(net: &mut Net, ws: &WorkingSet, case: &WeatherCase, reach: f
 /// The example line twice, 4 m apart, each a line of its own whose jumper
 /// is INVENTED: stiff, 18 m long, two shapes without wind some 7 m apart.
 fn two_shaped(tag: &str) -> Net {
+    two_lines(tag, 4.0, |_, line| {
+        let j = &mut line.jumpers[0];
+        (j.sag, j.length) = (None, Some(18.0));
+        j.bending_stiffness = Some(900.0);
+        j.angle_from_deg = Some(-80.0);
+    })
+}
+
+/// The example line twice, lines A and B, `apart` m from each other, each as
+/// `change` makes it.
+fn two_lines(tag: &str, apart: f64, change: impl Fn(&str, &mut Line)) -> Net {
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-scope-{tag}-{}", std::process::id())),
     );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a folder");
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let models: Vec<(String, Session)> = [("A", 0.0), ("B", 4.0)]
+    let models: Vec<(String, Session)> = [("A", 0.0), ("B", apart)]
         .into_iter()
         .map(|(code, dx)| {
             let mut line =
                 Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json"))
                     .expect("the example");
-            let j = &mut line.jumpers[0];
-            (j.sag, j.length) = (None, Some(18.0));
-            j.bending_stiffness = Some(900.0);
-            j.angle_from_deg = Some(-80.0);
+            change(code, &mut line);
             for s in &mut line.structures {
                 s.position[0] += dx;
                 for p in &mut s.points {
@@ -713,6 +721,57 @@ fn a_scoped_check_reads_only_its_reach() {
     );
     // What it used is within its reach, what it read beyond is listed.
     assert!(r.pulled.used.is_subset(&r.pulled.read));
+}
+
+/// Lines A and B on the same towers, a load case breaking a wire of S1 in
+/// both, line A's strung to hang by more than a tenth of its spans: that
+/// whether its solve lost wire is not looked at is said with the line and the
+/// case, once, on a tower S1 is on; not on another, nor of the unbroken case,
+/// nor of line B's tight S1.
+#[test]
+fn a_broken_wire_in_a_slack_section_is_said_with_its_line() {
+    let mut net = two_lines("broken-slack", 0.0, |code, line| {
+        if code == "A" {
+            line.sections[0].stringing = ohl_line::Stringing::tension(3500.0, 15.0);
+        }
+    });
+    let cases = Arc::make_mut(&mut net.cases);
+    let weather = cases.weather[0].name.clone();
+    let named = |name: &str| ohl_loads::LoadCase {
+        name: name.to_owned(),
+        ..ohl_loads::LoadCase::from_weather(&weather)
+    };
+    let mut broken = named("S1 broken");
+    broken.set_broken(vec![ohl_loads::BrokenWire {
+        section: "S1".into(),
+        span: ohl_loads::BrokenSpan::One(1),
+        set: None,
+        subconductors: None,
+    }]);
+    cases.loads = vec![named("whole"), broken];
+    let ws = |structure: &str| WorkingSet {
+        model: "A".into(),
+        sections: Vec::new(),
+        jumpers: Vec::new(),
+        structures: vec![structure.to_owned()],
+    };
+    let budget = ohl_loads::default_budget();
+    let mut on = |structure: &str| -> Vec<String> {
+        let r = crate::loads::shared_tower_loads(&mut net, &ws(structure), &budget).expect("runs");
+        let [tower] = &r.towers[..] else {
+            panic!("{:?}", r.not_all_checked)
+        };
+        assert_eq!(tower.twins.len(), 1);
+        assert_eq!(tower.cases.len(), 4, "{:?}", r.not_all_checked);
+        let of = |n: &&String| n.contains(ohl_loads::broken_slack::MARK);
+        tower.notes.iter().filter(of).cloned().collect()
+    };
+    let said = on("T2");
+    assert_eq!(said.len(), 1, "{said:?}");
+    let start = format!("line A, case S1 broken: {}", ohl_loads::broken_slack::MARK);
+    assert!(said[0].starts_with(&start), "{said:?}");
+    assert!(said[0].contains(" S1 (span "), "{said:?}");
+    assert!(on("T7").is_empty());
 }
 
 /// The loads on shared towers, every line's sections on them under each
