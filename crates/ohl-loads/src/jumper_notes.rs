@@ -9,12 +9,13 @@
 //! shared by length. The solved jumper pulls otherwise ([theory: its load on
 //! the clamps](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/jumpers.md)):
 //! a clamp hanging on strings then swings elsewhere and its strings carry
-//! another force, and what a string or post along the jumper does not take is
-//! missing at its ends. [`estimate_note`] says both, for the string check and
-//! the structure loads; [`wire_note`] what the clamps' place means for what is
-//! computed from the wires there ([`Computed`]: a distance, a field, a tension),
-//! [`span_note`] for the weight spans, [`measured_note`] for a measurement. [`fixed_point_note`]: a jumper held by a
-//! string given by coordinates, which hangs on no structure.
+//! another force. [`estimate_note`] says it, for the string check and the
+//! structure loads; [`wire_note`] what the clamps' place means for what is
+//! computed from the wires there ([`Computed`]: a distance, a field, a tension, a
+//! weight span), [`measured_note`] for a measurement. [`fixed_point_note`]: a
+//! jumper held by a string given by coordinates, which hangs on no structure.
+//! (What a string or post along the jumper does not take is in the loads at its
+//! ends since 2026-12-27: [`ohl_line::jumper::EndLoads::rests`].)
 //!
 //! Words only: no number is changed by them.
 
@@ -179,7 +180,7 @@ pub enum Computed {
     /// The angles the wires leave their points by, and how far they are blown
     /// out.
     Angles,
-    /// The wind and weight spans ([`span_note`]).
+    /// The wind and weight spans.
     Spans,
     /// The parameters of the line (impedances, capacitances).
     Parameters,
@@ -404,61 +405,9 @@ pub fn measured_note(
     Computed::Measured.note(out)
 }
 
-/// The estimated jumpers of `line` passing through a string or post, with a
-/// structure `at` holds for at one of their ends.
-fn held_on_their_way<'a>(line: &'a Line, at: &dyn Fn(&str) -> bool) -> Vec<&'a str> {
-    estimated(line)
-        .filter(|j| !j.supports().is_empty() || j.support().is_some())
-        .filter(|j| {
-            let on = |e: &JumperEnd| e.structure().is_none_or(at);
-            on(&j.from) || on(&j.to)
-        })
-        .map(|j| j.id.as_str())
-        .collect()
-}
-
-/// What the ends of the jumpers [`held_on_their_way`] lack, in words, with
-/// their ids; none without one.
-fn held_part(line: &Line, at: &dyn Fn(&str) -> bool) -> Option<String> {
-    let held = held_on_their_way(line, at);
-    (!held.is_empty()).then(|| {
-        format!(
-            "what a string or post on a jumper's way does not take of its weight, ice and wind \
-             is missing at the jumper's two ends (in a trial 40 N of a string with 400 N of wind \
-             on it; of a slack string all it should hold): {}",
-            list(held.into_iter().map(str::to_owned).collect())
-        )
-    })
-}
-
-/// [`wire_note`] of the wind and weight spans ([`Computed::Spans`]) at the
-/// wire points of the sections `on` holds for: a weight span is the load on
-/// its clamp, so also what the ends of a jumper through a string or post
-/// lack, where they are fixed to the structure too.
-///
-/// Expected cost: as [`wire_note`], twice.
-pub fn span_note(line: &Line, on: &dyn Fn(&str) -> bool) -> Option<String> {
-    let clamps = wire_note(line, Computed::Spans, &|section, _| on(section));
-    let line = &*crate::jumper_sets::with_loads(line, JumperLoads::Estimate)?;
-    let at: HashSet<&str> = (line.sections.iter())
-        .filter(|s| on(&s.id))
-        .flat_map(|s| s.points.iter().map(|p| p.structure.as_str()))
-        .collect();
-    match (clamps, held_part(line, &|s| at.contains(s))) {
-        (Some(note), Some(held)) => Some(format!("{note}. Also: {held}")),
-        (None, Some(held)) => Some(format!(
-            "NOT ON THE SAFE SIDE for the weight spans where the jumpers' loads on their clamps \
-             are estimated: {held}. Unsafe: {}. Safe: {OWN_PULL}",
-            Computed::Spans.words().unsafe_for
-        )),
-        (note, None) => note,
-    }
-}
-
 /// What the estimate of the jumpers' loads leaves out at the structures `at`
 /// holds for, NOT ON THE SAFE SIDE, in one note: the clamps on strings that
-/// carry a jumper, the jumpers whose ends lack what a string or post on their
-/// way does not take. None: no such jumper, or the line takes the jumpers' own
+/// carry a jumper. None: no such clamp, or the line takes the jumpers' own
 /// pull. With parameters per route: the jumpers on routes that take the
 /// estimate.
 ///
@@ -466,7 +415,6 @@ pub fn span_note(line: &Line, on: &dyn Fn(&str) -> bool) -> Option<String> {
 ///
 /// Expected cost: one walk through the sections and the jumpers.
 pub fn estimate_note(line: &Line, at: &dyn Fn(&str) -> bool) -> Option<String> {
-    let mut parts = Vec::new();
     let line = &*crate::jumper_sets::with_loads(line, JumperLoads::Estimate)?;
     let Clamps {
         suspension,
@@ -484,22 +432,13 @@ pub fn estimate_note(line: &Line, at: &dyn Fn(&str) -> bool) -> Option<String> {
         .filter(|(.., of)| !of.is_empty())
         .map(|(on, off, of)| format!("{on} (in a trial up to {off}): {}", named(of)))
         .collect();
-    if !hanging.is_empty() {
-        parts.push(format!(
-            "a clamp hanging on strings can swing further, and the force in its strings be \
-             larger, than computed; {}",
-            hanging.join("; ")
-        ));
-    }
-    // (The ends' loads are complete with the difference between the solved
-    // jumper and the estimate added to them: this part goes then.)
-    parts.extend(held_part(line, at));
-    (!parts.is_empty()).then(|| {
+    (!hanging.is_empty()).then(|| {
         format!(
             "NOT ON THE SAFE SIDE where the jumpers' loads on their clamps are estimated; on the \
              safe side with \"The jumper's own pull\" (Project › Criteria › Calculation \
-             options): {}",
-            parts.join(". Also: ")
+             options): a clamp hanging on strings can swing further, and the force in its strings \
+             be larger, than computed; {}",
+            hanging.join("; ")
         )
     })
 }

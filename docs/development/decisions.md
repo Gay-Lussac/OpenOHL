@@ -8,6 +8,30 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (the wind and load repairs of jumpers, posts that give way and the held clamp)
+
+**Decision (2026-12-30):** "Ok", to six changes of the wire solve and the structure loads, asked for with their results before and after. All
+built, in active development (not approved yet). Each has its own entry:
+
+- The wind on strings and hinged posts that hold only a jumper's end: [a load case's own wind on a
+  span](#2026-12-27-a-load-cases-own-wind-on-a-span-strings-and-hinged-posts-at-a-jumpers-end).
+- The wind on what holds a jumper, on [a line without an alignment](#2026-12-27-a-line-without-an-alignment-the-wind-on-what-holds-a-jumper).
+- [What a jumper's strings do not take](#2026-12-27-the-estimate-of-a-jumpers-loads-and-what-its-strings-do-not-take) is in the loads at its
+  ends, and two jumpers ending at one point no section ends at count once. The notes that said the first was missing are gone.
+- The wind on [the objects on a jumper](#2026-12-27-a-line-without-an-alignment-the-wind-on-the-objects-on-a-jumper), on a line without an
+  alignment.
+- [A post insulator that gives way](#2026-12-28-a-post-insulator-that-gives-way-its-deflection), by the deflection of its data sheet.
+- [A clamp on a post held in one direction](#2026-12-28-a-clamp-on-a-post-held-in-one-direction), the post's exit direction.
+
+**Decision (2026-12-30):** "Yes as long as we can easily change it with tools or in the tables". So the deflection (how far, under which load) is
+entered in the string window, the Strings table and the Insulator assemblies table of OHL-Design and in OHL-Structure's Strings table. The exit
+angle and direction are in OHL-Design's Strings table too. An assembly holds no exit direction: it is where the post stands that gives it.
+
+- **With parameters per route** the jumpers on one post that gives way are solved together under each set they may be under, as those that meet at
+  a point no section ends at.
+- **A taut jumper** has its own pull at both ends or at neither, as the sections were solved.
+- **Later:** a note with the clearance results where a post gives no deflection.
+
 ## 2026-12-30 (foundations: tied feet in the tutorial)
 
 - **The tutorial** has a chapter for the three kinds under four legs: a footing for each, feet tied two by two and all four tied, made from the pad's file with **Type of foundation**.

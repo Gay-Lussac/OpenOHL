@@ -181,9 +181,8 @@ results are marked *out of date* when the line changes
 - **NOT ON THE SAFE SIDE — jumpers whose loads are estimated** (said since
   2026-12-28). With the estimate, the default, a clamp hanging on strings with
   a jumper on it can swing further, and its strings carry more, than shown: by
-  about 3 % at most in a trial with tight spans, by 28 % on a slack span of 1 kN. The
-  ends of a jumper that passes through a string or post also lack what that does
-  not take. The note names the clamps and the jumpers. Choose *The jumper's own
+  about 3 % at most in a trial with tight spans, by 28 % on a slack span of 1 kN.
+  The note names the clamps and the jumpers. Choose *The jumper's own
   pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps))
   to be on the safe side; see
   [theory › Jumpers](../theory/jumpers.md).

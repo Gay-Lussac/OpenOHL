@@ -115,27 +115,24 @@ fn the_clamps_on_strings_with_a_jumper_are_named() {
         said.contains("1 kN): T2 set 2 (J), T2 set 3 (J, K)"),
         "{said}"
     );
-    assert!(!said.contains("Also"), "{said}");
     assert_eq!(estimate_note(&line, &|s| s == "T1"), None);
     // With their own pull there is nothing left out.
     line.solver.jumper_loads = JumperLoads::Pull;
     assert_eq!(note(&line), None);
 }
 
-/// A jumper led through a string or a post: its ends lack what that does not
-/// take; below a section's clamp that clamp is named besides.
+/// A jumper led through a string of its own has nothing left out: what the
+/// string does not take is in the loads at its ends. Below a section's clamp
+/// that clamp is named.
 #[test]
-fn a_jumper_through_a_string_is_named_for_its_ends() {
+fn a_jumper_through_a_string_is_named_for_a_clamp_above_only() {
     let mut own = line();
     through(&mut own, "W4");
-    let said = note(&own).unwrap();
-    assert!(said.contains("two ends"), "{said}");
-    assert!(said.ends_with("hold): J"), "{said}");
-    assert!(!said.contains("set"), "{said}");
+    assert_eq!(note(&own), None);
     let mut below = line();
     through(&mut below, "W5");
     let said = note(&below).unwrap();
-    assert!(said.contains("T2 set 1 (J). Also: "), "{said}");
+    assert!(said.ends_with("3 %): T2 set 1 (J)"), "{said}");
 }
 
 /// Ten clamps are named, the others counted.
@@ -187,8 +184,7 @@ fn a_string_of_no_structure_is_said_and_its_pull_is_missing() {
 }
 
 /// The structure loads carry the notes; those of a line without such jumpers
-/// have none of them, and the numbers are the same with the notes and
-/// without.
+/// have none of them.
 #[test]
 fn the_structure_loads_say_it_once_per_case() {
     let library = ohl_cables::Library::load(
@@ -208,7 +204,7 @@ fn the_structure_loads_say_it_once_per_case() {
     };
     let mut on = line();
     assert_eq!(notes(&on), 0);
-    through(&mut on, "W4");
+    on.jumpers[0].from = at(2);
     assert_eq!(notes(&on), 1);
 }
 
@@ -331,26 +327,21 @@ fn a_measurement_names_the_clamps_where_it_was_made() {
     assert_eq!(of(&[], &[]), [0; 0]);
 }
 
-/// The weight spans also lack what the ends of a jumper through a string do
-/// not carry, on fixed points too; those of the sections taken only.
+/// The weight spans name the clamps, of the sections taken only; what a string
+/// along a jumper does not take is in them, with nothing said.
 #[test]
-fn the_weight_spans_say_what_the_ends_lack() {
+fn the_weight_spans_name_the_clamps() {
     let mut line = line();
     (line.jumpers[0].from, line.jumpers[0].to) = (at(1), at(2));
-    let all = |line: &Line| super::span_note(line, &|_| true);
+    let all = |line: &Line| wire_note(line, Computed::Spans, &|_, _| true);
     let clamps = all(&line).unwrap();
     assert!(
         clamps.contains("the weight spans at the clamps below"),
         "{clamps}"
     );
-    assert!(!clamps.contains("two ends"), "{clamps}");
     through(&mut line, "C");
-    let both = all(&line).unwrap();
-    assert!(
-        both.starts_with(&clamps) && both.contains("two ends"),
-        "{both}"
-    );
-    assert_eq!(super::span_note(&line, &|_| false), None);
+    assert_eq!(all(&line), Some(clamps));
+    assert_eq!(wire_note(&line, Computed::Spans, &|_, _| false), None);
     line.solver.jumper_loads = JumperLoads::Pull;
     assert_eq!(all(&line), None);
 }

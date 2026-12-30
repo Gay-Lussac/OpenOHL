@@ -302,10 +302,11 @@ pub fn wind_weight(inp: &Inputs<'_>, run: &Run<'_>) -> WindWeight {
     // The jumpers' estimated loads in the words of the weight spans, in place
     // of those of the structure loads.
     let estimate = ohl_loads::jumper_notes::estimate_note(&line, &|_| true);
-    let taken = |s: &str| inp.sections.is_none_or(|on| on.contains(s));
+    let taken = |s: &str, _: &str| inp.sections.is_none_or(|on| on.contains(s));
+    let of = ohl_loads::jumper_notes::Computed::Spans;
     ohl_clearance::solve_notes::add(
         &mut out.notes,
-        ohl_loads::jumper_notes::span_note(&line, &taken),
+        ohl_loads::jumper_notes::wire_note(&line, of, &taken),
     );
     let mut own_pull = ohl_loads::own_pull::OwnPull::default();
     for m in made {
