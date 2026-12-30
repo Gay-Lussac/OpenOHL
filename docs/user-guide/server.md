@@ -610,7 +610,9 @@ lies within its own reach** and computes there:
   ALL CHECKED and checked in OHL-Design's Structure loads window).
 
 Every result says **what it pulled in** (the lines, routes and objects) and
-is **marked stale** when any of them changes: OHL-Design marks your
+is **marked stale** when any of them changes, by an edit or by a branch
+merged; a library file, a setting, a system or a route's parameters
+changed marks every result that read the line. OHL-Design marks your
 working set's routes out of date, as when a shared tower moves. A
 neighbour you may not see is computed on the server too, so the numbers
 are complete; it is never named or placed — "a hidden object of another

@@ -12827,9 +12827,13 @@ or three, L four or more. The phases, in order:
   routes, 26 s where half of them see the whole line), a structure or a section
   added 0.2 to 0.4 s.
   [Measured](docs/development/performance.md#a-working-set-fed-only-as-far-as-a-change-reaches-2026-12-28).
-- [ ] **A merge on a large model** holds everybody for 11 s and more on the
-  country of 12 000 structures, one structure moved on the branch (measured
-  2026-12-29; not looked into yet).
+- [x] **A merge on a large model** (2026-12-30; built, in active development, not
+  approved yet): followed by the objects it changed, as an edit is. One
+  structure moved on a branch of the country of 12 000 structures: 0.3 to 0.4 s
+  instead of 11 s.
+  [Measured](docs/development/performance.md#where-the-time-of-a-merge-goes-2026-12-29-2026-12-30).
+  Left: about 0.25 s to apply the smallest change of a merge, and 3 s where a
+  section or an alignment was added (the whole line made again).
 - [ ] **One model per line: the network's design** (decided 2026-11-25:
   "a line with an y connection that's 2 routes should be made into one
   model … Only separated "lines" should be put in the country server

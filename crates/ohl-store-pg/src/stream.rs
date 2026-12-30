@@ -25,7 +25,7 @@
 //! changes after the same entry that made none. Positions only grow: one
 //! writer.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_core::grid::{Bounds, Grid, Tile};
 use ohl_session::{Kind, Session};
@@ -255,6 +255,118 @@ pub fn write_interest(
     Ok(())
 }
 
+/// The rows [`write_interest`] keeps of an element: its routes (`None`:
+/// never written) and its references (to kind, to id, set number).
+type RowsOfOne = (Option<BTreeSet<String>>, BTreeSet<(String, String, i32)>);
+
+/// Each element's rows, by its kind and id.
+type RowsOfAll = BTreeMap<(String, String), RowsOfOne>;
+
+/// What the database keeps of the elements of model `line`, branch
+/// `branch`: those with a row of their own, and those only rows of
+/// references are left of.
+fn rows_kept(net: &Network, line: &str, branch: &str) -> Result<RowsOfAll, NetError> {
+    let shared = net.shared();
+    let mut c = lock(&shared);
+    let kinds: Vec<&str> = LINE_KINDS.iter().map(|k| k.as_str()).collect();
+    let mut out = RowsOfAll::new();
+    for row in c.query(
+        "SELECT kind, id, routes FROM object
+         WHERE line_id = $1 AND branch = $2 AND gone = 0 AND kind = ANY($3)",
+        &[&line, &branch, &kinds],
+    )? {
+        let routes: Option<Vec<String>> = row.get(2);
+        out.insert(
+            (row.get(0), row.get(1)),
+            (routes.map(|r| r.into_iter().collect()), BTreeSet::new()),
+        );
+    }
+    for row in c.query(
+        "SELECT from_kind, from_id, to_kind, to_id, set_no FROM object_ref
+         WHERE line_id = $1 AND branch = $2",
+        &[&line, &branch],
+    )? {
+        out.entry((row.get(0), row.get(1))).or_default().1.insert((
+            row.get(2),
+            row.get(3),
+            row.get(4),
+        ));
+    }
+    Ok(out)
+}
+
+/// `interest` (of every element of a line) as the database would keep it.
+fn as_kept(interest: &Interest) -> RowsOfAll {
+    let key = |k: Kind, id: &String| (k.as_str().to_owned(), id.clone());
+    let mut out: RowsOfAll = (interest.routes.iter())
+        .map(|(k, id, r)| (key(*k, id), (Some(r.clone()), BTreeSet::new())))
+        .collect();
+    for (k, id, to, to_id, set) in &interest.refs {
+        (out.entry(key(*k, id)).or_default().1).insert((
+            to.as_str().to_owned(),
+            to_id.clone(),
+            *set,
+        ));
+    }
+    out
+}
+
+/// The elements (kind, id) of which the database keeps something else than
+/// `interest`, that of **every** element of model `line`'s branch `branch`
+/// ([`interest_of_line`]).
+pub fn interest_differs(
+    net: &Network,
+    line: &str,
+    branch: &str,
+    interest: &Interest,
+) -> Result<BTreeSet<(String, String)>, NetError> {
+    let (kept, now) = (rows_kept(net, line, branch)?, as_kept(interest));
+    let gone = kept.keys().filter(|k| !now.contains_key(*k));
+    Ok((now.iter())
+        .filter(|(k, v)| kept.get(*k) != Some(*v))
+        .map(|(k, _)| k)
+        .chain(gone)
+        .cloned()
+        .collect())
+}
+
+/// [`write_interest`] of every element of a line (`interest`:
+/// [`interest_of_line`]), only the rows that differ from those kept
+/// written. Returns how many elements' were.
+pub fn renew_interest(
+    net: &Network,
+    line: &str,
+    branch: &str,
+    interest: &Interest,
+) -> Result<usize, NetError> {
+    let differs = interest_differs(net, line, branch, interest)?;
+    if differs.is_empty() {
+        return Ok(0);
+    }
+    let of = |k: Kind, id: &String| differs.contains(&(k.as_str().to_owned(), id.clone()));
+    let mut some = Interest {
+        routes: (interest.routes.iter())
+            .filter(|(k, id, _)| of(*k, id))
+            .cloned()
+            .collect(),
+        refs: (interest.refs.iter())
+            .filter(|(k, id, ..)| of(*k, id))
+            .cloned()
+            .collect(),
+        from: Vec::new(),
+    };
+    // (With those gone, of which only rows are left.)
+    some.from = (LINE_KINDS.iter())
+        .flat_map(|k| {
+            (differs.iter())
+                .filter(|(kind, _)| kind == k.as_str())
+                .map(|(_, id)| (*k, id.clone()))
+        })
+        .collect();
+    write_interest(net, line, branch, &some)?;
+    Ok(differs.len())
+}
+
 impl Network {
     /// The level of the server's tile packages (`net_meta` `tile_level`,
     /// else [`DEFAULT_TILE_LEVEL`]).
@@ -391,21 +503,6 @@ impl Network {
             .into_iter()
             .map(|r| (r.get(0), r.get(1), r.get(2)))
             .collect())
-    }
-
-    /// Whether model `line`'s main branch has elements whose routes are not
-    /// kept yet (imported before schema 2), or no references kept.
-    pub fn interest_missing(&self, line: &str) -> Result<bool, NetError> {
-        let kinds: Vec<&str> = LINE_KINDS.iter().map(|k| k.as_str()).collect();
-        let mut c = lock(&self.conn);
-        let unknown = c
-            .query_opt(
-                "SELECT 1 FROM object WHERE line_id = $1 AND branch = 'main' AND gone = 0
-                     AND routes IS NULL AND kind = ANY($2) LIMIT 1",
-                &[&line, &kinds],
-            )?
-            .is_some();
-        Ok(unknown)
     }
 
     /// The elements of every model's main branch whose bounds touch the

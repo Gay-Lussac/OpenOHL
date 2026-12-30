@@ -2177,6 +2177,13 @@ impl Session {
         self.places.as_ref()?.rerouted(was)
     }
 
+    /// Whether what the commands since [`Session::reach_taken`] changed is
+    /// known ([`Reach::known`]); it stays to be taken.
+    pub fn reach_known(&mut self) -> bool {
+        self.ensure_places();
+        self.places.as_ref().is_some_and(|p| p.reach().known())
+    }
+
     /// What the commands applied to the line worked on since this was
     /// last asked changed of what a working set is worked out from (all
     /// may have, where that was not followed).

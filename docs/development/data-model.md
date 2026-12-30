@@ -6937,9 +6937,10 @@ Notes:
   `object_ref` from the reference index), the models and package tiles
   its log entries touched (`oplog.lines`, `oplog.tiles`), and the change
   itself in `stream`. The import writes the routes and references of
-  every element and the tiles of its entry; a database imported before
-  schema 2 gets them when the server first starts on it (rows with
-  `routes` NULL). Branches other than `main`: their objects' routes and
+  every element and the tiles of its entry; a server compares them
+  with its lines when it starts and writes what differs (2026-12-30; a
+  database imported before schema 2, `routes` NULL, gets all). What lies on
+  other routes since without being named by the command is written with it. Branches other than `main`: their objects' routes and
   references are not kept; a branch's object is placed as on main (phase
   7), and a branch over a working set keeps its routes in the model's
   `line_meta` row `branch_scopes` (phase 11; not in `vc_ref`).

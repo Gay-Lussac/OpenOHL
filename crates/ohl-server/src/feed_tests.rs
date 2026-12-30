@@ -34,10 +34,10 @@ use crate::routes_tests::{admin, give, one_model, route_scope};
 use crate::server::Server;
 use crate::{ClientMsg, Op, ServerMsg};
 
-struct Rng(u64);
+pub(crate) struct Rng(pub(crate) u64);
 
 impl Rng {
-    fn below(&mut self, n: usize) -> usize {
+    pub(crate) fn below(&mut self, n: usize) -> usize {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -100,7 +100,7 @@ fn try_join(
 
 /// `op` by the admin; its answer. An answer that the server failed inside
 /// is a difference its own comparison found (said in its log).
-fn ask(j: &Joined, n: &mut u64, line: &str, op: Op) -> Result<String, String> {
+pub(crate) fn ask(j: &Joined, n: &mut u64, line: &str, op: Op) -> Result<String, String> {
     *n += 1;
     let id = *n;
     let said = format!("{op:?}");

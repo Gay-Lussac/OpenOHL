@@ -2883,6 +2883,8 @@ mod library_tests;
 #[cfg(test)]
 mod mark_tests;
 #[cfg(all(test, feature = "network"))]
+mod merge_tests;
+#[cfg(all(test, feature = "network"))]
 mod network_tests;
 #[cfg(all(test, feature = "network"))]
 mod offline_tests;

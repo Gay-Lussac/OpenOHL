@@ -2409,16 +2409,41 @@ impl Network {
 
     /// The use index of model `code` made again from its session (on its
     /// main branch): every element's uses and the entries of the files it
-    /// picks as a whole. Returns the rows written.
+    /// picks as a whole; only the rows that differ are written. Returns the
+    /// rows it has.
     pub fn reindex_uses(&self, code: &str, session: &Session) -> Result<usize, NetError> {
         self.require_writer()?;
-        lock(&self.conn).execute(
-            "DELETE FROM lib_use WHERE line_id = $1 AND branch = 'main'",
-            &[&code],
-        )?;
-        let rows = uses_of_session(session, None);
-        self.write_uses(code, &[], &rows)?;
+        let rows: BTreeSet<UseRow> = uses_of_session(session, None).into_iter().collect();
+        let kept = self.uses_kept(code)?;
+        // The objects with a row too many or too few, whole.
+        let from: BTreeSet<(String, String)> = (rows.symmetric_difference(&kept))
+            .map(|r| (r.object_kind.clone(), r.object.clone()))
+            .collect();
+        let some: Vec<UseRow> = (rows.iter())
+            .filter(|r| from.contains(&(r.object_kind.clone(), r.object.clone())))
+            .cloned()
+            .collect();
+        self.write_uses(code, &from.into_iter().collect::<Vec<_>>(), &some)?;
         Ok(rows.len())
+    }
+
+    /// The use index of model `code`'s main branch as the database keeps it.
+    pub fn uses_kept(&self, code: &str) -> Result<BTreeSet<UseRow>, NetError> {
+        Ok(lock(&self.conn)
+            .query(
+                "SELECT object_kind, object, kind, file, entry FROM lib_use
+                 WHERE line_id = $1 AND branch = 'main'",
+                &[&code],
+            )?
+            .iter()
+            .map(|r| UseRow {
+                object_kind: r.get(0),
+                object: r.get(1),
+                kind: r.get(2),
+                file: r.get(3),
+                entry: r.get(4),
+            })
+            .collect())
     }
 }
 

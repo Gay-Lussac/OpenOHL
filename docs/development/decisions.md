@@ -141,6 +141,23 @@ Built, in active development (not approved yet). [Guide](../user-guide/bom-and-c
 - **The line's report in OHL-Foundations** put the note of a corner and the note of a pad together under the words of the first. They are two notes now, each with its own structures.
 - Only shown words. OHL-Structure has no bill of foundations; the exchange file and `ohl parts` hold none.
 
+## 2026-12-30 (a merge is followed by the objects it changed)
+
+Built, in active development (not approved yet). No new message, no schema step. [Measured](performance.md#where-the-time-of-a-merge-goes-2026-12-29-2026-12-30): a branch
+with one structure moved is merged in 0.3 to 0.4 s instead of 11 s on a country of 12 000 structures.
+
+- **A merge into the main branch, an approved review's merge and a revert are followed as an edit is**: indexes, map tiles, places and results out of date are
+  renewed for the objects changed only.
+- **Which objects**: those of the change as it was logged, never those the merge was planned to change. In doubt the whole line is made again.
+- **More than one object in six changed: the whole line** too, where both take as long by the measurement. Then only the rows that differ are written.
+- **A merge of a review is a change of its target**, whichever branch it is asked from.
+- **Checked against the whole** after every change of the main branch in debug builds and tests, also after a merge undone.
+- **Renewed after every change, an edit too**: the routes kept in the database, also of what no command names (the jumpers of a structure put on another route); the map
+  tiles that a route's parameters or name, a system or the line's settings draw otherwise; the entries that a foundation file just saved names.
+- **More results go out of date**: after a change of weather cases, clearance rules or any other library file, of a setting, of a route's parameters or a system,
+  every result that read the line does. Before, some of these changes left a result standing as up to date.
+- **When a server starts** it compares the routes and references kept with those of the lines, and writes what differs.
+
 ## 2026-12-29 (LiDAR import: two hours a file, and a long import is not one cut off)
 
 Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/lidar-points.md#while-points-are-imported).

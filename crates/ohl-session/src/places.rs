@@ -219,6 +219,9 @@ pub struct Reach {
     /// What changed is not known (the index was made again, or too much
     /// moved): nothing kept may stay.
     pub(crate) unfollowed: bool,
+    /// Not kept only because more moved than is worth following
+    /// (more than 1000 structures): what changed is known all the same.
+    pub(crate) many: bool,
     /// The structures on other routes than before, added or gone.
     pub(crate) rerouted: BTreeSet<String>,
     /// The objects the commands changed.
@@ -246,6 +249,12 @@ impl Reach {
     /// Whether it names every object the commands changed.
     pub fn names_all(&self) -> bool {
         !self.unfollowed
+    }
+
+    /// Whether every command was followed, however much it moved: false
+    /// where the index was made again and what came before is not known.
+    pub fn known(&self) -> bool {
+        !self.unfollowed || self.many
     }
 
     /// The objects the commands changed.
@@ -409,6 +418,11 @@ impl PlaceIndex {
         }
     }
 
+    /// What the commands reached so far ([`Self::reach_taken`]).
+    pub(crate) fn reach(&self) -> &Reach {
+        &self.reach
+    }
+
     /// What the commands reached since this was last asked.
     pub(crate) fn reach_taken(&mut self) -> Reach {
         std::mem::take(&mut self.reach)
@@ -552,6 +566,7 @@ impl PlaceIndex {
         }
         if self.reach.moved.len() > MANY {
             self.reach.whole.get_or_insert("many structures moved");
+            self.reach.many |= !self.reach.unfollowed;
             self.reach.unfollowed = true;
         }
         true

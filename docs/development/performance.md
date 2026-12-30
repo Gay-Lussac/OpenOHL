@@ -7153,31 +7153,63 @@ Sets of one route, half of the members see the whole line: a structure moved 10 
   nothing beside: no slower. The whole edit, median / largest, in the order of the tables' rows: 17 / 36, 17 / 20, 33 / 36, 5 / 5, 122 / 227, 327 / 546, 158 / 161 and
   32 / 36 ms (half see the whole line); 18 / 39, 17 / 19, 34 / 35, 5 / 5, 52 / 55, 70 / 77, 52 / 53 and 27 / 31 ms (their own routes only). What the
   objects of a change refer to is read once for all members, not once for each.
-- **Merging a branch** still holds everybody for 10 to 12 s on this country, one structure moved on it. The next section has its steps.
+- **Merging a branch** held everybody for 10 to 12 s on this country, one structure moved on it; since 2026-12-30 for 0.3 to 0.4 s. The next section has its steps.
 
-### Where the time of a merge goes (2026-12-29)
+### Where the time of a merge goes (2026-12-29, 2026-12-30)
 
-Timed only, nothing changed yet. The same country (12 000 pylons) and 50 members; a branch with one structure moved, merged into the main branch: 18 merges
-where the main branch had not moved on, 15 where it had (three-way). Nothing beside. Median, ms:
+The same country (12 000 pylons, 109 395 objects) and 50 members; a branch with one structure moved, merged into the main branch: 18 merges where the main
+branch had not moved on, 15 where it had (three-way). Built, in active development (not approved yet). Median, ms; before: nothing beside; after: other builds
+beside (load 5 to 13):
 
-| Step | Main branch as it was | Main branch moved on |
-|---|---|---|
-| Rights, nothing uncommitted | 9 | 9 |
-| The plan: histories read, states compared and merged | 38 | 41 |
-| The change applied and logged | 241 | 239 |
-| The revision, the histories of the routes | 6 | 33 |
-| The index of library entries in use, whole line: database | 1 412 | 1 419 |
-| The same in memory | 315 | 316 |
-| Every object's routes and references worked out | 292 | 293 |
-| The same written to the database | 8 044 | 8 133 |
-| Every object placed in its map tiles again | 132 | 134 |
-| Every object's place for the rights | 320 | 319 |
-| The log of changes, the commit, the rest | 39 | 39 |
-| The working sets fed | 32 | 32 |
-| All of it (median of the merges) | 10 957 (10 494–11 909) | 11 099 (10 289–11 691) |
+| Step | Before | After | Main branch moved on: before | After |
+|---|---|---|---|---|
+| Rights, nothing uncommitted | 9 | 10 | 9 | 10 |
+| The plan: histories read, states compared and merged | 38 | 41 | 41 | 45 |
+| The change applied and logged | 241 | 264 | 239 | 266 |
+| The revision, the histories of the routes | 6 | 6 | 33 | 37 |
+| Which way it is followed | | 2 | | 2 |
+| The index of library entries in use: database | 1 412 | 0.2 with the next | 1 419 | 0.2 with the next |
+| The same in memory | 315 | | 316 | |
+| The objects' routes and references worked out | 292 | 0.2 | 293 | 0.2 |
+| The same written to the database | 8 044 | 2 | 8 133 | 2 |
+| The objects placed in their map tiles again | 132 | 0.3 | 134 | 0.3 |
+| The objects' places for the rights | 320 | 0.2 | 319 | 0.2 |
+| The log of changes, the commit, the rest | 39 | 1 | 39 | 1 |
+| The working sets fed | 32 | 7 | 32 | 7 |
+| All of it (median of the merges) | 10 957 (10 494–11 909) | 337 (323–388) | 11 099 (10 289–11 691) | 371 (352–415) |
 
-About 10.5 s of the 11 s write or work out again what one moved structure did not change: after a merge the server renews its indexes for the
-whole line, after an edit only for the objects changed.
+**What was changed.** About 10.5 s of the 11 s wrote or worked out again what one moved structure did not change. Now a merge, an approved review's merge and a
+revert are followed **as an edit is, by the objects changed**:
+
+- **The objects come from the change as it was logged**: one entry that names each object put or deleted, not from what the merge was planned to change.
+- **In doubt all of the line is made again**, as before: where the index by place does not follow the change (a section or an alignment added, an alignment
+  bent), where the change was not one entry of the log, for a branch brought in, rolled back, renamed or deleted, and where much changed (below). The server counts how often
+  and why (`at_large` of its statistics). There too only the rows that differ are written now: 2.6 s instead of 11 s.
+- **Checked against the whole**: debug builds and tests make all indexes again after every change of the main branch and compare them, in memory and in the
+  database.
+- **One transaction** as before: a merge stopped between its parts leaves nothing.
+
+**The border.** Structures side by side moved on a branch, both ways, nobody joined but who merges; the time everybody is held, median (range), ms, 7 merges of
+one structure, 3 of each other number:
+
+| Structures moved | Objects changed, with their sections | By the objects changed | All made again |
+|---|---|---|---|
+| 1 | about 5 | 320 (312–344) | 2 612 (2 542–2 669) |
+| 100 | about 600 | 512 (462–571) | 2 731 (2 693–2 819) |
+| 1 000 | about 5 600 | 2 281 (2 133–2 948) | 4 286 (4 024–4 338) |
+| 2 000 | about 9 700 | 4 223 (4 206–4 492) | 5 501 (5 321–6 232) |
+| 3 000 | about 14 900 | 6 048 (5 903–6 960) | 6 694 (6 522–6 861) |
+| 4 000 | about 20 300 | 8 085 (7 462–9 145) | 8 276 (8 199–8 687) |
+
+At about 20 000 of the 109 395 objects both take as long. So all is made again where **more than one object in six** changed (and more than 500). Of a large merge
+most of the time is the change itself applied and logged (4 000 structures: 4.7 s of the 8 s), which is the same both ways.
+
+- **When a server starts**, it compares the routes and references kept in the database with those of each line, and writes what differs: about 1 s more for this country.
+- **Read with care:** Apple M1 Max, PostgreSQL on the same computer.
+
+```bash
+cargo test --profile bench-fast -p ohl-server --features network --lib -- --ignored --nocapture what_a_merge_costs
+```
 
 ## Jumpers of routes with parameters of their own (2026-12-29)
 

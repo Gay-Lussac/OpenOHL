@@ -339,6 +339,7 @@ impl NetHost {
             applied.as_ref(),
             before,
             false,
+            false,
         );
         let (change, touch) = match written.and_then(|w| {
             self.net.commit_unit().map_err(|e| e.to_string())?;

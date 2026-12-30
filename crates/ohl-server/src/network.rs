@@ -336,9 +336,51 @@ pub enum Probe {
     /// uses and the places; an error says the first that differs (tests and
     /// measures).
     Compare(String),
+    /// The next change made to fail after the step, or (true) the server
+    /// to crash there.
+    #[cfg(test)]
+    FailAt(Step, bool),
+    /// Every merge followed at large (true), none (false), or as decided.
+    #[cfg(test)]
+    MergesWhole(Option<bool>),
     /// The folder of the copies for joining clients.
     #[cfg(test)]
     Copies,
+}
+
+/// What a change writes in the database one after the other, in one
+/// transaction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    /// The session's rows and the index of library entries in use.
+    Uses,
+    /// Each object's routes and references.
+    Interest,
+    /// The log of changes.
+    Stream,
+    /// All of it, before the commit.
+    Commit,
+}
+
+/// A merge is followed at large only when it changes more objects than
+/// this, ...
+const AT_LARGE_FROM: usize = 500;
+/// ... and more than one in so many of the model's: about there both ways
+/// take as long (measured 2026-12-30, docs/development/performance.md).
+const AT_LARGE_PART: usize = 6;
+
+/// Whether `op` changes a line from its versions: it may name a branch.
+fn replaces(op: &Op) -> bool {
+    matches!(
+        op,
+        Op::BringIn { .. }
+            | Op::Merge { .. }
+            | Op::Revert { .. }
+            | Op::MergeReview { .. }
+            | Op::RollBackLine { .. }
+            | Op::RenameLine { .. }
+            | Op::DeleteLine { .. }
+    )
 }
 
 impl Server {
@@ -786,7 +828,13 @@ struct Stats {
     /// ([`Probe::FailNextCommit`]), and each command not kept: the time
     /// the authority held for putting it back (or reading the model
     /// again), ms, and whether it was put back from its journal.
-    fail_next_commit: bool,
+    fail_next: Option<(Step, bool)>,
+    /// How often a change of the versions was followed at large, by why
+    /// ([`NetHost::at_large`]).
+    at_large: BTreeMap<&'static str, usize>,
+    /// Tests and measures: every merge followed at large, or none.
+    #[cfg(test)]
+    merges_whole: Option<bool>,
     not_kept: Vec<(f64, bool)>,
     /// O17, C3's question 20: each Update library pins planned, the time
     /// its plan held the authority (ms), and each carried out, whether in
@@ -1172,18 +1220,16 @@ impl NetHost {
             session
                 .index_route_trees()
                 .map_err(|x| format!("line {row_id}: {x}"))?;
-            // Imported before the server kept them (schema 2): counted once.
-            if self.net.interest_missing(&row_id).map_err(e)? {
+            // What the database keeps of each object's routes and
+            // references is that of its line (none yet where it was
+            // imported before the server kept them, schema 2). Only what
+            // differs is written.
+            {
                 let interest = interest_of_line(&mut session);
                 self.net.begin_unit().map_err(e)?;
-                let written = ohl_store_pg::stream::write_interest(
-                    &self.net,
-                    &row_id,
-                    ohl_session::versions::MAIN,
-                    &interest,
-                );
-                match written {
-                    Ok(()) => self.net.commit_unit().map_err(e)?,
+                let main = ohl_session::versions::MAIN;
+                match ohl_store_pg::stream::renew_interest(&self.net, &row_id, main, &interest) {
+                    Ok(_) => self.net.commit_unit().map_err(e)?,
                     Err(x) => {
                         let _ = self.net.roll_back_unit();
                         return Err(x.to_string());
@@ -1398,6 +1444,54 @@ impl NetHost {
         touched.sort();
         touched.dedup();
         touched
+    }
+
+    /// The tiles of model `code` a change draws otherwise that lie where no
+    /// object it named does: those of a route with other parameters or
+    /// another name, of what is on other routes since, all of them after a
+    /// change of the line's settings or systems.
+    fn tiles_beyond(
+        &mut self,
+        code: &str,
+        applied: Option<&ohl_session::Applied>,
+    ) -> BTreeSet<TileKey> {
+        let (Some(a), Some(m)) = (applied, self.models.get_mut(code)) else {
+            return BTreeSet::new();
+        };
+        // (Library files have their own way: only some are drawn.)
+        let settings = |k: Kind| k != Kind::Library && ohl_session::working_set::kept_whole(k);
+        if a.whole || a.objects.iter().any(|(k, _)| settings(*k)) {
+            return self.model_tiles(code);
+        }
+        let named: BTreeSet<&str> = (a.objects.iter())
+            .filter(|(k, _)| *k == Kind::Route)
+            .map(|(_, id)| id.as_str())
+            .collect();
+        let mut of: Vec<(Kind, String)> = Vec::new();
+        if !named.is_empty() {
+            of.extend(
+                (m.places.iter())
+                    .filter(|(k, p)| {
+                        TILED.contains(&k.0) && p.routes.iter().any(|r| named.contains(r.as_str()))
+                    })
+                    .map(|(k, _)| k.clone()),
+            );
+        }
+        let kept = &m.places;
+        let rerouted = m.session.rerouted(|id, routes| {
+            kept.get(Kind::Structure, id)
+                .is_some_and(|p| p.routes.iter().eq(routes.iter()))
+        });
+        for id in rerouted.into_iter().flatten() {
+            of.extend(m.session.object_referrers(Kind::Structure, &id));
+            of.push((Kind::Structure, id));
+        }
+        let code = m.code.clone();
+        (of.into_iter())
+            .filter_map(|(k, id)| self.placed.get(&(code.clone(), k, id)))
+            .flatten()
+            .copied()
+            .collect()
     }
 
     /// The tiles holding objects of model `code`.
@@ -2615,6 +2709,8 @@ impl NetHost {
             };
             let touches = all
                 || again.meets(&ws.extent)
+                // (A second guard no test needs: such a set meets the change
+                // by another of these too.)
                 || used.iter().any(|k| ws.extent.wanted.contains(k))
                 || told(&ws)
                 || settings
@@ -2906,6 +3002,8 @@ impl NetHost {
         };
         let mut by_routes: Option<Again> = None;
         let mut by_bounds: Option<Again> = None;
+        // (With those within other bounds only: a second guard no test needs,
+        // what the change named draws them already.)
         let placed =
             || -> BTreeSet<(Kind, String)> { seeds.iter().chain(&moved.bounds).cloned().collect() };
         let all = (ids.iter().zip(rights))
@@ -3707,7 +3805,18 @@ impl NetHost {
         }
         // O17, R5: a branch over routes merged on main, brought in on
         // itself, whichever line it is asked from.
-        let line_owned = nr::line_of(&op, line).to_owned();
+        // A review is merged into its target, whichever line it is asked
+        // from: decided and followed as a change of that.
+        let target = match &op {
+            Op::MergeReview { id, .. } => {
+                let session = &self.models[code].session;
+                (session.review(*id).ok())
+                    .map(|r| r.target)
+                    .filter(|t| session.is_line(t))
+            }
+            _ => None,
+        };
+        let line_owned = target.unwrap_or_else(|| nr::line_of(&op, line).to_owned());
         let line = line_owned.as_str();
         let rights = self.rights_of(user);
         let checking = Instant::now();
@@ -4030,6 +4139,11 @@ impl NetHost {
         };
         check_us += objects_us;
         keep(&mut self.stats.rights_check_us, check_us);
+        let large = self.at_large(code, line, op, applied.as_ref(), before);
+        if let Some(why) = large {
+            *self.stats.at_large.entry(why).or_default() += 1;
+        }
+        let whole = large.is_some();
         let written = self
             .written(
                 user,
@@ -4039,6 +4153,7 @@ impl NetHost {
                 applied.as_ref(),
                 before,
                 pins_in_place,
+                whole,
             )
             .and_then(|w| {
                 // Protocol 5: a mark taken off is written with its line of
@@ -4059,9 +4174,7 @@ impl NetHost {
                 Ok(w)
             });
         let (change, touch) = match written.and_then(|w| {
-            if std::mem::take(&mut self.stats.fail_next_commit) {
-                return Err("a commit made to fail (a measure or a test)".into());
-            }
+            self.made_to_fail(Step::Commit)?;
             self.net.commit_unit().map_err(|e| e.to_string())?;
             Ok(w)
         }) {
@@ -4112,17 +4225,7 @@ impl NetHost {
         // rolled back (main changed whatever the line acted on) say not
         // which objects they changed: the rows that differ go.
         let main = ohl_session::versions::MAIN;
-        let whole_op = matches!(
-            op,
-            Op::BringIn { .. } | Op::Merge { .. } | Op::Revert { .. }
-        ) && line == main
-            || matches!(
-                op,
-                Op::MergeReview { .. }
-                    | Op::RollBackLine { .. }
-                    | Op::RenameLine { .. }
-                    | Op::DeleteLine { .. }
-            );
+        let versions_op = replaces(op);
         // (A library file given back by an undo, brought in by a merge…:
         // its command names the objects.)
         let library_op = line == main
@@ -4134,13 +4237,18 @@ impl NetHost {
                 .as_ref()
                 .is_some_and(|a| a.objects.iter().any(|(k, _)| *k == Kind::Library)));
         let on_main = applied.as_ref().filter(|_| line == main);
-        if on_main.is_some() || whole_op || library_op {
+        #[cfg(debug_assertions)]
+        if line == main || whole {
+            let checked = self.check_indexes(code);
+            assert!(checked.is_ok(), "{}: {checked:?}", op.describe());
+        }
+        if on_main.is_some() || whole || library_op {
             let changed: BTreeSet<(Kind, String)> = on_main
                 .map(|a| a.objects.iter().cloned().collect())
                 .unwrap_or_default();
-            let all = whole_op || library_op || on_main.is_some_and(|a| a.whole);
+            let all = whole || library_op || on_main.is_some_and(|a| a.whole);
             let what = op.describe();
-            let names = if whole_op {
+            let names = if versions_op {
                 Some("")
             } else {
                 route_branch_named(op)
@@ -4478,6 +4586,7 @@ impl NetHost {
         applied: Option<&ohl_session::Applied>,
         before: Position,
         pins_in_place: bool,
+        whole: bool,
     ) -> Result<(Change, Touch), String> {
         let e = |e: ohl_store_pg::NetError| e.to_string();
         let main = ohl_session::versions::MAIN;
@@ -4523,23 +4632,6 @@ impl NetHost {
                 None => self.net.set_pins(code, pins).map_err(e)?,
             }
         }
-        let whole = matches!(
-            op,
-            Op::BringIn { .. }
-                | Op::Merge { .. }
-                | Op::Revert { .. }
-                | Op::MergeReview { .. }
-                | Op::RollBackLine { .. }
-                | Op::RenameLine { .. }
-                | Op::DeleteLine { .. }
-        ) && (line == main
-            || matches!(
-                op,
-                Op::MergeReview { .. }
-                    | Op::RollBackLine { .. }
-                    | Op::RenameLine { .. }
-                    | Op::DeleteLine { .. }
-            ));
         let mut objects: BTreeSet<(Kind, String)> = BTreeSet::new();
         if line == main
             && let Some(a) = applied
@@ -4575,6 +4667,14 @@ impl NetHost {
                     self.net.write_uses(code, &from, &rows).map_err(e)?;
                 }
                 if files_changed {
+                    // (Those that name entries of others: a command that
+                    // writes a file names no object.)
+                    let named: BTreeSet<(Kind, String)> = (m.uses.keys().cloned())
+                        .chain(m.session.object_keys().cloned())
+                        .filter(|k| k.0 == Kind::Library)
+                        .collect();
+                    let named: Vec<(Kind, String)> = named.into_iter().collect();
+                    nr::uses_changed(&m.session, &mut m.uses, &named);
                     let files = m
                         .session
                         .line_library_all(main)
@@ -4615,6 +4715,8 @@ impl NetHost {
             }
             _ => {}
         }
+        self.made_to_fail(Step::Uses)?;
+        let m = self.models.get_mut(code).expect("checked");
         let mut touched: BTreeSet<TileKey> = BTreeSet::new();
         let mut routes: BTreeSet<String> = BTreeSet::new();
         if let Op::MarkUpToDate { route, .. } = op {
@@ -4625,7 +4727,7 @@ impl NetHost {
             for (_, _, r) in &interest.routes {
                 routes.extend(r.iter().cloned());
             }
-            ohl_store_pg::stream::write_interest(&self.net, code, main, &interest).map_err(e)?;
+            ohl_store_pg::stream::renew_interest(&self.net, code, main, &interest).map_err(e)?;
             touched.extend(self.model_tiles(code));
             let stale: Vec<Placed> = self
                 .placed
@@ -4667,6 +4769,10 @@ impl NetHost {
                 }
             }
         }
+        if main_changed && !whole {
+            touched.extend(self.tiles_beyond(code, applied));
+        }
+        self.made_to_fail(Step::Interest)?;
         if line != main
             && let Some(a) = applied
         {
@@ -4726,6 +4832,7 @@ impl NetHost {
                 whole: whole || library,
             })
             .map_err(e)?;
+        self.made_to_fail(Step::Stream)?;
         // Who may not see it (on what it touched as it is now, and as it
         // was for what went), then the places moved on.
         let mut kept = nr::KeptRefs::new();
@@ -4738,13 +4845,40 @@ impl NetHost {
             &mut kept,
             &mut restricted,
         );
-        // Phase 10: the results using what it touched are stale.
-        if line == main {
-            self.stale_checks(code, user, &touched_objects, &touched, whole || library);
+        // Phase 10: the results using what it touched are stale: every one
+        // of the model after a change of what no result names among what it
+        // used (a library file, a setting, a route's parameters).
+        let settings = matches!(op, Op::SetSetting { .. });
+        let unnamed =
+            |(k, _): &(Kind, String)| *k == Kind::Route || ohl_session::working_set::kept_whole(*k);
+        let at_large = whole
+            || settings
+            || !pins_in_place
+                && (matches!(
+                    op,
+                    Op::PutLibrary { .. } | Op::DeleteLibrary { .. } | Op::LibraryPins { .. }
+                ) || applied.is_some_and(|a| a.whole || a.objects.iter().any(unnamed)));
+        if line == main || settings {
+            self.stale_checks(code, user, &touched_objects, &touched, at_large);
             // Phase 14: and the exports being written are told.
-            self.export_landed(code, &touched_objects, &touched, whole || library);
+            self.export_landed(code, &touched_objects, &touched, at_large);
         }
         self.update_places(code, line, op, whole, &objects);
+        // The routes kept of what lies on others since without being named:
+        // the jumpers of a structure put on another route, what an
+        // alignment moved off.
+        if !whole {
+            let m = self.models.get_mut(code).expect("checked");
+            let list: Vec<(Kind, String)> = (m.moved.routes.iter())
+                .filter(|k| !objects.contains(k))
+                .cloned()
+                .collect();
+            if !list.is_empty() {
+                let interest = interest_of(&mut m.session, &list);
+                ohl_store_pg::stream::write_interest(&self.net, code, main, &interest)
+                    .map_err(e)?;
+            }
+        }
         // Nor who sees it no more where it lies now.
         if line == main && !whole && !library {
             let session = &self.models.get(code).expect("checked").session;
@@ -4888,6 +5022,130 @@ impl NetHost {
                 )
             }),
             _ => rights.sees_whole_line(code),
+        }
+    }
+
+    /// Why change `op` on line `line` of model `code` (`applied`: as it was
+    /// carried out and logged, the network's log at `before` then) is
+    /// followed **at large**, every index of the model made again; none: by
+    /// the objects it changed, as an edit is. A merge, an approved review's
+    /// and a revert are one command that names each object it puts or
+    /// deletes. What they were planned to change decides nothing; in doubt
+    /// at large.
+    fn at_large(
+        &mut self,
+        code: &str,
+        line: &str,
+        op: &Op,
+        applied: Option<&ohl_session::Applied>,
+        before: Position,
+    ) -> Option<&'static str> {
+        let main = line == ohl_session::versions::MAIN;
+        match op {
+            Op::RollBackLine { .. } | Op::RenameLine { .. } | Op::DeleteLine { .. } => {
+                return Some("a branch rolled back, renamed or deleted");
+            }
+            Op::BringIn { .. } if main => return Some("a branch brought in"),
+            Op::Merge { .. } | Op::MergeReview { .. } | Op::Revert { .. } if main => {}
+            _ => return None,
+        }
+        #[cfg(test)]
+        if let Some(whole) = self.stats.merges_whole {
+            return whole.then_some("asked for by a test");
+        }
+        let session = &mut self.models.get_mut(code)?.session;
+        let Ok(last) = session.last_seq() else {
+            return Some("the log not read");
+        };
+        let Some(a) = applied else {
+            // (Nothing put or deleted: the histories joined only.)
+            return (last > before.seq).then_some("logged, its objects not named");
+        };
+        // (These two are second guards no test needs: what a command the
+        // whole way reached is not followed either, and a merge is one entry.)
+        if a.whole {
+            return Some("carried out the whole way");
+        }
+        if last != before.seq + 1 || a.seq != last {
+            return Some("more than one entry of the log");
+        }
+        if !session.reach_known() {
+            return Some("what it reached not followed");
+        }
+        let n = a.objects.len() + a.sections.len();
+        (n > AT_LARGE_FROM.max(session.object_keys().count() / AT_LARGE_PART))
+            .then_some("more changed than is worth following")
+    }
+
+    /// Whether what the server keeps of model `code` for its main branch is
+    /// what made again from its session would be: the uses, the places and
+    /// the map tiles in memory, and in the database the routes, the
+    /// references and the uses. An error says the first that differs.
+    fn check_indexes(&mut self, code: &str) -> Result<(), String> {
+        let e = |e: ohl_store_pg::NetError| e.to_string();
+        let m = (self.models.get_mut(code)).ok_or_else(|| format!("no model {code}"))?;
+        let main = ohl_session::versions::MAIN;
+        if m.session.current_line() != main {
+            return Ok(());
+        }
+        if m.uses != nr::uses_cache(&m.session) {
+            return Err("the uses kept are not those of the line".into());
+        }
+        if !m.places.same(&Places::of_session(&mut m.session)) {
+            return Err("the places kept are not those of the line".into());
+        }
+        let interest = interest_of_line(&mut m.session);
+        let differs =
+            ohl_store_pg::stream::interest_differs(&self.net, code, main, &interest).map_err(e)?;
+        if !differs.is_empty() {
+            return Err(format!(
+                "the routes or references in the database are not those of the line: {differs:?}"
+            ));
+        }
+        let uses: BTreeSet<_> = ohl_store_pg::library::uses_of_session(&m.session, None)
+            .into_iter()
+            .collect();
+        let kept = self.net.uses_kept(code).map_err(e)?;
+        if let Some(u) = uses.symmetric_difference(&kept).next() {
+            return Err(format!(
+                "the uses in the database are not those of the line: {u:?}"
+            ));
+        }
+        let m = self.models.get(code).expect("found above");
+        let mut placed = 0;
+        for (kind, id) in m.session.object_keys().filter(|k| TILED.contains(&k.0)) {
+            let mut now = (m.session.spatial_entry(*kind, id))
+                .map(|e| self.tiles_of(&e.bounds))
+                .unwrap_or_default();
+            now.sort();
+            let key: Placed = (m.code.clone(), *kind, id.clone());
+            let mut was = self.placed.get(&key).cloned().unwrap_or_default();
+            was.sort();
+            placed += usize::from(!now.is_empty());
+            let there = |t: &TileKey| self.tiles.get(t).is_some_and(|s| s.objects.contains(&key));
+            if now != was || !now.iter().all(there) {
+                return Err(format!("{} {id}: its map tiles are old", kind.as_str()));
+            }
+        }
+        let kept = self.placed.keys().filter(|p| &*p.0 == code).count();
+        if kept != placed {
+            return Err(format!(
+                "{kept} objects in the map tiles, {placed} in the line"
+            ));
+        }
+        Ok(())
+    }
+
+    /// Tests and measures: the change made to fail at `step`
+    /// ([`Probe::FailNextCommit`], [`Probe::FailAt`]).
+    fn made_to_fail(&mut self, step: Step) -> Result<(), String> {
+        match self.stats.fail_next {
+            Some((at, crash)) if at == step => {
+                self.stats.fail_next = None;
+                assert!(!crash, "made to crash (a test)");
+                Err("a commit made to fail (a measure or a test)".into())
+            }
+            _ => Ok(()),
         }
     }
 
@@ -5651,6 +5909,7 @@ impl NetHost {
                 stats["rows_whole"] = serde_json::json!(self.stats.rows_whole);
                 stats["rows_routes"] = serde_json::json!(self.stats.rows_routes);
                 stats["rows_why"] = serde_json::json!(self.stats.rows_why);
+                stats["at_large"] = serde_json::json!(self.stats.at_large);
                 stats["rows_taken"] = serde_json::json!(self.stats.rows_taken);
                 stats["rows_given"] = serde_json::json!(self.stats.rows_given);
                 stats["told_us"] = serde_json::json!(self.stats.told_us);
@@ -5719,6 +5978,9 @@ impl NetHost {
                         ));
                     }
                 }
+                if m.session.stale_routes().ok() != fresh.stale_routes().ok() {
+                    return Err("the routes out of date differ from those read again".into());
+                }
                 if m.session.line() != fresh.line() {
                     return Err("the line kept differs from the one read again".into());
                 }
@@ -5728,10 +5990,21 @@ impl NetHost {
                 if !m.places.same(&Places::of_session(&mut fresh)) {
                     return Err("the places kept differ from those read again".into());
                 }
+                self.check_indexes(&code)?;
                 Ok("{}".into())
             }
             Probe::FailNextCommit => {
-                self.stats.fail_next_commit = true;
+                self.stats.fail_next = Some((Step::Commit, false));
+                Ok("{}".into())
+            }
+            #[cfg(test)]
+            Probe::FailAt(step, crash) => {
+                self.stats.fail_next = Some((step, crash));
+                Ok("{}".into())
+            }
+            #[cfg(test)]
+            Probe::MergesWhole(whole) => {
+                self.stats.merges_whole = whole;
                 Ok("{}".into())
             }
             #[cfg(test)]

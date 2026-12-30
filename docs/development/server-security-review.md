@@ -589,10 +589,16 @@ No new message. After a change a working set is worked out again only as far as 
   compare what it holds, the users told, the rows sent and the places kept; a difference refuses the change. Every object of the set is asked about for it,
   whatever the change named.
 
+- **A merge is decided as before** (2026-12-30): who may merge, each object it changes, and who may see the change (only who sees the whole line). A review's
+  merge is decided on its target, whichever branch it is asked from. What is renewed after it comes from the change as logged.
+- **The routes kept in the database** (by which it is decided who sees a use of a library entry) follow each change, also of what the change does not name,
+  and are compared with the lines when a server starts.
+
 Tests: `sets_are_fed_as_if_worked_out_whole_whatever_the_rights` (a viewer of all, designers of a route, of two and of a part, a viewer of a region, denies on
 an object and on a part of a route; every kind of edit, undone and done again, a merge, rights changed in between; after each, every copy is what its member may
 see of the set, and twins with the same rights who join anew get the same), `an_edit_of_an_object_taken_away_is_refused_the_others_stand`,
-`a_set_kept_is_the_set_worked_out_whole`; in OHL-Design `an_edit_of_what_others_took_is_refused_by_name`.
+`a_set_kept_is_the_set_worked_out_whole`; in OHL-Design `an_edit_of_what_others_took_is_refused_by_name`; of merges `a_merge_is_followed_as_the_model_made_again`, `a_merge_stopped_between_its_parts_leaves_nothing`,
+`no_result_stays_up_to_date_whose_inputs_a_merge_changed`.
 
 ## Not reviewed here
 
