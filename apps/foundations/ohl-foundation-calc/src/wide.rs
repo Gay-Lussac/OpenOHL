@@ -14,11 +14,11 @@
 //! added here from what the frame finds, each on the safe side:
 //!
 //! - **It tilts** with its corners about its own axis, and the ground under it
-//!   presses more on one side: [`Tilted`].
+//!   presses more on one side: `Tilted`.
 //! - **It is twisted** by that, and by the moments that tip its corners:
-//!   [`ends`].
+//!   `ends`.
 //! - **Its ends turn, lift and press the corners**, and those bend about the
-//!   chimneys, along the beam and across it: [`across`], used by
+//!   chimneys, along the beam and across it: `across`, used by
 //!   `sections/pad.rs`.
 
 use crate::frame::{Beam, Forces, Solved};
