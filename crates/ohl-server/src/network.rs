@@ -108,6 +108,9 @@ mod admin_routes;
 // 2026-12-27 (OHL-Server's Libraries page): a route's own library pins.
 #[path = "network_admin_pins.rs"]
 mod admin_pins;
+/// The rights following what they name.
+#[path = "network_follow.rs"]
+mod follow;
 // 2026-12-24: the branches over routes as OHL-Design's Routes page works
 // on them (a child module, as `admin`).
 #[path = "network_branches.rs"]
@@ -878,6 +881,8 @@ struct Stats {
     start_s: f64,
     /// Phase 7: a command's rights decided (its rule and its objects), µs.
     rights_check_us: Vec<f64>,
+    /// What each edit renamed looked up, for the rights that name it, µs.
+    follow_us: Vec<f64>,
     /// O17, R5: a branch over routes' overlay made, ms.
     overlay_ms: Vec<f64>,
     /// Phase 7: a tile's rights class worked out for a client, µs.
@@ -960,7 +965,10 @@ pub(crate) struct NetHost {
     compiled: Compiled,
     /// O17, R5: each model's built or protected routes (its sessions').
     guarded: Guarded,
-    parts: HashMap<nr::PartKey, (u64, nr::Members)>,
+    /// What the edit carried out renamed, for the rights.
+    follow: follow::Following,
+    /// (None: a part that cannot be worked out.)
+    parts: HashMap<nr::PartKey, (u64, Option<nr::Members>)>,
     regions: BTreeMap<String, BTreeSet<String>>,
     /// Phase 9: the libraries' locks, requests and withdrawn entries as
     /// read (at their revision).
@@ -1108,6 +1116,7 @@ impl NetHost {
             idle_inflight: None,
             guarded: Arc::new(std::sync::RwLock::new(nr::guarded_of(&rights))),
             rights,
+            follow: follow::Following::default(),
             compiled: Compiled::default(),
             parts: HashMap::new(),
             regions: BTreeMap::new(),
@@ -1755,26 +1764,26 @@ impl NetHost {
                 let members = match self.parts.get(&key) {
                     Some((at, m)) if *at == rev => m.clone(),
                     _ => {
-                        let m: Arc<HashSet<(Kind, String)>> = Arc::new(
-                            self.models
-                                .get_mut(l)
-                                .and_then(|m| {
-                                    m.session
-                                        .pick_extent(&[Pick::Structures {
-                                            route: r.clone(),
-                                            from: f.clone(),
-                                            to: t.clone(),
-                                        }])
-                                        .ok()
-                                })
-                                .map(|e| e.wanted.into_iter().collect())
-                                .unwrap_or_default(),
-                        );
+                        let m: Option<nr::Members> = self
+                            .models
+                            .get_mut(l)
+                            .and_then(|m| {
+                                m.session
+                                    .pick_extent(&[Pick::Structures {
+                                        route: r.clone(),
+                                        from: f.clone(),
+                                        to: t.clone(),
+                                    }])
+                                    .ok()
+                            })
+                            .map(|e| Arc::new(e.wanted.into_iter().collect()));
                         self.parts.insert(key.clone(), (rev, m.clone()));
                         m
                     }
                 };
-                out.parts.insert(key, members);
+                if let Some(members) = members {
+                    out.parts.insert(key, members);
+                }
             }
             if let (Some(region), None) = (&sc.region, &sc.line) {
                 let k = serde_json::to_string(region).unwrap_or_default();
@@ -4145,16 +4154,19 @@ impl NetHost {
         }
         let whole = large.is_some();
         let written = self
-            .written(
-                user,
-                code,
-                line,
-                op,
-                applied.as_ref(),
-                before,
-                pins_in_place,
-                whole,
-            )
+            .note_renamed((code, line), op, applied.as_ref(), &held)
+            .and_then(|()| {
+                self.written(
+                    user,
+                    code,
+                    line,
+                    op,
+                    applied.as_ref(),
+                    before,
+                    pins_in_place,
+                    whole,
+                )
+            })
             .and_then(|w| {
                 // Protocol 5: a mark taken off is written with its line of
                 // the audit, or not at all.
@@ -4181,6 +4193,7 @@ impl NetHost {
             Ok(w) => w,
             Err(e) => {
                 let _ = self.net.roll_back_unit();
+                self.follow_put_back();
                 // O17, C3's question 17 (decided 2026-12-10): put back
                 // from the session's journal of the unit; the model read
                 // again only after a command the whole way.
@@ -4833,6 +4846,9 @@ impl NetHost {
             })
             .map_err(e)?;
         self.made_to_fail(Step::Stream)?;
+        // What the rights name goes on being named, whatever its id: before
+        // anything is told by them.
+        self.rights_follow(user, code)?;
         // Who may not see it (on what it touched as it is now, and as it
         // was for what went), then the places moved on.
         let mut kept = nr::KeptRefs::new();
@@ -5909,6 +5925,7 @@ impl NetHost {
                     "export_plan_ms": self.stats.export_plan_ms,
                     "bundle_plan_ms": self.stats.bundle_plan_ms,
                 });
+                stats["follow_us"] = serde_json::json!(self.stats.follow_us);
                 stats["rows_sets"] = serde_json::json!(self.stats.rows_sets);
                 stats["rows_whole"] = serde_json::json!(self.stats.rows_whole);
                 stats["rows_routes"] = serde_json::json!(self.stats.rows_routes);

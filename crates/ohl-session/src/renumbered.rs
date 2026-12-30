@@ -141,7 +141,7 @@ fn renamed(state: &State, ids: &Ids) -> State {
 
 /// Where an object stands in plan, to the bit; none for one without a
 /// place.
-fn place(value: &Value) -> Option<[u64; 2]> {
+pub(crate) fn place(value: &Value) -> Option<[u64; 2]> {
     let p = value.get("position")?.as_array()?;
     Some([
         p.first()?.as_f64()?.to_bits(),
@@ -150,7 +150,7 @@ fn place(value: &Value) -> Option<[u64; 2]> {
 }
 
 /// The objects of `base` that `side` has under another id.
-fn found(base: &State, side: &State) -> Ids {
+pub(crate) fn found(base: &State, side: &State) -> Ids {
     let mut ids = Ids::new();
     // The way back, for what refers to an object found.
     let mut back = Ids::new();

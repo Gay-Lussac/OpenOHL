@@ -2908,6 +2908,8 @@ mod plugin_tests;
 #[cfg(test)]
 mod points_tests;
 #[cfg(all(test, feature = "network"))]
+mod renamed_tests;
+#[cfg(all(test, feature = "network"))]
 mod review_tests;
 #[cfg(all(test, feature = "network"))]
 mod rights_tests;

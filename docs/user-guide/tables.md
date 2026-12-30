@@ -105,6 +105,13 @@ Every table works the same way. Its controls, top to bottom:
   relabelling a string, keeps its place, and what refers to it follows
   (section points, jumper ends, tied alignment points, the sections'
   system).
+- **Renumbering structures**: one **Apply** renames each structure onto an
+  id that is free **before** it, and no two structures of one section;
+  otherwise it is refused as a whole and nothing changes (*structure T5
+  exists already*, *unknown structure T5*). To close a gap after deleting T4: Apply the deletion, then T5 ➡
+  T4, then T6 ➡ T5, one Apply each, from the free number on. To exchange two ids, take one to
+  a free id first. On a network the rights go along
+  ([OHL-Server](ohl-server.md#when-what-they-name-gets-another-id)).
 - **Typed over several rows**: select cells and type; each row takes the
   value (local conditions, local winds…).
 - **Descriptions**: structures, strings and wire points, sections,

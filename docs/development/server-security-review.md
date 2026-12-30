@@ -600,6 +600,41 @@ see of the set, and twins with the same rights who join anew get the same), `an_
 `a_set_kept_is_the_set_worked_out_whole`; in OHL-Design `an_edit_of_what_others_took_is_refused_by_name`; of merges `a_merge_is_followed_as_the_model_made_again`, `a_merge_stopped_between_its_parts_leaves_nothing`,
 `no_result_stays_up_to_date_whose_inputs_a_merge_changed`.
 
+## Rights and ids
+
+An assignment and a route's settings name objects by id. On the main branch
+they follow what they name, in the edit's own unit of work and before
+anything of the edit is told (`ohl_session::rights_renamed`,
+`Network::rights_follow`):
+
+- **Told by a rename**, or by the undo or redo of one (from the log):
+  every right goes along. A command of several is followed step by step
+  (a rename, a deletion, one made on a free id): what stands under each id
+  in the end, and what it was before; the undo is that turned round. Where
+  it brings another object back under the id left, a deny is on both.
+- **An id that is another object's now** — one was renamed onto it, made
+  anew under it, or stands there after a merge — ends the roles left on it,
+  also those of an object deleted long ago. Denies stay.
+- **Not told** (a merge, a roll-back, an object deleted and one made under
+  another id): a role given never moves. A deny,
+  *built* and *protected* stay and come on every new object that may be the
+  one they named; an owner group does not. Only an object whose id was free
+  before counts, or one whose id has changed hands; a route only by the
+  alignments that led along the old one, or by its data where it has a new
+  id: a route that was there before never.
+- **In doubt**: a denied part of a route that cannot be worked out is the
+  whole route; an object the main branch has no place for is not told to who
+  is denied an object or a place (but to the maker of its branch).
+- **Written** with the edit or not at all, each in the audit
+  (`rights.followed`).
+
+Tests: `a_deny_stays_on_its_pylon`, `a_part_and_a_protection_stay`,
+`nobody_moves_rights_by_moving_pylons`,
+`numbers_moved_down_take_their_rights_along`,
+`a_deleted_route_gives_its_rights_to_none`,
+`what_restricts_comes_on_all_it_may_be`, `ids_are_followed_step_by_step`,
+`what_an_object_may_be_under_another_id`.
+
 ## Not reviewed here
 
 The desktop applications, the plugins' sandbox (ADR-0003, its own

@@ -342,6 +342,438 @@ fn routes_and_their_parts() {
     );
 }
 
+/// A deny on a part of a route hides its part; one that cannot be worked
+/// out (an end gone), the whole route.
+#[test]
+fn a_denied_part_not_worked_out_is_the_whole_route() {
+    let (on_r1, on_r2) = (vec!["R1".to_owned()], vec!["R2".to_owned()]);
+    let on = |routes| Placement {
+        bounds: None,
+        routes,
+    };
+    let part = Scope {
+        line: Some("A".into()),
+        route: Some("R1".into()),
+        from_structure: Some("T1".into()),
+        to_structure: Some("T5".into()),
+        ..Scope::default()
+    };
+    let d = data(vec![
+        grant(1, "user:ann", "designer", Scope::line("A")),
+        deny(2, "user:ann", None, part),
+    ]);
+    let parts = Parts(vec![(Kind::Structure, "T1".into())], BTreeSet::new());
+    let sees = |r: &UserRights, id: &str, routes| {
+        r.allows(Permission::See, &structure("A", id, on(routes)))
+    };
+    let known = d.compile("ann", &parts);
+    assert!(!sees(&known, "T1", &on_r1) && sees(&known, "T3", &on_r1));
+    let not = d.compile("ann", &NoModels);
+    assert!(!sees(&not, "T1", &on_r1) && !sees(&not, "T3", &on_r1));
+    assert!(sees(&not, "T9", &on_r2));
+    // Worked out again as the line changes, either way.
+    assert!(known.has_route_parts("A") && not.has_route_parts("A"));
+}
+
+/// What names an object follows it: one of a kind, one of any, the ends of
+/// a part, two that changed ids; what is of another line or on a branch
+/// stays.
+#[test]
+fn rights_follow_what_is_renamed() {
+    use crate::rights_renamed::Renames;
+    let part = |r: &str, a: &str, b: &str| Scope {
+        line: Some("A".into()),
+        route: Some(r.into()),
+        from_structure: Some(a.into()),
+        to_structure: Some(b.into()),
+        ..Scope::default()
+    };
+    let one = |line: &str, kind: Option<&str>, id: &str| Scope {
+        line: Some(line.into()),
+        kind: kind.map(str::to_owned),
+        object: Some(id.into()),
+        ..Scope::default()
+    };
+    let branch = Scope {
+        branch: Some("w".into()),
+        ..part("R1", "T1", "T2")
+    };
+    let mut d = data(vec![
+        deny(1, "user:ann", None, part("R1", "T1", "T2")),
+        deny(2, "user:ann", None, one("A", None, "T1")),
+        grant(3, "user:bob", "viewer", one("A", Some("section"), "T1")),
+        grant(4, "user:bob", "viewer", one("B", None, "T1")),
+        grant(5, "user:bob", "viewer", branch),
+        grant(6, "user:bob", "viewer", Scope::line("A")),
+    ]);
+    d.routes.insert(
+        "R1".into(),
+        RouteSettings {
+            line: "A".into(),
+            protected: true,
+            ..RouteSettings::default()
+        },
+    );
+    let named = d.named_on("A");
+    assert!(named.contains(&(Kind::Route, "R1".into())));
+    assert!(named.contains(&(Kind::Structure, "T2".into())));
+    assert!(named.contains(&(Kind::Jumper, "T1".into())));
+    assert!(!named.contains(&(Kind::Jumper, "T2".into())));
+    let told = |all: &[(Kind, &str, &str)]| Renames {
+        told: (all.iter())
+            .map(|(k, from, to)| ((*k, (*from).to_owned()), (*to).to_owned()))
+            .collect(),
+        ..Renames::default()
+    };
+    // Two structures change ids, the route has another.
+    let renamed = told(&[
+        (Kind::Structure, "T1", "T2"),
+        (Kind::Structure, "T2", "T1"),
+        (Kind::Route, "R1", "R9"),
+    ]);
+    let of = |f: &crate::rights_renamed::Followed| -> Vec<(i64, bool, Scope)> {
+        (f.scopes.iter())
+            .map(|m| (m.id, m.beside, m.scope.clone()))
+            .collect()
+    };
+    let f = d.follow("A", &renamed, &|_, _| false);
+    assert_eq!(
+        of(&f),
+        vec![
+            (1, false, part("R9", "T2", "T1")),
+            (2, false, one("A", None, "T2")),
+        ]
+    );
+    assert_eq!(f.routes, vec![("R1".to_owned(), "R9".to_owned())]);
+    // A section of the same id stays: it stays named, the structure beside.
+    let t1 = told(&[(Kind::Structure, "T1", "N")]);
+    let f = d.follow("A", &t1, &|k, id| k == Kind::Section && id == "T1");
+    assert_eq!(of(&f)[1..], [(2, true, one("A", Some("structure"), "N"))]);
+    // A section has the new id already: the structure only.
+    let f = d.follow("A", &t1, &|k, id| k == Kind::Section && id == "N");
+    assert_eq!(of(&f)[1..], [(2, false, one("A", Some("structure"), "N"))]);
+    let route = told(&[(Kind::Route, "R1", "R9")]);
+    assert!(d.follow("B", &route, &|_, _| true).is_empty());
+    // Taken back, another came back under the id: a deny is on both.
+    let mut back = told(&[(Kind::Structure, "T1", "N")]);
+    back.back.insert((Kind::Structure, "T1".into()));
+    let f = d.follow("A", &back, &|_, id| id == "T1");
+    assert!(of(&f).contains(&(1, false, part("R1", "N", "T2"))));
+    assert!(of(&f).contains(&(1, true, part("R1", "T1", "T2"))));
+}
+
+/// Not told by a rename: a grant stays on its id; a deny and a protection
+/// stay and come on every object that may be theirs, once.
+#[test]
+fn what_restricts_comes_on_all_it_may_be() {
+    use crate::rights_renamed::Renames;
+    let one = |kind: Option<&str>, id: &str| Scope {
+        line: Some("A".into()),
+        kind: kind.map(str::to_owned),
+        object: Some(id.into()),
+        ..Scope::default()
+    };
+    let part = |r: &str, a: &str| Scope {
+        line: Some("A".into()),
+        route: Some(r.into()),
+        from_structure: Some(a.into()),
+        to_structure: Some("T9".into()),
+        ..Scope::default()
+    };
+    let mut d = data(vec![
+        grant(1, "user:ann", "designer", one(None, "T1")),
+        deny(2, "user:bob", None, one(None, "T1")),
+        deny(3, "user:bob", None, part("R1", "T1")),
+        deny(4, "user:cid", None, one(None, "T2")),
+        deny(5, "user:bob", None, one(Some("structure"), "M")),
+        grant(6, "user:ann", "designer", one(None, "T2")),
+        grant(7, "user:ann", "designer", one(Some("section"), "T2")),
+    ]);
+    let own = |group: &str| RouteSettings {
+        line: "A".into(),
+        protected: true,
+        owner_group: Some(group.into()),
+        ..RouteSettings::default()
+    };
+    d.routes.insert("R1".into(), own("crew"));
+    let mut may = Renames::default();
+    let ids = |all: &[&str]| all.iter().map(|x| (*x).to_owned()).collect();
+    may.may
+        .insert((Kind::Structure, "T1".into()), ids(&["N", "M"]));
+    may.may.insert((Kind::Route, "R1".into()), ids(&["R9"]));
+    let f = d.follow("A", &may, &|_, _| true);
+    let got: Vec<_> = (f.scopes.iter()).map(|m| (m.id, m.scope.clone())).collect();
+    assert_eq!(
+        got,
+        vec![
+            // (On M there is one already.)
+            (2, one(Some("structure"), "N")),
+            (3, part("R9", "M")),
+            (3, part("R9", "N")),
+        ]
+    );
+    assert!(f.scopes.iter().all(|m| m.beside));
+    assert!(f.routes.is_empty() && f.ended.is_empty());
+    assert_eq!(f.guards, vec![("R1".to_owned(), "R9".to_owned())]);
+    // The id another object's now: the role given on it ends, the deny
+    // stays.
+    let mut may = Renames::default();
+    may.may.insert((Kind::Structure, "T2".into()), ids(&["N"]));
+    may.handed.insert((Kind::Structure, "T2".into()));
+    let f = d.follow("A", &may, &|k, _| k == Kind::Structure);
+    assert_eq!(f.ended, vec![6]);
+    let got: Vec<_> = (f.scopes.iter()).map(|m| (m.id, m.beside)).collect();
+    assert_eq!(got, vec![(4, true)]);
+    // (A section of that id is still what it was: on it the role stays.)
+    let f = d.follow("A", &may, &|_, _| true);
+    assert!(f.ended.is_empty());
+    let kept = |k: &str| (f.scopes.iter()).any(|m| m.id == 6 && m.scope == one(Some(k), "T2"));
+    assert!(kept("section") && !kept("structure"));
+}
+
+/// What a command tells, step by step: each object by the id it had and
+/// has; the undo the same turned round; the ids that are another's.
+#[test]
+fn ids_are_followed_step_by_step() {
+    use crate::Command as C;
+    use crate::rights_renamed::{Changed, Edit, Steps};
+    use serde_json::{Value, json};
+    use std::collections::BTreeSet;
+    let s = Kind::Structure;
+    let ren = |a: &str, b: &str| C::Rename {
+        kind: s,
+        id: a.into(),
+        new_id: b.into(),
+    };
+    let del = |a: &str| C::Delete {
+        kind: s,
+        id: a.into(),
+        confirm: true,
+    };
+    let all = |commands: Vec<C>| C::Batch { commands };
+    let pole = |id: &str, x: f64| -> Option<Value> {
+        Some(json!({"id": id, "position": [x, 0.0, 5.0], "name": format!("at {x}")}))
+    };
+    let named: BTreeSet<(Kind, String)> = ["T4", "T5", "T6", "T7", "T8"]
+        .iter()
+        .map(|i| (s, (*i).to_owned()))
+        .collect();
+    let set = |ids: &[&str]| -> BTreeSet<(Kind, String)> {
+        ids.iter().map(|i| (s, (*i).to_owned())).collect()
+    };
+    let told = |r: &crate::rights_renamed::Renames| -> Vec<String> {
+        r.told
+            .iter()
+            .map(|((_, a), b)| format!("{a}>{b}"))
+            .collect()
+    };
+
+    // T4 deleted, the ones after it a number down; some of it one deeper.
+    let command = all(vec![
+        del("T4"),
+        ren("T5", "T4"),
+        all(vec![ren("T6", " T5 "), ren("T7", "T6")]),
+    ]);
+    let steps = Steps::of(&command);
+    assert!(steps.renames());
+    let on = [
+        (s, "T4", pole("T4", 4.0), pole("T4", 5.0)),
+        (s, "T5", pole("T5", 5.0), pole("T5", 6.0)),
+        (s, "T6", pole("T6", 6.0), pole("T6", 7.0)),
+        (s, "T7", pole("T7", 7.0), None),
+    ];
+    let done = Edit::Done {
+        steps: &steps,
+        again: false,
+    };
+    let r = Changed::of(&on).renames(&done, &named);
+    assert_eq!(told(&r), ["T5>T4", "T6>T5", "T7>T6"]);
+    // What was on T4 ends; what was on the others goes along.
+    assert_eq!(r.handed, set(&["T4"]));
+    assert!(r.may.is_empty() && r.back.is_empty());
+    // Taken back: T4 is there again, under the id of what goes to T5.
+    let off = on.clone().map(|(k, id, a, b)| (k, id, b, a));
+    let r = Changed::of(&off).renames(&Edit::TakenBack(&steps), &named);
+    assert_eq!(told(&r), ["T4>T5", "T5>T6", "T6>T7"]);
+    assert_eq!(r.back, set(&["T4"]));
+    assert_eq!(r.handed, set(&["T7"]));
+
+    // Two change ids through a free one.
+    let steps = Steps::of(&all(vec![ren("T5", "x"), ren("T6", "T5"), ren("x", "T6")]));
+    let on = [
+        (s, "T5", pole("T5", 5.0), pole("T5", 6.0)),
+        (s, "T6", pole("T6", 6.0), pole("T6", 5.0)),
+    ];
+    for edit in [
+        Edit::Done {
+            steps: &steps,
+            again: true,
+        },
+        Edit::TakenBack(&steps),
+    ] {
+        let r = Changed::of(&on).renames(&edit, &named);
+        assert_eq!(told(&r), ["T5>T6", "T6>T5"]);
+        assert!(r.handed.is_empty() && r.back.is_empty() && r.may.is_empty());
+    }
+
+    // Onto the id of one deleted long ago, by a rename or made anew: what
+    // is left on it ends; not where it is brought back.
+    let steps = Steps::of(&ren("T5", "T8"));
+    let on = [
+        (s, "T5", pole("T5", 5.0), None),
+        (s, "T8", None, pole("T8", 5.0)),
+    ];
+    let done = |steps| Edit::Done {
+        steps,
+        again: false,
+    };
+    let r = Changed::of(&on).renames(&done(&steps), &named);
+    assert_eq!(
+        (told(&r), r.handed),
+        (vec!["T5>T8".to_owned()], set(&["T8"]))
+    );
+    let put = |id: &str, x: f64| C::Put {
+        kind: s,
+        id: id.into(),
+        value: pole(id, x).unwrap(),
+        ord: None,
+    };
+    let steps = Steps::of(&put("T8", 1.0));
+    assert!(!steps.renames());
+    let on = [(s, "T8", None, pole("T8", 1.0))];
+    let r = Changed::of(&on).renames(&done(&steps), &named);
+    assert_eq!(r.handed, set(&["T8"]));
+    for edit in [Edit::TakenBack(&steps), Edit::BroughtBack] {
+        assert!(Changed::of(&on).renames(&edit, &named).is_empty());
+    }
+
+    // Deleted, and made under another id: it may be that one; put on an id
+    // deleted before it: what was on this one ends.
+    let steps = Steps::of(&all(vec![
+        del("T4"),
+        del("T5"),
+        put("T4", 5.0),
+        put("N", 4.0),
+    ]));
+    let on = [
+        (s, "T4", pole("T4", 4.0), pole("T4", 5.0)),
+        (s, "T5", pole("T5", 5.0), None),
+        (s, "N", None, pole("N", 4.0)),
+    ];
+    let r = Changed::of(&on).renames(&done(&steps), &named);
+    assert!(told(&r).is_empty());
+    let may = |id: &str| {
+        r.may[&(s, id.to_owned())]
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        (may("T4"), may("T5")),
+        (vec!["N".to_owned()], vec!["T4".to_owned()])
+    );
+    assert_eq!(r.handed, set(&["T4"]));
+    // An object edited where it stands, or moved, stays its own.
+    let steps = Steps::of(&all(vec![put("T4", 9.0), put("N", 4.0)]));
+    let on = [
+        (s, "T4", pole("T4", 4.0), pole("T4", 9.0)),
+        (s, "N", None, pole("N", 4.0)),
+    ];
+    assert!(Changed::of(&on).renames(&done(&steps), &named).is_empty());
+}
+
+/// Not told: a new object with the data or at the place; never one that
+/// was there before as it is; and the ids that are another's.
+#[test]
+fn what_an_object_may_be_under_another_id() {
+    use crate::rights_renamed::{Changed, Edit};
+    use serde_json::{Value, json};
+    let s = Kind::Structure;
+    let pole = |id: &str, x: f64, name: &str| -> Option<Value> {
+        Some(json!({"id": id, "position": [x, 0.0, 5.0], "name": name}))
+    };
+    let may = |kind: Kind, id: &str, all: &[(Kind, &str, Option<Value>, Option<Value>)]| {
+        let key = (kind, id.to_owned());
+        let r = Changed::of(all).renames(&Edit::Merged, &[key.clone()].into());
+        assert!(r.told.is_empty() && r.back.is_empty());
+        let on = if r.handed.contains(&key) {
+            " (handed on)"
+        } else {
+            ""
+        };
+        let to: Vec<String> = r.may.get(&key).into_iter().flatten().cloned().collect();
+        to.join(" ") + on
+    };
+    let gone = (s, "T1", pole("T1", 1.0, "a"), None);
+    // Really deleted; one at its place before, edited now; an equal one
+    // elsewhere.
+    assert_eq!(may(s, "T1", std::slice::from_ref(&gone)), "");
+    let twin = (s, "T2", pole("T2", 1.0, "b"), pole("T2", 1.0, "a"));
+    let far = (s, "T3", None, pole("T3", 7.0, "a"));
+    assert_eq!(may(s, "T1", &[gone.clone(), twin, far]), "");
+    // Two new ones it may be: both.
+    let new = |id: &'static str, name: &str| (s, id, None, pole(id, 1.0, name));
+    assert_eq!(
+        may(s, "T1", &[gone.clone(), new("N", "a"), new("M", "c")]),
+        "M N"
+    );
+    // Numbers moved on by one; and down by one onto one deleted.
+    let on = [
+        (s, "T1", pole("T1", 1.0, "a"), pole("T1", 0.5, "new")),
+        (s, "T2", pole("T2", 2.0, "b"), pole("T2", 1.0, "a")),
+        (s, "T3", None, pole("T3", 2.0, "b")),
+    ];
+    assert_eq!(may(s, "T1", &on), "T2 (handed on)");
+    assert_eq!(may(s, "T2", &on), "T3 (handed on)");
+    let down = [
+        (s, "T1", pole("T1", 1.0, "a"), pole("T1", 2.0, "b")),
+        (s, "T2", pole("T2", 2.0, "b"), None),
+    ];
+    assert_eq!(may(s, "T1", &down), " (handed on)");
+    assert_eq!(may(s, "T2", &down), "T1");
+    let on_section = |id: &str, w: &str| Some(json!({"id": id, "cable": w}));
+    let down = [
+        (
+            Kind::Section,
+            "S1",
+            on_section("S1", "a"),
+            on_section("S1", "b"),
+        ),
+        (Kind::Section, "S2", on_section("S2", "b"), None),
+    ];
+    assert_eq!(may(Kind::Section, "S1", &down), " (handed on)");
+    // Moved only, a new one at its place: its id stays its own; the same
+    // onto the place of one that is gone, and alike.
+    let beside = (s, "T1", pole("T1", 1.0, "a"), pole("T1", 4.0, "a"));
+    assert_eq!(may(s, "T1", &[beside, new("N", "c")]), "N");
+    let onto = (s, "T1", pole("T1", 1.0, "a"), pole("T1", 2.0, "a"));
+    let next = (s, "T2", pole("T2", 2.0, "a"), None);
+    assert_eq!(may(s, "T1", &[onto, next, new("N", "a")]), "N (handed on)");
+    // Moved and edited, none at its place: its own.
+    let edited = (s, "T1", pole("T1", 1.0, "a"), pole("T1", 4.0, "z"));
+    assert_eq!(may(s, "T1", &[edited]), "");
+    // Edited where it stands, another beside it: itself.
+    let edited = (s, "T1", pole("T1", 1.0, "a"), pole("T1", 1.0, "z"));
+    assert_eq!(may(s, "T1", &[edited, new("N", "c")]), "");
+    // Made under the id of one deleted long ago.
+    assert_eq!(may(s, "N", &[new("N", "c")]), " (handed on)");
+
+    // Routes without a name are alike.
+    let r = Kind::Route;
+    let route = |id: &str| Some(json!({"id": id}));
+    let along = |route: &str| Some(json!({"id": "a1", "route": route, "points": ["p"]}));
+    let gone = (r, "R1", route("R1"), None);
+    assert_eq!(may(r, "R1", std::slice::from_ref(&gone)), "");
+    let other = (r, "R5", Some(json!({"id": "R5", "name": "x"})), route("R5"));
+    let led = (Kind::Alignment, "a1", along("R1"), along("R5"));
+    assert_eq!(may(r, "R1", &[gone.clone(), other, led]), "");
+    let named = (r, "R9", None, Some(json!({"id": "R9", "name": "y"})));
+    let led = (Kind::Alignment, "a1", along("R1"), along("R9"));
+    assert_eq!(may(r, "R1", &[gone, named.clone(), led.clone()]), "R9");
+    let stays = (r, "R1", route("R1"), Some(json!({"id": "R1", "name": "z"})));
+    assert_eq!(may(r, "R1", &[stays, named, led]), "");
+}
+
 #[test]
 fn the_line_and_the_network_as_wholes() {
     let mut kinds = Scope::line("A");

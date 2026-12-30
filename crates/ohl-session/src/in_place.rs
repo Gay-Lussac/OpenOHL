@@ -124,6 +124,11 @@ pub(crate) struct Journal {
 }
 
 impl Journal {
+    /// The objects as they were (none: not there), in the order changed.
+    pub(crate) fn objects(&self) -> impl Iterator<Item = &((Kind, String), Option<Object>)> {
+        self.objects.iter()
+    }
+
     /// Whether every line object of `changed` was in the line before and
     /// refers to what it did (`line` and its `index` as they are now).
     fn linked(&self, changed: &[(Kind, String)], line: &Line, index: Option<&LineIndex>) -> bool {

@@ -981,6 +981,186 @@ impl Network {
         }
     }
 
+    /// The operation entry `seq` of model `line`'s log goes back to, through
+    /// the undos, redos and roll-backs of one another, and whether the entry
+    /// takes it back (`false`: carries it out again). `None`: not kept.
+    pub fn reversed_op(&self, line: &str, seq: i64) -> Result<Option<(String, bool)>, NetError> {
+        let mut c = lock(&self.conn);
+        let (mut at, mut back) = (seq, false);
+        // (An entry goes back to an earlier one.)
+        while let Some(r) = c.query_opt(
+            "SELECT undoes FROM oplog WHERE line_id = $1 AND seq = $2",
+            &[&line, &at],
+        )? {
+            match r.get::<_, Option<i64>>(0).filter(|u| *u < at) {
+                Some(u) => (at, back) = (u, !back),
+                None => break,
+            }
+        }
+        Ok(c.query_opt(
+            "SELECT op FROM stream
+             WHERE line_id = $1 AND seq = $2 AND log_seq = $2 AND branch = 'main'",
+            &[&line, &at],
+        )?
+        .map(|r| (r.get(0), back)))
+    }
+
+    /// The rights follow the objects `renamed` of model `line` by `actor`'s
+    /// edit ([`ohl_session::rights_renamed`]), in the unit of work the edit
+    /// is written in: what names them by id names them by the new one, or
+    /// what restricts names the new one too where it is not told; each in
+    /// the audit, the rights' revision moved on. `None`: nothing names them. Refused where the rights are not at revision `rev`, those the
+    /// edit was decided by.
+    pub fn rights_follow(
+        &self,
+        actor: &str,
+        line: &str,
+        rev: i64,
+        renamed: &ohl_session::rights_renamed::Renames,
+        there: &dyn Fn(Kind, &str) -> bool,
+    ) -> Result<Option<RightsData>, NetError> {
+        self.require_writer()?;
+        let mut c = lock(&self.conn);
+        c.execute("SELECT pg_advisory_xact_lock($1)", &[&RIGHTS_LOCK])?;
+        let data = read(&mut c)?;
+        if data.rev != rev {
+            return Err(refused("the rights changed meanwhile: try again"));
+        }
+        let followed = data.follow(line, renamed, there);
+        if followed.is_empty() {
+            return Ok(None);
+        }
+        for m in &followed.scopes {
+            let s = &m.scope;
+            let id: i64 = if m.beside {
+                c.query_one(
+                    "INSERT INTO assignment (subject_kind, subject, role, deny, scope_kind, line,
+                         route, from_structure, to_structure, area, region, kind, object, lib_kind,
+                         lib_file, lib_entry, by_user, note, branch)
+                     SELECT subject_kind, subject, role, deny, $2, line, $3, $4, $5, area, region,
+                         $6, $7, lib_kind, lib_file, lib_entry, by_user, note, branch
+                     FROM assignment WHERE id = $1
+                     RETURNING id",
+                    &[
+                        &m.id,
+                        &s.scope_kind(),
+                        &s.route,
+                        &s.from_structure,
+                        &s.to_structure,
+                        &s.kind,
+                        &s.object,
+                    ],
+                )?
+                .get(0)
+            } else {
+                c.execute(
+                    "UPDATE assignment SET scope_kind = $2, route = $3, from_structure = $4,
+                         to_structure = $5, kind = $6, object = $7
+                     WHERE id = $1",
+                    &[
+                        &m.id,
+                        &s.scope_kind(),
+                        &s.route,
+                        &s.from_structure,
+                        &s.to_structure,
+                        &s.kind,
+                        &s.object,
+                    ],
+                )?;
+                m.id
+            };
+            c.execute(
+                "INSERT INTO audit (user_name, action, target, detail) VALUES ($1, $2, $3, $4)",
+                &[
+                    &actor,
+                    &"rights.followed",
+                    &format!("assignment:{id}"),
+                    &if m.beside {
+                        format!("beside #{}, by a rename: on {}", m.id, s.describe())
+                    } else {
+                        format!("follows a rename: now on {}", s.describe())
+                    },
+                ],
+            )?;
+        }
+        for id in &followed.ended {
+            c.execute("DELETE FROM assignment WHERE id = $1", &[id])?;
+            let was = data.assignments.iter().find(|a| a.id == *id);
+            c.execute(
+                "INSERT INTO audit (user_name, action, target, detail) VALUES ($1, $2, $3, $4)",
+                &[
+                    &actor,
+                    &"rights.followed",
+                    &format!("assignment:{id}"),
+                    &format!(
+                        "ended, the id is another object's now: {}",
+                        was.map(|a| a.describe()).unwrap_or_default()
+                    ),
+                ],
+            )?;
+        }
+        // (All taken out first: two routes may have changed ids.)
+        let mut rows = Vec::new();
+        for (from, to) in &followed.routes {
+            c.execute(
+                "DELETE FROM route_setting WHERE line_id = $1 AND route = $2",
+                &[&line, from],
+            )?;
+            rows.push((from, to, &data.routes[from]));
+        }
+        // (Settings under the new id already are what a route deleted left
+        // there: the owner group is the route's own, a protection stays, as
+        // a deny does; the undo of the deletion finds it.)
+        for (from, to, r) in rows {
+            c.execute(
+                "INSERT INTO route_setting (line_id, route, owner_group, built, protected, by_user)
+                 VALUES ($1, $2, $3, $4, $5, $6)
+                 ON CONFLICT (line_id, route) DO UPDATE SET owner_group = excluded.owner_group,
+                     built = excluded.built OR route_setting.built,
+                     protected = excluded.protected OR route_setting.protected,
+                     by_user = excluded.by_user, time = clock_timestamp()",
+                &[&line, to, &r.owner_group, &r.built, &r.protected, &r.by],
+            )?;
+            c.execute(
+                "INSERT INTO audit (user_name, action, target, detail) VALUES ($1, $2, $3, $4)",
+                &[
+                    &actor,
+                    &"rights.followed",
+                    &format!("route:{to}"),
+                    &format!("the settings of route {from} follow its rename to {to}"),
+                ],
+            )?;
+        }
+        // A protection only, never an owner group: it takes nothing away
+        // from what the other route has.
+        for (from, to) in &followed.guards {
+            let r = &data.routes[from];
+            c.execute(
+                "INSERT INTO route_setting (line_id, route, built, protected, by_user)
+                 VALUES ($1, $2, $3, $4, $5)
+                 ON CONFLICT (line_id, route) DO UPDATE
+                     SET built = excluded.built OR route_setting.built,
+                         protected = excluded.protected OR route_setting.protected",
+                &[&line, to, &r.built, &r.protected, &r.by],
+            )?;
+            c.execute(
+                "INSERT INTO audit (user_name, action, target, detail) VALUES ($1, $2, $3, $4)",
+                &[
+                    &actor,
+                    &"rights.followed",
+                    &format!("route:{to}"),
+                    &format!("protected as route {from}, which it may be under another id"),
+                ],
+            )?;
+        }
+        c.execute(
+            "INSERT INTO net_meta (key, value) VALUES ('rights_rev', '1')
+             ON CONFLICT (key) DO UPDATE SET value = (net_meta.value::bigint + 1)::text",
+            &[],
+        )?;
+        Ok(Some(read(&mut c)?))
+    }
+
     /// Phase 13: each user's personal invitation's generation (0: never
     /// reissued).
     pub fn invitation_generations(&self) -> Result<BTreeMap<String, i32>, NetError> {

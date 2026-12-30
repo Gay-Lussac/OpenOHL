@@ -78,12 +78,12 @@ pub(crate) fn pump_for(
 }
 
 /// What comes for `ms` milliseconds.
-fn idle(j: &Joined, log: &mut Vec<ServerMsg>, ms: u64) {
+pub(crate) fn idle(j: &Joined, log: &mut Vec<ServerMsg>, ms: u64) {
     let until = Instant::now() + Duration::from_millis(ms);
     pump(j, log, |_| Instant::now() >= until);
 }
 
-fn edit(
+pub(crate) fn edit(
     j: &Joined,
     log: &mut Vec<ServerMsg>,
     id: u64,
@@ -94,7 +94,7 @@ fn edit(
 }
 
 /// [`edit`] on project line (branch) `line`.
-fn edit_on(
+pub(crate) fn edit_on(
     j: &Joined,
     log: &mut Vec<ServerMsg>,
     id: u64,
@@ -121,12 +121,12 @@ fn edit_on(
     }
 }
 
-fn admin(t: &TestNet, c: R) -> Result<String, String> {
+pub(crate) fn admin(t: &TestNet, c: R) -> Result<String, String> {
     let net = Network::connect(&t.url).unwrap();
     net.rights_command("admin", &c).map_err(|e| e.to_string())
 }
 
-fn assign(t: &TestNet, who: &str, role: Option<&str>, deny: bool, scope: Scope) -> i64 {
+pub(crate) fn assign(t: &TestNet, who: &str, role: Option<&str>, deny: bool, scope: Scope) -> i64 {
     let done = admin(
         t,
         R::Assign {
@@ -331,7 +331,7 @@ pub(crate) fn no_leak_in_file(path: &std::path::Path, a: &Hidden, b: &Hidden, wh
     }
 }
 
-fn held(tiles: &[TileKey]) -> Vec<HeldTile> {
+pub(crate) fn held(tiles: &[TileKey]) -> Vec<HeldTile> {
     tiles
         .iter()
         .map(|t| HeldTile {
@@ -342,7 +342,7 @@ fn held(tiles: &[TileKey]) -> Vec<HeldTile> {
 }
 
 /// A route of model `code` and two of its structures (the 2nd and 5th).
-fn route_of(t: &TestNet, code: &str) -> (String, String, String) {
+pub(crate) fn route_of(t: &TestNet, code: &str) -> (String, String, String) {
     let net = Network::connect(&t.url).unwrap();
     let mut s = Session::open_on(Box::new(net.store(code).unwrap()), code).unwrap();
     let route = s.line().routes[0].id.clone();

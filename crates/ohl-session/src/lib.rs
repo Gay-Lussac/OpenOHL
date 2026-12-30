@@ -5402,6 +5402,7 @@ pub mod replace;
 pub mod reports;
 pub mod reproject;
 pub mod rights;
+pub mod rights_renamed;
 #[cfg(test)]
 mod rights_tests;
 pub mod route_branches;

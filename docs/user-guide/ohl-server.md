@@ -619,6 +619,29 @@ whole: *may approve route …'s part of every branch*. It holds since
 
 ![Assignments: the new assignment saved](../images/ohl-server/ohl-server-assignments.png)
 
+### When what they name gets another id
+
+An assignment names a structure, a route or a part of a route by its id,
+and so do a route's owner group, *built* and *protected*. On the main
+branch (built, in active development, not approved yet):
+
+| What is done | A role given | A deny; *built*, *protected* |
+|---|---|---|
+| **Renamed** by hand or in a table, or that undone or redone | goes along | goes along |
+| Given another id by a **merge** or a **roll-back**, or **deleted and made again** under another id (neither says what became what) | does not go along: give it again | stays on the old id **and** comes on every new object it may be: one with the same data or at the same place, a route its alignments are on now |
+| **Deleted** | stays on the id, giving nothing | stays on the id, hiding nothing; a denied part of a route hides the whole route |
+| **Another object** gets the id: renamed onto it, made new, by a merge | ends | stays: it is on that object too |
+
+An object that was there before never takes over another one's rights. A
+deny may so be on one object too many after a merge: take it away here.
+An undo neither gives an ended role back nor takes such a deny away.
+
+Numbering pylons on after T4 is deleted, T5 ➡ T4, T6 ➡ T5 and so on
+([one after the other](tables.md)): what is on each pylon goes along with
+it, and a role that was left on T4 ends when the former T5 takes that id.
+Each of these is in the audit as `rights.followed`. Rights on a branch
+over routes keep the ids of the branch.
+
 ## What changes
 
 Every rights change — an assignment given or removed, a membership, a

@@ -227,7 +227,14 @@ pub(crate) fn sees(
     id: &str,
     place: Option<&Place>,
 ) -> bool {
-    rights.allows(Permission::See, &target(line, kind, id, place))
+    !untold(rights, kind, place) && rights.allows(Permission::See, &target(line, kind, id, place))
+}
+
+/// Whether object `kind` at `place` cannot be told from one `rights` are
+/// denied: the main branch has none of its id (it went, or a branch made
+/// it), and the deny is of a place or of one object.
+fn untold(rights: &UserRights, kind: Kind, place: Option<&Place>) -> bool {
+    place.is_none() && ROUTED.contains(&kind) && rights.denies_places()
 }
 
 /// May `rights` see object `kind`/`id` of model `line` as drawn: the
@@ -786,8 +793,11 @@ impl<'a> BranchOf<'a> {
     }
 
     /// May `rights` know object `kind`/`id` of it: seen as on main, or by
-    /// the grants on the branch.
+    /// the grants on the branch. (Its maker knows what they made there.)
     pub(crate) fn shows(&self, rights: &UserRights, places: &Places, kind: Kind, id: &str) -> bool {
+        if rights.user() != self.maker && untold(rights, kind, places.get(kind, id)) {
+            return false;
+        }
         let t = target(self.line, kind, id, places.get(kind, id));
         rights.allows(Permission::See, &t)
             || allows_on(rights, Permission::See, &t, Some(&self.as_ref()))
@@ -2068,6 +2078,55 @@ fn settings(kind: Kind) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An object main has no place for (one a branch renamed, one gone) is
+    /// not told to who is denied one object; to the branch's maker, and to
+    /// who is denied nothing, it is.
+    #[test]
+    fn an_object_main_does_not_have_may_be_the_one_denied() {
+        use ohl_session::rights::{Assignment, NoModels, RightsData, Scope, Subject};
+        let mut d = RightsData::shipped();
+        for (id, user, deny) in [
+            (1, "ann", false),
+            (2, "bob", false),
+            (3, "bob", true),
+            (4, "cid", false),
+            (5, "cid", true),
+        ] {
+            d.users.insert(user.into(), true);
+            let mut scope = Scope::line("A");
+            scope.object = deny.then(|| "T7".into());
+            d.assignments.push(Assignment {
+                id,
+                subject: Subject::User(user.into()),
+                role: (!deny).then(|| "designer".into()),
+                deny,
+                scope,
+                by: "admin".into(),
+                note: String::new(),
+            });
+        }
+        let branch = BranchOf {
+            line: "A",
+            name: "w",
+            maker: "cid".into(),
+            routes: vec!["R1".into()],
+        };
+        let none = Places::default();
+        let on = ["R1".to_owned()];
+        let told = |user: &str| {
+            let r = d.compile(user, &NoModels);
+            let key = (Kind::Structure, "T7X");
+            (
+                sees(&r, "A", Kind::Structure, "T7X", None),
+                branch.shows(&r, &none, Kind::Structure, "T7X"),
+                branch.shows_added(&r, &none, key, Some(&on)),
+            )
+        };
+        assert_eq!(told("ann"), (true, true, true));
+        assert_eq!(told("bob"), (false, false, false));
+        assert_eq!(told("cid"), (false, true, true));
+    }
 
     /// A refusal naming what its reader may not see is replaced, however
     /// the id is written.

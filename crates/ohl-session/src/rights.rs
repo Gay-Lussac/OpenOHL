@@ -405,6 +405,11 @@ impl Scope {
         *self == Self::default()
     }
 
+    /// A part of a route, between two of its structures.
+    pub fn is_part(&self) -> bool {
+        self.route.is_some() && self.from_structure.is_some() && self.to_structure.is_some()
+    }
+
     /// The scope's kind, as the database keeps it: its narrowest
     /// constraint.
     pub fn scope_kind(&self) -> &'static str {
@@ -751,7 +756,8 @@ impl<'a> Target<'a> {
 pub trait Resolve {
     /// The objects of a route's part (`route` of `line`, from structure
     /// `from` to `to`), snapped out to whole tension sections; `None`: it
-    /// cannot be resolved (it then covers nothing).
+    /// cannot be resolved (a grant on it then covers nothing, a deny the
+    /// whole route).
     fn route_part(
         &self,
         line: &str,
@@ -764,8 +770,8 @@ pub trait Resolve {
     fn region_lines(&self, region: &[[f64; 2]]) -> BTreeSet<String>;
 }
 
-/// A resolver knowing no model: route parts cover nothing, regions lie on
-/// no line (safe: grants cover less).
+/// A resolver knowing no model: route parts are not resolved, regions lie
+/// on no line (safe: grants cover less).
 pub struct NoModels;
 
 impl Resolve for NoModels {
@@ -907,13 +913,21 @@ impl RightsData {
                 continue;
             }
             let s = &a.scope;
-            let members = match (&s.line, &s.route, &s.from_structure, &s.to_structure) {
-                (Some(l), Some(r), Some(f), Some(t)) => {
-                    Some(Arc::new(resolve.route_part(l, r, f, t).unwrap_or_default()))
+            // A part that cannot be worked out (an end gone, or no longer
+            // on the route; its line not known): a grant on it covers
+            // nothing, a deny the whole route (safe side).
+            let members = if s.is_part() {
+                let part = match (&s.line, &s.route, &s.from_structure, &s.to_structure) {
+                    (Some(l), Some(r), Some(f), Some(t)) => resolve.route_part(l, r, f, t),
+                    _ => None,
+                };
+                match part {
+                    Some(m) => Some(Arc::new(m)),
+                    None if a.deny => None,
+                    None => Some(Arc::new(HashSet::new())),
                 }
-                // A part whose line is not known covers nothing.
-                (None, Some(_), Some(_), Some(_)) => Some(Arc::new(HashSet::new())),
-                _ => None,
+            } else {
+                None
             };
             // A route or object scope's line is set when it is assigned
             // (ids are unique in the network); without one it may be on
@@ -1401,12 +1415,15 @@ impl UserRights {
         }
     }
 
-    /// A deny of *see* covers a place only (a region, a part of a route):
-    /// it cannot be told for an object whose place is not known.
+    /// A deny of *see* covers a place only (a region, a part of a route) or
+    /// one object: it cannot be told for an object whose place on the main
+    /// branch is not known (nor whether it is that object under another id).
     pub fn denies_places(&self) -> bool {
         self.denies.iter().any(|d| {
             d.perms.contains(Permission::See)
-                && (d.scope.region.is_some() || d.scope.from_structure.is_some())
+                && (d.scope.region.is_some()
+                    || d.scope.from_structure.is_some()
+                    || d.scope.object.is_some())
         }) || self.also.as_ref().is_some_and(|o| o.denies_places())
     }
 
@@ -1555,7 +1572,7 @@ impl UserRights {
         self.grants
             .iter()
             .chain(&self.denies)
-            .any(|c| c.members.is_some() && c.scope.line.as_deref() == Some(line))
+            .any(|c| c.scope.is_part() && c.scope.line.as_deref().is_none_or(|l| l == line))
     }
 
     /// Whether what the user may see of line `line` depends on where

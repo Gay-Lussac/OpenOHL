@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (OHL-Server: the rights when what they name gets another id)
+
+Built, in active development (not approved yet). [Guide](../user-guide/ohl-server.md#when-what-they-name-gets-another-id).
+
+- **A rename on the main branch**, its undo and redo: the assignments and the route's settings go along, in the edit's own unit of work, in the audit.
+  A command of several is followed step by step.
+- **A merge, a roll-back, an object deleted and one made under another id** do not say what became what. A role given does not go along; a deny, *built* and
+  *protected* stay and come on every new object that may be the one they named. An object that was there before takes over nothing. Rather one deny too many,
+  which a network admin takes away, than a role on what nobody gave it for.
+- **A role left on an id ends when another object gets that id**: by a rename (numbering pylons on after one is deleted), made new, or by a merge. Denies stay.
+- **Two routes without a name are alike**: a route is another one's successor by the alignments it has now, or by its data where its id is new.
+- **Cost** (optimised, a line of 12 000 structures, 500 assignments on objects, other builds running beside): 0.001 ms for an edit that makes and deletes
+  nothing and for its undo, 0.7 ms for a rename, 1.1 ms for its undo, 27 ms for 500 renames in one command (4.6 s as a whole).
+
 ## 2026-12-30 (`ohl line` with routes chosen measures to the other routes' wires)
 
 Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/terrain.md#only-the-routes-chosen-solved),
