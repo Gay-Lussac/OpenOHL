@@ -274,10 +274,12 @@ view, **Shared towers**:
 1. Read the lines first: which export's neighbours were read, that they
    **may be stale** (orange; red when the export was stale already), and
    the verdict — *✔ N shared tower(s) computed with every line's sections
-   on them*, or **NOT ALL CHECKED** in red. In the box below it, which
+   on them*, without the tick where the usage of one of them is not
+   checked, or **NOT ALL CHECKED** in red. In the box below it, which
    scrolls, in red first: each reason, what is **NOT ON THE SAFE SIDE**,
-   each tower over 100 % on every line's loads. Then the other towers'
-   usage (those without one named together) and the lines sharing each
+   the towers whose usage is **NOT CHECKED** (without a type or a
+   capacity, named together), each tower over 100 % on every line's
+   loads. Then the other towers' usage and the lines sharing each
    tower. They stand under headings with their numbers that
    [open to a short line each](desktop-app.md#the-notes-of-a-result).
 2. Choose the **Load case**: *the worst of every line's cases* (per point
@@ -288,7 +290,7 @@ view, **Shared towers**:
 3. Click a row to go to its structure; **Export CSV…** writes the case
    shown.
 
-![The Structure loads window's Results on an offline working set's file, the Shared towers view: the headings of the run's notes, the red one first, then the orange one of the warnings; the export and its two lines named, the verdict naming the shared towers computed, their notes, a short line each (the towers without a usage, the lines sharing the others), the load case "the worst of every line's cases" and the table of points with their factored loads and governing cases](../images/user-guide/offline-neighbours-loads.png)
+![The Structure loads window's Results on an offline working set's file, the Shared towers view: the headings of the run's notes, the red one first, then the orange one of the warnings; the export and its two lines named, the verdict naming the shared towers computed, the red heading of those whose usage is not checked, the lines sharing them, the load case "the worst of every line's cases" and the table of points with their factored loads and governing cases](../images/user-guide/offline-neighbours-loads.png)
 
 At a point holding several lines' sections their loads are added, each
 line's strings there counted again (more load: conservative, said);

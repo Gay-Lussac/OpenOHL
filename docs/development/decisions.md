@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (a shared tower without a usage is NOT CHECKED; one word in the report of a line's foundations)
+
+Built, in active development (not approved yet). [Guide](../user-guide/structure-loads-window.md#shared-towers-offline-working-set).
+No computed number changes.
+
+- **A shared tower whose usage on every line's loads is not known** is said NOT CHECKED. It was a grey line, or
+  words in small letters inside another note. In **Structure loads**, view *Shared towers*, such towers stand together under the red
+  heading *Not checked*, and the verdict has no tick then. The check of a network and `ohl network check-offline` say it with the same mark.
+- **The report of a line's foundations:** its column *Open* counts under the names of the headings behind the table, *Not checked* and
+  *NOT ON THE SAFE SIDE*; before, the first was *to settle*.
+- **Offline working set**, step 2: the notes of its check stand under the same headings as in the check windows; before, they were all
+  written out in red. Its status is not green over a note that says NOT CHECKED.
+- **The exit status of `ohl`** where nothing was compared stays as it is.
+- **Guide of Lightning shielding, put right:** the text said 6 phase × spans exposed over 124 m, its picture 7 over 128 m. The picture is
+  right. The text was written on 2026-11-15, two hours before the cross-sections at the structures were added: they find a seventh span,
+  1.2 m at a structure, and some of the others up to a quarter step longer. `ohl lightning` with the same terrain gives 7 and 128.2 m.
+
 ## 2026-12-30 (a section that lost some of its wire: the places left, and a broken wire)
 
 Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-section-too-slack-for-its-suspension-clamps). No file format

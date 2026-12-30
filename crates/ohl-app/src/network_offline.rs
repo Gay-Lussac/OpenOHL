@@ -506,22 +506,22 @@ pub fn branches_text(b: &BranchesBack) -> String {
     out
 }
 
-/// A check's report in words (its status first).
+/// The notes of a check's report: what the file could not give first.
+pub fn report_notes(r: &ScopedReport) -> Vec<String> {
+    (r.not_all_checked.iter())
+        .map(|n| format!("NOT ALL CHECKED: {n}"))
+        .chain(r.left_out().map(str::to_owned))
+        .chain(r.notes.iter().cloned())
+        .collect()
+}
+
+/// A check's results in words, one line for all first and what was found
+/// after it (its notes: [`report_notes`]).
 pub fn report_text(r: &ScopedReport) -> String {
     let mut out = format!(
-        "{} — {} of line {}: {} result(s), {} below what is required; {}. {:.1} s.",
-        r.status, r.check, r.model, r.results, r.violations, r.reach, r.seconds
+        "{} of line {}: {} result(s), {} below what is required; {}. {:.1} s.",
+        r.check, r.model, r.results, r.violations, r.reach, r.seconds
     );
-    for n in &r.not_all_checked {
-        out.push_str(&format!("\nNOT ALL CHECKED: {n}"));
-    }
-    for n in r
-        .left_out()
-        .into_iter()
-        .chain(r.notes.iter().map(String::as_str))
-    {
-        out.push_str(&format!("\n{n}"));
-    }
     let shown = 200;
     for f in r.findings.iter().take(shown) {
         let against = f
@@ -1341,8 +1341,23 @@ fn check_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) {
                     ))
                     .strong(),
                 );
+            } else if report.notes.iter().any(|n| ohl_document::is_open(n)) {
+                // (A shared tower without a type: its usage.)
+                crate::menu::error_label(
+                    ui,
+                    egui::RichText::new(format!(
+                        "{}, but for what stands under Not checked",
+                        report.status
+                    ))
+                    .strong(),
+                );
             } else {
                 ui.colored_label(crate::menu::ok_color(ui), &report.status);
+            }
+            // The notes under their headings, as in the check windows.
+            let notes = crate::check_help::toned(report_notes(report), crate::check_help::tone);
+            if !notes.is_empty() {
+                crate::check_help::notes(ui, "offline-check-notes", 110.0, &notes);
             }
             crate::check_help::said(ui, &report_text(report));
         }

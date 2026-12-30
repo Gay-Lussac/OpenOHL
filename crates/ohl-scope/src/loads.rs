@@ -799,13 +799,13 @@ pub fn shared_tower_loads(
         match (checks.as_ref(), own) {
             (None, _) => {}
             (Some(Err(e)), _) => out.not_all_checked.push(format!(
-                "structure {s}: its usage on every line's loads not checked: {e} — its loads \
+                "structure {s}: NOT CHECKED: its usage on every line's loads: {e} — its loads \
                  there can use more of its capacity than this line's alone; check it where the \
                  structure types are read (OHL-Design's Structure loads window)"
             )),
             (Some(Ok(_)), None) => out.not_all_checked.push(format!(
-                "structure {s}: its usage on every line's loads not checked (its own line's \
-                 part not read)"
+                "structure {s}: NOT CHECKED: its usage on every line's loads: its own line's \
+                 part not read"
             )),
             (Some(Ok(c)), Some((_, _, part, library))) => {
                 match tower_usage(

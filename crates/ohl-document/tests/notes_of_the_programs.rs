@@ -153,7 +153,7 @@ const NO_NOTES: [&str; 17] = [
     "For looking, not a clearance",
     "not all checked (NOT ON THE SAFE SIDE: hover why)",
     "the usage table's last column says why",
-    "to settle; ",
+    "Not checked: ",
     "nothing to settle",
     "othing is left to settle",
     "What has to be settled",

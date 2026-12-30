@@ -590,10 +590,10 @@ fn table(rows: &[Row]) -> Table {
         let open = current.map_or(String::new(), |k| {
             let settle = k.to_settle + usize::from(!r.confirmed);
             match (settle, k.not_safe) {
-                (0, 0) => "none to settle".into(),
-                (0, n) => format!("none to settle; {n} NOT ON THE SAFE SIDE"),
-                (s, 0) => format!("{s} to settle"),
-                (s, n) => format!("{s} to settle; {n} NOT ON THE SAFE SIDE"),
+                (0, 0) => "Not checked: none".into(),
+                (0, n) => format!("Not checked: none; NOT ON THE SAFE SIDE: {n}"),
+                (s, 0) => format!("Not checked: {s}"),
+                (s, n) => format!("Not checked: {s}; NOT ON THE SAFE SIDE: {n}"),
             }
         });
         let (result, flag) = result(r);
@@ -879,7 +879,7 @@ fn document(mut made: Made, date: &str) -> Document {
     doc.para(match made.norm {
         Some(_) => {
             "A row for each. \"Used\": how much of what the design code allows the governing \
-             clause uses. Marked: not kept, not judged, something to settle, or out of date."
+             clause uses. Marked: not kept, not judged, something not checked, or out of date."
         }
         None => {
             "A row for each. \"Used\": the load over the resistance, no factor on either; no \
@@ -887,8 +887,9 @@ fn document(mut made: Made, date: &str) -> Document {
         }
     });
     doc.note(
-        "\"Open\": what is to settle, no pass before; and what is NOT ON THE SAFE SIDE because of \
-         this foundation, its ground, its loads or the check. All of it is said behind this table.",
+        "\"Open\", as the headings of the list behind this table: what is not checked, no pass \
+         before it is settled; and what is NOT ON THE SAFE SIDE because of this foundation, its \
+         ground, its loads or the check.",
     );
     doc.table(table(rows));
     doc.page_break();

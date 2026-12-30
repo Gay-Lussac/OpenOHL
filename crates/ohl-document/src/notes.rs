@@ -798,6 +798,16 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("{}: a moment left out at its joint, where only bars meet"),
     ),
     (
+        "NOT CHECKED: its usage on every line's loads",
+        Some(About::Structures),
+        Some("{of}: its usage on every line's loads is not checked"),
+    ),
+    (
+        "NOT CHECKED: the usage on every line's loads of ",
+        Some(About::Structures),
+        Some("{}: no type or no capacity"),
+    ),
+    (
         "no capacity known, not checked",
         Some(About::Structures),
         Some("Members without a known capacity"),

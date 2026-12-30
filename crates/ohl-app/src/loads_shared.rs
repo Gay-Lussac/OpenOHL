@@ -97,8 +97,8 @@ impl Computed {
         for (s, u) in &self.usage {
             match u {
                 Err(e) => out.push(format!(
-                    "NOT ALL CHECKED: structure {s}: its usage on every line's loads not \
-                     checked ({e}) — every line's loads can use more of its capacity than this \
+                    "NOT ALL CHECKED: structure {s}: NOT CHECKED: its usage on every line's \
+                     loads: {e} — every line's loads can use more of its capacity than this \
                      line's alone; its usage here is this line's loads only"
                 )),
                 Ok(u) => out.extend(
@@ -113,8 +113,8 @@ impl Computed {
     }
 
     /// Each tower's usage on every line's loads (its governing case), a
-    /// line each, those over the capacity (`true`) first; those without a
-    /// usage named together in the last.
+    /// line each, those over the capacity (`true`, in red) first; before them
+    /// those without a usage, named together: not checked (`true` too).
     pub fn usage_lines(&self) -> Vec<(String, bool)> {
         let mut out = Vec::new();
         let mut without: Vec<&str> = Vec::new();
@@ -141,23 +141,26 @@ impl Computed {
         }
         out.sort_by_key(|(_, over)| !over);
         if !without.is_empty() {
-            out.push((
-                format!(
-                    "usage on every line's loads not checked for {} structure(s) (no type or no \
-                     capacity: as in the Usage view): {}",
-                    without.len(),
-                    without.join(", ")
+            out.insert(
+                0,
+                (
+                    format!(
+                        "NOT CHECKED: the usage on every line's loads of {} structure(s): no type \
+                         or no capacity, as in the Usage view: {}",
+                        without.len(),
+                        without.join(", ")
+                    ),
+                    true,
                 ),
-                false,
-            ));
+            );
         }
         out
     }
 
     /// Everything said of the shared towers, in the order the view shows
-    /// it: NOT ALL CHECKED, then NOT ON THE SAFE SIDE, then the towers over
-    /// their capacity (these in red), then the other usages and the lines
-    /// sharing each tower with what its loads assumed.
+    /// it: NOT ALL CHECKED, then NOT ON THE SAFE SIDE, then the towers
+    /// without a usage and those over their capacity (these in red), then the
+    /// other usages and the lines sharing each tower with what its loads assumed.
     pub fn notes(&self) -> Vec<(help::Tone, String)> {
         use help::Tone;
         let red = |t: String| (Tone::Red, t);
@@ -561,8 +564,12 @@ impl Shared {
         let not_all = c.not_all_checked();
         let computed = c.computed();
         let verdict = if not_all.is_empty() {
+            // (No tick where a tower's usage is not checked: said below it.)
+            let every =
+                (c.usage.iter()).all(|(_, u)| u.as_ref().is_ok_and(|u| u.governing().is_some()));
             format!(
-                "✔ {} shared tower(s) computed with every line's sections on them: {}",
+                "{}{} shared tower(s) computed with every line's sections on them: {}",
+                if every { "✔ " } else { "" },
                 computed.len(),
                 some(&computed)
             )

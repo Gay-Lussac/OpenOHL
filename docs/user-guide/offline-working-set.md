@@ -100,14 +100,17 @@ press the button.
 - **2**: the check's status first — *every part checked* in green only
   when nothing is below what is required; in red with how many results
   are below it; **NOT ALL CHECKED** in red with each reason (neighbours
-  left out, a check reaching beyond what was exported) — then the
-  results, the notes (what is assumed; NOT ON THE SAFE SIDE where it is
-  not) and each finding (the first 200, then how many more). A whole
+  left out, a check reaching beyond what was exported) — then the notes
+  under their headings, which
+  [open to a short line each](desktop-app.md#the-notes-of-a-result), and
+  below them the results in one line and each finding (the first 200,
+  then how many more). Where a note says NOT CHECKED (the usage of a
+  shared tower without a structure type) the status is not green. A whole
   route's clearances take seconds (17 s for a route of the synthetic
   country of 300 pylons on the test computer); the window stays usable
   meanwhile.
 
-  ![Step 2 after a check of the clearances between wires: the file's export, the check, its case and rules, the red line saying how many results are below what is required, and the report, which begins with what is not on the safe side, in red](../images/user-guide/offline-working-set-check.png)
+  ![Step 2 after a check of the clearances between wires: the file's export, the check, its case and rules, the red line saying how many results are below what is required, the red headings of its notes with their numbers, and the findings](../images/user-guide/offline-working-set-check.png)
 
 - **3**: the bundle written: its revisions since the export. Uncommitted
   changes refuse it — commit first.
@@ -126,7 +129,7 @@ press the button.
   neighbours changed since your export (the checks you made offline are
   then out of date: check again on the network).
 
-  ![Step 4 after bringing the work back: the bundle work.bundle, the branch left empty, and the report naming the branch offline-tester-1-1](../images/user-guide/offline-working-set-back.png)
+  ![Step 4 after bringing the work back: the bundle work.bundle, the branch left empty, the report naming the branch offline-tester-1-1, and Merge it on the Routes page](../images/user-guide/offline-working-set-back.png)
 
 **Good to know**:
 

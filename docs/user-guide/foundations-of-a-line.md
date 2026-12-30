@@ -149,11 +149,13 @@ as PDF. It is of every structure of the table, whatever the filter shows.
 2. **A row for each structure**: its foundation, its ground, how far away that was taken and whether
    it is confirmed, what governs, the load case, how much is used, the result. The verdict is the
    design code's, in its plugin's words. Where none was given, the row says *no verdict* and why.
+   **Open** counts under the names of the headings behind the table: *Not checked: 3; NOT ON THE SAFE
+   SIDE: 2*. What is not checked is what the window calls *to settle*.
 3. **What is open**: [each different thing once](#what-is-open), by its kind, what weighs most first,
    with the structures it is said of. *T4 to T9*: these two and all between them in the table. Before
    it the structures without a result, and why.
 
-![The rows of the same report: the verdict of each structure, one that cannot be run, what is open, and in red, with a bar beside it, what is not on the safe side](../images/foundations-app-line-report-rows.png)
+![The rows of the same report: the verdict of each structure, one that cannot be run, what is open, and under red headings with their numbers what is not checked and what is not on the safe side](../images/foundations-app-line-report-rows.png)
 
 **A result that counts no more is never shown as one.** The files are looked at once more before the
 report is written. The row of such a structure is marked OUT OF DATE, says what is another one

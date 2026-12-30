@@ -900,7 +900,24 @@ fn offline_working_set_window_on_a_local_network() {
     offline.get_by_label("Check").click();
     wait(&mut offline, "checked", &|a| window(a).checked.is_some());
     let checked = window(offline.state_mut()).checked.clone().unwrap();
-    assert!(checked.is_ok(), "{checked:?}");
+    // Its notes under their headings, none of them in the results' text.
+    let checked = checked.unwrap();
+    let notes = crate::network_offline::report_notes(&checked);
+    assert_eq!(
+        notes.len(),
+        checked.not_all_checked.len() + checked.notes.len()
+    );
+    // (The country's towers have no structure type: no usage, so no green.)
+    let (mark, heading) = match pictures {
+        true => ("NOT ON THE SAFE SIDE", "Not on the safe side ("),
+        false => ("NOT CHECKED", "Not checked ("),
+    };
+    assert!(notes.iter().any(|n| n.contains(mark)), "{notes:?}");
+    assert!(offline.query_by_label_contains(heading).is_some());
+    let but = offline.query_by_label_contains("but for what stands under Not checked");
+    assert_eq!(but.is_some(), !pictures);
+    let text = crate::network_offline::report_text(&checked);
+    assert!(!text.contains(mark), "{text}");
     shot(&mut offline, "offline-working-set-check");
     let bundle = dir.join("work.bundle");
     crate::network_offline::open(offline.state_mut().ready().unwrap(), Step::Bundle);
@@ -1439,7 +1456,7 @@ fn offline_files_neighbours_in_the_check_windows(
                 .notes
                 .iter()
                 .any(|n| n.starts_with(&format!("structure {t}: "))
-                    && n.contains("usage on every line's loads not checked")),
+                    && n.contains("NOT CHECKED: its usage on every line's loads")),
             "{t}: {:?}",
             server.notes
         );

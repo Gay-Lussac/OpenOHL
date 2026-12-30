@@ -502,17 +502,20 @@ fn usage_finding(
         (words, seen)
     };
     // Per reason, the cases it holds in (one note each).
+    const USAGE: &str = "usage on every line's loads";
     let mut by_why: Vec<(String, Vec<String>)> = Vec::new();
     for (line, case, s) in &u.cases {
         let (words, _) = line_words(v, line, case);
         let why = match s.status() {
             UsageStatus::NotChecked => Some(format!(
-                "not checked{}",
-                s.notes.first().map_or(String::new(), |n| format!(" ({n})"))
+                "NOT CHECKED: its {USAGE}{}",
+                (s.notes.first()).map_or(String::new(), |n| {
+                    format!(": {}", n.trim_end_matches(": not checked"))
+                })
             )),
-            UsageStatus::Incomplete => Some(s.incomplete_text()),
-            UsageStatus::Approximate => Some(s.approximate_text()),
-            UsageStatus::NotSafe => Some(s.not_safe_text()),
+            UsageStatus::Incomplete => Some(format!("{USAGE} {}", s.incomplete_text())),
+            UsageStatus::Approximate => Some(format!("{USAGE} {}", s.approximate_text())),
+            UsageStatus::NotSafe => Some(format!("{USAGE} {}", s.not_safe_text())),
             UsageStatus::Pass | UsageStatus::Over => None,
         };
         if let Some(why) = why {
@@ -525,7 +528,7 @@ fn usage_finding(
     for (why, cases) in by_why {
         let named: Vec<&str> = cases.iter().take(4).map(String::as_str).collect();
         notes.push(format!(
-            "structure {}: usage on every line's loads {why} — in {}{}",
+            "structure {}: {why} — in {}{}",
             t.structure,
             named.join(", "),
             if cases.len() > named.len() {
