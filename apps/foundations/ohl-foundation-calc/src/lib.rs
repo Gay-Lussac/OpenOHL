@@ -28,7 +28,7 @@
 //! - [`group`]: a footing's pad and its micropiles on common springs;
 //! - [`frame`]: footings tied to a frame by beams, with the ground;
 //! - [`wide`]: beams that are the footing, across their width;
-//! - [`plate`]: a slab that bends on its bed (no result uses it yet);
+//! - [`plate`]: a plate that bends on its bed; [`slab`]: the slab under all legs as one;
 //! - [`slope`]: the slope as a whole, sliding with the foundation on it;
 //! - [`within`]: what the concrete and the steel inside take.
 //!
@@ -67,6 +67,7 @@ mod root;
 pub mod search;
 pub mod sections;
 pub mod site;
+pub mod slab;
 pub mod slope;
 pub mod springs;
 pub mod sulzberger;
@@ -402,6 +403,16 @@ fn on_a_slab(input: &Input, foundation: &FoundationType, times: &[f64]) -> Resul
     let gives = (input.loads.cases.iter()).any(|c| c.solve.starts_with(giving::ON_GIVING));
     let mut leaves_out: Vec<String> = SLAB_LEAVES_OUT.map(str::to_owned).to_vec();
     leaves_out.truncate(if gives { 1 } else { 2 });
+    let columns = column::columns(&as_footing)?;
+    let sites = sites(&as_footing, &columns)?;
+    let mut bends = slab::method(input, &sites[0]);
+    if bends.missing.is_empty() {
+        slab::NOT_COMPARED.clone_into(&mut leaves_out[0]);
+        if !out.from_uphill.is_empty() {
+            bends.assumptions.push(slab::pushed());
+        }
+    }
+    out.frame.push(bends);
     out.not_calculated.splice(0..0, leaves_out);
     Ok(out)
 }

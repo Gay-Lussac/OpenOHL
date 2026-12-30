@@ -27,7 +27,7 @@ use crate::footings::PULLS;
 use crate::result::{
     BeamForces, CaseResult, FootResult, Kind, MethodResult, NOT_COMPLETE, Results, Side, Value,
 };
-use crate::{hold, movement, sections, slope};
+use crate::{hold, movement, sections, slab, slope};
 
 /// Said at the top of every report and result.
 pub const NOT_CHECKED: &str = "Calculated, not checked: no norm plugin. The ratios are demand \
@@ -47,6 +47,7 @@ pub fn shown(v: &Value) -> String {
     let (x, unit) = match v.unit {
         "N" => (v.value / 1e3, "kN"),
         "N·m" => (v.value / 1e3, "kN·m"),
+        "N·m/m" => (v.value / 1e3, "kN·m/m"),
         "Pa" if v.value.abs() >= 1e6 => (v.value / 1e6, "MPa"),
         "Pa" => (v.value / 1e3, "kPa"),
         "N/m" => (v.value / 1e3, "kN/m"),
@@ -1384,7 +1385,11 @@ pub fn summary(r: &Results) -> Vec<String> {
         out.push(match m.governing.map(|k| &m.cases[k]) {
             Some(c) if m.kind == Kind::Forces => {
                 let of = |symbol: &str| (c.values.iter()).find(|v| v.symbol == symbol);
-                let said = ["M+", "M−", "V", "N+", "N−"].into_iter().filter_map(of);
+                let said = match m.id == slab::ID {
+                    true => ["m+x", "m+y", "m−x", "m−y", "q"],
+                    false => ["M+", "M−", "V", "N+", "N−"],
+                };
+                let said = said.into_iter().filter_map(of);
                 let said: Vec<String> = said.map(|v| format!("{} {}", v.name, shown(v))).collect();
                 let none = c.open.as_ref().map(|w| format!("no answer: {w}"));
                 let said = none.unwrap_or_else(|| said.join("; "));
@@ -1664,7 +1669,7 @@ pub fn calculation(
          right of the line, y ahead, z up.",
     );
     missing_loads(doc, input);
-    if !r.frame.is_empty() {
+    if input.foundation.frame.is_some() {
         doc.h2("Which loads are used where");
         doc.list(LOADS_OF_A_FRAME.map(str::to_owned).to_vec());
     }

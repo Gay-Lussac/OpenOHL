@@ -1787,12 +1787,11 @@ ground that gives way in one place hands its load on.
   micropiles are not calculated yet.
 
 **A slab under all legs** (`[slab]`) is one stiff footing: the loads of the legs summed at its
-middle, with their moment, and the methods of a separate footing. **NOT ON THE SAFE SIDE: how it bends
-is not calculated**, nor its strength or how the legs punch through: a slab that bends presses more
-under the legs. With a design code this stands in the outcome's own line as a part *not judged by this code*, whatever the code
+middle, with their moment, and the methods of a separate footing. [How it bends](#how-a-slab-bends) is calculated beside
+that where the modulus of its concrete is given. With a design code its strength stands in the outcome's own line as a part *not judged by this code*, whatever the code
 says of the ground: no slab is shown as kept without it.
 
-**The plate it will bend as** is there and tested, and no result uses it yet (*2026-12-29, in active development, not approved*). It bends and shears after Reissner and Mindlin on
+**The plate it bends as** is tested by itself (*2026-12-29, in active development, not approved*). It bends and shears after Reissner and Mindlin on
 springs, in rectangles with four corners whose shear is taken at the middles of their sides, so that thin plates do not lock: the element of K.-J. Bathe and E. N. Dvorkin, *A four-node plate bending element based on
 Mindlin/Reissner plate theory and a mixed interpolation*, International Journal for Numerical Methods in Engineering 21 (1985), 367–383. Held against:
 
@@ -1805,6 +1804,47 @@ Mindlin/Reissner plate theory and a mixed interpolation*, International Journal 
 | A square on four posts, without and with springs below | R. Li and others, *A unified analytic solution approach to static bending and free vibration problems of rectangular thin plates*, [Scientific Reports 5, 17054](https://pmc.ncbi.nlm.nih.gov/articles/PMC4660308/) (2015) | less than 0.1 % |
 | A narrow slab | [the beam on springs](#springs-in-full-equilibrium) | 2 % |
 | A slab as stiff as stone, loaded beside its middle | by hand, one stiff body | 0.01 % |
+
+#### How a slab bends
+
+*Built 2026-12-30, in active development, not approved.* The slab is that plate, uncracked, with a fifth of a stretch across (Poisson's ratio 0.2).
+
+- **The ground** is a bed of springs that press and never pull: \\(c = K / A\\), K the push per settlement of the whole slab as
+  [one stiff footing](#how-footings-settle-rise-and-tilt), A its area. Where the slab rises its springs go, in rounds, until nothing changes.
+- **Its states:** soft all over; with a highest stiffness given also stiff all over, and soft under one half with the other stiff, each way round. The water high and
+  low. Of each value the largest counts, whichever state it is from; the result names the state and the place.
+- **Each leg** pushes over the area of its chimney (a round one as a square of that area). Its moment, with that of the level force down to the middle of the slab, is two opposite pushes on the
+  halves of that area. The weight of slab and ground lies evenly on it.
+- **For the bars** across and along the line, with the bending moments \\(m_x, m_y\\) and the twisting one \\(m_{xy}\\) per metre:
+
+\\[ m_{x,\text{lower}} = m_x + |m_{xy}|, \quad m_{x,\text{upper}} = -m_x + |m_{xy}|, \quad \text{the same for } y \\]
+
+  Enough for a crack in any direction, by our own derivation: at the angle \\(\theta\\) there are \\(m_x \cos^2\theta + m_y \sin^2\theta + 2 m_{xy} \sin\theta \cos\theta\\), and \\(2 \sin\theta \cos\theta\\) is never above
+  \\(\cos^2\theta + \sin^2\theta\\). Under a chimney no moment is given; at its face the one just inside it counts.
+- **The shear round a leg** at its chimney's face is found by equilibrium, as [through a corner of beams](#the-chimney-through-a-corner): all round it, and in sections that end at an edge of the
+  slab nearer to the chimney than twice the slab's height.
+- **Its bars**, where they are given, with the moduli of steel and concrete: the concrete takes no pull. Per metre, with their area a, their depth d and n the steel's modulus over the concrete's, the
+  pressed zone is \\(x = n a \left(\sqrt{1 + 2 d / (n a)} - 1\right)\\) high, and
+
+\\[ \sigma_s = \frac{m}{a\,(d - x/3)}, \qquad \sigma_c = \frac{2 m}{x\,(d - x/3)}, \qquad \tau = q / d_\text{least} \\]
+
+  The area is that of all bars over the slab's side. By hand: 100 kN·m per metre on ø20 at 150 mm, 0.8 m deep, n = 6.25: 63.2 MPa in the steel, 2.0 MPa in the concrete.
+  Where the slab bends and has no bars, that is said.
+
+By hand, for a slab of 9 × 9 m with legs 5 m apart on chimneys of 1 m: the section that ends at the two near edges has two sides of 2.5 m, its middle 0.125 m from the chimney's
+each way, so \\(q = P\,(1/5 + 6 \cdot 0.125/2.5^2) = 0.32\,P\\) per metre. All round the chimney it is 0.25 P. The program gives the same. Its moments over a line through the slab's middle are within 3 % of
+what the legs and the ground on one side turn it with.
+
+*Conservative:* the bars get all of the twisting moment in both directions; the shear round a leg has nothing taken off for the ground under it; moments, shear and pressure are given 4 % larger
+than found, as a mesh three times as fine found up to 3.2 % more.
+
+**NOT ON THE SAFE SIDE,** and said:
+
+- The slab's moments, its shear and the stresses of its bars are held against no strength, and how the bars are held at their ends and in laps is not looked at. Safe once a design code's check is done with them.
+- The springs do not know of each other. Stiff clay presses more under the slab's edges than they do. Safe with a margin on the moments of the lower bars.
+- Cracks make the slab softer where it bends most. Safe with the calculation repeated with a lower modulus of the concrete.
+- Without a highest stiffness only the soft end is calculated.
+- The structure does not feel that the slab bends, and what the ground uphill pushes is not in it.
 
 ### Feet tied two by two
 
@@ -2760,7 +2800,7 @@ pad, chimney and reinforcement, and of the leg's hold in the concrete. Where the
 ([the leg's hold](#how-the-leg-is-held-in-the-concrete),
 [concrete and bars](#what-the-concrete-and-its-bars-take)), and what is left is said there. Also how it moves beyond what its ground
 holds. For a structure on feet that do not move: what the movements do to it. For beams between footings: their strength; with their
-bars given, the stresses are. For a slab: how it bends, and its strength. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
+bars given, the stresses are. For a slab: its strength. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
 
 ## Validation
 

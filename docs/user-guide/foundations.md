@@ -280,7 +280,7 @@ your plugin folder. A file `Plugins/<plugin>.toml` holds its settings, if it has
 **What is inside the concrete** (the leg's hold, chimney, pad, block, the beams between footings, how a slab bends): a norm
 may judge it, with its factors on the loads as for the ground. One rule for all of these parts: each one
 the norm does not judge is named in the outcome's own line, *not judged by this code: …*, and is not shown
-to hold. (How a slab bends is not calculated, so it is always named.) If it judges none, the line says *KEPT for the ground, …*. The invented `example-apart` judges
+to hold. (A slab under all legs is always named: its moments are given, its strength is not judged yet.) If it judges none, the line says *KEPT for the ground, …*. The invented `example-apart` judges
 them (its clauses E 7 to E 10), `example-whole` and `example-back-on` do not, `example-concrete` judges nothing else, to show
 all three.
 
@@ -689,7 +689,7 @@ cracked_share = 0.4               # what is left of the stiffness once cracked
 - The feet stand at the corners of a rectangle, at one height. With micropiles not calculated yet.
 
 `[slab]` instead of `[footing]`, with the same fields, is one pad under all legs; `chimney_width` is
-that of the chimney under each. It is calculated as one stiff body.
+that of the chimney under each. On the ground it is calculated as one stiff body, and beside that [as a plate that bends](../theory/foundations.md#how-a-slab-bends).
 
 ### The steel inside
 

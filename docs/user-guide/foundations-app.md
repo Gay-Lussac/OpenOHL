@@ -184,7 +184,7 @@ give**, then **Run**.
   with all it holds, or pressed with all its ground carries, hands the rest to the others through the beams.
 - **The beams' own forces** come from the ground the structure stood on in that solve: a footing that settles more
   than its neighbours bends them.
-- **A slab** sinks and leans as one body, the structure with it. That it bends is left out: NOT ON THE SAFE SIDE.
+- **A slab** sinks and leans as one body, the structure with it. That it bends is [calculated](#a-slab-under-all-legs), and not given back to the structure: NOT ON THE SAFE SIDE.
 - **Footings on micropiles** move with their piles, which bend in the ground; a stiff one does not move at all, so 15
   combinations. They need what the check of the piles needs: elasticity and yield strength of the steel, the bond
   strength or a load test, the subgrade modulus. What is missing the panel names before Run. A load case in which a
@@ -817,7 +817,25 @@ beside each other for a way. On **Measures**, under the bars of a pad, a block o
   stays NOT ON THE SAFE SIDE until one has judged it. None does yet.
 - **The quantities** count the laps: a bar's length there has them in it. With one of the two fields missing they are not
   counted, and that is listed; with neither, nothing is said of them there. In 3D the bars are drawn in one piece.
-- **Under a slab** only the quantities change: how a slab bends is not calculated.
+- **Under a slab** only the quantities change: the laps of its bars are not calculated.
+
+### A slab under all legs
+
+*Built, in active development (not approved yet).* With the modulus of its concrete given (page **Measures**, *Concrete*) the row **How the slab bends on the ground** has, per load case:
+
+| Value | What it is |
+|---|---|
+| **m+x**, **m+y** | The moment per metre for the lower bars, across and along the line; the twisting one is in it |
+| **m−x**, **m−y** | The same for the upper bars: between the legs, and where legs pull |
+| **q** | The shear per metre round a leg, at its chimney's face |
+| **v** | The shear per metre in the slab, its height away from every chimney |
+| **σ** | The largest pressure on the ground |
+| **share of the slab that lifts** | Where the ground does not press |
+| **σs+x**, **σs+y**, **σs−x**, **σs−y** | With its bars given (`[slab.pad_bars]`) and both moduli: the pull in the lower and the upper bars, across and along the line |
+| **σc**, **τ** | The largest pressure in the slab's concrete, and **q** over the least depth to the bars |
+
+Below them stands where each is largest and with which ground: soft, stiff, or soft under one half. Give a highest stiffness of the layers (`stiffness_upper`), else only the soft end is
+calculated. What it needs to hold is for a design code: until one judges it, the outcome is no pass. [How it is calculated](../theory/foundations.md#how-a-slab-bends).
 
 ### Judged by a design code
 

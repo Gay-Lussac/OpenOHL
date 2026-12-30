@@ -402,7 +402,8 @@ optionally a largest rotation, and gives `Results`.
   (`at_foot`), the footings' own methods run on them unchanged, and the worst state of each load case
   kept (`worst`). `Results::frame` has `frame-forces` (`Kind::Forces`: no resistance, no ratio, sent to
   plugins as a comparison) and `frame-bearing`. A slab is a footing with its loads summed
-  (`framed::on_one`, `FoundationType::slab_as_footing`).
+  (`framed::on_one`, `FoundationType::slab_as_footing`); `slab` calculates how it bends (2026-12-30) with `plate`, once for each state of the ground and
+  every leg's push and moments of one, added up per load case, and again where it lifts. `sections` adds its bars.
 - **Piles that bend** (`bending`): each pile gets its head's stiffness across the axis
   (`Pile::across`) from the bending pole's beam. `bend` goes round: `beam::Yielding::answer`
   (stiffness with the springs as they are), `Group::solve`, `Yielding::soften` (springs as soft

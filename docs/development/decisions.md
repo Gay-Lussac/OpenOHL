@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: how a slab bends)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#how-a-slab-bends).
+
+- **A slab under all legs** gives its moments for lower and upper bars, its shear, the shear round each leg, the pressure on the ground and what of it lifts, per load case.
+- **Plate on springs** that press and never pull; the ground soft, stiff, and soft under one half; water high and low.
+- **Mesh:** 24 elements a side, finer beside the chimneys. A mesh three times as fine found up to 3.2 % more, so 4 % is added to what is found.
+- **Needs** the modulus of the concrete. Without it the note *how the slab bends is not calculated* stays.
+- **Its bars**, where `[slab.pad_bars]` has them: the pull in each of the four layers, the pressure on the concrete, the shear round a leg over the depth to the bars.
+- **No verdict:** a slab is still never shown as kept. How its bars are held at their ends, and the slab's bending in the rounds with the structure, are open.
+- No file format changed.
+
 ## 2026-12-30 (foundations: what is left out alike is said once)
 
 Built, in active development (not approved yet).

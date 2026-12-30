@@ -18,7 +18,7 @@
 //! The bed pushes c w; whether it can pull is for the caller, who gives c for
 //! each element.
 //!
-//! *No result uses it yet:* it is the first part of how a slab bends.
+//! A slab under all legs bends as this plate: [`crate::slab`].
 
 /// How a side of the plate is held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -263,11 +263,17 @@ impl Plate {
     /// The plate under its loads; nothing where it is not held enough.
     #[must_use]
     pub fn bent(&self, on: &On) -> Option<Bent<'_>> {
+        Some(self.stiff(on)?.under(on.pushes))
+    }
+
+    /// The plate as `on` holds it, whatever pushes; nothing where that is not
+    /// enough.
+    #[must_use]
+    pub fn stiff(&self, on: &On) -> Option<Stiff<'_>> {
         let held = self.held(on);
-        let mut moves = self.loads(on.pushes);
         // (Of each row what lies from `wide` before the diagonal up to it.)
         let wide = NODE * (self.lines[1].len() + 2);
-        let mut k = vec![0.0; moves.len() * wide];
+        let mut k = vec![0.0; held.len() * wide];
         for (at, bed) in self.all().zip(on.bed) {
             let [plate, under] = self.stiffness(self.half(at));
             let of = self.corners(at);
@@ -281,19 +287,47 @@ impl Plate {
                 }
             }
         }
-        for (row, held) in held.iter().enumerate() {
-            if *held {
-                k[row * wide + wide - 1] = 1.0;
-                moves[row] = 0.0;
-            }
+        for (row, _) in held.iter().enumerate().filter(|h| *h.1) {
+            k[row * wide + wide - 1] = 1.0;
         }
-        solve(&mut k, wide, &mut moves).then_some(Bent { plate: self, moves })
+        let plate = self;
+        decompose(&mut k, wide).then_some(Stiff {
+            plate,
+            k,
+            wide,
+            held,
+        })
+    }
+}
+
+/// A plate as it is held, ready for any loads.
+#[derive(Debug, Clone)]
+pub struct Stiff<'a> {
+    plate: &'a Plate,
+    k: Vec<f64>,
+    wide: usize,
+    held: Vec<bool>,
+}
+
+impl<'a> Stiff<'a> {
+    /// The plate under `pushes`.
+    #[must_use]
+    pub fn under(&self, pushes: &[Push]) -> Bent<'a> {
+        let mut moves = self.plate.loads(pushes);
+        for (m, _) in moves.iter_mut().zip(&self.held).filter(|(_, h)| **h) {
+            *m = 0.0;
+        }
+        solve(&self.k, self.wide, &mut moves);
+        Bent {
+            plate: self.plate,
+            moves,
+        }
     }
 }
 
 /// Cholesky within a band; whether there is an answer.
-fn solve(k: &mut [f64], wide: usize, x: &mut [f64]) -> bool {
-    let n = x.len();
+fn decompose(k: &mut [f64], wide: usize) -> bool {
+    let n = k.len() / wide;
     for row in 0..n {
         let first = (row + 1).saturating_sub(wide);
         let own = k[row * wide + wide - 1];
@@ -321,6 +355,12 @@ fn solve(k: &mut [f64], wide: usize, x: &mut [f64]) -> bool {
             }
         }
     }
+    true
+}
+
+/// `x` from the right side in it, by what [`decompose`] made of `k`.
+fn solve(k: &[f64], wide: usize, x: &mut [f64]) {
+    let n = x.len();
     for row in 0..n {
         let first = (row + 1).saturating_sub(wide);
         let of = &k[row * wide + first + wide - 1 - row..row * wide + wide - 1];
@@ -336,7 +376,6 @@ fn solve(k: &mut [f64], wide: usize, x: &mut [f64]) -> bool {
             *x -= a * now;
         }
     }
-    true
 }
 
 impl Bent<'_> {
@@ -344,6 +383,13 @@ impl Bent<'_> {
     #[must_use]
     pub fn sinks(&self, node: [usize; 2]) -> f64 {
         self.moves[NODE * self.plate.node(node)]
+    }
+
+    /// The mean of how far an element's nodes sink, m.
+    #[must_use]
+    pub fn sinks_mean(&self, element: [usize; 2]) -> f64 {
+        let nodes = self.plate.corners(element);
+        nodes.iter().map(|n| self.moves[NODE * n]).sum::<f64>() / 4.0
     }
 
     fn of(&self, element: [usize; 2]) -> Row {

@@ -240,7 +240,7 @@ fn along_edges(p: &[P], down: f64, moment: [f64; 2]) -> [f64; 3] {
 /// straight line, that nothing holds from turning about it. The lines need not
 /// close, nor be alike on both sides: where the origin is beside their middle,
 /// what `down` turns them by is in it.
-fn along_lines(lines: &[[P; 2]], down: f64, moment: [f64; 2]) -> Option<[f64; 3]> {
+pub(crate) fn along_lines(lines: &[[P; 2]], down: f64, moment: [f64; 2]) -> Option<[f64; 3]> {
     let mut k = Matrix3::zeros();
     for [a, b] in lines {
         let mid = [0, 1].map(|i| f64::midpoint(a[i], b[i]));

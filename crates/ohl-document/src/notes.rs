@@ -956,6 +956,7 @@ const WORDS: &[(&str, About)] = &[
     ("footing", About::Foundation),
     ("pile", About::Foundation),
     ("pad", About::Foundation),
+    ("slab", About::Foundation),
     ("chimney", About::Foundation),
     ("upright bars", About::Foundation),
     ("frame's beams", About::Foundation),
