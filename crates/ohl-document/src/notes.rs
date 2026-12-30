@@ -938,7 +938,7 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
     (
         "the reinforcement of the pad round the piles' heads",
         Some(About::Foundation),
-        Some("The reinforcement of the pad round the piles' heads is not calculated"),
+        Some("The pad round the piles' heads is not calculated: its bars, a pile through it"),
     ),
     (
         "the bond the bars need at their ends, are given and compared",

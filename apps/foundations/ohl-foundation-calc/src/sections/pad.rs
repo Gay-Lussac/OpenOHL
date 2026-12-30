@@ -25,9 +25,12 @@
 //! meet in. What their ends bring there goes into its sections: on the side a
 //! beam leaves its bending moment, shear, pull and twist, and beside a beam the
 //! share of its push and twist that is beyond the section. Their bars that run
-//! through it are its bars. **The chimney through it**: a section round the
-//! chimney ends where the beams do, and beside their free edges it can be
-//! shorter than the chimney is round, with the force beside its middle.
+//! through it are its bars.
+//!
+//! **The chimney through it**: beside free edges a section that ends there can
+//! be shorter than the chimney is round, with the force beside its middle. In a
+//! plain pad the ground under such a section takes a share of the force, which
+//! is taken off where that makes less of it ([`Pad::within`]).
 
 use nalgebra::{Matrix3, Vector3};
 use ohl_foundation_model::bends::beyond;
@@ -267,6 +270,8 @@ fn long([a, b]: &[P; 2]) -> f64 {
 struct Round {
     lines: Vec<[P; 2]>,
     ends: Vec<usize>,
+    /// How far it goes to the left and right, and behind and ahead.
+    far: [P; 2],
 }
 
 fn at([a, b, c]: [f64; 3], p: P) -> f64 {
@@ -322,6 +327,55 @@ impl Pad<'_> {
             None if on.down == 0.0 && on.moment == [0.0; 2] => Up::Edges([0.0; 3]),
             None => Up::Edges(along_edges(&pad, on.down, on.moment)),
         }
+    }
+
+    /// What holds the pad within `far` (left and right, behind and ahead of its
+    /// middle) from below, less what lies on it there: the force, N, and its
+    /// first moments, N·m. `ends`: the edges it reaches.
+    fn within(&self, on: &OnBase, far: [P; 2], ends: &[usize]) -> [f64; 3] {
+        let [x, y] = far;
+        let mut out = [0.0; 3];
+        let add = |out: &mut [f64; 3], f: f64, [x, y]: P| {
+            for (o, v) in out.iter_mut().zip([f, f * x, f * y]) {
+                *o += v;
+            }
+        };
+        match self.up(on) {
+            Up::Ground(plane, pressed) => {
+                let part = [
+                    (0, 1.0, x[0]),
+                    (0, -1.0, -x[1]),
+                    (1, 1.0, y[0]),
+                    (1, -1.0, -y[1]),
+                ]
+                .into_iter()
+                .fold(pressed, |p, (axis, sign, s)| {
+                    cut(&p, |p: P| sign * p[axis] - s)
+                });
+                let k = second(&part);
+                out = [0, 1, 2].map(|i| (0..3).map(|j| plane[j] * k[(i, j)]).sum());
+            }
+            Up::Edges(q) => {
+                for s in ends {
+                    let [a, b] = match SIDES[*s] {
+                        (0, sign, _) => y.map(|v| [sign * self.half[0], v]),
+                        (_, sign, _) => x.map(|v| [v, sign * self.half[1]]),
+                    };
+                    let mid = [0, 1].map(|i| f64::midpoint(a[i], b[i]));
+                    // (Simpson's rule is exact for a square.)
+                    for (p, w) in [(a, 1.0), (mid, 4.0), (b, 1.0)] {
+                        add(&mut out, at(q, p) * w * long(&[a, b]) / 6.0, p);
+                    }
+                }
+            }
+        }
+        let inside = |p: &P| (x[0]..=x[1]).contains(&p[0]) && (y[0]..=y[1]).contains(&p[1]);
+        for p in on.piles.iter().filter(|p| inside(&p.at)) {
+            add(&mut out, p.up, p.at);
+        }
+        let middle = far.map(|[a, b]| f64::midpoint(a, b));
+        add(&mut out, -on.over * (x[1] - x[0]) * (y[1] - y[0]), middle);
+        out
     }
 
     /// Shear force and bending moment in the section square to `axis`, `s`
@@ -980,9 +1034,9 @@ impl Pad<'_> {
         })
     }
 
-    /// The sections round the chimney: all round it, and in the corner of beams
-    /// those that end at one or two of its free edges. (One that ends at three
-    /// is a straight line across the last beam: its shear beside the chimney.)
+    /// The sections round the chimney: all round it, and those that end at one
+    /// or two of the pad's free edges. (One that ends at three is a straight
+    /// line across what is left: the shear beside the chimney.)
     fn rounds(&self) -> Vec<Round> {
         let n = self.chimney.len();
         let mut out = vec![Round {
@@ -990,10 +1044,8 @@ impl Pad<'_> {
                 .map(|k| [self.chimney[k], self.chimney[(k + 1) % n]])
                 .collect(),
             ends: Vec::new(),
+            far: self.face.map(|f| [-f, f]),
         }];
-        if !self.corner {
-            return out;
-        }
         let free: Vec<usize> = (0..4).filter(|s| !self.leaves[*s]).collect();
         let one = free.iter().map(|s| vec![*s]);
         let two = (free.iter())
@@ -1016,7 +1068,11 @@ impl Pad<'_> {
                     _ => [[x[0], far[s]], [x[1], far[s]]],
                 })
                 .collect();
-            out.push(Round { lines, ends });
+            out.push(Round {
+                lines,
+                ends,
+                far: [x, y],
+            });
         }
         out
     }
@@ -1039,9 +1095,12 @@ impl Pad<'_> {
                     )
                 } else {
                     safe(
-                        "the chimney's whole force and moment go into the pad round its face; what \
-                         the ground right under it takes is not counted, nor that a cone is wider \
-                         further out",
+                        "the chimney's whole force and moment go into the pad in one section at \
+                         its face: all round it, where nothing is taken off for the ground right \
+                         under it, or one that ends at the pad's edges, where the force beside the \
+                         section's middle turns it too and what holds the pad within it is taken \
+                         off if that gives less; the largest stress of all of them counts; that a \
+                         cone is wider further out is not counted",
                     )
                 },
                 neutral(
@@ -1057,15 +1116,15 @@ impl Pad<'_> {
             let states = (self.found.methods.iter())
                 .filter_map(|m| m.cases.get(k))
                 .flat_map(|c| &c.base)
-                .map(|on| (on.load, on.leans));
+                .map(|on| (on.load, on.leans, Some(on)));
             // (What the leg hands the chimney; its share in a frame is what the
             // footing keeps of it.)
             let own = &self.of.input.loads.cases[k].feet[self.foot];
             let tied = self.of.input.foundation.frame.is_some();
             let states: Vec<_> = states.collect();
-            let own = (tied && !states.is_empty()).then_some((*own, [0.0; 2]));
+            let own = (tied && !states.is_empty()).then_some((*own, [0.0; 2], None));
             let mut worst: Option<([f64; 4], &Round)> = None;
-            for (load, leans) in states.into_iter().chain(own) {
+            for (load, leans, on) in states.into_iter().chain(own) {
                 let push = -load.force[2];
                 let force = if push > 0.0 { push + weighs } else { push };
                 let [x, y] = load.moment_at(self.tall);
@@ -1081,16 +1140,24 @@ impl Pad<'_> {
                 let sign = if force < 0.0 { -1.0 } else { 1.0 };
                 for of in &rounds {
                     let turns = [sign * y, -sign * x];
-                    let q = if of.ends.is_empty() {
-                        along_edges(&self.chimney, force.abs(), turns)
+                    let most = |q: [f64; 3]| {
+                        (of.lines.iter().flatten().map(|p| at(q, *p).abs())).fold(0.0, f64::max)
+                    };
+                    let most = if of.ends.is_empty() {
+                        most(along_edges(&self.chimney, force.abs(), turns))
                     } else {
                         let Some(q) = along_lines(&of.lines, force.abs(), turns) else {
                             continue;
                         };
-                        q
+                        let whole = most(q);
+                        // (What beams bring is not split up so.)
+                        let less = on.filter(|_| !self.corner).and_then(|on| {
+                            let [f, a, b] = self.within(on, of.far, &of.ends);
+                            let turns = [y - a, -x - b];
+                            along_lines(&of.lines, force - f, turns).map(most)
+                        });
+                        less.map_or(whole, |l| l.min(whole))
                     };
-                    let most =
-                        (of.lines.iter().flatten().map(|p| at(q, *p).abs())).fold(0.0, f64::max);
                     if worst.as_ref().is_none_or(|(w, _)| most / deep > w[0]) {
                         worst = Some(([most / deep, force, x.hypot(y), deep], of));
                     }
@@ -1105,26 +1172,25 @@ impl Pad<'_> {
                 value("its moment there", "M", moment, "N·m"),
                 value("depth to the bars", "d", deep, "m"),
             ]);
-            if self.corner {
-                let u = of_all(&of.lines, long);
-                let middle = [0, 1]
-                    .map(|i| of_all(&of.lines, |l| long(l) * f64::midpoint(l[0][i], l[1][i])) / u);
-                let beside = middle[0].hypot(middle[1]);
-                r.values.extend([
-                    value("length of the section", "u", u, "m"),
-                    value("the force beside its middle", "e", beside, "m"),
-                ]);
-                r.notes.push(match of.ends.as_slice() {
-                    [] => "largest all round the chimney".into(),
-                    ends => {
-                        let ends: Vec<&str> = ends.iter().map(|s| WAYS[*s]).collect();
-                        format!(
-                            "largest in a section that ends at the beams' free edges: {}",
-                            ends.join(" and ")
-                        )
-                    }
-                });
-            }
+            let u = of_all(&of.lines, long);
+            let middle = [0, 1]
+                .map(|i| of_all(&of.lines, |l| long(l) * f64::midpoint(l[0][i], l[1][i])) / u);
+            let beside = middle[0].hypot(middle[1]);
+            r.values.extend([
+                value("length of the section", "u", u, "m"),
+                value("the force beside its middle", "e", beside, "m"),
+            ]);
+            r.notes.push(match of.ends.as_slice() {
+                [] => "largest all round the chimney".into(),
+                ends => {
+                    let ends: Vec<&str> = ends.iter().map(|s| WAYS[*s]).collect();
+                    let whose = if self.corner { "beams' free" } else { "pad's" };
+                    format!(
+                        "largest in a section that ends at the {whose} edges: {}",
+                        ends.join(" and ")
+                    )
+                }
+            });
         })
     }
 }

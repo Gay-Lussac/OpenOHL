@@ -1121,7 +1121,8 @@ fn pulled_up(site: &Site, input: &Input) -> MethodResult {
 /// What a footing on piles leaves out, beside what every footing does.
 pub const LEAVES_OUT: [&str; 2] = [
     "NOT ON THE SAFE SIDE: the reinforcement of the pad round the piles' heads, which carries \
-     their forces and moments into it, is not calculated; safe once it is shown",
+     their forces and moments into it, is not calculated, nor how a pile goes through the pad, \
+     near an edge through less of it than all round the pile; safe once both are shown",
     "NOT ON THE SAFE SIDE: no measured footing on micropiles with all its data was found; the \
      sharing between pad and piles is held against hand calculations only; safe with a load test \
      at the site",

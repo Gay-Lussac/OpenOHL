@@ -328,12 +328,13 @@ impl Laid {
     }
 
     /// The largest shear per metre round `leg` at its face, N/m: all round it,
-    /// and in sections that end at an edge of the slab near it.
+    /// and in sections that end at the edges of the slab on its side.
     fn round(&self, leg: &Leg, down: f64, turns: [f64; 2]) -> f64 {
         // Right, left, ahead, behind: how far it is to the edge.
         let edge = [(0, 1.0), (0, -1.0), (1, 1.0), (1, -1.0)]
             .map(|(i, sign): (usize, f64)| self.sides()[i] / 2.0 - sign * leg.at[i]);
-        let near = |s: &usize| edge[*s] - leg.half < 2.0 * self.plate.thickness;
+        // (Beyond the slab's middle there are other legs.)
+        let near = |s: &usize| edge[*s] < edge[*s ^ 1] + 1e-6;
         let near: Vec<usize> = (0..4).filter(near).collect();
         let mut ends = vec![vec![]];
         ends.extend(near.iter().map(|s| vec![*s]));
@@ -648,8 +649,8 @@ pub(crate) fn method(input: &Input, site: &Site) -> MethodResult {
         ),
         safe(
             "the shear round a leg has its whole force and moment, all round the chimney or in a \
-             section that ends at an edge of the slab nearer than twice its height; nothing of what \
-             the ground under it takes",
+             section that ends at the edges of the slab on the leg's side; nothing of what the \
+             ground under it takes",
         ),
         not_safe(
             "the springs do not know of each other: stiff clay presses more under the slab's edges \

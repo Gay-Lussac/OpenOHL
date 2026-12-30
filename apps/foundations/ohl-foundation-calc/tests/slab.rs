@@ -143,6 +143,16 @@ fn four_equal_legs_bend_it_alike_both_ways() {
     assert!(!says("how the slab bends is not calculated"));
 }
 
+/// The same in a slab of 0.6 m, where the edges are farther from the chimney
+/// than twice its height: still the section that ends there counts.
+#[test]
+fn edges_farther_off_count_too() {
+    let r = run(&SLAB.replace("0.9 m", "0.6 m"), PUSH);
+    let c = &bends(&r).cases[0];
+    let chimney = 1.7 * 2500.0 * 9.80665 - 1.4 * 19e3;
+    near(of(c, "q"), 0.32 * (500e3 + chimney));
+}
+
 /// Where two legs pull, a part of the slab lifts; pulled with more than it
 /// weighs, or tipped over, it finds no rest and has no numbers.
 #[test]

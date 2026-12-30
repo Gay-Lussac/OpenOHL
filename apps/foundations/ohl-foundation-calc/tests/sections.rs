@@ -293,8 +293,68 @@ fn a_pad_pressed_evenly() {
     near(of(c, "V"), up * 3.0 * 1.15, 1e-9);
     near(of(c, "τ"), up * 3.0 * 1.15 / 1.7 / 0.42, 1e-9);
     let c = &method(&r, PAD_AROUND).cases[0];
+    // The section that ends at two edges has two sides of 1.85 m, their middle
+    // 0.1125 m beside the chimney's each way: 0.467 P per metre; all round the
+    // chimney 0.357 P.
     let push = 900e3 + 0.49 * 2.3 * HEAVY;
-    near(of(c, "τ"), push / (2.8 * 0.42), 1e-9);
+    let q = push * (1.0 / 3.7 + 6.0 * 0.1125 / (1.85 * 1.85));
+    near(of(c, "τ"), q / 0.42, 1e-9);
+    near(of(c, "u"), 3.7, 1e-9);
+    near(of(c, "e"), 0.1125 * 2_f64.sqrt(), 1e-9);
+    let m = method(&r, PAD_AROUND);
+    assert!(m.cases[0].notes.iter().any(|n| n.contains("pad's edges")));
+}
+
+/// Where the pad is hardly wider than its chimney, what holds it under a section
+/// that ends at its edges takes most of the force: by hand for those that end at
+/// two edges, 1.05 m of a pad of 1.4 m each way, x + y straight along them,
+/// q = F / 2l ± 6·E / l². Pushed straight down, then with a moment to a corner,
+/// where one of the two sections has less with nothing under it counted; and
+/// pulled, held by the weights and by its sides at the edges.
+#[test]
+fn what_is_under_a_section_that_ends_at_the_edges() {
+    let narrow = PAD.replace("\"3 m\"", "\"1.4 m\"");
+    let (half, face) = (0.7_f64, 0.35);
+    let (l, m, area) = (half + face, (half - face) / 2.0, 4.0 * half * half);
+    let over = weights().0;
+    let chimney = 0.49 * 2.3 * HEAVY;
+    let most = |force: f64, tips: f64, [under, turns]: [f64; 2]| {
+        let beyond = force - under;
+        let about = tips - turns - beyond * (m - face) / 2.0;
+        beyond.abs() / (2.0 * l) + 6.0 * about.abs() / (l * l)
+    };
+    let round = |force: [f64; 3], tips: f64| {
+        let r = run(&narrow, &[load(force, [-tips, tips, 0.0])]);
+        let c = &method(&r, PAD_AROUND).cases[0];
+        near(of(c, "u"), 2.0 * l, 1e-9);
+        of(c, "τ") * of(c, "d")
+    };
+    let push = 300e3 + chimney;
+    // (What presses beyond what lies on it.)
+    let even = (push - 0.49 * 40e3) / area;
+    for tips in [0.0, 20e3] {
+        let [a, b] = [1.0, -1.0].map(|way| {
+            let more = way * tips / (area * half * half / 3.0);
+            let under = [
+                l * l * (even + 2.0 * more * m),
+                l * l * (even * m + more * (2.0 * m * m + l * l / 12.0)),
+            ];
+            most(push, way * tips, under).min(most(push, way * tips, [0.0; 2]))
+        });
+        near(round([0.0, 0.0, -300e3], tips), a.max(b), 1e-6);
+        assert!(a.max(b) > 1.4 * push / 2.8);
+    }
+    let all = area * over + chimney - 0.49 * 40e3;
+    let edges = (all - 200e3) / (8.0 * half);
+    let under = [
+        edges * 2.0 * l - over * l * l,
+        edges * l * (half + m) - over * l * l * m,
+    ];
+    near(
+        round([0.0, 0.0, 200e3], 0.0),
+        most(-200e3, 0.0, under),
+        1e-6,
+    );
 }
 
 /// A push far off the middle: a triangle over 3·d with 2·N/(3·d) at the edge,

@@ -1821,8 +1821,8 @@ Mindlin/Reissner plate theory and a mixed interpolation*, International Journal 
 
   Enough for a crack in any direction, by our own derivation: at the angle \\(\theta\\) there are \\(m_x \cos^2\theta + m_y \sin^2\theta + 2 m_{xy} \sin\theta \cos\theta\\), and \\(2 \sin\theta \cos\theta\\) is never above
   \\(\cos^2\theta + \sin^2\theta\\). Under a chimney no moment is given; at its face the one just inside it counts.
-- **The shear round a leg** at its chimney's face is found by equilibrium, as [through a corner of beams](#the-chimney-through-a-corner): all round it, and in sections that end at an edge of the
-  slab nearer to the chimney than twice the slab's height.
+- **The shear round a leg** at its chimney's face is found by equilibrium, as [through a corner of beams](#the-chimney-through-a-corner): all round it, and in sections that end at the one or two
+  edges of the slab on the leg's side. Nothing is taken off for the ground there: over invented legs at 1.1 to 9 half chimneys from the edges the two codes' ways named there need up to 1.2 and 0.92 times this stress.
 - **Its bars**, where they are given, with the moduli of steel and concrete: the concrete takes no pull. Per metre, with their area a, their depth d and n the steel's modulus over the concrete's, the
   pressed zone is \\(x = n a \left(\sqrt{1 + 2 d / (n a)} - 1\right)\\) high, and
 
@@ -2181,7 +2181,7 @@ stresses.
 - **A screwed casing** (`threaded = true`) counts in bending with half its wall (equation 5-26)
   wherever the largest moment lies: *conservative*, a joint need not be there. **NOT ON THE SAFE
   SIDE** where it is not said.
-- **NOT ON THE SAFE SIDE:** the shear in the steel, and the pad's reinforcement round the heads.
+- **NOT ON THE SAFE SIDE:** the shear in the steel, the pad's reinforcement round the heads, and a pile that goes through the pad.
   Safe once shown with the forces given.
 - **No equilibrium** means that the ground beside the piles gives way or that they buckle under
   the push: *no resistance*.
@@ -2521,11 +2521,39 @@ straight from side to side,
 
 \\[ q = \frac{P}{u} + \frac{M_x\,y}{\oint y^2 ds} + \frac{M_y\,x}{\oint x^2 ds}, \qquad \tau = q/d \\]
 
-*Conservative:* what the ground right under the chimney takes is not counted, nor that a cone is wider further out. In a corner of wide beams
-[more sections](#the-chimney-through-a-corner) are looked at. With beams between the feet both the leg's own load and what its
+*Conservative:* what the ground right under the chimney takes is not counted, nor that a cone is wider further out. Sections that
+[end at the pad's edges](#the-chimney-beside-the-pads-edges) are looked at too, and the largest counts. With beams between the feet both the leg's own load and what its
 footing keeps of it are looked at.
 **NOT ON THE SAFE SIDE:** uprights that end in the pad pull on the concrete round their ends, and how that hands
 their pull on to the pad's own bars is not looked at. Safe where they go down to the lower bars and are bent there.
+
+#### The chimney beside the pad's edges
+
+*Built 2026-12-30, in active development, not approved.* All round the chimney is not always where the shear is largest: a section can go from the chimney's face straight to one edge of the pad or to two.
+It is longer or shorter, and the chimney's force stands beside its middle, so \\(q\\) is found as [in a corner of beams](#the-chimney-through-a-corner). Two ways are looked at in each such section:
+
+- **the whole force and moment** of the chimney, as if nothing held the pad within the section;
+- **what is left beyond it**: less what holds the pad within the section from below (the ground's pressure, piles whose middle is there, the friction at its edges) and with the weight that lies there.
+
+The smaller of the two counts in that section, and the largest of all sections. The second is the equilibrium of what lies within. It is more than the first only where what holds the pad stands far
+out. Then it turns the section, and that is the bending of the pad, [given by itself](#the-pad).
+
+By hand, a pad of 3 × 3 m with a chimney of 0.7 m, pushed straight down: the section that ends at two edges has two sides of 1.85 m, its middle is 0.1125 m beside the chimney's each way, and
+\\(q = P\,(1/3.7 + 6 \cdot 0.1125/1.85^2) = 0.47\,P\\) per metre. All round the chimney it is 0.36 P. The program gives the same. A pad of 1.4 m, pushed, pushed with a moment, and pulled, is held against hand values too.
+
+**Held against codes' ways.** Largest stress by the two ways to count the moment [named below](#the-chimney-through-a-corner), in sections half the depth out, over the stress here. Invented pads,
+1.1 to 8 chimneys wide and up to about 1 : 2, the depth 0.25 to 1.5 chimney widths, straight and with moments up to the force times a chimney's width each way:
+
+| What holds the pad | All round the chimney alone | With the sections to the edges |
+|---|---|---|
+| The ground, or the weights when it is pulled | 0.88 | 0.75 |
+| Half the ground's push at the pad's edges, as under stiff clay, and the pressure here still a plane | 1.03 | 0.91 |
+| Friction at the pad's edges alone, pulled | 1.21 | 0.97 |
+| Piles, three quarters of the way to the edges | 1.82 | 0.92 |
+
+So for a pad pressed on ground the section all round was a bound for both. For one that is pulled, or stands on piles, it was not. What the depth further out still leaves open is not covered by these cases: a design code judges it.
+
+**A pile through the pad**, at its head, is not calculated: **NOT ON THE SAFE SIDE**, and said. Near an edge it has less concrete round it. Safe once shown.
 
 ### A block
 

@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: the chimney beside the edges of a plain pad)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#the-chimney-beside-the-pads-edges).
+
+- **Asked** after the corners of wide beams: has a plain pad the same gap? Its shear all round the chimney was called on the safe side.
+- **Found:** pressed on ground it was, by both ways of codes looked at (at most 0.88 of it). Pulled and held at its edges it was not (1.21), nor on piles (1.82).
+- **Now** sections that end at one or two edges are looked at in every pad, with the whole force or with what is left beyond the section by equilibrium, whichever is less. The largest counts.
+- **Numbers:** the tutorial's pads, on ground and on micropiles, and the examples keep theirs: under their moments the whole round has the most (740 kPa in the tutorial's pad). A centred push of one alone
+  gives 1.31 times as much in a 3 m pad with a 0.7 m chimney; an invented 2.8 m pad 0.5 m high with a 1.2 m chimney goes from 468 to 473 kPa.
+- **A slab's leg:** its sections went to an edge only within twice the slab's height. That could miss half of what one code's way needs. Now they go to the edges on the leg's side however far.
+- **A pile through the pad** is not calculated anywhere. The note on the pad round the piles' heads says so now.
+
 ## 2026-12-30 (a shared tower without a usage is NOT CHECKED; one word in the report of a line's foundations)
 
 Built, in active development (not approved yet). [Guide](../user-guide/structure-loads-window.md#shared-towers-offline-working-set).
