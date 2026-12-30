@@ -41,6 +41,22 @@ Built, in active development (not approved yet). [Guide](../user-guide/foundatio
   2. On wide foundations a square could go away as the pointer came to it. The foot whose squares are shown was the nearest by the middle of them all; now it is the one with the nearest square.
 - **Not in both places:** whether a chimney is square or round, and what is no size (contact, stiffness, how the leg is held): in the table only. In *Add a foundation* a corner is as wide as its beam; it is made wider after.
 
+## 2026-12-30 (ice shedding: the default factor with one span alone is 2.25)
+
+Built, in active development (not approved yet). [Theory](../theory/ice-shedding.md#the-default-factor-with-one-span-alone),
+[guide](../user-guide/ice-shedding.md#3-rules).
+
+- **Decision (2026-12-30):** "Then apply the 2.25", on the question whether the default factor goes from 2 to 2.25 for one span shedding
+  alone, after the answer that no published source gives that value.
+- **Why:** in our 201 trials of one span shedding alone, 19 jumped higher than the factor 2 shows, by up to 0.18 m; the largest needed
+  2.10. 2.25 covers them with some 7 % in hand. The price: the jump is shown 21 % too high in the median instead of 8 %.
+- **Results change** for every rule without a `factor`: the jump is 12.5 % higher and pairs that passed closely may fail.
+- **A factor written in a rule stays.** The window writes it into the rule file, so rules kept from before have the 2 in them. With one
+  span shedding such a rule now says NOT ON THE SAFE SIDE: smaller than the value used when a rule gives none. Before, a factor of the rule's own
+  had no note.
+- **Every span shedding keeps 2**: no factor of this size covers it. In the window a factor left at its default follows the choice of the
+  spans shedding.
+
 ## 2026-12-29 (foundations: the page of a foundation of beams)
 
 Built, in active development (not approved yet). [Guide](../user-guide/foundations-app.md#a-foundation-of-beams).
@@ -93,22 +109,6 @@ Built, in active development (not approved yet). [Theory](../theory/foundations.
 - **Fault:** beams with less than about half a metre between the feet gave no answer: *did not settle*, "a way out is a frame a little stiffer", which made it worse. The equilibrium was there; the
   last digit of the movements alone was worth more than the unbalance allowed. Seen with legs 3.5 m apart on beams 3.2 m wide and more.
 - **Now** such a rest is found down to 0.05 to 0.1 m between the feet. All results there were are the same to the bit (16 runs of the examples).
-
-## 2026-12-30 (ice shedding: the default factor with one span alone is 2.25)
-
-Built, in active development (not approved yet). [Theory](../theory/ice-shedding.md#the-default-factor-with-one-span-alone),
-[guide](../user-guide/ice-shedding.md#3-rules).
-
-- **Decision (2026-12-30):** "Then apply the 2.25", on the question whether the default factor goes from 2 to 2.25 for one span shedding
-  alone, after the answer that no published source gives that value.
-- **Why:** in our 201 trials of one span shedding alone, 19 jumped higher than the factor 2 shows, by up to 0.18 m; the largest needed
-  2.10. 2.25 covers them with some 7 % in hand. The price: the jump is shown 21 % too high in the median instead of 8 %.
-- **Results change** for every rule without a `factor`: the jump is 12.5 % higher and pairs that passed closely may fail.
-- **A factor written in a rule stays.** The window writes it into the rule file, so rules kept from before have the 2 in them. With one
-  span shedding such a rule now says NOT ON THE SAFE SIDE: smaller than the value used when a rule gives none. Before, a factor of the rule's own
-  had no note.
-- **Every span shedding keeps 2**: no factor of this size covers it. In the window a factor left at its default follows the choice of the
-  spans shedding.
 
 ## 2026-12-29 (a section that lost some of its wire: said in the views, the loads and the charts too)
 
