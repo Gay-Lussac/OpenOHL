@@ -805,6 +805,8 @@ fn empty_state(base: &CaseLoads, n: usize) -> CaseLoads {
         unknown_sets: Vec::new(),
         lifted: Default::default(),
         own_pull: Default::default(),
+        // (The combinations are put together of the solves of the case.)
+        broken_slack: base.broken_slack.clone(),
         level: None,
         parts: Vec::new(),
     }
@@ -964,6 +966,7 @@ impl States {
                     b.loads.retain(|l| l.structure == *id);
                 }
                 c.notes = self.left_out(case, id);
+                c.notes.extend(c.broken_slack.at(id).note());
                 out.push((id.as_str(), c));
             }
         }

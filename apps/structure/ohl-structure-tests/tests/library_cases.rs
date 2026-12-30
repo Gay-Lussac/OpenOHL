@@ -589,7 +589,7 @@ fn a_jumpers_missing_pull_comes_along_with_the_cases_of_its_structure() {
         let v = placed_values_with(&sent, line, structure, "invented");
         assert_eq!(v.library_cases.len(), 2);
         let each = (v.library_cases.iter()).map(std::slice::from_ref);
-        each.map(ohl_structure_link::own_pull_missing).collect()
+        each.map(ohl_structure_link::loads_not_safe).collect()
     };
     let at = said(&line, "T2");
     assert_eq!(at[0].len(), 1, "{at:?}");

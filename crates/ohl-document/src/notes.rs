@@ -652,6 +652,11 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("Broken wires taken as gone, not as hanging in the spacers of the wires left"),
     ),
     (
+        "whether the solve lost some of their wire is not looked at",
+        Some(About::Wires),
+        Some("Broken wires: whether a very slack section lost some of its wire is not looked at"),
+    ),
+    (
         "which subconductor breaks does not change the loads",
         Some(About::Wires),
         Some("Broken subconductors where the set hangs from two strings or more"),

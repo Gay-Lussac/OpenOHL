@@ -886,8 +886,12 @@ not found.** *Left out:* where a load case breaks the whole phase in a span,
 how much wire the other spans should hold is not known; only wire missing
 already at the stringing condition is found. *Why it can be unsafe:* the loads
 of a section that loses wire under that case's ice alone are too small. *What
-makes it safe:* run the same weather case without the broken wire too, which
-names the section, or solve it with *Simplified (equal H)*.
+makes it safe:* solve it with *Simplified (equal H)*, which loses none, or
+string it tighter. Since 2026-12-30 the structure loads say so themselves, in
+the notes of each load case that breaks a wire of a section in the blocks of
+which another span hangs by more than a tenth of its length: the section, that
+span and how deep it hangs. The note goes to OHL-Structure and OHL-Foundations
+with the cases of the structures the section is on, and stands on their results.
 
 ## Survey files
 

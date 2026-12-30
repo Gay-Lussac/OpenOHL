@@ -8,7 +8,7 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
-## 2026-12-30 (a section that lost some of its wire: the places left)
+## 2026-12-30 (a section that lost some of its wire: the places left, and a broken wire)
 
 Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-section-too-slack-for-its-suspension-clamps). No file format
 changes. No result changes but for sections that lost wire.
@@ -21,6 +21,9 @@ changes. No result changes but for sections that lost wire.
 - **The wire is that of the route's own library.** Where a route has its own version of a wire type, a slack section on it was measured with the line's version,
   and could be named as one that lost wire though it had not.
 - **A crate of its own, `ohl-implausible`**, for what was a module of `ohl-loads`: the session and the server need it without the plugins the loads bring along.
+- **A broken wire, NOT ON THE SAFE SIDE, is now said in the result:** where a load case breaks a wire and another span of that section, in the blocks over
+  the sheaves, hangs by more than a tenth of its length, the notes of that case name the section and the span. The note goes to OHL-Structure and
+  OHL-Foundations with the cases of the structures the section is on. A tenth is half of the least at which any section was seen to lose wire.
 - **What it costs** (an invented line of 20 routes and 360 sections, best of seven): 0.7 ms beside a solve of 160 ms, or of 600 ms with a parameter set
   per route. Only a section that hangs by more than a tenth of its length costs more: 5 to 10 ms each, and 0.1 s for one that lost wire, whose sheaves
   are solved at the stringing condition again. The web viewer and an edit of the project pay it for those sections alone.

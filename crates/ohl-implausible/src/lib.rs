@@ -439,6 +439,33 @@ pub fn section(
     Strung::of(line).section(section, library, case, shape)
 }
 
+/// The spans of `section` of `line`, solved as `shape` with a wire of it
+/// broken, that hang by more than a tenth of their length: how far, and how
+/// long they are, m. Whether that solve lost wire is not looked at ([`section`]
+/// finds then only what is missing at the stringing condition). None where no
+/// wire can be lost: none is broken, the section is clipped in or of one span,
+/// or it is solved by the simplified model.
+///
+/// Expected cost: a pass over the shape's points.
+pub fn not_looked_at(
+    line: &Line,
+    section: &Section,
+    shape: &SectionShape,
+) -> Vec<(usize, [f64; 2])> {
+    let own = line.for_section_alone(section);
+    let rolls = own.as_deref().unwrap_or(line).solver.blocks == InTheBlocks::Sheaves
+        && !section.stringing.clipped()
+        && section.points.len() > 2;
+    if !rolls || shape.broken_spans.is_empty() {
+        return Vec::new();
+    }
+    (shape.spans.iter().enumerate())
+        .filter_map(|(k, s)| Some((k, hangs(&s.points)?)))
+        .filter(|(_, (far, long))| *far > SLACK * long)
+        .map(|(k, (far, long))| (k, [far, long]))
+        .collect()
+}
+
 /// Why the solved jumper `shape` is no real wire; none: it is one.
 pub fn jumper(shape: &JumperShape) -> Option<String> {
     Some(words(

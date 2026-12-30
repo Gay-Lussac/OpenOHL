@@ -32,8 +32,8 @@ pub const MADE_WINDOW: &str = "Make the load cases";
 /// The cases of `input` solved ([`analyse_structure_with`]); what the plugin
 /// of the made cases `made` says is left out of them is written into the
 /// results, that they are not the line's of now (`problem`: why), and what the
-/// line's own load cases `of_line` say of jumpers whose own pull is missing in
-/// the values the made cases take too ([`crate::own_pull_missing`]).
+/// line's own load cases `of_line` say of loads not on the safe side, which the
+/// made cases take too ([`crate::loads_not_safe`]).
 pub fn run(
     input: &RunInput,
     budget: &Budget,
@@ -46,7 +46,7 @@ pub fn run(
     if let Some(m) = made {
         m.say_in(&mut run);
         run.notes.extend(problem.map(not_current_words));
-        run.notes.extend(crate::own_pull_missing(of_line));
+        run.notes.extend(crate::loads_not_safe(of_line));
     }
     Ok(run)
 }

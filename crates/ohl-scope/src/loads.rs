@@ -556,6 +556,7 @@ pub fn combine(
             unknown_sets: Vec::new(),
             lifted: Default::default(),
             own_pull: Default::default(),
+            broken_slack: Default::default(),
             level: None,
             parts: Vec::new(),
         },
@@ -1147,6 +1148,10 @@ fn tower_loads(
                 let mut here = l.lifted.clone();
                 here.retain(|s| s == t);
                 lifted.merge(&here.called(|s| format!("line {m}: {s}")));
+            }
+            for (m, t, l) in &twins {
+                let said = l.broken_slack.at(t).note();
+                notes.extend(said.map(|n| format!("line {m}, case {label}: {n}")));
             }
             if let Some(points) = one_tower(x, &twins, &mut notes) {
                 let weather = cases

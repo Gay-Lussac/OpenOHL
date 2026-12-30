@@ -340,6 +340,7 @@ impl<'a> Apart<'a> {
                         own.retain(|s| s == structure);
                         own
                     },
+                    broken_slack: c.broken_slack.at(structure),
                     level,
                     parts: Vec::new(),
                 }

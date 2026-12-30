@@ -9,7 +9,7 @@
 use std::path::Path;
 
 use ohl_line::{Line, Stringing};
-use ohl_loads::LoadCase;
+use ohl_loads::{BrokenSpan, BrokenWire, LoadCase};
 
 #[test]
 fn it_is_sent_as_missing_and_why() {
@@ -36,4 +36,41 @@ fn it_is_sent_as_missing_and_why() {
     assert!(why.contains("Simplified (equal H) solves it"), "{why}");
     let note = slack.note.expect("said");
     assert!(note.contains("S1: "), "{note}");
+}
+
+/// That such a section with a wire broken is not looked at for lost wire comes
+/// along with the case of each structure it is on (2026-12-30), and of no other.
+#[test]
+fn a_broken_wire_in_a_slack_section_comes_along() {
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/synthetic-line");
+    let types = ohl_structures::StructureLibrary::load_dir(&ex.join("Structures")).unwrap();
+    let mut line = Line::load(&ex.join("synthetic-line-typed.ohl.json"))
+        .unwrap()
+        .resolve(&types, &ohl_structures::InsulatorLibrary::default())
+        .unwrap();
+    line.sections[0].stringing = Stringing::tension(3500.0, 15.0);
+    let library = ohl_cables::Library::load(&ex.join("../../libraries/cables")).unwrap();
+    let weather = "[[case]]\nname = \"still\"\ntemperature = \"15 °C\"\n";
+    let weather = ohl_weather::WeatherCases::parse(weather).unwrap().cases;
+    let mut broken = LoadCase::from_weather("still");
+    broken.set_broken(vec![BrokenWire {
+        section: "S1".into(),
+        span: BrokenSpan::One(1),
+        set: None,
+        subconductors: None,
+    }]);
+    let budget = ohl_loads::default_budget();
+    let recipes = |structure: &str| {
+        let cases = ohl_structure_link::structure_cases(&weather, std::slice::from_ref(&broken));
+        let sent = ohl_structure_link::structure_case_loads(&line, &library, cases, &budget);
+        let sent = sent.unwrap();
+        let v = ohl_structure_link::placed_values_with(&sent, &line, structure, "invented");
+        v.library_cases
+    };
+    let said = |structure: &str| ohl_structure_link::loads_not_safe(&recipes(structure));
+    let at = said("T2");
+    assert_eq!(at.len(), 1, "{at:?}");
+    assert!(at[0].starts_with(ohl_loads::broken_slack::MARK), "{at:?}");
+    assert!(at[0].contains(" S1 (span "), "{at:?}");
+    assert!(said("T7").is_empty());
 }

@@ -1762,13 +1762,13 @@ fn analyse(
                 let fe = fe.map(|r| {
                     r.map(|mut r| {
                         r.notes.extend(snow_not_safe(input.recipes, &name));
-                        r.notes.extend(own_pull_missing(input.recipes, &name));
+                        r.notes.extend(loads_not_safe(input.recipes, &name));
                         r
                     })
                 });
                 let pole = pole.map(|p| {
                     p.map(|mut p| {
-                        p.notes.extend(own_pull_missing(input.recipes, &name));
+                        p.notes.extend(loads_not_safe(input.recipes, &name));
                         p
                     })
                 });
@@ -1795,13 +1795,11 @@ fn snow_not_safe<'a>(
         .map(str::to_owned)
 }
 
-/// What a case of the line says of jumpers whose own pull its loads lack
-/// ([`ohl_loads::own_pull::note`]); it came with the case, in its description.
-fn own_pull_missing(recipes: &[LoadCaseRecipe], name: &str) -> Vec<String> {
+/// What a case of the line says of its loads that are not on the safe side
+/// ([`crate::loads_not_safe`]); it came with the case, in its description.
+fn loads_not_safe(recipes: &[LoadCaseRecipe], name: &str) -> Vec<String> {
     let of = recipes.iter().find(|r| r.name == name);
-    of.map_or_else(Vec::new, |r| {
-        crate::own_pull_missing(std::slice::from_ref(r))
-    })
+    of.map_or_else(Vec::new, |r| crate::loads_not_safe(std::slice::from_ref(r)))
 }
 
 /// `m` with the joint options turned off: their releases and slip taken

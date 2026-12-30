@@ -1177,14 +1177,13 @@ pub fn library_recipes(
             if !lc.description.is_empty() {
                 about.insert(0, lc.description.clone());
             }
-            // (The line's lists of the structures whose snow is left out and of
-            // the jumpers whose own pull is name others too: this one's own
-            // are said below.)
-            let of_every = |n: &&String| {
-                !n.starts_with(ohl_loads::SNOW_NOT_SAFE) && !ohl_loads::own_pull::is_note(n)
-            };
+            // (The line's lists of the structures whose snow is left out, of
+            // the jumpers whose own pull is and of the slack sections with a
+            // broken wire name others too: this one's own are said below.)
+            let of_every = |n: &&String| !n.starts_with(ohl_loads::SNOW_NOT_SAFE) && !of_loads(n);
             about.extend(c.notes.iter().filter(of_every).cloned());
             about.extend(own_pull.clone());
+            about.extend(c.broken_slack.at(structure).note());
             r.description = about.join("\n");
             r.strength = lc.strength;
             r.line.push(LineForces {
@@ -1260,12 +1259,21 @@ pub fn library_recipes(
         .collect()
 }
 
-/// What the line's load cases `cases` say of jumpers whose own pull is missing
-/// in the loads of this structure ([`ohl_loads::own_pull::note`]), each once.
-pub fn own_pull_missing(cases: &[ohl_structure_loads::LoadCaseRecipe]) -> Vec<String> {
+/// Whether `note`, of a load case of the line, says that the loads themselves
+/// are not on the safe side: jumpers whose own pull is missing in them
+/// ([`ohl_loads::own_pull`]), a slack section with a broken wire
+/// ([`ohl_loads::broken_slack`]).
+fn of_loads(note: &str) -> bool {
+    ohl_loads::own_pull::is_note(note) || ohl_loads::broken_slack::is_note(note)
+}
+
+/// What the line's load cases `cases` say of their loads on this structure that
+/// are not on the safe side (jumpers whose own pull is missing, a slack section
+/// with a broken wire), each once.
+pub fn loads_not_safe(cases: &[ohl_structure_loads::LoadCaseRecipe]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for l in cases.iter().flat_map(|c| c.description.lines()) {
-        if ohl_loads::own_pull::is_note(l) && !out.iter().any(|o| o == l) {
+        if of_loads(l) && !out.iter().any(|o| o == l) {
             out.push(l.to_owned());
         }
     }

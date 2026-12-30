@@ -132,6 +132,62 @@ fn a_broken_wire_is_no_lost_wire() {
     }
 }
 
+/// A wire broken in a section that hangs by more than a tenth of its spans'
+/// lengths (2026-12-30: nothing was said): whether that solve lost wire is not
+/// looked at, NOT ON THE SAFE SIDE in that case, one span broken or each in
+/// turn, once for the section and for its structures alone. Not without a
+/// break, not of a tighter wire, not by the simplified model.
+#[test]
+fn a_broken_wire_in_a_slack_section_is_said() {
+    use ohl_loads::broken_slack::is_note;
+    let said = |line: &Line, broken: Option<usize>| -> Vec<Option<String>> {
+        (loads(line, broken).into_iter())
+            .map(|c| {
+                assert!(c.failed.is_empty(), "{:?}", c.failed);
+                let note = c.broken_slack.note();
+                let notes: Vec<_> = c.notes.into_iter().filter(|n| is_note(n)).collect();
+                assert_eq!(notes, Vec::from_iter(note.clone()));
+                let of = |t: &str| c.broken_slack.at(t).note().is_some();
+                assert_eq!([of("T1"), of("T5")], [note.is_some(); 2]);
+                assert!(!of("T7"));
+                note
+            })
+            .collect()
+    };
+    let mut line = example();
+    line.sections[0].stringing = Stringing::tension(3500.0, 15.0);
+    for note in said(&line, Some(1)) {
+        let note = note.expect("said");
+        assert!(note.starts_with("NOT ON THE SAFE SIDE"), "{note}");
+        assert!(
+            note.contains(" S1 (span ") && !note.contains("S2"),
+            "{note}"
+        );
+        let short = ohl_document::notes::short(&note);
+        assert!(
+            short.contains("a very slack section lost some of its wire"),
+            "{short}"
+        );
+        for part in ["Left out: ", "Unsafe: ", "Safe: "] {
+            assert!(note.contains(part), "{note}");
+        }
+    }
+    assert_eq!(said(&line, None), [None, None]);
+    let mut each = LoadCase::from_weather("still");
+    each.set_broken(vec![BrokenWire {
+        section: "S1".into(),
+        span: BrokenSpan::Every,
+        set: None,
+        subconductors: None,
+    }]);
+    let budget = ohl_loads::default_budget();
+    let r = ohl_loads::structure_loads(&line, &library(), &weather(), &[each], &budget).unwrap();
+    assert_eq!(r[0].notes.iter().filter(|n| is_note(n)).count(), 1);
+    line.solver.blocks = InTheBlocks::EqualH;
+    assert_eq!(said(&line, Some(1)), [None, None]);
+    assert_eq!(said(&example(), Some(1)), [None, None]);
+}
+
 /// The solves of the string and tension checks.
 #[test]
 fn the_checks_solves_have_it_as_not_solved() {

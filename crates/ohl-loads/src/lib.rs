@@ -117,6 +117,7 @@
 
 mod analysis;
 mod body;
+pub mod broken_slack;
 pub mod capacity;
 // The line's calculation level in the checks of weather cases (plan of
 // 2026-11-15, phase 5).
@@ -1874,6 +1875,9 @@ pub struct CaseLoads {
     /// The jumpers whose own pull these loads lack much of (2026-12-29;
     /// said in `notes`).
     pub own_pull: own_pull::OwnPull,
+    /// The sections with a broken wire so slack that their solve can have lost
+    /// some of it, which is not looked at (2026-12-30; said in `notes`).
+    pub broken_slack: broken_slack::BrokenSlack,
     /// Computed at calculation level 3 or 4 ([`structure_loads_at`]): the
     /// rigid and the flexible solve's loads, the points' moves, the
     /// passes. [`CaseLoads::loads`] is then per component the larger of
@@ -2688,6 +2692,8 @@ pub fn structure_loads_at(
         let mut relieved = post_ice::Relieved::default();
         // The jumpers whose own pull is missing (2026-12-29).
         let mut own_pull = own_pull::OwnPull::default();
+        // The slack sections with a broken wire (2026-12-30).
+        let mut broken_slack = broken_slack::BrokenSlack::default();
         let mut parts: Vec<PartLoads> = Vec::new();
         let (mut loads, failed, mut missing) = match &every {
             None => {
@@ -2705,6 +2711,7 @@ pub fn structure_loads_at(
                 lifted.merge(&out.lifted);
                 relieved.merge(std::mem::take(&mut out.relieved));
                 own_pull.merge(&out.own_pull);
+                broken_slack.merge(&out.broken_slack);
                 let (at, failed, missing, by_source) = larger_of(out, &line, acc.as_mut(), None);
                 parts = by_source;
                 (at.into_values().collect::<Vec<_>>(), failed, missing)
@@ -2733,6 +2740,7 @@ pub fn structure_loads_at(
                     lifted.merge(&out.lifted);
                     relieved.merge(std::mem::take(&mut out.relieved));
                     own_pull.merge(&out.own_pull);
+                    broken_slack.merge(&out.broken_slack);
                     let span = (broken.len() > 1).then_some(k + 1);
                     let (at, f, m, by_source) = larger_of(out, &line, acc.as_mut(), span);
                     parts.extend(by_source.into_iter().map(|p| PartLoads { span, ..p }));
@@ -2799,12 +2807,14 @@ pub fn structure_loads_at(
             lifted.retain(takes);
             relieved.retain(takes);
             own_pull.retain(takes);
+            broken_slack.retain(takes);
             missing.retain(|m| takes(&m.structure));
             for b in &mut each {
                 b.loads.retain(|l| takes(&l.structure));
             }
         }
         notes.extend(relieved.note());
+        notes.extend(broken_slack.note());
         // Structures taking no load case at all: said with every case.
         let none = sets.without_load_cases();
         if !none.is_empty() {
@@ -2861,6 +2871,7 @@ pub fn structure_loads_at(
             unknown_sets: unknown.clone(),
             lifted,
             own_pull,
+            broken_slack,
             level: level_loads,
             parts,
         };
@@ -3201,12 +3212,14 @@ fn case_loads(
     let lifted = std::cell::RefCell::new(ohl_line::solve::LiftedStrings::default());
     let relieved = std::cell::RefCell::new(post_ice::Relieved::default());
     let own_pull = std::cell::RefCell::new(own_pull::OwnPull::default());
+    let broken_slack = std::cell::RefCell::new(broken_slack::BrokenSlack::default());
     let loads_of = |results: Vec<Result<ohl_line::solve::SectionShape, _>>| {
         // (A section that lost some of its wire gives no loads: 2026-12-29.)
         let results = implausible::as_solved(&solving, library, w, results);
         for shape in results.iter().flatten() {
             lifted.borrow_mut().add(&case.name, shape);
         }
+        (broken_slack.borrow_mut()).add(&solving, results.iter().flatten());
         let pull = &mut own_pull.borrow_mut();
         let loads = loads_of(
             line, library, w, case, results, span_of, broken, apart, pull,
@@ -3264,6 +3277,7 @@ fn case_loads(
                     lifted: lifted.take(),
                     relieved: relieved.take(),
                     own_pull: own_pull.take(),
+                    broken_slack: broken_slack.take(),
                 };
             }
             Err(f) if !f.rigid.is_empty() => {
@@ -3274,6 +3288,7 @@ fn case_loads(
                     lifted: lifted.take(),
                     relieved: relieved.take(),
                     own_pull: own_pull.take(),
+                    broken_slack: broken_slack.take(),
                 };
             }
             Err(f) => level_failed = Some(f.reason),
@@ -3292,6 +3307,7 @@ fn case_loads(
                     lifted: Default::default(),
                     relieved: Default::default(),
                     own_pull: Default::default(),
+                    broken_slack: Default::default(),
                 };
             }
         }
@@ -3302,6 +3318,7 @@ fn case_loads(
         lifted: lifted.take(),
         relieved: relieved.take(),
         own_pull: own_pull.take(),
+        broken_slack: broken_slack.take(),
     }
 }
 
@@ -3368,6 +3385,7 @@ fn case_loads_spans(
     let mut lifted = ohl_line::solve::LiftedStrings::default();
     let mut relieved = post_ice::Relieved::default();
     let mut own_pull = own_pull::OwnPull::default();
+    let mut broken_slack = broken_slack::BrokenSlack::default();
     for (mut out, own) in outs {
         out.lifted.retain(|s| own.contains(s));
         lifted.merge(&out.lifted);
@@ -3375,6 +3393,8 @@ fn case_loads_spans(
         relieved.merge(out.relieved);
         out.own_pull.retain(|s| own.contains(s));
         own_pull.merge(&out.own_pull);
+        out.broken_slack.retain(|s| own.contains(s));
+        broken_slack.merge(&out.broken_slack);
         keep(&mut rigid, out.rigid, own);
         match (out.flexible, &mut flex) {
             (None, _) => {}
@@ -3424,6 +3444,7 @@ fn case_loads_spans(
         lifted,
         relieved,
         own_pull,
+        broken_slack,
     }
 }
 
@@ -3638,6 +3659,8 @@ struct CaseOut {
     relieved: post_ice::Relieved,
     /// The jumpers whose own pull is missing, in both solves.
     own_pull: own_pull::OwnPull,
+    /// The slack sections with a broken wire, in both solves.
+    broken_slack: broken_slack::BrokenSlack,
     flexible: Option<Result<(Loads, LevelInfo), String>>,
 }
 

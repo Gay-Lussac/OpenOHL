@@ -4040,7 +4040,14 @@ which `ohl-session` and `ohl-server` take too, over its wire's rated strength); 
 `retain`, `own_pull::note` (the words, which begin with
 `own_pull::MISSING`), `own_pull::say` (the same words in every case of a
 run). OHL-Structure and OHL-Foundations read them back from the case's
-description (`ohl_structure_link::own_pull_missing`).
+description (`ohl_structure_link::loads_not_safe`).
+`CaseLoads::broken_slack` (`ohl_loads::broken_slack::BrokenSlack`,
+2026-12-30, an output only, never stored): the sections with a broken wire
+of which another span hangs by more than a tenth of its length
+(`ohl_implausible::not_looked_at`), each with that span and its structures;
+`merge`, `retain`, `at(structure)`, `note` (the words, which begin with
+`broken_slack::MARK`; in the case's `notes`). Read back from the
+description as `own_pull`.
 `AttachmentLoad::pulls_by_set` (`Vec<SetPulls>`: `set`, `back`,
 `ahead`; 2026-11-11): the two pulls below per wire set held at the
 point, in order of the sets, adding up to them (the same shares; the
