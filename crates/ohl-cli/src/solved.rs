@@ -14,6 +14,8 @@ use ohl_line::solve::SectionShape;
 use ohl_line::{Line, LineError};
 use ohl_weather::WeatherCase;
 
+use crate::chosen::{Chosen, Part};
+
 /// What did not solve: its id, why.
 pub type Failed = Vec<(String, String)>;
 
@@ -29,7 +31,11 @@ pub fn each(
 
 /// The solutions of its sections and jumpers as they came, those of a wire
 /// that is no real one too.
+#[derive(Clone)]
 pub struct Raw {
+    /// The part of the line they are of; none: the whole line. Of its
+    /// sections and jumpers only those chosen are taken.
+    pub part: Option<Part>,
     pub sections: Vec<Result<SectionShape, LineError>>,
     pub jumpers: Vec<Result<JumperShape, LineError>>,
     /// How long the sections took.
@@ -37,15 +43,25 @@ pub struct Raw {
 }
 
 impl Raw {
-    /// Of `line` in `case`.
-    pub fn of(line: &Line, library: &ohl_cables::Library, case: &WeatherCase) -> Self {
+    /// Of `line` in `case`; of the sections and jumpers `chosen` alone where
+    /// the rest need not be solved.
+    pub fn of(
+        line: &Line,
+        chosen: Option<&Chosen>,
+        library: &ohl_cables::Library,
+        case: &WeatherCase,
+    ) -> Self {
         let started = Instant::now();
+        let part = chosen.and_then(|c| c.part(line));
+        let line = part.as_ref().map_or(line, |p| &p.line);
         let sections = ohl_line::solve::solve_line(line, library, case);
         let took = started.elapsed();
         let (shapes, _) = real(line, library, case, sections.clone());
+        let jumpers = ohl_loads::jumper_sets::solve_jumpers(line, library, case, &shapes);
         Self {
-            jumpers: ohl_loads::jumper_sets::solve_jumpers(line, library, case, &shapes),
+            part,
             sections,
+            jumpers,
             took,
         }
     }
@@ -58,10 +74,16 @@ impl Raw {
         library: &ohl_cables::Library,
         case: &WeatherCase,
     ) -> ((Vec<SectionShape>, Failed), (Vec<JumperShape>, Failed)) {
-        (
-            real(line, library, case, self.sections),
-            real_jumpers(line, self.jumpers),
-        )
+        let line = self.part.as_ref().map_or(line, |p| &p.line);
+        let (mut shapes, mut not) = real(line, library, case, self.sections);
+        let (mut jumpers, mut no_jumper) = real_jumpers(line, self.jumpers);
+        if let Some(p) = &self.part {
+            shapes.retain(|s| p.section(&s.section));
+            not.retain(|(id, _)| p.section(id));
+            jumpers.retain(|j| p.jumper(&j.jumper));
+            no_jumper.retain(|(id, _)| p.jumper(id));
+        }
+        ((shapes, not), (jumpers, no_jumper))
     }
 }
 

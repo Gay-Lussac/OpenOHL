@@ -703,81 +703,7 @@ pub fn line_over_results(ui: &mut egui::Ui, notes: &[String]) {
     }
 }
 
-/// A cell of the grid the other routes' sections are looked up in, m.
-const CHORD_CELL: f64 = 500.0;
-
-/// The sections that can come near those checked, by the bounds of their
-/// spans before they are solved ([`ohl_scope::bound`]: a wire within its
-/// margin of its chord, however it swings and sags).
-pub struct Near {
-    grid: ohl_scope::bound::SegmentGrid,
-    /// The largest margin of a checked span.
-    margin: f64,
-    /// The highest a wire of any of them can be, m.
-    pub top: f64,
-    checked: BTreeMap<String, Vec<ohl_scope::SpanChord>>,
-    others: Vec<(String, Vec<ohl_scope::SpanChord>)>,
-}
-
-impl Near {
-    /// Those of `line`: the sections `checked`, and the `others` looked
-    /// for.
-    pub fn of(
-        line: &Line,
-        checked: &dyn Fn(&Section) -> bool,
-        others: &dyn Fn(&Section) -> bool,
-    ) -> Self {
-        let by_id: HashMap<&str, &ohl_line::Structure> =
-            line.structures.iter().map(|s| (s.id.as_str(), s)).collect();
-        let chords = |s: &Section| ohl_scope::bound::chords_of(s, |id| by_id.get(id).copied());
-        let mut out = Self {
-            grid: ohl_scope::bound::SegmentGrid::new(CHORD_CELL),
-            margin: 0.0,
-            top: 0.0,
-            checked: BTreeMap::new(),
-            others: Vec::new(),
-        };
-        for s in line.sections.iter().filter(|s| checked(s)) {
-            let cs = chords(s);
-            for c in &cs {
-                out.grid.add(c.a, c.b);
-                out.margin = out.margin.max(c.margin);
-                out.top = out.top.max(c.top);
-            }
-            out.checked.insert(s.id.clone(), cs);
-        }
-        for s in line.sections.iter().filter(|s| others(s)) {
-            let cs = chords(s);
-            out.top = cs.iter().map(|c| c.top).fold(out.top, f64::max);
-            out.others.push((s.id.clone(), cs));
-        }
-        out
-    }
-
-    /// The others with a wire that can come within `reach`, m, of one
-    /// checked; and the bounds of the sections checked and found.
-    pub fn within(
-        mut self,
-        reach: f64,
-    ) -> (
-        BTreeSet<String>,
-        BTreeMap<String, Vec<ohl_scope::SpanChord>>,
-    ) {
-        let mut found = BTreeSet::new();
-        for (id, cs) in self.others {
-            // Any point of either wire lies within its margin of its chord.
-            if cs.iter().any(|c| {
-                self.grid
-                    .nearest(c.a, c.b, reach + c.margin + self.margin)
-                    .is_some()
-            }) {
-                found.insert(id.clone());
-                self.checked.insert(id, cs);
-            }
-        }
-        (found, self.checked)
-    }
-}
+pub use ohl_scope::near::Near;
 
 /// The first wire of `wires` outside its span's bound (`bounds`), in
 /// words: the candidates were picked by those bounds, so a wire farther
@@ -786,19 +712,16 @@ pub fn outside_bound<'a>(
     wires: impl IntoIterator<Item = &'a ohl_clearance::Wire>,
     bounds: &BTreeMap<String, Vec<ohl_scope::SpanChord>>,
 ) -> Option<String> {
-    wires.into_iter().find_map(|w| {
-        let c = bounds.get(&w.section)?.iter().find(|c| c.span == w.span)?;
-        (!c.holds(&w.points)).then(|| {
-            format!(
-                "NOT ON THE SAFE SIDE: section {} span {}: its wire lies outside its assumed \
-                 bound (a wire at most {} times its ends' distance), by which the other routes' \
-                 sections were picked as targets — a wire of another route farther away may have \
-                 been left out, so a distance can be smaller than shown. What makes it safe: \
-                 every route ticked (Versions › Working on… › All), the whole line checked.",
-                w.section,
-                w.span + 1,
-                ohl_scope::bound::WIRE_LENGTH_FACTOR
-            )
-        })
+    ohl_scope::near::outside_bound(wires, bounds).map(|w| {
+        format!(
+            "NOT ON THE SAFE SIDE: section {} span {}: its wire lies outside its assumed \
+             bound (a wire at most {} times its ends' distance), by which the other routes' \
+             sections were picked as targets — a wire of another route farther away may have \
+             been left out, so a distance can be smaller than shown. What makes it safe: \
+             every route ticked (Versions › Working on… › All), the whole line checked.",
+            w.section,
+            w.span + 1,
+            ohl_scope::bound::WIRE_LENGTH_FACTOR
+        )
     })
 }

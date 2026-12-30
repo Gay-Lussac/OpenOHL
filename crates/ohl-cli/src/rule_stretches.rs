@@ -101,6 +101,12 @@ impl Prepared {
         taken(&mut self.ahead.solved, &key)
     }
 
+    /// The solutions of `line` in `case`, not looked for ahead: of the
+    /// sections and jumpers chosen alone, if so ([`Prepared::solve_chosen`]).
+    pub fn raw(&self, line: &Line, library: &ohl_cables::Library, case: &WeatherCase) -> Raw {
+        Raw::of(line, self.chosen.as_ref(), library, case)
+    }
+
     /// The sections and jumpers of `line`, that of its rules now, in `case`.
     #[allow(clippy::type_complexity)]
     pub fn solved(
@@ -110,7 +116,7 @@ impl Prepared {
         case: &WeatherCase,
     ) -> ((Vec<SectionShape>, Failed), (Vec<JumperShape>, Failed)) {
         (self.solved_ahead(case))
-            .unwrap_or_else(|| Raw::of(line, library, case))
+            .unwrap_or_else(|| self.raw(line, library, case))
             .apart(line, library, case)
     }
 }
@@ -179,13 +185,8 @@ fn solve_ahead(
     case: &WeatherCase,
     reading: &mut Reading,
 ) -> Result<(), String> {
-    let raw = Raw::of(line, library, case);
-    let again = Raw {
-        sections: raw.sections.clone(),
-        jumpers: raw.jumpers.clone(),
-        took: raw.took,
-    };
-    let ((shapes, _), (jumpers, _)) = again.apart(line, library, case);
+    let raw = p.raw(line, library, case);
+    let ((shapes, _), (jumpers, _)) = raw.clone().apart(line, library, case);
     // (As the check takes them, [`crate::clearance_run::check`].)
     let line = line.reading_wires();
     let wires = checked_wires(p, &line, &shapes, &jumpers);

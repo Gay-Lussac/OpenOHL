@@ -647,6 +647,11 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("Your rebound factor can be too small where the spans of a section are unequal"),
     ),
     (
+        "compare the wires chosen with each other only",
+        Some(About::Wires),
+        Some("Wires of routes not chosen can come near: not compared with those chosen"),
+    ),
+    (
         "the conductor beyond the reach is not checked",
         Some(About::Wires),
         Some("{of}: conductors farther along the span than the rule's reach are not measured"),

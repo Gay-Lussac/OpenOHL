@@ -167,7 +167,8 @@ fn country_solve_closures() {
             ..Scope::default()
         };
         let t = Instant::now();
-        let part = WorkedPart::of_joined(&line, &index, &scope, &joined).map(std::sync::Arc::new);
+        let part = WorkedPart::of_joined(&line, &index, &scope.sections, &scope.jumpers, &joined)
+            .map(std::sync::Arc::new);
         let made = t.elapsed();
         let Some(part) = part else {
             println!("within {km} km: {shown} sections, the whole line");

@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (`ohl line` with routes chosen solves these only)
+
+Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/terrain.md#only-the-routes-chosen-solved),
+[theory](../theory/scoped-checks.md#checks-run-on-the-routes-worked-on).
+
+- **`--clearance-route` and `--clearance-alignment`** solve the sections and jumpers chosen and what their solution reads; before, the whole line was
+  solved and the rest thrown away. Which sections those are is told by OHL-Design's code, moved to `ohl-scope`. The results are the same to the byte.
+- **What shows or needs every section** solves the whole line as before: the viewer, the tables written, the drawings, calculation levels 3 and 4.
+- **A gap now said:** the rules between the wires of one line never measured from the wires chosen to those of other routes, and nothing said so. Where
+  these can come as near as the rule looks it is NOT ALL CHECKED, with the sections by name, and the exit status is 3 where it was 0. No row changes.
+- **A failure in a section not chosen** is no longer reported: it is not solved.
+
 ## 2026-12-30 (a shared tower says what its loads miss of a jumper's own pull)
 
 Built, in active development (not approved yet). [Theory](../theory/scoped-checks.md#loads-on-shared-towers). No load changes.

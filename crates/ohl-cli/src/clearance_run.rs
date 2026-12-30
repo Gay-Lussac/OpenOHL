@@ -40,6 +40,7 @@ use ohl_pointcloud::Gaps;
 use ohl_terrain::Terrain;
 use ohl_weather::WeatherCase;
 
+use crate::chosen::Chosen;
 use crate::rule_stretches::{Ahead, Others, Place};
 
 /// Options of the clearance check.
@@ -316,6 +317,9 @@ pub struct Prepared {
     /// (`--route`, `--alignment`; [`ohl_line::Line::wires_on`]); none:
     /// every wire.
     pub scope: Option<WiresOn>,
+    /// Those alone are solved ([`Prepared::solve_chosen`]); none: every
+    /// section.
+    pub(crate) chosen: Option<Chosen>,
     /// The parameter set some sections are checked again under now
     /// ([`check_again`]): only their results are taken.
     pub(crate) again: Option<Again>,
@@ -454,6 +458,14 @@ impl Prepared {
         let mut out = method.taken_notes(line, []);
         out.extend(self.asked.not_taken(Some(line), &[Key::Method]));
         out
+    }
+
+    /// From here on only the sections and jumpers chosen of `line`
+    /// ([`Prepared::scope`]) are solved, where the rest need not be; what to
+    /// say of it.
+    pub fn solve_chosen(&mut self, line: &Line) -> Option<String> {
+        self.chosen = (self.scope.as_ref()).and_then(|on| Chosen::of(line, on));
+        self.chosen.as_ref().map(|c| c.words(line))
     }
 
     /// The rules.
@@ -940,6 +952,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         said,
         gone: NotChecked::default(),
         scope: o.scope.clone(),
+        chosen: None,
         again: None,
     })
 }

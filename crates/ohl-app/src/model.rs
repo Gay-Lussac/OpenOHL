@@ -841,7 +841,8 @@ impl OtherLine {
         if !self.part.as_ref().is_some_and(|(r, _)| r == routes) {
             let on = RoutesOf::of(&self.line).scope(routes);
             let index = ohl_line::index::LineIndex::of(&self.line);
-            let part = crate::worked_part::WorkedPart::of(&self.line, &index, &on);
+            let part =
+                crate::worked_part::WorkedPart::of(&self.line, &index, &on.sections, &on.jumpers);
             self.part = Some((routes.clone(), part.map(std::sync::Arc::new)));
         }
         self.part.as_ref().and_then(|(_, p)| p.clone())
@@ -2783,9 +2784,12 @@ impl Model {
         };
         // What solves sections together, kept over the ticks.
         let joined = self.kept.worked_joined.get(self.line_version, || {
+            let _joined = crate::perf::span("worked part: what is solved together");
             std::sync::Arc::new(crate::worked_part::Joined::of(&self.line, &index))
         });
-        crate::worked_part::WorkedPart::of_joined(&self.line, &index, &scope, &joined)
+        let _part = crate::perf::span("worked part: the exact sections, copied");
+        let (sections, jumpers) = (&scope.sections, &scope.jumpers);
+        crate::worked_part::WorkedPart::of_joined(&self.line, &index, sections, jumpers, &joined)
             .map(std::sync::Arc::new)
     }
 
@@ -2816,7 +2820,8 @@ impl Model {
         let joined = self.kept.worked_joined.get(self.line_version, || {
             std::sync::Arc::new(crate::worked_part::Joined::of(&self.line, index))
         });
-        crate::worked_part::WorkedPart::of_joined(&self.line, index, scope, &joined)
+        let (sections, jumpers) = (&scope.sections, &scope.jumpers);
+        crate::worked_part::WorkedPart::of_joined(&self.line, index, sections, jumpers, &joined)
     }
 
     /// Structure `id` is shown at another place while it is dragged
@@ -4360,7 +4365,8 @@ impl Model {
         };
         let index = ohl_line::index::LineIndex::of(&self.line);
         let part =
-            crate::worked_part::WorkedPart::of(&self.line, &index, &scope).map(std::sync::Arc::new);
+            crate::worked_part::WorkedPart::of(&self.line, &index, &scope.sections, &scope.jumpers)
+                .map(std::sync::Arc::new);
         let on = part.as_ref().map_or(&*self.line, |p| &p.line);
         Solved::on_part(on, &self.library, c.case.clone(), part.clone(), None)
             .shapes
@@ -5478,8 +5484,14 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         let scope = RoutesOf::of(&line).scope(&opening.routes);
         let index = ohl_line::index::LineIndex::of(&line);
         let joined = std::sync::Arc::new(crate::worked_part::Joined::of(&line, &index));
-        let part = crate::worked_part::WorkedPart::of_joined(&line, &index, &scope, &joined)
-            .map(std::sync::Arc::new);
+        let part = crate::worked_part::WorkedPart::of_joined(
+            &line,
+            &index,
+            &scope.sections,
+            &scope.jumpers,
+            &joined,
+        )
+        .map(std::sync::Arc::new);
         (part, Some(joined))
     } else {
         (None, None)

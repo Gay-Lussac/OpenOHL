@@ -263,12 +263,9 @@ fn a_drag_shows_what_the_line_moved_gives() {
         assert_eq!(kept.sections, anew.sections);
         assert_eq!(kept.jumpers, anew.jumpers);
         let index = ohl_line::index::LineIndex::of(&m.line);
-        let part = crate::worked_part::WorkedPart::of(
-            &m.line,
-            &index,
-            &anew.scope(&[route.clone()].into()),
-        )
-        .expect("a part");
+        let on = anew.scope(&[route.clone()].into());
+        let part = crate::worked_part::WorkedPart::of(&m.line, &index, &on.sections, &on.jumpers)
+            .expect("a part");
         assert!(*m.worked_part().expect("a part") == part, "step {k}");
         assert_eq!(
             *m.not_calculated(),

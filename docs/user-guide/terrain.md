@@ -21,13 +21,43 @@ terrain: 2960 points, 5694 triangles — loaded and 10 spans checked in 7.7ms
 | `--clearance M` | Required vertical ground clearance, m: spans below it are listed and marked in the viewer. |
 | `--rules FILE` | Clearance rules (`.ohlr`, below): vertical and radial clearances to the ground, LiDAR classes, other lines and other wires of this line. `--clearance M` adds a vertical ground rule. |
 | `--other-line FILE` | Another line (`.ohl.json`) for wire-to-wire clearances; repeatable. Solved in the same weather case with the same libraries. |
-| `--clearance-route ID`, `--clearance-alignment ID` | Check the clearances only on the sections and jumpers on these routes or alignments, by id (repeatable; both given: on either). The points of `--pointcloud` or `--lidar` are then read along these sections only, and along those their jumpers hang from (since 2026-12-29; the output says along how many): on a large line much less memory and time, the same clearances. With `--html` or `--drawings` the ground is still read along the whole line, to draw it. An id the line does not have is refused, in the words of a rule file's `[check]` refusal (2026-12-15): `--clearance-route: no route with the id "north" on the line (their wires would not be checked); the line's routes: "main", "branch"` — a name given for an id is said as such; the first 20 ids of each list are named, the others counted. |
+| `--clearance-route ID`, `--clearance-alignment ID` | Check the clearances only on the sections and jumpers on these routes or alignments, by id (repeatable; both given: on either). The points of `--pointcloud` or `--lidar` are then read along these sections only, and along those their jumpers hang from (since 2026-12-29; the output says along how many): on a large line much less memory and time, the same clearances. With `--html` or `--drawings` the ground is still read along the whole line, to draw it. An id the line does not have is refused, in the words of a rule file's `[check]` refusal (2026-12-15): `--clearance-route: no route with the id "north" on the line (their wires would not be checked); the line's routes: "main", "branch"` — a name given for an id is said as such; the first 20 ids of each list are named, the others counted. **Only the sections chosen are solved** (2026-12-30), with those their solution reads: [below](#only-the-routes-chosen-solved). |
 | `--clearance-csv FILE` | Every clearance found: `case,rule,measure,section,span,from_structure,to_structure,other_section,other_span,other_from_structure,other_to_structure,clearance_m,required_m,violations,wire_x,…,target_x,…,class,governing_case` — each span's first and last structure in the line's direction beside it (2026-12-02; empty for a jumper and for another line's wire). A jumper in its second shape without wind: `"jumper:J1, other shape"` (in quotes, for its comma). |
 
 Run it once per weather case that governs clearance (e.g. maximum operating
 temperature, ice), with `--temperature`, `--ice-thickness` and
 `--wind-pressure`. Blown-out wires are checked over the ground they are blown
 over.
+
+### Only the routes chosen solved
+
+*Built 2026-12-30, in active development (not approved yet).*
+
+With `--clearance-route` or `--clearance-alignment`, `ohl line` solves the
+sections and jumpers chosen and what their solution reads: sections tied to
+them by a string, a post, a spacer or a tap jumper, and those at both ends of
+their jumpers ([how it is told](../theory/scoped-checks.md#checks-run-on-the-routes-worked-on),
+as in OHL-Design with routes worked on). Their tensions and clearances are
+those of the whole line, to the last digit.
+
+- **Said once, first:** `only the routes and alignments chosen are solved: 4
+  sections and 2 jumpers, with 1 more section their solution reads. …`. The
+  tables of tensions and jumpers list those chosen; the line's other sections
+  are neither listed nor checked, and a failure of theirs is not looked for.
+- **What shows the whole line solves the whole line:** `--html`, `--csv`,
+  `--spans-csv`, `--drawings`, `--drawing-specs`, `--export`, and
+  `--calculation-level 3` and `4`, where the structures' deflection joins all
+  sections.
+- **Wires of routes not chosen are not measured to.** A rule between the wires
+  of the line itself compares those chosen with each other only. Where wires
+  of others can come as near as the rule looks (its distance and its search
+  margin) the result says so: NOT ALL CHECKED, with these sections by name, a row `not checked` in
+  `--clearance-csv` and exit status 3 where nothing else is below its
+  clearance. How near they can come is taken without solving them, each wire
+  up to 1.5 times as long as the straight line between its ends (on the safe
+  side): on long spans a route some hundred metres away is named too. Before
+  2026-12-30 they were left out without a word. Choose their
+  routes too, or none.
 
 ![A profile of three spans: ground points joined by triangles into one surface; over the first span a vertical distance straight down to the ground, over the second a radial distance to a tree's points, a class of their own; under the third no ground, because the points there lie farther apart than the longest triangle side, and the span is said not to be checked](../images/terrain/ground-of-a-check.svg)
 

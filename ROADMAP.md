@@ -16279,6 +16279,12 @@ of a route at 160 points a m²):
     more than 4 million are read a stretch at a time since 2026-12-30, as
     in the clearance windows (built, in active development, not approved
     yet);
+  - [x] `ohl line` with routes chosen solved every section of the line: those
+    chosen and what they read only, since 2026-12-30 (built, in active
+    development, not approved yet);
+  - [ ] `ohl line` with routes chosen does not measure from their wires to
+    those of routes not chosen (said since 2026-12-30: NOT ALL CHECKED);
+    OHL-Design does;
   - [ ] `ohl thermal` holds them all still;
   - [x] an import of many files that runs for more than three hours counted
     as cut off; its time begins again with each file since 2026-12-29, and

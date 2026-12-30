@@ -579,6 +579,15 @@ solved.
 **Flexible structures** (calculation levels 3 and 4) couple all sections: the
 whole line is solved and the rows of *C* are kept.
 
+**`ohl line --clearance-route`** (and `--clearance-alignment`; 2026-12-30, in
+active development, not approved yet) solves its *C* on the same part of the
+line, by the same code (`crates/ohl-scope/src/part.rs`); the wires, their
+systems, phases and voltages are read from the whole line. It has no targets
+*T*: a rule between the wires of one line compares the wires of *C* with each
+other. The sections that would be targets by the reach above are therefore
+**NOT CHECKED** and named. Tested: the rows and tables are those of the run
+that solves the whole line, to the byte.
+
 Tested bit for bit: every check's rows with each route of three lines worked on
 — three routes, two of them 14 m beside each other, a synthetic country of
 routes sharing towers with jumpers at every strain tower, the example line with

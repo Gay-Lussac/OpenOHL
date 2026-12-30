@@ -6524,7 +6524,7 @@ on). The lists to choose from show those first (`object_list::Rows`, kept in
 2026-12-17). None of these is in the project or sent to a server; the window's Apply
 writes the ticked routes into the project's `working_sets` besides
 ([above](#towers-shared-by-several-routes-2026-11-18)). The weather
-cases drawn are solved on a **part of the line** (`worked_part::WorkedPart`,
+cases drawn are solved on a **part of the line** (`ohl_scope::part::WorkedPart`,
 since 2026-12-16): the sections and jumpers of the scope closed under what
 couples them, in a line of its own with what solving them reads.
 `Solved::ready` stays "the whole line solved"; `Solved::covers` names the

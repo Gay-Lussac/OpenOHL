@@ -17,6 +17,7 @@ mod bench_branch_page;
 mod bench_branch_rights;
 mod bench_route_merge;
 mod bench_util;
+mod chosen;
 mod clearance_run;
 mod code_run;
 mod cost_run;
@@ -2721,6 +2722,20 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         for n in &local {
             println!("note: {n}");
         }
+        // With routes or alignments chosen for the rules only their sections
+        // are solved, unless something asked for shows every section, or the
+        // structures' own give joins them all.
+        let every = prepared.rules().is_empty()
+            || html.is_some()
+            || csv.is_some()
+            || spans_csv.is_some()
+            || drawings.is_some()
+            || !drawing_specs.is_empty()
+            || !export.is_empty()
+            || level.flexible();
+        if let Some(words) = (!every).then(|| prepared.solve_chosen(&line)).flatten() {
+            println!("note: {words}");
+        }
         // More points than are held: checked before the cases are gone
         // through, a stretch at a time.
         rule_stretches::check_ahead(&mut prepared, &rules_line, &library, &cases)?;
@@ -2746,27 +2761,36 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         // What of the line is not drawn for it, case by case.
         let mut own_not_drawn = NotDrawn::new();
         // What the wires' solve leaves out, said once (the sections' own
-        // flags with each case).
+        // flags with each case): of what is solved, where that is not the
+        // whole line.
+        let chosen = prepared.chosen.as_ref();
+        let on = chosen.map(chosen::Chosen::sections);
+        let part = chosen.and_then(|c| c.part(&line));
         let mut out = ohl_clearance::solve_notes::of(
-            &line,
+            part.as_ref().map_or(&line, |p| &p.line),
             Some(&library),
             [],
-            ohl_clearance::solve_notes::Check::FORCES,
+            ohl_clearance::solve_notes::Check {
+                sections: on,
+                ..ohl_clearance::solve_notes::Check::FORCES
+            },
         );
         out.extend(ohl_clearance::solve_notes::wire_note(
             &line,
             ohl_clearance::solve_notes::Computed::Wires,
-            &|_, _| true,
+            &|section, _| on.is_none_or(|on| on.contains(section)),
         ));
         if !all_rules.is_empty() {
+            let part = chosen.and_then(|c| c.part(&rules_line));
             ohl_clearance::solve_notes::add(
                 &mut out,
                 ohl_clearance::solve_notes::of(
-                    &rules_line,
+                    part.as_ref().map_or(&rules_line, |p| &p.line),
                     Some(&library),
                     [],
                     ohl_clearance::solve_notes::Check {
                         every_set: true,
+                        sections: on,
                         ..ohl_clearance::solve_notes::Check::below(&groups)
                     },
                 ),
@@ -2780,19 +2804,27 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         // the value given (the structures' loads follow from it; roadmap
         // O22 item 3).
         for n in ohl_line::solve::final_stringing_notes(
-            &line,
+            part.as_ref().map_or(&line, |p| &p.line),
             &library,
             &ohl_wirefe::default_fe_budget(),
         ) {
-            println!("stringing: {n}");
+            // ("section S1: …", an id may hold ": " itself.)
+            let id = |s: &&ohl_line::Section| n.starts_with(&format!("section {}: ", s.id));
+            let other = (part.as_ref())
+                .and_then(|p| p.line.sections.iter().find(id).map(|s| !p.section(&s.id)));
+            if other != Some(true) {
+                println!("stringing: {n}");
+            }
         }
         for case in &cases {
             let ahead = (!own_wires).then(|| prepared.solved_ahead(case)).flatten();
             let solved::Raw {
+                part,
                 sections: results,
                 jumpers: jumper_results,
                 took: elapsed,
-            } = ahead.unwrap_or_else(|| solved::Raw::of(&line, &library, case));
+            } = ahead.unwrap_or_else(|| prepared.raw(&line, &library, case));
+            let part = part.as_ref();
             println!(
                 "{}: {} structures, {} sections — case \"{}\": {}",
                 line.name,
@@ -2802,7 +2834,10 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 case.summary()
             );
             if case.wind_pressure.si() > 0.0 {
-                for s in line.sections.iter().filter(|s| s.has_local_wind()) {
+                let listed = |s: &&ohl_line::Section| {
+                    s.has_local_wind() && part.is_none_or(|p| p.section(&s.id))
+                };
+                for s in line.sections.iter().filter(listed) {
                     println!(
                         "  local winds of {} (factor by span): {}",
                         s.id,
@@ -2815,13 +2850,14 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 "section", "circuit / phase", "spans", "max T (kN)", "max sag", "iter"
             );
             let before = failed.len();
-            let shapes = print_sections(&line, &library, case, results, &mut failed);
+            let shapes = print_sections(&line, part, &library, case, results, &mut failed);
             println!(
-                "solved {} of {} sections in {elapsed:.1?}",
+                "solved {} of {} sections{} in {elapsed:.1?}",
                 shapes.len(),
-                line.sections.len()
+                part.map_or(line.sections.len(), |p| p.sections()),
+                if part.is_some() { " chosen" } else { "" }
             );
-            let jumpers = print_jumpers(&line, jumper_results, &mut failed);
+            let jumpers = print_jumpers(&line, part, jumper_results, &mut failed);
             own_not_drawn.extend(ohl_drawing::not_drawn(
                 &line.name,
                 &case.name,
@@ -2920,6 +2956,11 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         // What the rules did not check (2026-12-24).
         let mut not_checked = clearance_run::not_checked(&prepared, case_wires.iter().flatten());
         for text in rules_not_solved {
+            not_checked.other(text);
+        }
+        let names: Vec<&str> = cases.iter().map(|c| c.name.as_str()).collect();
+        let checked = case_wires.iter().flatten().flat_map(|c| &c.wires);
+        if let Some(text) = chosen::others_near(&line, &prepared, &names, checked) {
             not_checked.other(text);
         }
         clearance_run::report_not_checked(&line, &not_checked, &mut clearance_rows);
@@ -4048,16 +4089,22 @@ fn print_stations(line: &ohl_line::Line) -> Result<(), String> {
 
 /// A weather case's sections as solved, printed (a row each, the slack
 /// strings and the flags); the shapes of those solved, the others with why
-/// in `failed`.
+/// in `failed`. `part`: only the sections chosen of it, of which the results
+/// are.
 fn print_sections(
     line: &ohl_line::Line,
+    part: Option<&chosen::Part>,
     library: &ohl_cables::Library,
     case: &ohl_weather::WeatherCase,
     results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
     failed: &mut solved::Failed,
 ) -> Vec<ohl_line::solve::SectionShape> {
+    let line = part.map_or(line, |p| &p.line);
     let mut shapes = Vec::new();
     for (section, result) in line.sections.iter().zip(results) {
+        if part.is_some_and(|p| !p.section(&section.id)) {
+            continue;
+        }
         match result {
             Ok(shape) => {
                 let max_t = shape
@@ -4108,19 +4155,22 @@ fn print_sections(
 }
 
 /// Prints a weather case's jumpers; the shapes of those solved, the others
-/// with why in `failed`.
+/// with why in `failed`. `part`: as [`print_sections`].
 fn print_jumpers(
     line: &ohl_line::Line,
+    part: Option<&chosen::Part>,
     results: Vec<Result<ohl_line::jumper::JumperShape, ohl_line::LineError>>,
     failed: &mut solved::Failed,
 ) -> Vec<ohl_line::jumper::JumperShape> {
+    let line = part.map_or(line, |p| &p.line);
+    let listed = |j: &ohl_line::Jumper| part.is_none_or(|p| p.jumper(&j.id));
     let mut jumpers = Vec::new();
-    if !line.jumpers.is_empty() {
+    if line.jumpers.iter().any(listed) {
         println!(
             "  {:<16} {:>10} {:>9} {:>11}",
             "jumper", "length m", "sag m", "max T (N)"
         );
-        for (jumper, result) in line.jumpers.iter().zip(results) {
+        for (jumper, result) in line.jumpers.iter().zip(results).filter(|(j, _)| listed(j)) {
             match result {
                 Ok(shape) => {
                     println!(

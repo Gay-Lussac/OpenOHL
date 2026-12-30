@@ -19,6 +19,10 @@
 //!   every line's sections on them, under each line's load cases, the
 //!   worst kept.
 //!
+//! And of one line, a part of it ([`part`]): the sections of the routes
+//! chosen solved without the others, with the whole line's results
+//! ([`near`]: which others can come near them).
+//!
 //! Nothing here reads a store or decides rights: a [`Neighbourhood`]
 //! gives what lies near (the network's server: its models in memory and
 //! their tile index, each part taken as `Session::drawing_part` takes it —
@@ -35,6 +39,8 @@ pub mod clearance;
 pub mod electric;
 pub mod fields;
 pub mod loads;
+pub mod near;
+pub mod part;
 pub mod reach;
 #[cfg(test)]
 mod tests;

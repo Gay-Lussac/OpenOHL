@@ -4460,6 +4460,7 @@ dependencies = [
  "ohl-project-file",
  "ohl-reports",
  "ohl-sagtension",
+ "ohl-scope",
  "ohl-sections",
  "ohl-server",
  "ohl-session",

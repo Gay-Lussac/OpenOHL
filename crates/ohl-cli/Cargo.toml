@@ -37,6 +37,7 @@ ohl-thermal.workspace = true
 ohl-electrical.workspace = true
 ohl-lidar.workspace = true
 ohl-pointcloud.workspace = true
+ohl-scope.workspace = true
 ohl-session.workspace = true
 ohl-drawing.workspace = true
 ohl-background.workspace = true

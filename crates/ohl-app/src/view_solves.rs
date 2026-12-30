@@ -542,7 +542,7 @@ impl Model {
                 ..Scope::default()
             };
             (
-                WorkedPart::of_joined(&self.line, &index, &scope, &joined),
+                WorkedPart::of_joined(&self.line, &index, &scope.sections, &scope.jumpers, &joined),
                 sections,
             )
         };
@@ -968,5 +968,5 @@ pub(crate) fn other_part(line: &Line, main: &Solved, differ: &[String]) -> Optio
         sections,
         ..Scope::default()
     };
-    WorkedPart::of_joined(line, &index, &scope, &joined).map(Arc::new)
+    WorkedPart::of_joined(line, &index, &scope.sections, &scope.jumpers, &joined).map(Arc::new)
 }

@@ -322,7 +322,8 @@ fn a_country_is_solved_by_its_routes() {
         // What solves sections together kept from the first route
         // (2026-12-18): the part is the one found anew.
         let index = ohl_line::index::LineIndex::of(&m.line);
-        let anew = crate::worked_part::WorkedPart::of(&m.line, &index, &m.scope().unwrap());
+        let on = m.scope().unwrap();
+        let anew = crate::worked_part::WorkedPart::of(&m.line, &index, &on.sections, &on.jumpers);
         assert!(anew.as_ref() == m.worked_part().as_deref(), "{id}");
         // The sections not calculated taken from those drawn for the route
         // before (2026-12-18): as drawn anew.
@@ -925,7 +926,9 @@ fn what_is_solved_together_is_kept_from_the_opening() {
     for id in &ids[1..] {
         m.set_work_routes(routes(&[id]));
         if let Some(part) = m.worked_part() {
-            let anew = crate::worked_part::WorkedPart::of(&m.line, &index, &m.scope().unwrap());
+            let on = m.scope().unwrap();
+            let anew =
+                crate::worked_part::WorkedPart::of(&m.line, &index, &on.sections, &on.jumpers);
             assert!(anew.as_ref() == Some(&*part), "{id}");
             // A check's own part (RunOn) made with what is kept is the
             // one made anew.
