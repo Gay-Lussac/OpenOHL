@@ -28,7 +28,8 @@ with \\( k \\) the rule's **rebound factor**: \\( k = 1 \\) is the bare
 wire at rest, \\( k > 1 \\) its overshoot. The jump reported is the
 largest \\( k\,\Delta \\) over the span.
 
-**The default factor: 2**. When a load is removed at once from one mass on
+**The default factor: 2.25 with one span shedding alone** ([where it comes
+from](#the-default-factor-with-one-span-alone)), **2 with every span**. When a load is removed at once from one mass on
 an undamped linear spring, it swings about its new rest position with the
 amplitude of the change: its farthest point is twice the static
 displacement. **For a wire, 2 is a starting value: not a published factor,
@@ -36,10 +37,31 @@ and not an upper bound** ([why, and by how much](#the-factor-2-is-no-upper-bound
 own `factor`; a published one must be read with its own definition
 (what it multiplies — here the static rise between the iced and the
 bare position at rest, both with the same supports) before it is typed
-in. The repository's examples use the default. **Decision (2026-12-06):**
-"Unless it's very critical go ahead with recommendations" — the default
-2 is kept, and every result of a rule using it says so in its notes
-(*rebound factor 2 (the value used when a rule gives none) …*).
+in. The repository's examples use the default. Every result of a rule using
+it says so in its notes (*rebound factor 2.25 (the value used when a rule gives
+none) …*), and one with a smaller factor of its own and one span
+shedding says that it is smaller.
+
+### The default factor with one span alone
+
+**Decision (2026-12-30):** "Then apply the 2.25". Until then the factor was
+2 here too. **2.25 is our own value, not a published one**: no source with a
+factor for this rise was found. It is chosen from the [trials
+below](#the-factor-2-is-no-upper-bound), 201 spans shedding alone on 136 invented lines:
+
+| Factor | Trials that jump higher than it shows | Shown too high, median | Shown too high, nine in ten below |
+|---|---|---|---|
+| 2 | 19, by 0.18 m at most | 0.63 m (8 %) | 4.2 m |
+| 2.1 | none (the largest needs 2.10) | 1.03 m (13 %) | 5.6 m |
+| **2.25** | none, 7 % in hand | 1.66 m (21 %) | 7.7 m |
+
+**Conservative assumption**, on purpose: the jump is mostly shown too high, most on
+long slack spans, where the tension held already overstates the rise. A pair
+refused there can be [followed over time](#followed-over-time) before anything is
+changed on the line. It is **not proven** to be the most: other wires, longer spans and
+structures that give way were not tried, and nothing was compared with a
+measurement. With every span shedding the default stays 2: no factor of this size
+covers it, and the results say so.
 
 ### The factor 2 is no upper bound
 
@@ -107,13 +129,14 @@ neither. *What makes it safer:* the wire [followed over time](#followed-over-tim
 are unequal**, said in the results with the sections, whatever the factor.
 *What is left out:* every span shedding at once. *Why it can be unsafe:* a short
 span is then thrown up higher than when it sheds alone, in the trials 3.5 m higher
-than the factor 2 shows. *What makes it safer:* the wire followed over time, which
+than the factor 2 shows, 3.05 m higher than 2.25 shows. *What makes it safer:* the wire followed over time, which
 calculates every span at once too. **Conservative assumption:** spans are called
 unequal from 1 % of difference on. From which difference on it matters was not tried.
 
 **NOT ON THE SAFE SIDE (small) with one span shedding**, said in the
 results: the rise with the tension held, larger than the one at rest, makes
-up for nearly all of it, but not provably for all: 2.10 in the trials. A
+up for nearly all of it, but not provably for all: 2.10 in the trials, which
+the default 2.25 covers (since 2026-12-30). A smaller factor in a rule is named. A
 factor of your own, with its source, or a margin on the distance makes it
 safe.
 
@@ -461,8 +484,8 @@ numbers:
 - `on_the_example_line`: the synthetic line in glaze ice, a span shedding
   alone rises within 1 % of \\( D_i (1 - w_b/w_i) \\); every span
   shedding rises less; the notes on the rebound factor by the spans
-  shedding and on the sections of unequal spans, and with the factor 2 every
-  jump twice the rise it had with 1.
+  shedding and on the sections of unequal spans, and with the default factors every
+  jump that many times the rise it had with 1.
 
 Followed over time: the calculation by hand, by modes and against published
 swings (`chain::tests` and the tests of `crates/ohl-ice-drop`); that the worst

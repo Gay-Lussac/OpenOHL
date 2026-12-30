@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (ice shedding: the default factor with one span alone is 2.25)
+
+Built, in active development (not approved yet). [Theory](../theory/ice-shedding.md#the-default-factor-with-one-span-alone),
+[guide](../user-guide/ice-shedding.md#3-rules).
+
+- **Decision (2026-12-30):** "Then apply the 2.25", on the question whether the default factor goes from 2 to 2.25 for one span shedding
+  alone, after the answer that no published source gives that value.
+- **Why:** in our 201 trials of one span shedding alone, 19 jumped higher than the factor 2 shows, by up to 0.18 m; the largest needed
+  2.10. 2.25 covers them with some 7 % in hand. The price: the jump is shown 21 % too high in the median instead of 8 %.
+- **Results change** for every rule without a `factor`: the jump is 12.5 % higher and pairs that passed closely may fail.
+- **A factor written in a rule stays.** The window writes it into the rule file, so rules kept from before have the 2 in them. With one
+  span shedding such a rule now says NOT ON THE SAFE SIDE: smaller than the value used when a rule gives none. Before, a factor of the rule's own
+  had no note.
+- **Every span shedding keeps 2**: no factor of this size covers it. In the window a factor left at its default follows the choice of the
+  spans shedding.
+
 ## 2026-12-29 (three more limits on what is typed or read)
 
 Built, in active development (not approved yet). No result changes.

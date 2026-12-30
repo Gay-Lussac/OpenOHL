@@ -2379,8 +2379,8 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   wire followed over time: `ice_shedding::Method`; below), `shedding` (`one`, the default: each span
   alone, its iced tension held; `all`: every span of the wire, the bare
   case solved — `ice_shedding::Shedding`), `factor` (the rebound factor,
-  > 0; `ice_shedding::DEFAULT_FACTOR` = 2 when not given, since
-  2026-11-02), `distance` (required, as a rule file
+  > 0; when not given `Shedding::default_factor`: 2.25 with one span
+  since 2026-12-30, before that 2; 2 with every span), `distance` (required, as a rule file
   writes a distance: fixed, `by_voltage` or a formula; above 0),
   `pair_voltage` (`higher` default, `sum`, `difference`), `targets` (the
   wires that shed, as the tension rules') — read as

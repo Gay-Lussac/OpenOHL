@@ -22,15 +22,15 @@
 //! ```
 //!
 //! k = 1 is the bare position at rest, above 1 the overshoot. The rule's
-//! `factor` defaults to [`DEFAULT_FACTOR`] (2: the undamped rebound of
-//! one mass on a linear spring whose load is removed at once — not a
-//! published factor and, for a wire, **no upper bound**: a span swings in
-//! several modes at once and stiffens as it tightens; corrected
-//! 2026-12-27, said in the results by [`factor_note`], and what one span
-//! alone leaves out in sections of unequal spans by `uneven_note`; decided
-//! 2026-11-02: "keep a logical rebound factor for now, will be decided
-//! later … can be changed as a parameter"); a rule may give its own (see
-//! the theory page, `docs/theory/ice-shedding.md`).
+//! `factor` defaults to [`Shedding::default_factor`]: with one span shedding
+//! alone 2.25, the program's own value above every one of its trials (decided
+//! 2026-12-30; 2 before), with every span 2, the undamped rebound of one mass
+//! on a linear spring whose load is removed at once. Neither is a published
+//! factor nor, for a wire, an **upper bound**: a span swings in several modes
+//! at once and stiffens as it tightens (said in the results by
+//! [`factor_note`], and what one span alone leaves out in sections of unequal
+//! spans by `uneven_note`); a rule may give its own (see the theory page,
+//! `docs/theory/ice-shedding.md`).
 //!
 //! The static rise, by the rule's `shedding`:
 //!
@@ -86,15 +86,17 @@ use crate::tension::TensionTargets;
 
 pub mod over_time;
 
-fn default_factor() -> f64 {
-    DEFAULT_FACTOR
-}
+/// The rebound factor when a rule with one span shedding alone gives none:
+/// above the largest any of our 201 trials needed (2.10), with some 7 % in
+/// hand. Our own value, not a published factor and not proven to be the most
+/// ([`factor_note`]). Decided 2026-12-30; 2 before.
+pub const DEFAULT_FACTOR: f64 = 2.25;
 
-/// The rebound factor when a rule gives none: 2, the undamped rebound of
-/// one mass on a linear spring whose load is removed at once (it swings to
-/// twice its static displacement). Not a published factor and no upper
-/// bound for a wire ([`factor_note`]); awaiting a decision (2026-11-02).
-pub const DEFAULT_FACTOR: f64 = 2.0;
+/// The same with every span shedding: 2, the undamped rebound of one mass on
+/// a linear spring whose load is removed at once (it swings to twice its
+/// static displacement). Too small there, as any factor of this size
+/// ([`factor_note`]).
+pub const DEFAULT_FACTOR_ALL: f64 = 2.0;
 
 /// Said in every result (decided 2026-12-06): what the jump is not
 /// measured against.
@@ -112,18 +114,19 @@ pub const SIDEWAYS_NOTE: &str = "NOT ON THE SAFE SIDE: the simplified method mov
     closer than shown: 7.9 m where this method shows 11.3 m, on an invented line. To be safe: a \
     margin on the distance, or the wire followed over time (the rule's method \"dynamic\").";
 
-/// The note on a rule's rebound factor: the default one (decided
-/// 2026-12-06: kept, said in the results) is not on the safe side
-/// (corrected 2026-12-27, the figures and the advice 2026-12-29; the trials:
-/// `docs/theory/ice-shedding.md`), least with every span shedding, where no
-/// factor covers a section of unequal spans, a factor of the rule's own
-/// neither. None: a factor of its own with one span shedding (what that
-/// leaves out: `uneven_note`).
+/// The note on a rule's rebound factor (the trials it speaks of:
+/// `docs/theory/ice-shedding.md`): the default one is not proven to be the
+/// most, and with every span shedding no factor covers a section of unequal
+/// spans, a factor of the rule's own neither. With one span shedding a factor
+/// of its own is told where it is smaller than the default (2026-12-30: rules
+/// kept from before have the 2 written in them); none where it is larger (what
+/// that leaves out: `uneven_note`).
 pub fn factor_note(rule: &IceSheddingRule) -> Option<String> {
     let name = &rule.name;
-    match (rule.shedding, rule.factor == DEFAULT_FACTOR) {
+    let usual = rule.shedding.default_factor();
+    match (rule.shedding, rule.factor == usual) {
         (Shedding::All, true) => Some(format!(
-            "NOT ON THE SAFE SIDE: \"{name}\": rebound factor {DEFAULT_FACTOR} (the value used \
+            "NOT ON THE SAFE SIDE: \"{name}\": rebound factor {usual} (the value used \
              when a rule gives none) is too small with every span shedding. Left out: a span \
              swings in several modes at once, it stiffens as it tightens, and long spans throw \
              up a short one beside them. In our own trial calculations (invented spans, no \
@@ -143,13 +146,21 @@ pub fn factor_note(rule: &IceSheddingRule) -> Option<String> {
             rule.factor
         )),
         (Shedding::One, true) => Some(format!(
-            "NOT ON THE SAFE SIDE (small): \"{name}\": rebound factor {DEFAULT_FACTOR} (the value \
-             used when a rule gives none) is not a published factor and not proven to be the \
-             most. Left out: a span swings in several modes at once, and it stiffens as it \
-             tightens, so the jump can be a little higher: up to 2.10 times the rise with the \
-             tension held in our own trial calculations (invented spans, no damping; trials, not \
-             a validation). To be safe: a factor of your own, with its source, or a margin on \
-             the distance"
+            "NOT ON THE SAFE SIDE (small): \"{name}\": rebound factor {usual} (the value used when \
+             a rule gives none) is our own value, not a published factor and not proven to be the \
+             most. It is above the largest our own trial calculations needed, 2.10 times the rise \
+             with the tension held (invented spans, no damping; trials, not a validation). Left \
+             out: other wires and spans can need more. To be safe: a factor of your own, with its \
+             source, or a margin on the distance"
+        )),
+        (Shedding::One, false) if rule.factor < usual => Some(format!(
+            "NOT ON THE SAFE SIDE: \"{name}\": your rebound factor {} is smaller than {usual}, the \
+             value used when a rule gives none. Left out: a span swings in several modes at once, \
+             and it stiffens as it tightens, so the jump can be higher: up to 2.10 times the rise \
+             with the tension held in our own trial calculations (invented spans, no damping; \
+             trials, not a validation). To be safe: the factor {usual} or more, or the wire \
+             followed over time (the rule's method \"dynamic\")",
+            rule.factor
         )),
         (Shedding::One, false) => None,
     }
@@ -188,8 +199,8 @@ fn uneven_note(rule: &IceSheddingRule, uneven: &BTreeMap<&str, (f64, f64)>) -> O
          {lo:.0} to {hi:.0} m). Left out: the long spans throw up a short one beside them. In our \
          own trial calculations (invented spans, no damping; trials, not a validation; the \
          longest span three times the shortest) short spans then jumped up to 3.9 times the rise \
-         this rule takes, 3.5 m higher than the factor 2 gives. To be safer: the wire followed \
-         over time (the rule's method \"dynamic\"), which calculates every span at once too",
+         this rule takes, 3.05 m higher than the factor 2.25 gives. To be safer: the wire \
+         followed over time (the rule's method \"dynamic\"), which calculates every span at once too",
         rule.name,
         names(&uneven.keys().map(|s| (*s).to_owned()).collect()),
     ))
@@ -248,6 +259,14 @@ pub enum Shedding {
 }
 
 impl Shedding {
+    /// The rebound factor of a rule that gives none.
+    pub fn default_factor(self) -> f64 {
+        match self {
+            Self::One => DEFAULT_FACTOR,
+            Self::All => DEFAULT_FACTOR_ALL,
+        }
+    }
+
     /// `"one"` or `"all"`.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -291,8 +310,8 @@ pub struct IceSheddingRule {
     pub method: Method,
     /// Which spans shed (the dynamic method always takes both).
     pub shedding: Shedding,
-    /// The rebound factor k (above 0; [`DEFAULT_FACTOR`] when the rule
-    /// gives none; the dynamic method has none).
+    /// The rebound factor k (above 0; [`Shedding::default_factor`] when the
+    /// rule gives none; the dynamic method has none).
     pub factor: f64,
     /// A damping of your own with its source, for the dynamic method (none:
     /// no damping, the jump the highest).
@@ -414,7 +433,7 @@ impl IceSheddingRule {
         if self.shedding != Shedding::One {
             let _ = writeln!(t, "shedding = \"{}\"", self.shedding.as_str());
         }
-        if self.method == Method::Simplified || self.factor != DEFAULT_FACTOR {
+        if self.method == Method::Simplified || self.factor != self.shedding.default_factor() {
             let _ = writeln!(t, "factor = {:?}", self.factor);
         }
         if let Some(d) = &self.damping {
@@ -463,8 +482,8 @@ pub(crate) struct RawIceSheddingRule {
     method: Option<String>,
     #[serde(default)]
     shedding: Option<String>,
-    #[serde(default = "default_factor")]
-    factor: f64,
+    #[serde(default)]
+    factor: Option<f64>,
     #[serde(default)]
     damping: Option<RawDamping>,
     distance: RawRequirement,
@@ -524,7 +543,7 @@ impl RawIceSheddingRule {
             calculation: self.calculation,
             method,
             shedding,
-            factor: self.factor,
+            factor: self.factor.unwrap_or(shedding.default_factor()),
             damping: self.damping.map(|d| over_time::Damping {
                 share: d.percent / 100.0,
                 source: d.source,
@@ -1891,7 +1910,8 @@ mod tests {
     }
 
     /// A rule file with ice shedding rules reads and writes them back;
-    /// the distance is required, the factor defaults to 2.
+    /// the distance is required, the factor defaults to 2.25 with one
+    /// span shedding, to 2 with every span.
     #[test]
     fn ice_shedding_rules_in_a_rule_file() {
         let text = "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"i\"\n\
@@ -1914,14 +1934,31 @@ mod tests {
         assert!(set.is_for(crate::rules::PresetCheck::IceShedding));
         let back = RuleSet::parse(&set.to_toml()).unwrap();
         assert_eq!(back.ice_shedding_rules, set.ice_shedding_rules);
-        // No factor given: the default, 2.
+        // No factor given: the default of the spans shedding.
         let none = RuleSet::parse(
             "format = \"ohl-clearance-rules\"\nversion = 1\n[[ice_shedding_rule]]\nname = \"d\"\n\
              distance = \"1 m\"\n",
         )
         .unwrap();
         assert_eq!(none.ice_shedding_rules[0].factor, DEFAULT_FACTOR);
-        assert_eq!(DEFAULT_FACTOR, 2.0);
+        assert_eq!((DEFAULT_FACTOR, DEFAULT_FACTOR_ALL), (2.25, 2.0));
+        let every = RuleSet::parse(
+            "format = \"ohl-clearance-rules\"\nversion = 1\n[[ice_shedding_rule]]\nname = \"d\"\n\
+             distance = \"1 m\"\nshedding = \"all\"\n",
+        )
+        .unwrap();
+        assert_eq!(every.ice_shedding_rules[0].factor, DEFAULT_FACTOR_ALL);
+        // One written in a rule stays, the 2 of rules kept from before too,
+        // and says so; a larger one says nothing.
+        let own = |factor: f64| {
+            factor_note(&IceSheddingRule {
+                factor,
+                ..none.ice_shedding_rules[0].clone()
+            })
+        };
+        let old = own(2.0).unwrap();
+        assert!(old.starts_with("NOT ON THE SAFE SIDE: ") && old.contains("factor 2 is smaller"));
+        assert_eq!(own(2.4), None);
         assert!(none.ice_shedding_rules[0].problem().is_none());
         for bad in [
             "factor = 0.0\ndistance = \"1 m\"",
@@ -2055,7 +2092,7 @@ mod tests {
         let csv = report.csv(&rules, &line);
         assert_eq!(csv.lines().count(), 1 + 24);
         // A factor of one's own: every span shedding is told what it
-        // multiplies, one span alone nothing.
+        // multiplies, one span alone that it is smaller than the default.
         let on = |name: &str, notes: &[String]| -> Vec<String> {
             notes
                 .iter()
@@ -2063,20 +2100,22 @@ mod tests {
                 .cloned()
                 .collect()
         };
-        assert!(on("one, invented", &report.notes).is_empty());
+        let small = on("one, invented", &report.notes);
+        assert_eq!(small.len(), 1, "{small:?}");
+        assert!(small[0].contains("your rebound factor 1 is smaller than 2.25"));
         let own = on("all, invented", &report.notes);
         assert_eq!(own.len(), 1, "{own:?}");
         assert!(own[0].contains("your rebound factor 1 multiplies"));
         assert!(own[0].contains("SAFE SIDE where the spans of a section are unequal"));
         assert!(own[0].contains("up to 16.7 times") && own[0].contains("\"dynamic\""));
-        // The default 2: said not on the safe side, by the spans shedding
+        // The defaults: said not on the safe side, by the spans shedding
         // (2026-12-27; before, "an upper bound from mechanics"); every
-        // jump stays 2 × its rise, the rises as with the factor 1.
+        // jump is that times its rise, the rises as with the factor 1.
         let twice: Vec<IceSheddingRule> = rules
             .iter()
             .cloned()
             .map(|r| IceSheddingRule {
-                factor: DEFAULT_FACTOR,
+                factor: r.shedding.default_factor(),
                 ..r
             })
             .collect();
@@ -2131,7 +2170,8 @@ mod tests {
                         && (&d.other, d.other_span) == (&r.other, r.other_span)
                 })
                 .unwrap();
-            assert_eq!((d.rise, d.jump), (r.rise, 2.0 * r.rise));
+            let k = rules[r.rule].shedding.default_factor();
+            assert_eq!((d.rise, d.jump), (r.rise, k * r.rise));
         }
         assert!(csv.starts_with(
             "rule,case,bare_case,section,span,from_structure,to_structure,other_section,\

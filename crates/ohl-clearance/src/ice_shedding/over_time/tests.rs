@@ -298,6 +298,8 @@ fn the_simplified_rules_stay_as_they_are() {
     let simplified = |shedding| IceSheddingRule {
         method: Method::Simplified,
         shedding,
+        // (The default of then; since 2026-12-30 2.25 with one span.)
+        factor: 2.0,
         ..rule("simplified", 0.5)
     };
     let old = [simplified(Shedding::One), simplified(Shedding::All)];

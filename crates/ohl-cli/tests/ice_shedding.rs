@@ -65,8 +65,8 @@ fn ohl_ice_shedding_writes_every_pair_and_says_which_fail() {
     let margin = |r: &Vec<&str>| r[17].parse::<f64>().unwrap();
     assert!(rows.windows(2).all(|w| margin(&w[0]) <= margin(&w[1])));
     // A span shedding alone rises more than every span shedding (the
-    // tension held: the largest rise at rest), the jump 2 × the rise (the
-    // default rebound factor: the example gives none).
+    // tension held: the largest rise at rest), the jump the default
+    // rebound factor × the rise (the example gives none): 2.25, every span 2.
     let rise = |rule: &str, section: &str, span: &str| -> f64 {
         rows.iter()
             .find(|r| r[0].starts_with(rule) && r[3] == section && r[4] == span)
@@ -77,7 +77,12 @@ fn ohl_ice_shedding_writes_every_pair_and_says_which_fail() {
     assert!(rise("One span", "S1", "1") > rise("Every span", "S1", "1"));
     for r in &rows {
         let (rise, jump): (f64, f64) = (r[12].parse().unwrap(), r[13].parse().unwrap());
-        assert!((jump - 2.0 * rise).abs() < 2e-3, "{r:?}");
+        let k = if r[0].starts_with("One span") {
+            2.25
+        } else {
+            2.0
+        };
+        assert!((jump - k * rise).abs() < 2e-3, "{r:?}");
         assert_eq!(r[2], "glaze ice without ice");
     }
     // A distance no pair keeps: status 1.

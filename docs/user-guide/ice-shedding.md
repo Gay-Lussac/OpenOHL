@@ -108,7 +108,7 @@ The rules in the table every rule window shares
 ([The rule table](desktop-app.md#the-rule-table)): **Preset** (a
 design-code plugin's or the project's; only their ice shedding rules are
 taken), **Import…** / **Export…** (`.ohlr`), **Add rule** (*An ice
-shedding rule*: every wire, one span shedding alone, k = 2, its distance
+shedding rule*: every wire, one span shedding alone, k = 2.25, its distance
 to set), **Duplicate**, **Remove**, **Move up**, **Move down**. Each row:
 **Name**, **Target** (*jump × k, one/all*), **Voltages** (`-`),
 **Weather cases** (the iced and the bare case), **Distance**, **Wires**.
@@ -122,8 +122,8 @@ to set), **Duplicate**, **Remove**, **Move up**, **Move down**. Each row:
 | **Bare case** | name | the iced case without its ice | *the iced case without its ice*, or a case of the project | gives the bare wire's weight (one span) or the bare line (every span); the default keeps the iced case's temperature and wind | [The static rise](../theory/ice-shedding.md#the-static-rise) |
 | **Calculation** | — | each section's own | initial, creep, load or max sag, by ruling span or finite elements | how the wires are solved for this rule (the shared choice: [The wires' calculation](desktop-app.md#check-windows-setup-and-results)); another calculation solves the cases once more | [Weather cases in the calculations](../theory/sagtension.md#weather-cases-in-the-calculations) |
 | **Method** | — | simplified (static rise × rebound factor) | simplified; dynamic (the wire followed over time) | simplified: the wire is raised by k times its rise, straight up, in a moment. Dynamic: the wire is followed from the moment the ice falls, up and aside, with no factor; far longer ([how long](#how-long-it-takes)). It then has the fields **Damping** instead of the next two ([below](#its-settings)) | [Followed over time](../theory/ice-shedding.md#followed-over-time) |
-| **Spans shedding** | — | one span alone (tension held) | one span alone; every span of the wire (bare case solved) | one span alone: the largest rise at rest, one solve per iced case; every span: the bare line solved too (one solve more per iced case), a smaller rise and a larger clearance shown after the jump — with the factor 2 too large a one, **NOT ON THE SAFE SIDE**. In sections with unequal spans neither covers the short ones: there take the Method *dynamic* ([why](../theory/ice-shedding.md#the-factor-2-is-no-upper-bound)) | [The static rise](../theory/ice-shedding.md#the-static-rise) |
-| **Rebound factor k** | — | 2 | 0 to 10 (above 0 to run) | the jump is k × the rise: k = 1 is the bare wire at rest, a larger k a higher jump and a smaller clearance after it. 2 is a starting value (one mass on a spring, undamped), neither a published factor nor an upper bound: give the one of the method you design to | [The factor 2 is no upper bound](../theory/ice-shedding.md#the-factor-2-is-no-upper-bound) |
+| **Spans shedding** | — | one span alone (tension held) | one span alone; every span of the wire (bare case solved) | one span alone: the largest rise at rest, one solve per iced case; every span: the bare line solved too (one solve more per iced case), a smaller rise and a larger clearance shown after the jump — with its default factor 2 too large a one, **NOT ON THE SAFE SIDE**. In sections with unequal spans neither covers the short ones: there take the Method *dynamic* ([why](../theory/ice-shedding.md#the-factor-2-is-no-upper-bound)) | [The static rise](../theory/ice-shedding.md#the-static-rise) |
+| **Rebound factor k** | — | 2.25 with one span alone (since 2026-12-30, 2 before); 2 with every span | 0 to 10 (above 0 to run) | the jump is k × the rise: k = 1 is the bare wire at rest, a larger k a higher jump and a smaller clearance after it. 2.25 is our own value, above the largest our trials needed (2.10); 2 is one mass on a spring, undamped. Neither is a published factor nor an upper bound: give the one of the method you design to. When **Spans shedding** is changed, a factor left at its default changes with it; one of your own stays | [The default factor](../theory/ice-shedding.md#the-default-factor-with-one-span-alone) |
 | **Distance** | m | 0 (to set) | **One distance**; **Table by voltage** (rows of voltage and distance: **+ Add row**, **×** to remove one, **Sort by voltage**); **Base + per kV** | the clearance required after the jump: a larger distance, more pairs fail. Its preview at the line's voltages beside it | [The clearance](../theory/ice-shedding.md#the-clearance) |
 | **Pair voltage** | — | the higher of the two | the higher of the two; the sum of both; the voltage between them | the voltage a distance by voltage is read at; earth wires count as 0 kV | [The clearance](../theory/ice-shedding.md#the-clearance) |
 | **Wires that shed** | — | every wire | wire types, electrical systems, circuits (a tick menu) | only the wires in every list ticked shed; the others are still checked against | — |
@@ -234,21 +234,25 @@ the wire followed over time leaves out is [there](../theory/ice-shedding.md#what
   checked** and said, with their number (since 2026-12-24; before, the last
   row's distance was taken, a lower voltage's). Give the table a row up to
   the line's voltage.
-- **NOT ON THE SAFE SIDE**: the rebound factor 2, the value used when a
-  rule gives none, is neither a published factor nor an upper bound
-  (corrected 2026-12-27); a rule using it says so in the notes. A span
+- **NOT ON THE SAFE SIDE**: the rebound factor used when a rule gives
+  none, 2.25 with one span shedding and 2 with every span, is neither a published
+  factor nor an upper bound; a rule using it says so in the notes. A span
   swings in several modes at once and stiffens as it tightens. In our own trial
   calculations (invented spans, no damping; trials, not a validation) the
   factor needed was at most 2.10 with **one span alone**. With **every span
   shedding** it was up to 4.1 with equal spans and up to 16.7 in the short spans of
   sections with unequal ones: no factor of this size covers that, one of your
-  own neither. Safer: with one span alone, a factor of your own with its
+  own neither. With one span alone 2.25 is above every trial, with some 7 % in hand. Safer: with one span alone, a factor of your own with its
   source; with every span, the wire [followed over time](#followed-over-time)
   ([theory › The factor 2 is no upper bound](../theory/ice-shedding.md#the-factor-2-is-no-upper-bound)).
+- **Rules kept from before 2026-12-30 keep the factor written in them**, most of them
+  2: the window writes it into the rule file. Such a rule says **NOT ON THE SAFE
+  SIDE: your rebound factor 2 is smaller than 2.25** with one span shedding. Set k to 2.25
+  in the rule and run the check again: the jump is then 12.5 % higher and the clearance after it smaller.
 - **NOT ON THE SAFE SIDE where the spans of a section are unequal** (said since
   2026-12-29, whatever the factor): **one span alone does not stand for every
   span shedding at once**. The long spans throw up a short one beside them, in our trials
-  3.5 m higher than the factor 2 shows. The note names the sections and the
+  3.05 m higher than the factor 2.25 shows. The note names the sections and the
   one with the most unequal spans. Safer: the wire followed over time, which
   calculates every span at once too.
 - No factor and no distance come from a regulation here: the factor is

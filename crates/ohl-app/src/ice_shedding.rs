@@ -478,11 +478,12 @@ impl IceSheddingWindow {
                              every span shedding solves the line in the bare case. The other \
                              wires keep their ice. Followed over time (a rule's Method): the wire \
                              moves by its weight and its pull from the moment the ice falls, up \
-                             and aside, with no factor; it takes far longer. The rebound factor is 2 when the rule gives \
-                             none: the undamped rebound of one mass on a spring, not a published \
-                             factor and no upper bound for a wire (to be decided); a rule may give \
-                             its own. NOT ON THE SAFE SIDE: with every span shedding the jump can \
-                             be well above 2 times the rise, with one span a little; one \
+                             and aside, with no factor; it takes far longer. When the rule gives \
+                             no rebound factor, it is 2.25 with one span shedding (our own value, \
+                             above every one of our trials) and 2 with every span (one mass on a \
+                             spring, undamped). Neither is a published factor nor an upper bound \
+                             for a wire; a rule may give its own. NOT ON THE SAFE SIDE: with \
+                             every span shedding the jump can be well above 2 times the rise; one \
                              span alone does not stand for every span at once where the spans of \
                              a section are unequal (there: followed over time); the simplified \
                              method leaves out that the wire swings aside; another line's \
@@ -954,10 +955,16 @@ fn rule_fields(
             if r.method == Method::Simplified {
                 ui.label("Spans shedding");
                 ui.horizontal(|ui| {
+                    let before = r.shedding;
                     for s in [Shedding::One, Shedding::All] {
                         changed |= ui
                             .selectable_value(&mut r.shedding, s, s.describe())
                             .changed();
+                    }
+                    // (A factor nobody changed goes with the choice; one of
+                    // your own stays.)
+                    if r.factor == before.default_factor() {
+                        r.factor = r.shedding.default_factor();
                     }
                 });
                 ui.end_row();
@@ -977,8 +984,11 @@ fn rule_fields(
                     changed |= resp.drag_stopped() || resp.lost_focus();
                     if r.factor <= 0.0 {
                         ui.label(
-                            egui::RichText::new("a factor above 0 (2 by default)")
-                                .color(ui.visuals().warn_fg_color),
+                            egui::RichText::new(format!(
+                                "a factor above 0 ({} by default)",
+                                r.shedding.default_factor()
+                            ))
+                            .color(ui.visuals().warn_fg_color),
                         );
                     }
                 });

@@ -598,6 +598,11 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("One span shedding alone does not stand for all of them where the spans are unequal"),
     ),
     (
+        ", the value used when a rule gives none. Left out: a span swings",
+        Some(About::Wires),
+        Some("Your rebound factor is smaller than the one used when a rule gives none"),
+    ),
+    (
         "multiplies the rise at rest with every span bare",
         Some(About::Wires),
         Some("Your rebound factor can be too small where the spans of a section are unequal"),

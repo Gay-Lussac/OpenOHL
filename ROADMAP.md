@@ -203,8 +203,9 @@ and the results said until then; with every span shedding the jump can be
 well above it (NOT ON THE SAFE SIDE, said in the results; the factor
 unchanged until the solve over time). Corrected 2026-12-29: one span alone is
 no safer way for it where the spans of a section are unequal; the results name
-those sections, and the safer way is the solve over time. The default factor is
-still to be decided.
+those sections, and the safer way is the solve over time. Since 2026-12-30 the
+default is 2.25 with one span shedding alone, our own value above every trial
+([why](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/ice-shedding.md#the-default-factor-with-one-span-alone)); with every span it stays 2.
 Still open: the rest of the solve over time (below).*
 
 *Built 2026-12-27, in active development (not approved yet): the
@@ -221,8 +222,8 @@ the jumps and their time said before Run, how far a run has got, the spans that
 shed and the moment of each row, the heights and pulls, and in 3D the wire where
 it comes nearest besides its greatest heights; [guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/ice-shedding.md#followed-over-time),
 [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/ice-shedding.md#followed-over-time).
-Still open: the factor of the simplified method, from trials with the program
-itself; a measured jump to check against.*
+The factor of the simplified method was set from trials with the program itself
+(2026-12-30). Still open: a measured jump to check against.*
 > **Decision (2026-12-06):** "Unless it's very critical go ahead with
 > recommendations" — on the help review's questions 9 and 10.
 

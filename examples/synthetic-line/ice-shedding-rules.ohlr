@@ -2,9 +2,9 @@
 # O13: the conductor jump when the ice drops, the simplified method).
 # INVENTED distances for the example only — not from any standard, paper
 # or utility: take the distance from your regulation. The rebound factor
-# is left to its default, 2 (one mass on a spring, undamped; no upper
-# bound for a wire, NOT ON THE SAFE SIDE, least with "all"; to be decided:
-# set `factor = …` in a rule to give another).
+# is left to its default: 2.25 with one span (our own value, above every one
+# of our trials), 2 with "all" (one mass on a spring, undamped; too small
+# there, NOT ON THE SAFE SIDE). Set `factor = …` in a rule to give another.
 #
 # The jumped wire: its iced position raised by factor × its static rise
 # (the bare position less the iced one). `shedding` is "one" (default:
