@@ -981,6 +981,11 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("The pad's bars round the piles' heads are not calculated"),
     ),
     (
+        "some of these piles push and others pull",
+        Some(About::Foundation),
+        Some("Piles that push and pull in one section: its shear is often far on the safe side"),
+    ),
+    (
         "the bond the bars need at their ends, are given and compared",
         Some(About::Foundation),
         Some("The stresses in the concrete and its bars are compared with no strength"),

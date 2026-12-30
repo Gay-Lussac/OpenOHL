@@ -7,7 +7,7 @@
 
 use ohl_document::{Column, Document, Table};
 
-use crate::report::{FOOT, LoadCases, assumed, shown, values};
+use crate::report::{FOOT, LoadCases, UNSAFE, assumed, shown, values};
 use crate::result::{CaseResult, InsideResult, MethodResult, Value};
 use crate::{hold, sections};
 
@@ -52,7 +52,49 @@ pub(crate) fn line(m: &MethodResult) -> String {
         return format!("{}: {}", m.title, largest(m));
     };
     let what = c.values.first().map_or("", |v| &v.name);
-    format!("{}: {}: {what} {}", m.title, c.title, largest(m))
+    let mut out = format!("{}: {}: {what} {}", m.title, c.title, largest(m));
+    // (Why it is so high, beside it.)
+    if c.notes.iter().any(|n| n == sections::UNLIKE)
+        && let Some(mean) = c.values.iter().find(|v| v.symbol == "τ_m")
+    {
+        out += &format!(
+            "; {} in the mean over the section: some of its piles push, others pull",
+            shown(mean)
+        );
+    }
+    out
+}
+
+/// Each note of the load cases of `feet` once, with where it is said; those
+/// said everywhere, or where there is one place only, without.
+fn notes(feet: &[(&str, &MethodResult)]) -> Vec<String> {
+    let all = || (feet.iter()).flat_map(|(f, m)| m.cases.iter().map(move |c| (*f, c)));
+    let places = all().count();
+    let mut out: Vec<(&str, String, usize)> = Vec::new();
+    for (foot, c) in all() {
+        for n in c.open.iter().chain(&c.notes) {
+            match out.iter_mut().find(|(of, ..)| of == n) {
+                Some((.., more)) => *more += 1,
+                None if feet.len() > 1 => {
+                    out.push((n.as_str(), format!("foot {foot}, {}", c.title), 1));
+                }
+                None => out.push((n.as_str(), c.title.clone(), 1)),
+            }
+        }
+    }
+    (out.into_iter())
+        .map(|(n, first, times)| {
+            let at = match times {
+                k if k >= places => return n.to_owned(),
+                1 => first,
+                k => format!("{first} and {} more", k - 1),
+            };
+            match n.strip_prefix(UNSAFE).and_then(|r| r.strip_prefix(": ")) {
+                Some(rest) => format!("{UNSAFE}: {at}: {rest}"),
+                None => format!("{at}: {n}"),
+            }
+        })
+        .collect()
 }
 
 /// Every method once, all feet below each other.
@@ -104,14 +146,7 @@ fn chapter(doc: &mut Document, all: &[InsideResult], title: &str, heading: &str,
             doc.para("The forces along it in the load case that governs its foot:");
             doc.table(t);
         }
-        let mut notes: Vec<String> = Vec::new();
-        for c in feet.iter().flat_map(|f| &f.1.cases) {
-            for n in c.open.iter().chain(&c.notes) {
-                if !notes.contains(n) {
-                    notes.push(n.clone());
-                }
-            }
-        }
+        let notes = notes(&feet);
         if !notes.is_empty() {
             doc.list(notes);
         }

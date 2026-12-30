@@ -2577,7 +2577,7 @@ So for a pad pressed on ground the section all round was a bound for both. For o
 - **the same ones half the pad's height out**, where a crack at 45° is half way through. All round a head there is less there. In a section that ends at an edge the force stands farther beside
   the middle there, and that can give more.
 
-The largest of all counts. The table's line says which it is, and round which piles.
+The largest of all counts. The table's line says which it is, and round which piles. Its mean over the section, \\(\tau_m = |V|/(u\,d)\\) with all that goes through it, stands beside it: the rest is turning.
 
 - \\(d\\) goes from the pad's underside to its upper bars for a push, from its top to the lower ones for a pull; without bars it is the pad's height.
 - *Conservative:* what the ground presses within the section, and what lies on the pad there, count where they give more and not where they give less.
@@ -2605,7 +2605,7 @@ So all of them are needed near an edge, and together they were a bound for both 
 own check, with \\(P\\) and \\(M\\) from here, finds less.
 
 *Conservative*, and by the most where heads that push and heads that pull stand beside each other: the forces of the group nearly cancel, what is left stands far beside the section's middle, and
-all of that turning counts as shear. In truth the pad's bending takes most of it. In the example `pad-on-micropiles`, with 8 piles round a pad of 2 m, the largest stress is 28 times
+all of that turning counts as shear. In truth the pad's bending takes a part of it. The result says so in such a load case. In the example `pad-on-micropiles`, with 8 piles round a pad of 2 m, the largest stress is 28 times
 the mean over its section, and about 5 times what the larger of the two codes' ways gives.
 
 Which heads count together is found by every rectangle along the pad's sides, and turned by 45°, with the heads in it. All groups there are would take too long with many piles; on 99 of 100 of

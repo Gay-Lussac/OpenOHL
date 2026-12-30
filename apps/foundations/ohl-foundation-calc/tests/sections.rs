@@ -5,7 +5,7 @@
 //! What chimney, pad, block and beams take, against calculations by hand
 //! (invented numbers).
 
-use std::f64::consts::{FRAC_PI_4, FRAC_PI_8, PI};
+use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, FRAC_PI_8, PI};
 
 use ohl_foundation_calc::report::{document, summary};
 use ohl_foundation_calc::result::{Assumption, CaseResult, Kind, MethodResult, OnBase, OnHead};
@@ -1185,4 +1185,53 @@ fn a_held_head_turns_the_way_round_it() {
         .fold(0.0, f64::max);
     near(of(c, "q"), most, 1e-2);
     assert!(of(c, "M") > 1e3 && most > 1.2 * of(c, "P") / (PI * 0.14));
+}
+
+/// Two piles 0.2 m apart of which one pushes and one pulls, far from the edges
+/// and from the others: round both at once their forces nearly cancel, and what
+/// turns that section is all shear, by hand F/u + M·c/I with the lines' second
+/// moment I, two straight ones and two half circles. It says so, and gives its
+/// mean.
+#[test]
+fn piles_that_push_and_pull_in_one_section() {
+    let at =
+        r#"["0.9 m", "0.1 m"], ["0.9 m", "-0.1 m"], ["-0.9 m", "0.1 m"], ["-0.9 m", "-0.1 m"]"#;
+    let wide = piled_at(at).replace("\"3 m\"", "\"5.8 m\"");
+    let r = run(&wide, &[load([0.0, 0.0, 1700e3], [100e3, 0.0, 0.0])]);
+    let c = &method(&r, PAD_PILES).cases[0];
+    assert!(c.notes[0].contains("2 piles together"), "{:?}", c.notes);
+    let u = way_round() + 0.4;
+    let i = 4.0 * 0.1_f64.powi(3) / 3.0
+        + 2.0 * 0.07 * (0.01 * PI + 4.0 * 0.1 * 0.07 + 0.0049 * FRAC_PI_2);
+    let by_hand = |p: &[OnHead]| {
+        let push: f64 = p.iter().map(|p| p.up).sum();
+        let turn: f64 = p.iter().map(|p| p.up * p.at[1]).sum();
+        push.abs() / u + turn.abs() * 0.17 / i
+    };
+    let most = (r.feet[0].methods.iter().flat_map(|m| &m.cases[0].base))
+        .flat_map(|b| b.piles.chunks(2))
+        .map(by_hand)
+        .fold(0.0, f64::max);
+    near(of(c, "q"), most, 2e-2);
+    near(of(c, "u"), u, 1e-9);
+    // Its mean is a small part of it, and both stand there with why.
+    let through = c.value("V").unwrap_or(of(c, "P")).abs();
+    near(of(c, "τ_m"), through / (u * of(c, "d")), 1e-9);
+    assert!(of(c, "τ") > 5.0 * of(c, "τ_m"));
+    assert!(c.values[0].symbol == "τ" && c.values[1].symbol == "τ_m");
+    let why = "some of these piles push and others pull";
+    assert!(c.notes.iter().any(|n| n.starts_with(why)), "{:?}", c.notes);
+    let said = summary(&r);
+    let line = (said.iter())
+        .find(|l| l.contains("a pile through it"))
+        .unwrap();
+    assert!(
+        line.ends_with("some of its piles push, others pull"),
+        "{line}"
+    );
+    // Piles that all pull say nothing of it.
+    let r = run(&wide, &[load([0.0, 0.0, 6000e3], [0.0; 3])]);
+    let c = &method(&r, PAD_PILES).cases[0];
+    assert!(!c.notes.iter().any(|n| n.starts_with(why)), "{:?}", c.notes);
+    near(of(c, "τ_m"), of(c, "τ"), 0.05);
 }

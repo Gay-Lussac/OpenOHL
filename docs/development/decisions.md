@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: why a pile's shear through its pad can be so high)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#a-pile-through-the-pad).
+
+- **Said in the result, not only in the theory:** where some of the piles in the governing section push and others pull, the load case has a note: their forces cancel in part, all the
+  turning left counts as shear, the pad's bending takes a part of it in truth. On the safe side, often far.
+- **The mean over the section** stands beside the largest stress in every load case, and in the summary's line where the note is.
+- **The report** says of each note on the concrete and its bars at which foot and in which load case it is, unless it is the same in all of them.
+- No value that was there changed.
+
 ## 2026-12-30 (`ohl line`: the points of the rules a stretch at a time)
 
 Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/terrain.md).

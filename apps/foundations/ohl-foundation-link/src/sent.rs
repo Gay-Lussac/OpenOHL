@@ -625,6 +625,78 @@ mod tests {
         assert!(moves.notes[0].contains("no answer: foot b"));
     }
 
+    /// A design code that goes its own way with a pile through the pad finds the
+    /// pile's force and moment by their symbols, whatever else stands there,
+    /// and why the stress is so high.
+    #[test]
+    fn a_pile_through_the_pad_is_sent_with_its_force() {
+        use ohl_foundation_calc::sections::PAD_PILES;
+        use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad};
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let read = |name: &str| {
+            std::fs::read_to_string(dir.join("../../../examples/foundations").join(name)).unwrap()
+        };
+        let foundation = FoundationType::parse(&read("pad-on-micropiles.ohlfo")).unwrap();
+        let ground = ohl_foundation_model::ground::GroundProfile::parse(&read("gravel.ohlgr"));
+        let at = [[-4.0, -4.0], [4.0, -4.0], [4.0, 4.0], [-4.0, 4.0]];
+        let load = FootLoad {
+            force: [45e3, 49e3, -352e3],
+            moment: [0.0; 3],
+        };
+        let loads = SupportLoads {
+            format: "ohl-support-loads".into(),
+            version: 1,
+            software: "test".into(),
+            structure: "T1".into(),
+            feet: (at.iter().enumerate())
+                .map(|(k, [x, y])| Foot {
+                    id: format!("F{k}"),
+                    position: [*x, *y, 0.3],
+                    diameter: None,
+                    bending_stiffness: None,
+                })
+                .collect(),
+            cases: vec![CaseLoads {
+                stands: None,
+                case: "wind".into(),
+                solve: String::new(),
+                clause: String::new(),
+                own_factor: None,
+                feet: vec![load; 4],
+                of_weight: Vec::new(),
+                incomplete: Vec::new(),
+                notes: Vec::new(),
+            }],
+            failed: Vec::new(),
+            notes: Vec::new(),
+        };
+        let r = ohl_foundation_calc::calculate(&ohl_foundation_calc::Input {
+            foundation: &foundation,
+            ground: &ground.unwrap(),
+            loads: &loads,
+            rotation_limit: None,
+            software: "test",
+        })
+        .unwrap();
+        let sent = results(0, &r, &[0]);
+        let own = (r.inside[0].methods.iter())
+            .find(|m| m.id == PAD_PILES)
+            .unwrap();
+        let m = (sent.feet[0].methods.iter())
+            .find(|m| m.id == PAD_PILES)
+            .unwrap();
+        let c = &m.cases[0];
+        // (The first is what the method is about.)
+        assert_eq!(c.values[0].symbol, "τ");
+        for symbol in ["P", "M", "q", "d", "u", "τ_m"] {
+            let of: Vec<_> = c.values.iter().filter(|v| v.symbol == symbol).collect();
+            assert_eq!(of.len(), 1, "{symbol}: {:?}", c.values);
+            assert_eq!(Some(of[0].value), own.cases[0].value(symbol));
+        }
+        let why = "some of these piles push and others pull";
+        assert!(c.notes.iter().any(|n| n.starts_with(why)), "{:?}", c.notes);
+    }
+
     /// Every row of piles is sent, in SI, counted from 1.
     #[test]
     fn piles_are_sent_by_row() {

@@ -34,7 +34,7 @@
 //!
 //! **A pile through it**: `sections/pad/heads.rs`.
 
-mod heads;
+pub(crate) mod heads;
 
 use nalgebra::{Matrix3, Vector3};
 use ohl_foundation_model::bends::beyond;

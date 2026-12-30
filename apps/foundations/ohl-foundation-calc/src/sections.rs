@@ -29,6 +29,7 @@ pub(crate) use ends::{
     SOURCE as SOURCE_OF_BOND, assumed_of_bond, assumed_of_laps, in_pieces as bars_in_pieces,
 };
 pub(crate) use pad::along_lines;
+pub(crate) use pad::heads::UNLIKE;
 
 use ohl_core::units::{Length, STANDARD_GRAVITY};
 use ohl_foundation_model::bodies::{Body, Part};

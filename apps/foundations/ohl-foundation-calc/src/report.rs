@@ -41,7 +41,7 @@ pub(crate) const FOOT: &str = "Foot";
 const BEAM: &str = "Beam";
 
 /// How a note begins that says what is not on the safe side.
-const UNSAFE: &str = "NOT ON THE SAFE SIDE";
+pub(crate) const UNSAFE: &str = "NOT ON THE SAFE SIDE";
 
 /// A value with the unit it is read in.
 pub fn shown(v: &Value) -> String {

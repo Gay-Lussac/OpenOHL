@@ -413,6 +413,11 @@ impl Pad<'_> {
     }
 }
 
+/// Said of a section with piles in it that push and others that pull.
+pub(crate) const UNLIKE: &str = "some of these piles push and others pull: their forces cancel in \
+     part, and all the turning that is left counts as shear; the pad's bending takes a part of it \
+     in truth, so this is on the safe side, often far: the mean over the section is given beside it";
+
 /// Said where no pile has a section of its own.
 const UNDER: &str = "every pile stands under the chimney and pushes into it";
 
@@ -475,8 +480,11 @@ fn told(r: &mut CaseResult, w: &Worst, heads: &[Head], corner: bool) {
     let push: f64 = its().map(|p| p.up).sum();
     // (Where the heads push and pull there is no such place.)
     let one_way = its().all(|p| p.up * push > 0.0);
+    let unlike = its().any(|p| p.up > 0.0) && its().any(|p| p.up < 0.0);
+    let mean = w.force.abs() / (w.of.long * w.deep);
     r.values.extend([
         value("shear round the pile's face", "τ", w.stress, "Pa"),
+        value("its mean over the section", "τ_m", mean, "Pa"),
         value("the pile pushes, pulled below 0", "P", push, "N"),
         value("moment its head hands over", "M", w.turns, "N·m"),
         value("shear per metre of the section", "q", w.per_metre, "N/m"),
@@ -528,4 +536,7 @@ fn told(r: &mut CaseResult, w: &Worst, heads: &[Head], corner: bool) {
             ends.join(" and ")
         )
     });
+    if unlike {
+        r.notes.push(UNLIKE.into());
+    }
 }
