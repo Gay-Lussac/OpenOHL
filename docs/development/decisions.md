@@ -22,6 +22,8 @@ Theory: [Where the clamp cannot give way](../theory/jumpers.md#where-the-clamp-c
   such clamps keeps it in the loads too, and is named as before. The option *The jumper's own pull* solves both.
 - **A post's moment and force are one state now**, and the note that they were not is gone.
 - **A post at calculation levels 3 and 4** lost its section's force where its structure moved by more than 1 mm: found on the way, repaired.
+- **The string several jumpers hang on alone** had its weight and wind in the loads once for each jumper; once now, with either option. The old loads
+  were too large there: on the safe side, but where weight helps.
 
 ## 2026-12-30 (the wind and load repairs of jumpers, posts that give way and the held clamp)
 

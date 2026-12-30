@@ -3973,6 +3973,8 @@ fn loads_of_open(
     let mut rests: Vec<ohl_line::jumper::EndRest> = Vec::new();
     // Those solved here, for what their own pull is ([`own_pull`]).
     let mut known: own_pull::Known = BTreeMap::new();
+    // The wire points whose strings are in the loads already.
+    let mut hung: std::collections::BTreeSet<(&str, &str)> = Default::default();
     for ((under, on), ends) in jumpers.iter().zip(&ends) {
         let under = &**under;
         let of_set = ends.rests_of(&|k| on.binary_search(&k).is_ok());
@@ -4107,6 +4109,7 @@ fn loads_of_open(
                     continue;
                 }
                 let share = 1.0 / strings.len() as f64;
+                let first = hung.insert((&structure.id, &wire.label));
                 for string in strings {
                     let Some(top) = structure.node(&string.top) else {
                         continue;
@@ -4115,8 +4118,10 @@ fn loads_of_open(
                     // The string's weight and the wind on it, all of both
                     // here: the jumper's end force holds none of it
                     // (2026-12-24: the wind was left out before, not on the
-                    // safe side). (A fixed post's are added above.)
-                    if !string.post
+                    // safe side), with the first jumper on it. (A fixed post's are
+                    // added above.)
+                    if first
+                        && !string.post
                         && let Some((_, own)) = ohl_line::post::own_load(line, structure, string, w)
                     {
                         for (f, own) in f.iter_mut().zip(own) {

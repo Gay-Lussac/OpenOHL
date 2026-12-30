@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Several jumpers ending at one point no section ends at: each one's load
-//! there once. By hand: an end
+//! there once, and that of the string they hang on once. By hand: an end
 //! carries half of its jumper's weight and wind; on a post the wires' bending in
 //! the clamp counts too. The line is INVENTED.
 
@@ -11,7 +11,7 @@ use super::*;
 
 /// The wind across the line, Pa.
 const WIND: f64 = 500.0;
-/// The weight, N, and the wind area, m², of the post they are on.
+/// The weight, N, and the wind area, m², of the string or the post they are on.
 const OWN: (f64, f64) = (500.0, 0.2);
 
 fn library() -> ohl_cables::Library {
@@ -28,6 +28,8 @@ enum On {
     Fixed,
     /// A standing post.
     Post,
+    /// A string of the jumpers alone.
+    String,
 }
 
 /// A jumper from W5 to a point at the same height: 3 m back (`back`), else 4 m
@@ -55,6 +57,11 @@ fn line(on: On, jumpers: &[String]) -> Line {
                "strings": [{{"label": "P5", "top": "A5", "wire": "W5", "length": 1.5,
                  "angle_deg": 180, "weight": {weight}, "wind_area": {area}, "stiffness": 5e7,
                  "post": true}}],"#
+        ),
+        On::String => format!(
+            r#""points": [{{"label": "A5", "position": [300, 2, 31]}}],
+               "strings": [{{"label": "S5", "top": "A5", "wire": "W5", "length": 1.0,
+                 "weight": {weight}, "wind_area": {area}, "stiffness": 5e7}}],"#
         ),
     };
     let json = format!(
@@ -112,13 +119,21 @@ fn of_wire(metres: f64) -> (f64, f64) {
     (c.weight().si() * metres, WIND * c.diameter.si() * metres)
 }
 
-/// `force` carries `metres` of jumper.
+/// `force` carries `metres` of jumper and, held by something, that once.
 #[track_caller]
-fn carries(force: [f64; 3], metres: f64) {
+fn carries(force: [f64; 3], metres: f64, held: bool) {
+    let (weight, area) = if held { OWN } else { (0.0, 0.0) };
     let (down, across) = of_wire(metres);
     let near = |got: f64, by_hand: f64| (got - by_hand).abs() < 0.005 * by_hand;
-    assert!(near(-force[2], down), "{force:?}: {down} N down");
-    assert!(near(force[1], across), "{force:?}: {across} N across");
+    assert!(
+        near(-force[2], down + weight),
+        "{force:?}: {down} + {weight} N down"
+    );
+    let wind = area * WIND;
+    assert!(
+        near(force[1], across + wind),
+        "{force:?}: {across} + {wind} N across"
+    );
 }
 
 /// `a` is the sum of `of`, to 0.1 N.
@@ -135,7 +150,7 @@ fn is_the_sum(a: [f64; 3], of: &[[f64; 3]]) {
 
 /// Two jumpers of 4 m and 6 m, and a third of 5 m, between points of one height:
 /// half of each, 5 m and 7.5 m of wire (before, twice and three times that), at
-/// a point fixed to the structure. Of the two of
+/// a point fixed to the structure and on a string of their own. Of the two of
 /// 4 m and 6 m 79.8 N down and 70.4 N across (before, 159.7 N and 140.7 N).
 #[test]
 fn several_jumpers_at_one_point_load_it_once_each() {
@@ -143,8 +158,10 @@ fn several_jumpers_at_one_point_load_it_once_each() {
     assert!((down - 79.8).abs() < 0.05 && (across - 70.4).abs() < 0.05);
     let two = [slack("J1", true, 4.0), slack("J2", false, 6.0)];
     let three = [&two[..], &[slack("J3", false, 5.0)]].concat();
-    for (jumpers, metres) in [(&two[..1], 2.0), (&two[..], 5.0), (&three[..], 7.5)] {
-        carries(force(&line(On::Fixed, jumpers), On::Fixed), metres);
+    for on in [On::Fixed, On::String] {
+        carries(force(&line(on, &two[..1]), on), 2.0, on != On::Fixed);
+        carries(force(&line(on, &two), on), 5.0, on != On::Fixed);
+        carries(force(&line(on, &three), on), 7.5, on != On::Fixed);
     }
 }
 
@@ -178,13 +195,23 @@ fn a_jumper_beside_a_riser_loads_the_point_by_itself() {
         let both = at(&[riser.clone(), other.clone()]);
         let more = [0, 1, 2].map(|k| both[k] - alone[k]);
         if on == On::Fixed {
-            carries(more, 3.0);
+            carries(more, 3.0, false);
         } else {
             let own = [0.0, OWN.1 * WIND, -OWN.0];
             let by_itself = at(std::slice::from_ref(&other));
             is_the_sum(by_itself, &[more, own]);
         }
     }
+}
+
+/// With the option of the jumpers' own pull the string they hang on is there once too
+/// (before, once for each).
+#[test]
+fn the_string_of_several_jumpers_loads_its_point_once() {
+    let two = [slack("J1", true, 4.0), slack("J2", false, 6.0)];
+    let mut line = line(On::String, &two);
+    line.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+    carries(force(&line, On::String), 5.0, true);
 }
 
 /// The post's own check ([`post_sets::post_loads`]): on its top what each puts

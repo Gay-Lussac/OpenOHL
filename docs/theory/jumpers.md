@@ -28,7 +28,7 @@ The jumpers of the last seven rows are 9.2 m long with their estimated bending s
 
 **NOT ON THE SAFE SIDE for a jumper held by a string from a point given by its coordinates** (said since 2026-12-28 in the structure loads, with either way). *What is left out:* the string belongs to no structure, so its weight and what it holds of the jumper are in no structure's loads. *Why it can be unsafe:* the structure it really hangs on carries more than computed. *What makes it safe:* the string given as one of that structure, to a wire point without a set, and the jumper held there.
 
-**Where no section ends** at a jumper's wire point (a jumper from a dead end to a post insulator's top, or to a wire point fixed to the structure), its load on that end goes into the structure loads all the same — through the wire point's strings to their tops (shared equally, each with its whole weight), on the wire point itself without strings, at a fixed post's base with the post's lever: its own pull. Before 2026-11-14 only risers' ends were taken there: not on the safe side.
+**Where no section ends** at a jumper's wire point (a jumper from a dead end to a post insulator's top, or to a wire point fixed to the structure), its load on that end goes into the structure loads all the same — through the wire point's strings to their tops (shared equally, each with its whole weight, once however many jumpers hang on it), on the wire point itself without strings, at a fixed post's base with the post's lever: its own pull. Before 2026-11-14 only risers' ends were taken there: not on the safe side.
 
 ### Where the clamp cannot give way
 
