@@ -760,7 +760,7 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
     let words = crate::head_line(&verdict(inp), &not_safe);
     let judged = Judgement::of(
         !inp.sites.sites.is_empty(),
-        true,
+        inp.points > 0,
         std::iter::once(&words).chain(&not_safe),
     );
     let main = sites_table(inp);

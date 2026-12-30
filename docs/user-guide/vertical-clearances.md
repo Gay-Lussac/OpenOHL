@@ -164,7 +164,9 @@ spans below it at the maximum temperature, the worst first.*
 
 The **Results** tab starts with the verdict: red, *✖ N spans below a rule —
 worst margin …*, or green, *✔ Every span clear — worst margin …*; a click
-on it goes to the worst span. One line below says how many spans are below
+on it goes to the worst span. With nothing within reach of the rules no
+distance was compared: said in the text's colour, no pass (since 2026-12-29;
+before, green). One line below says how many spans are below
 a rule and how many LiDAR points were read. Under it, for rules to the
 ground, the **ground measured to** (*Ground: terrain surface "…"*,
 *Ground of rule "…": …* for a rule's own surface, *Ground: LiDAR ground:

@@ -688,7 +688,11 @@ impl IceSheddingWindow {
         };
         if check_ui::verdict(
             ui,
-            failed > 0 || (worst.is_none() && !none_closer),
+            // (None closer: no distance was compared with its requirement.)
+            check_ui::Found::of(
+                failed > 0 || (worst.is_none() && !none_closer),
+                worst.is_some(),
+            ),
             &text,
             failed > 0,
             &report.report.notes,

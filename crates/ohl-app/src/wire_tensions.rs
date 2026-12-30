@@ -646,7 +646,7 @@ impl WireTensionsWindow {
         };
         if check_ui::verdict(
             ui,
-            failed > 0 || worst.is_none(),
+            check_ui::Found::of(failed > 0 || worst.is_none(), true),
             &text,
             failed > 0,
             &report.report.notes,

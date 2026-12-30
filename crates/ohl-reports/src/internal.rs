@@ -154,7 +154,9 @@ fn in_words(inp: &Inputs<'_>) -> String {
     } else {
         " (NOT ALL CHECKED: see below)"
     };
-    if below == 0 {
+    if inp.report.rows.is_empty() {
+        format!("no part with a rule at any structure: nothing compared{incomplete}")
+    } else if below == 0 {
         format!(
             "every part keeps its distance at {structures} structure{} — {drawn} view{} drawn{incomplete}",
             if structures == 1 { "" } else { "s" },
@@ -174,7 +176,11 @@ fn in_words(inp: &Inputs<'_>) -> String {
 /// How it is judged: it holds only where the check left nothing out.
 pub fn judged(inp: &Inputs<'_>) -> Judgement {
     let said = not_safe(inp).into_iter().chain([verdict(inp)]);
-    Judgement::of(inp.report.failures().next().is_some(), true, said)
+    Judgement::of(
+        inp.report.failures().next().is_some(),
+        !inp.report.rows.is_empty(),
+        said,
+    )
 }
 
 /// How the report's values are defined (said in every report).

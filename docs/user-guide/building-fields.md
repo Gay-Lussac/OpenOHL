@@ -86,7 +86,7 @@ no field is computed here*), **Run** and **Stop**
 
 ## The results
 
-![The Buildings (fields) window, Results tab after a run: the count of buildings, cuts and places, Set up the field tools, the notes folded, the table of buildings with area, ground, height, cuts and places](../images/analyses/building-fields-results.png)
+![The Buildings (fields) window, Results tab after a run: the count of buildings, cuts and places in plain colour, as nothing is compared with a limit, Set up the field tools, the notes folded, the table of buildings with area, ground, height, cuts and places](../images/analyses/building-fields-results.png)
 
 *The Results tab after a run with the field-presets test plugin.*
 

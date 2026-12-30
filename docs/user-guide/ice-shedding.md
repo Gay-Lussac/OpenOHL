@@ -151,8 +151,9 @@ closer.*
 
 The **verdict** first — red with the number of pairs below their distance
 and the worst one, green with the smallest margin, red too when nothing
-was checked (no span of the rules' wires with another wire in it); a
-click on it selects the worst span, drawn in its iced case. **Notes**
+was checked (no span of the rules' wires with another wire in it), in the
+text's colour when no jump brings a wire closer (no distance was compared,
+2026-12-29); a click on it selects the worst span, drawn in its iced case. **Notes**
 (what was assumed, what was left out) are folded above the table, but those
 **NOT ON THE SAFE SIDE** or **NOT CHECKED**: they stand there under red
 headings with their numbers, which a click

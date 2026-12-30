@@ -1430,10 +1430,7 @@ pub(super) fn clearance_panel_body(ui: &mut egui::Ui, r: &mut Ready) -> bool {
                         // Not on the safe side, or not checked here: said
                         // before Run (and in the results).
                         for w in wind_warnings(rules.as_deref(), &wind) {
-                            ui.colored_label(
-                                crate::check_help::note_colour(ui, w),
-                                egui::RichText::new(w).small(),
-                            );
+                            crate::check_help::told_here(ui, ("wind-choice", w), w);
                         }
                         changed
                     })
@@ -1587,22 +1584,22 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
                     "NOT ALL CHECKED — no violation among what was checked in {}",
                     rep.cases_words()
                 ),
+                None if rep.rules.is_empty() => format!(
+                    "Nothing within reach of the rules in {}: no distance compared",
+                    rep.cases_words()
+                ),
                 None => format!("✔ Every rule met in {}", rep.cases_words()),
             };
             let said: Vec<&String> = rep.not_all_checked.iter().chain(&rep.notes).collect();
-            if crate::check_ui::verdict(ui, n > 0 || incomplete, &text, n > 0, &said) {
+            // (No distance within reach of a rule: none was compared.)
+            let found = crate::check_ui::Found::of(n > 0 || incomplete, !rep.rules.is_empty());
+            if crate::check_ui::verdict(ui, found, &text, n > 0, &said) {
                 go = rep.findings.first().cloned();
             }
             // The ground measured to (2026-12-07).
             crate::check_ground::show(ui, &rep.notes);
             // An offline working set's neighbours: visible, not folded.
-            for t in &rep.neighbours {
-                if t.starts_with("They may be stale") {
-                    ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(t).small());
-                } else {
-                    ui.label(egui::RichText::new(t).small());
-                }
-            }
+            crate::field_common::neighbours_ui(ui, "clearances-neighbours", &rep.neighbours);
             // Built once per report, not every frame.
             let key = (c.generation, rep.findings.len());
             let line = &r.model.line;

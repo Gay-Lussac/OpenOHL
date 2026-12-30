@@ -797,7 +797,8 @@ impl BuildingFieldsWindow {
         let buildings = buildings_of(&preset);
         check_ui::verdict(
             ui,
-            false,
+            // (No limit is compared.)
+            check_ui::Found::Nothing,
             &format!(
                 "{} building{} near the line in \"{}\": {} cuts, {} places of sensitive use \
                  (preset {})",

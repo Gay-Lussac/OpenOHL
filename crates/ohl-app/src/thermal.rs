@@ -2732,7 +2732,7 @@ fn check_table(
     };
     check_ui::verdict(
         ui,
-        failing + not > 0,
+        check_ui::Found::of(failing + not > 0, passing > 0),
         &format!(
             "{} fail, {passing} pass{none} at the current",
             check_ui::count(failing, "section")

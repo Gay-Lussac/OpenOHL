@@ -3051,10 +3051,12 @@ impl PhaseDistanceWindow {
                 r.span[1].1 + 1,
                 r.case
             ),
+            None if report.pairs == 0 => "No pair of conductors to compare".to_owned(),
             _ => format!("✔ Every pair at z or more ({} pairs)", report.pairs),
         };
         let mut clicked = None;
-        if check_ui::verdict(ui, below > 0, &text, below > 0, &report.notes)
+        let found = check_ui::Found::of(below > 0, report.pairs > 0);
+        if check_ui::verdict(ui, found, &text, below > 0, &report.notes)
             && let Some(k) = worst.and_then(|w| report.rows.iter().position(|r| std::ptr::eq(r, w)))
         {
             clicked = Some((k, 0));

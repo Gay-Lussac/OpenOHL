@@ -135,7 +135,8 @@ trees — nearest … m to c: …*, or green, *✔ No vegetation within reach*;
 never green while there are questionable trees, when the run [ended
 early](#a-run-ended-early), or over a note that says something was not
 checked, such as where the scan ends (since 2026-12-29; before, green with
-the note under it). Then the table, one row
+the note under it). Without one vegetation point read near the wires nothing
+was compared: said in the text's colour, no pass. Then the table, one row
 per span with findings (*Only violations* on; untick it to see every span
 near vegetation):
 

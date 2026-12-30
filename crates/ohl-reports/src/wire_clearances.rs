@@ -286,7 +286,9 @@ fn in_words(inp: &Inputs<'_>) -> String {
     } else {
         " (not all checked: see below)"
     };
-    if n == 0 {
+    if n == 0 && inp.rules.is_empty() {
+        format!("nothing within reach of the rules: no distance compared{incomplete}")
+    } else if n == 0 {
         format!("every wire keeps its rules' clearances{incomplete}")
     } else {
         format!(
@@ -300,7 +302,8 @@ fn in_words(inp: &Inputs<'_>) -> String {
 /// How it is judged: it holds only where the check left nothing out.
 pub fn judged(inp: &Inputs<'_>) -> Judgement {
     let said = not_safe(inp).into_iter().chain([verdict(inp)]);
-    Judgement::of(!inp.findings.is_empty(), true, said)
+    // (No distance within reach of a rule: none was compared.)
+    Judgement::of(!inp.findings.is_empty(), !inp.rules.is_empty(), said)
 }
 
 /// How the report's values are defined (said in every report).

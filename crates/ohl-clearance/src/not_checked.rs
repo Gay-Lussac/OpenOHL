@@ -18,6 +18,7 @@
 use std::collections::HashMap;
 
 use ohl_core::budget::Budget;
+use ohl_document::Judgement;
 use ohl_terrain::Terrain;
 use ohl_terrain::scan::Gaps;
 
@@ -330,19 +331,48 @@ pub fn head_line<S: AsRef<str>>(text: &str, notes: &[S]) -> String {
     format!("{text}; {counts}: see below{end}")
 }
 
-/// The verdict over a check's results in every window: whether it is red,
-/// and its line. `failing` is what the check found, `text` its words ("✔ …"
+/// What a check found, for its [`verdict`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Found {
+    /// Something beyond its limit, or that the check could not look at.
+    Failing,
+    /// Everything compared holds.
+    Holds,
+    /// Nothing was compared with a limit: values only.
+    Nothing,
+}
+
+impl Found {
+    /// `failing` something is beyond its limit or was not looked at,
+    /// `compared` something was compared with a limit.
+    pub fn of(failing: bool, compared: bool) -> Self {
+        match (failing, compared) {
+            (true, _) => Self::Failing,
+            (_, true) => Self::Holds,
+            _ => Self::Nothing,
+        }
+    }
+}
+
+/// The verdict over a check's results in every window: how it is judged, and
+/// its line. `found` is what the check found, `text` its words ("✔ …"
 /// where every rule is met), `notes` all that stand below it.
 ///
 /// One of them that says something is not checked ([`left_out`]) takes the
 /// green away, whatever was found, and the line then says NOT ALL CHECKED;
 /// one that is only not on the safe side is counted ([`head_line`]) and
 /// leaves the colour (2026-12-29: decided here, before by each window, and
-/// by some not at all).
-pub fn verdict<S: AsRef<str>>(failing: bool, text: &str, notes: &[S]) -> (bool, String) {
+/// by some not at all). It holds only where something was compared with a
+/// limit, as in the reports ([`Judgement`]).
+pub fn verdict<S: AsRef<str>>(found: Found, text: &str, notes: &[S]) -> (Judgement, String) {
+    let (failing, compared) = (found == Found::Failing, found == Found::Holds);
+    let judged = Judgement::of(failing, compared, notes);
     let line = head_line(text, notes);
     let see = match left_out(notes) {
-        0 => return (failing, line),
+        0 if judged == Judgement::ValuesOnly => {
+            return (judged, line.trim_start_matches("✔ ").to_owned());
+        }
+        0 => return (judged, line),
         1 => "see the note".to_owned(),
         n => format!("see the {n} notes"),
     };
@@ -352,7 +382,7 @@ pub fn verdict<S: AsRef<str>>(failing: bool, text: &str, notes: &[S]) -> (bool, 
         None if ohl_document::is_open(text) => line,
         None => format!("{line}. NOT ALL CHECKED: {see}"),
     };
-    (true, line)
+    (judged, line)
 }
 
 /// Whether `note` is a rule's [`Why::NoCase`].
@@ -1096,23 +1126,38 @@ mod tests {
         let unsafe_only = ["NOT ON THE SAFE SIDE: no creep"];
         let open = ["S1: NOT CHECKED: no points", unsafe_only[0]];
         assert_eq!(
-            verdict(false, "✔ All met", &unsafe_only),
-            (false, "✔ All met; 1 not on the safe side: see below".into())
+            verdict(Found::Holds, "✔ All met", &unsafe_only),
+            (
+                Judgement::Holds,
+                "✔ All met; 1 not on the safe side: see below".into()
+            )
         );
         assert_eq!(
-            verdict(false, "✔ All met", &open),
+            verdict(Found::Holds, "✔ All met", &open),
             (
-                true,
+                Judgement::NotAllChecked,
                 "NOT ALL CHECKED: see the note. Of what was checked: All met; 1 not checked, 1 \
                  not on the safe side: see below"
                     .into()
             )
         );
+        // Nothing compared with a limit: values only, no pass.
+        assert_eq!(
+            verdict(Found::Nothing, "✔ 0 pairs", &unsafe_only),
+            (
+                Judgement::ValuesOnly,
+                "0 pairs; 1 not on the safe side: see below".into()
+            )
+        );
+        assert_eq!(
+            verdict(Found::Nothing, "0 pairs", &open).0,
+            Judgement::NotAllChecked
+        );
         // Said once.
         let own = "NOT ALL CHECKED — none among what was checked";
-        assert_eq!(verdict(true, own, &open).1, head_line(own, &open));
+        assert_eq!(verdict(Found::Failing, own, &open).1, head_line(own, &open));
         assert!(
-            verdict(true, "✖ 2 below", &open)
+            verdict(Found::Failing, "✖ 2 below", &open)
                 .1
                 .ends_with("NOT ALL CHECKED: see the note")
         );

@@ -296,7 +296,8 @@ few seconds to measure.
 ### The results
 
 The **Results** tab starts with the verdict: red, *✖ N pairs below z —
-worst d − z …* (its spans and case), or green, *✔ Every pair at z or more*;
+worst d − z …* (its spans and case), or green, *✔ Every pair at z or more*
+(with no pair to compare, in the text's colour);
 a click on it brings the views to the worst pair. One line below says the
 plugin's code (and its choice), the pairs checked, those below z and — in
 the span — the metres of conductor below z. When pairs are below z,

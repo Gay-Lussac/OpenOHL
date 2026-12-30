@@ -243,7 +243,8 @@ The **verdict** first: red with the number of pairs × methods below the
 requirement, or not checked (since 2026-11-15: never a pass; since
 2026-12-29 whatever a note says is not checked); green when
 every pair is checked and keeps it; or — without a requirement in the
-file — the smallest distance found. Then the *NOT CHECKED* notes, always
+file — the smallest distance found, in the text's colour (since 2026-12-29;
+before, green): nothing was compared. Then the *NOT CHECKED* notes, always
 written in red, and the other **notes** folded above the
 table (a case the file does not name, sections not solved, Use local
 conditions), then the table, one row per pair and method checked:

@@ -465,10 +465,10 @@ impl GallopingWindow {
                         let Some(report) = check_ui::found(ui, &self.job.result) else {
                             return;
                         };
-                        let (failing, text) = verdict(report);
+                        let (found, text) = verdict(report);
                         let said: Vec<&String> =
                             report.safety.iter().chain(&report.notes).collect();
-                        check_ui::verdict(ui, failing, &text, false, &said);
+                        check_ui::verdict(ui, found, &text, false, &said);
                         // Where it is not on the safe side: always
                         // written (check pages' §6); what was assumed and
                         // left out folded above the table.
@@ -803,7 +803,8 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
 /// The verdict: whether it fails, and in words — the pairs below the
 /// requirement, every pair at it, or (no requirement in the file) the
 /// smallest distance found.
-fn verdict(report: &Report) -> (bool, String) {
+fn verdict(report: &Report) -> (check_ui::Found, String) {
+    use check_ui::Found::{Failing, Holds, Nothing};
     let n = report.rows.iter().filter(|r| r.short()).count();
     let s = |k: usize| if k == 1 { "" } else { "s" };
     // Pairs × methods not checked (2026-11-15), sections not solved
@@ -824,7 +825,7 @@ fn verdict(report: &Report) -> (bool, String) {
     };
     if n > 0 {
         return (
-            true,
+            Failing,
             format!(
                 "✖ {n} pair{} × method below the requirement in case \"{}\"{not_checked}",
                 s(n),
@@ -834,7 +835,7 @@ fn verdict(report: &Report) -> (bool, String) {
     }
     if report.not_solved > 0 {
         return (
-            true,
+            Failing,
             format!(
                 "✖ Not all checked in case \"{}\"{not_checked}; the {} pairs × methods checked \
                  keep their requirement",
@@ -845,7 +846,7 @@ fn verdict(report: &Report) -> (bool, String) {
     }
     if u > 0 {
         return (
-            true,
+            Failing,
             format!(
                 "✖ {u} pair{} × method not checked in case \"{}\" (see above the table); the \
                  {} checked keep their requirement",
@@ -858,7 +859,7 @@ fn verdict(report: &Report) -> (bool, String) {
     if report.rows.iter().all(|r| r.required.is_none()) {
         let least = report.rows.iter().map(|r| r.distance).reduce(f64::min);
         return (
-            false,
+            Nothing,
             match least {
                 Some(d) => format!(
                     "No requirement in the parameter file: distances only — the smallest \
@@ -872,7 +873,7 @@ fn verdict(report: &Report) -> (bool, String) {
         );
     }
     (
-        false,
+        Holds,
         format!(
             "✔ Every pair at its requirement in case \"{}\" ({} pairs × methods)",
             report.case,
@@ -1045,6 +1046,7 @@ mod tests {
     /// diameter) are never a pass (2026-11-15, "make it safe").
     #[test]
     fn pairs_not_checked_fail_the_verdict() {
+        use check_ui::Found::{Failing, Holds, Nothing};
         let row = ohl_reports::galloping::Pair {
             method: "m".into(),
             a: ("S1".into(), 0),
@@ -1074,17 +1076,23 @@ mod tests {
             not_solved: 0,
             part: false,
         };
-        let (failing, text) = verdict(&report);
-        assert!(!failing && text.starts_with('✔'), "{text}");
+        let (found, text) = verdict(&report);
+        assert!(found == Holds && text.starts_with('✔'), "{text}");
         report.unchecked = 2;
-        let (failing, text) = verdict(&report);
-        assert!(failing, "{text}");
+        let (found, text) = verdict(&report);
+        assert_eq!(found, Failing, "{text}");
         assert!(text.contains("2 pairs × method not checked"), "{text}");
         (report.unchecked, report.not_solved) = (0, 1);
-        let (failing, text) = verdict(&report);
-        assert!(failing && text.contains("1 section not solved"), "{text}");
+        let (found, text) = verdict(&report);
+        assert!(
+            found == Failing && text.contains("1 section not solved"),
+            "{text}"
+        );
         report.unchecked = 2;
         report.rows.clear();
-        assert!(verdict(&report).0);
+        assert_eq!(verdict(&report).0, Failing);
+        // Nothing left out and no requirement: no pass either.
+        (report.unchecked, report.not_solved) = (0, 0);
+        assert_eq!(verdict(&report).0, Nothing);
     }
 }

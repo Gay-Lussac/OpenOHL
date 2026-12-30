@@ -341,7 +341,9 @@ fn verdict_checked(inp: &Inputs<'_>) -> String {
         Measure::Radial => "radial",
     };
     let drawn = r.cuts.len();
-    if n == 0 {
+    if n == 0 && !measured(inp) {
+        "nothing within reach of the rules: no distance compared".to_owned()
+    } else if n == 0 {
         format!(
             "every span keeps its {what} clearance — {} rule{} lowest drawn",
             drawn,
@@ -356,10 +358,17 @@ fn verdict_checked(inp: &Inputs<'_>) -> String {
     }
 }
 
+/// Whether a distance was compared with a rule: with nothing within reach
+/// none was.
+fn measured(inp: &Inputs<'_>) -> bool {
+    let zone = &inp.result.zone;
+    !zone.findings.is_empty() || zone.lowest.iter().any(Option::is_some)
+}
+
 /// How it is judged: it holds only where the check left nothing out.
 pub fn judged(inp: &Inputs<'_>) -> Judgement {
     let said = not_safe(inp).into_iter().chain([verdict(inp)]);
-    Judgement::of(!inp.result.zone.findings.is_empty(), true, said)
+    Judgement::of(!inp.result.zone.findings.is_empty(), measured(inp), said)
 }
 
 /// How the report's values are defined (said in every report).

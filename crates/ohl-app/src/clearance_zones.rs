@@ -1970,7 +1970,7 @@ fn result_banner<'a>(ui: &mut egui::Ui, report: &'a Report) -> Option<&'a ZoneFi
             }
         }
         None if failing => "✖ Spans below a rule".to_owned(),
-        None => "✔ Every span clear (nothing within reach of the rules)".to_owned(),
+        None => "Nothing within reach of the rules: no distance compared".to_owned(),
     };
     // Never clear on what was not checked (2026-12-24).
     let text = match (&incomplete, text.strip_prefix("✔ ")) {
@@ -1982,7 +1982,9 @@ fn result_banner<'a>(ui: &mut egui::Ui, report: &'a Report) -> Option<&'a ZoneFi
     let mut said = report.zone.not_checked.notes();
     said.extend(report.zone.notes.iter().cloned());
     let red = failing || incomplete.is_some();
-    if check_ui::verdict(ui, red, &text, worst.is_some(), &said) {
+    // (Nothing within reach: no distance was compared with a rule.)
+    let found = check_ui::Found::of(red, worst.is_some());
+    if check_ui::verdict(ui, found, &text, worst.is_some(), &said) {
         return worst;
     }
     None

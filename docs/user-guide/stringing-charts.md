@@ -81,7 +81,7 @@ with sections × temperatures × states.
 
 The Results tab, its **The chart: user guide ↗** opening this section.
 
-![The Results tab: the verdict, the notes on what is not on the safe side, one row per section with its ruling span](../images/stringing/stringing-chart-sections.png)
+![The Results tab: the sum in plain colour, as nothing is compared with a limit, the closed heading of the notes on what is not on the safe side, one row per section with its ruling span](../images/stringing/stringing-chart-sections.png)
 
 First the verdict, with how many notes below it are not checked or not on
 the safe side (since 2026-12-27): how many sections, temperatures and states were

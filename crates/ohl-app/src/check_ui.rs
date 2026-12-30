@@ -36,6 +36,7 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use eframe::egui;
+pub use ohl_clearance::not_checked::Found;
 
 use crate::check_help as help;
 use crate::model::Model;
@@ -1482,13 +1483,22 @@ fn cases_menu(ui: &mut egui::Ui, id: &str, cases: Cases<'_>) -> (bool, String) {
 /// checked, as in every check window (2026-12-27; orange before), and beyond
 /// a limit, else the text's.
 pub fn judged(ui: &mut egui::Ui, j: ohl_document::Judgement, text: &str) {
+    boxed(
+        ui,
+        judged_colour(ui, j),
+        &format!("{}. {text}", j.words()),
+        false,
+    );
+}
+
+/// The colour of a judgement ([`judged`]).
+fn judged_colour(ui: &egui::Ui, j: ohl_document::Judgement) -> egui::Color32 {
     use ohl_document::Judgement;
-    let color = match j {
+    match j {
         Judgement::ValuesOnly => ui.visuals().text_color(),
         Judgement::Holds => crate::menu::ok_color(ui),
         Judgement::NotAllChecked | Judgement::Over => ui.visuals().error_fg_color,
-    };
-    boxed(ui, color, &format!("{}. {text}", j.words()), false);
+    }
 }
 
 /// `text` in a box of `color`; true when it was clicked.
@@ -1513,8 +1523,9 @@ fn boxed(ui: &mut egui::Ui, color: egui::Color32, text: &str, clickable: bool) -
     }
 }
 
-/// The verdict over the results, first: red with the worst finding when
-/// `failing`, green when every rule is met. True when it was clicked
+/// The verdict over the results, first: red with the worst finding where
+/// something fails, green when every rule is met, in the text's colour where
+/// nothing was compared with a limit. True when it was clicked
 /// (`clickable`: it leads to the worst finding).
 ///
 /// `notes` are all that stand below it, and decide with it
@@ -1522,18 +1533,13 @@ fn boxed(ui: &mut egui::Ui, color: egui::Color32, text: &str, clickable: bool) -
 /// never green over one that says something is not checked.
 pub fn verdict<S: AsRef<str>>(
     ui: &mut egui::Ui,
-    failing: bool,
+    found: Found,
     text: &str,
     clickable: bool,
     notes: &[S],
 ) -> bool {
-    let (failing, text) = ohl_clearance::not_checked::verdict(failing, text, notes);
-    let color = if failing {
-        ui.visuals().error_fg_color
-    } else {
-        crate::menu::ok_color(ui)
-    };
-    boxed(ui, color, &text, clickable)
+    let (judged, text) = ohl_clearance::not_checked::verdict(found, text, notes);
+    boxed(ui, judged_colour(ui, judged), &text, clickable)
 }
 
 /// The table's rows of what a check did not check: `cells` gives a row's

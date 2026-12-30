@@ -7,7 +7,8 @@
 //! phase distance and thermal windows did). Each window is run on the
 //! example line, what it found is taken away until its verdict is green,
 //! then one note is put in: NOT CHECKED takes the green away, NOT ON THE
-//! SAFE SIDE alone does not. Read from what is painted.
+//! SAFE SIDE alone does not. Read from what is painted. The same way, no
+//! window is green where nothing was compared with a limit ([`NOTHING`]).
 
 use std::sync::Arc;
 
@@ -50,6 +51,7 @@ fn zone(w: &mut crate::clearance_zones::ZoneWindow, note: Option<&str>) {
 fn distance(w: &mut crate::phase_distance::PhaseDistanceWindow, note: Option<&str>) {
     w.job.result = Some(Ok(crate::phase_distance::Report {
         notes: note.map(str::to_owned).into_iter().collect(),
+        pairs: 3,
         ..Default::default()
     }));
     w.job.generation += 1;
@@ -183,6 +185,148 @@ const WINDOWS: &[Window] = &[
     },
 ];
 
+/// The windows whose result can be one in which nothing was compared with a
+/// limit: how it is made one, and words of its verdict then.
+const NOTHING: &[(Window, &str)] = &[
+    (
+        Window {
+            name: "ice-shedding",
+            pass: |r, _| {
+                let job = &mut r.ice_shedding.common.job;
+                let found = &mut Arc::make_mut(of(&mut job.result)).report;
+                found.rows.clear();
+                found.notes = vec![format!(
+                    "3 pairs {}",
+                    "pair(s) with a wire of a neighbouring span not listed"
+                )];
+                job.generation += 1;
+            },
+        },
+        "No jump brings a wire closer",
+    ),
+    (
+        Window {
+            name: "galloping",
+            pass: |r, _| {
+                let found = of(&mut r.galloping.job.result);
+                for row in &mut found.rows {
+                    row.required = None;
+                }
+                (found.unchecked, found.not_solved) = (0, 0);
+                only(&mut found.safety, None);
+                only(&mut found.notes, None);
+                r.galloping.job.generation += 1;
+            },
+        },
+        "No requirement in the parameter file",
+    ),
+    (
+        Window {
+            name: "clearances",
+            pass: |r, _| {
+                let found = of(&mut r.clearances.report);
+                found.findings.clear();
+                found.rules.clear();
+                found.not_all_checked.clear();
+                found.not_checked = NotChecked::default();
+                only(&mut found.notes, None);
+                r.clearances.generation += 1;
+            },
+        },
+        "no distance compared",
+    ),
+    (
+        Window {
+            name: "vertical-clearances",
+            pass: |r, _| nothing_near(&mut r.vertical_clearances),
+        },
+        "no distance compared",
+    ),
+    (
+        Window {
+            name: "radial-clearances",
+            pass: |r, _| nothing_near(&mut r.radial_clearances),
+        },
+        "no distance compared",
+    ),
+    (
+        Window {
+            name: "distance-between-conductors",
+            pass: |r, _| no_pair(&mut r.phase_distance),
+        },
+        "No pair of conductors",
+    ),
+    (
+        Window {
+            name: "unequal-wind",
+            pass: |r, _| no_pair(&mut r.unequal_wind),
+        },
+        "No pair of conductors",
+    ),
+    (
+        Window {
+            name: "vegetation",
+            pass: |r, _| {
+                let found = of(&mut r.vegetation.job.result);
+                for row in &mut found.spans {
+                    (row.encroaching, row.fall_in) = (0, 0);
+                }
+                (found.points, found.questionable_points) = (0, 0);
+                found.questionable.clear();
+                only(&mut found.notes, None);
+                r.vegetation.job.generation += 1;
+            },
+        },
+        "nothing compared",
+    ),
+    // (These two compare nothing at all.)
+    (
+        Window {
+            name: "stringing-chart",
+            pass: |_, _| {},
+        },
+        "section",
+    ),
+    (
+        Window {
+            name: "clipping-offsets",
+            pass: |_, _| {},
+        },
+        "offset",
+    ),
+];
+
+/// Nothing within reach of a rule.
+fn nothing_near(w: &mut crate::clearance_zones::ZoneWindow) {
+    zone(w, None);
+    of(&mut w.report).zone.lowest.fill(None);
+}
+
+/// No pair of conductors.
+fn no_pair(w: &mut crate::phase_distance::PhaseDistanceWindow) {
+    distance(w, None);
+    of(&mut w.job.result).pairs = 0;
+}
+
+/// The two stringing windows, which are in no list of pictures.
+const STRINGING: &[check_shots::Shot] = &[
+    check_shots::Shot {
+        name: "stringing-chart",
+        title: "Stringing chart",
+        open: |r| {
+            r.stringing_chart.open = true;
+            r.stringing_chart.temperatures = [0.0, 40.0, 20.0];
+        },
+        done: Some(|r| r.stringing_chart.job.result.is_some()),
+    },
+    check_shots::Shot {
+        name: "clipping-offsets",
+        title: "Clipping offsets",
+        open: |r| r.clipping_offsets.show(&r.model, Some("S1")),
+        done: Some(|r| r.clipping_offsets.job.result.is_some()),
+    },
+];
+
 /// The window run on the example line, its result shown.
 fn shown(name: &str) -> Harness<'static, App> {
     let ice = (name == "ice-shedding").then(|| synthetic_project("open-verdicts"));
@@ -191,7 +335,8 @@ fn shown(name: &str) -> Harness<'static, App> {
         .with_size(egui::vec2(1300.0, 980.0))
         .build_eframe(|_| App::with_model(model, None));
     h.run_steps(3);
-    let shot = check_shots::SHOTS.iter().find(|s| s.name == name);
+    let mut shots = check_shots::SHOTS.iter().chain(STRINGING);
+    let shot = shots.find(|s| s.name == name);
     let done = match shot {
         Some(s) => {
             (s.open)(h.state_mut().ready().unwrap());
@@ -260,6 +405,27 @@ fn no_window_is_green_over_a_note_not_checked() {
             for text in with(Some(note)) {
                 wrong.push(format!("{}: \"{text}\" is green over \"{note}\"", w.name));
             }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Values only have the text's colour, as in the reports (2026-12-29; before,
+/// ten windows wrote them in green, as if they had passed).
+#[test]
+fn no_window_is_green_where_nothing_was_compared() {
+    let mut wrong = Vec::new();
+    for (w, words) in NOTHING {
+        let mut h = shown(w.name);
+        (w.pass)(h.state_mut().ready().unwrap(), None);
+        h.run_steps(6);
+        for text in green(&h) {
+            wrong.push(format!("{}: \"{text}\" is green", w.name));
+        }
+        let plain = h.ctx.global_style().visuals.text_color();
+        let said = painted::texts(h.output().shapes.iter().map(|s| &s.shape));
+        if !(said.iter()).any(|(t, c)| *c == plain && t.contains(words)) {
+            wrong.push(format!("{}: no \"{words}\" in the text's colour", w.name));
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

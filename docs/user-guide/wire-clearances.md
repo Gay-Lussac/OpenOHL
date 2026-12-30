@@ -190,6 +190,8 @@ distance is given for you: take it from the regulation you work to
 The **Results** tab starts with the verdict: red, *✖ N violations in 3
 weather cases (12 wind positions) — worst radial 1.46 m of 4.00 m: …*, or
 green, *✔ Every rule met in …*; a click on a red verdict goes to the worst.
+With nothing within reach of the rules no distance was compared: said in the
+text's colour, no pass (since 2026-12-29; before, green).
 A rule file with rules to the ground names the ground under it, with the
 NOT ON THE SAFE SIDE note of a ground built from LiDAR
 ([The ground in the results](terrain-surfaces.md#the-ground-in-the-results)).

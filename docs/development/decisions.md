@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (the headings of the notes in the other lists and on paper; no green where nothing was compared)
+
+Built, in active development (not approved yet). [Guide](../user-guide/desktop-app.md#the-notes-of-a-result),
+[reports](../user-guide/reports.md#notes-on-a-page). No computed number changes.
+
+- **Decision (2026-12-29):** "The goal is to have a structure that shows red but that isn't overwhelming and then opening the groups
+  give the details" and "Then yes apply to all". The lists that still showed every text whole have the headings too: the magnetic and
+  electric fields, the import into a project, the strings without values in the View panel, the sheet preview, the Sagging panel, the
+  bill of parts, the wire fit, the spotting, the other lines near an offline working set. A note that stands alone is its short line, which opens.
+- **On paper** the same headings and types stand in the same order, each with its number, and every text whole: on a page nothing can be
+  opened. One function writes them for the three applications and `ohl` (`ohl_document::noted`). A list in which nothing warns is as
+  before. The report of a foundation has *Not checked*, *Limits exceeded* and *Not on the safe side* in the place of its own four
+  titles. The text of `ohl` and the CSV files are as they were.
+- **No green where nothing was compared.** Galloping without a requirement, the stringing chart, the clipping offsets and the fields at
+  buildings were green, and so were *Wire*, *Vertical* and *Radial clearances* with nothing within reach of a rule, *Ice shedding* where
+  no jump brings a wire closer, *Vegetation* without one vegetation point read, and *Distance between conductors* without a pair. They have the
+  text's colour now, as the reports have it for values only; the reports of the clearances, the internal clearances and the danger
+  trees judge such a run as values only too. The exit status of `ohl` is as before.
+- **A load case is named in the note** that some of its rows have no value: with several cases the same line stood there several times.
+  The state of a run still counts the same note of several cases as one reason.
+- **FE results of OHL-Structure:** what governs and why a check does not pass are one short line each, which opens to the whole text;
+  before, they ran out of the window.
+
 ## 2026-12-30 (foundations: how a slab bends)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#how-a-slab-bends).

@@ -98,7 +98,8 @@ not approved yet.
   results show**: its colour and its line come from them
   (`ohl_clearance::not_checked::verdict`, 2026-12-29). A note NOT CHECKED or
   NOT ALL CHECKED takes the green away, one that is only NOT ON THE SAFE SIDE
-  does not. A new window goes into the list of `tests/open_verdicts.rs`,
+  does not; where nothing was compared with a limit (`Found::Nothing`) it has
+  the text's colour, never green. A new window goes into the list of `tests/open_verdicts.rs`,
   which reads the colour painted.
 - **Notes** (what was assumed, what was left out) above the table, folded
   but for the red ones (`check_ui::notes_fold`: NOT ON THE SAFE SIDE, NOT

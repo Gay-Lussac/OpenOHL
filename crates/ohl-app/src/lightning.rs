@@ -576,7 +576,7 @@ impl LightningWindow {
         };
         if check_ui::verdict(
             ui,
-            !exposed.is_empty() || worst.is_none(),
+            check_ui::Found::of(!exposed.is_empty() || worst.is_none(), true),
             &text,
             !exposed.is_empty(),
             &report.report.notes,

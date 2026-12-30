@@ -2802,6 +2802,11 @@ fn report_ui(
             report.points,
             report.spans.len()
         )
+    } else if found.is_empty() && report.points == 0 {
+        format!(
+            "No vegetation point read near the wires: nothing compared ({} spans checked)",
+            report.spans.len()
+        )
     } else if found.is_empty() {
         format!(
             "✔ No vegetation within reach: {} vegetation points, {} spans checked",
@@ -2855,7 +2860,9 @@ fn report_ui(
         None => text,
     };
     let failing = !found.is_empty() || questionable > 0 || report.early.is_some();
-    if check_ui::verdict(ui, failing, &text, !found.is_empty(), &report.notes)
+    // (No vegetation point was read: nothing was compared.)
+    let judged = check_ui::Found::of(failing, report.points > 0);
+    if check_ui::verdict(ui, judged, &text, !found.is_empty(), &report.notes)
         && let Some(r) = found.first()
     {
         go = Some(Selection::Span {

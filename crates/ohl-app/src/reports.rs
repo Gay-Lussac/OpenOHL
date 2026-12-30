@@ -2225,7 +2225,11 @@ fn last_run_words(kind: Kind, checks: &Checks<'_>) -> (String, bool) {
                 r.as_ref().map(|r| {
                     format!(
                         "{} — {} to draw",
-                        if r.findings.is_empty() {
+                        if r.findings.is_empty() && !r.not_all_checked.is_empty() {
+                            "NOT ALL CHECKED, none below a rule among what was".to_owned()
+                        } else if r.findings.is_empty() && r.rules.is_empty() {
+                            "nothing within reach of the rules".to_owned()
+                        } else if r.findings.is_empty() {
                             "every wire keeps its rules".to_owned()
                         } else {
                             format!(
@@ -2279,7 +2283,11 @@ fn last_run_words(kind: Kind, checks: &Checks<'_>) -> (String, bool) {
                     let below = r.report.failures().count();
                     format!(
                         "{} — {} to draw",
-                        if below == 0 {
+                        if below == 0 && r.report.left_out() > 0 {
+                            "NOT ALL CHECKED, no part below a rule among what was".to_owned()
+                        } else if below == 0 && r.report.rows.is_empty() {
+                            "no part with a rule".to_owned()
+                        } else if below == 0 {
                             "every part keeps its distance".to_owned()
                         } else {
                             format!("{} below a rule", check_ui::count(below, "part"))
