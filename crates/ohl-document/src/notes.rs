@@ -530,6 +530,31 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("Jumper pull missing in the loads{pulls}"),
     ),
     (
+        "post insulators giving way at their top by their deflection",
+        Some(About::Strings),
+        Some("Post insulators give way: the larger of two solves is taken"),
+    ),
+    (
+        "post insulators held rigid though they give a deflection",
+        Some(About::Strings),
+        Some("Post insulators held rigid though they give a deflection"),
+    ),
+    (
+        "acts one way with the post insulators giving way",
+        Some(About::Strings),
+        Some("Loads that turn where the post insulators give way: only the larger is taken"),
+    ),
+    (
+        "where the clamp on a post cannot turn",
+        Some(About::Jumpers),
+        Some("Jumpers through a post's clamp: taken free to turn there"),
+    ),
+    (
+        "on the structures no span passes through",
+        Some(About::Structures),
+        Some("A load case's rules for spans take no effect on structures no span passes through"),
+    ),
+    (
         "which the line does not send: their rows",
         Some(About::LoadsGiven),
         Some("A load case takes line forces the line does not send"),

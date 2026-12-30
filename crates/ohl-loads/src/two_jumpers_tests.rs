@@ -185,3 +185,46 @@ fn a_post_is_checked_with_each_jumper_once() {
         }
     }
 }
+
+/// Two jumpers on a post that gives way: one of them solved by itself is solved
+/// with the other, on the top where both hold it; and where the routes there
+/// have two parameter sets, the post's check under the line's own is that of a
+/// line without the other set, given way and rigid.
+#[test]
+fn a_post_that_gives_way_is_checked_under_each_set() {
+    let two = [slack("J1", true, 4.0), slack("J2", false, 6.0)];
+    let mut line = line(On::Post, &two);
+    let (by, under) = (0.05, 100.0);
+    let post = &mut line.structures[1].strings[0];
+    post.deflection = Some(ohl_structures::insulators::PostDeflection { by, under });
+    let (w, library) = (&weather()[0], library());
+    let shapes: Vec<_> = (ohl_line::solve::solve_line(&line, &library, w).into_iter())
+        .map(Result::unwrap)
+        .collect();
+    let all = ohl_line::jumper::solve_jumpers(&line, &library, w, &shapes);
+    let these = jumper_sets::solve_these(&line, &library, w, &shapes, &[1]);
+    let first = |s: &ohl_line::jumper::JumperShape| s.points[0];
+    let (all, own) = (
+        all[1].as_ref().unwrap(),
+        these[1].as_ref().unwrap().as_ref().unwrap(),
+    );
+    assert_eq!(first(all), first(own));
+    assert!((first(all)[1] - 2.0).abs() > 0.02, "{:?}", first(all));
+
+    let plain = post_sets::post_loads(&line, &library, w, &shapes);
+    let mut own = line.parameters();
+    own.defaults.jumper_stiffness_factor *= 1.1;
+    line.routes[1].parameters = Some(own);
+    let sets = post_sets::post_loads(&line, &library, w, &shapes);
+    assert_eq!((plain.len(), sets.len()), (1, 4));
+    let near = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-6);
+    let (a, b) = (&plain[0], &sets[0]);
+    let (stiff, rigid) = (a.rigid.as_ref().unwrap(), b.rigid.as_ref().unwrap());
+    for (a, b) in [(a, b), (stiff, rigid)] {
+        assert!(near(a.top_force, b.top_force), "{a:?} {b:?}");
+        assert!(near(a.clamp_moment, b.clamp_moment), "{a:?} {b:?}");
+    }
+    // The force at the top where it is: a moment more than on the rigid post.
+    assert!(!near(a.clamp_moment, stiff.clamp_moment), "{a:?}");
+    assert!(sets.iter().all(|l| l.rigid.is_some()));
+}

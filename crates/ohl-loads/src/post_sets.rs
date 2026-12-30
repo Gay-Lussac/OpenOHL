@@ -338,7 +338,12 @@ fn on_post(
         (shape.supports.iter())
             .filter(|s| s.structure == structure.id && s.wire == post.wire)
             .flat_map(|s| s.strings.iter().map(move |x| (s.clamp, x)))
-            .filter_map(|(now, x)| Some((x.on_post?, moved(now, x.on_post?)))),
+            .filter_map(|(now, x)| {
+                let force = x.on_post?;
+                // (That of a clamp held in one direction too.)
+                let (own, way) = (x.on_post_moment, moved(now, force));
+                Some((force, [0, 1, 2].map(|c| own[c] + way[c])))
+            }),
     );
     put.extend(
         (rests.iter())
