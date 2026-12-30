@@ -457,6 +457,20 @@ fn trees_without_a_base_are_listed_as_questionable() {
     let mut newer = saved.clone();
     newer.results["version"] = serde_json::json!(4);
     assert!(crate::vegetation::saved::read(&newer).is_err());
+    // The ground was built from the points: nothing better to build. On
+    // another one the note names Build from LiDAR (2026-12-30).
+    let hint = |notes: &[String]| notes.iter().any(|t| t.contains("Build from LiDAR"));
+    assert!(!hint(&report.notes), "{:?}", report.notes);
+    {
+        let m = &mut h.state_mut().ready().unwrap().model;
+        assert!(m.ground_from_lidar);
+        m.ground_from_lidar = false;
+        m.ground_source = "survey file coarse.csv".into();
+    }
+    run(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    let notes = &r.vegetation.result().0.unwrap().as_ref().unwrap().notes;
+    assert!(hint(notes), "{notes:?}");
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
     // No fall-in asked (a fresh panel): nothing is questionable, saved as
     // version 1 without the keys, as before.
