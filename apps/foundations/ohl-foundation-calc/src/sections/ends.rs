@@ -33,7 +33,7 @@ use crate::plane::Load;
 use crate::result::{Assumption, CaseResult};
 use crate::value;
 
-pub(super) const SOURCE: &str = "equilibrium of a bar beyond a crack, its bond the same all along; \
+pub(crate) const SOURCE: &str = "equilibrium of a bar beyond a crack, its bond the same all along; \
     the pull the shear adds by the truss of W. Ritter, Schweizerische Bauzeitung 33 (1899), and \
     E. Mörsch, Der Eisenbetonbau (3rd edition, 1908), with struts at 45°";
 
@@ -214,15 +214,12 @@ pub(super) fn along_laps(laps: Laps, bars: &[Cross]) -> Option<Vec<Option<[f64; 
     all.iter().any(Option::is_some).then_some(all)
 }
 
-/// What is said of the laps of `bars` where their ends are looked at.
-pub(super) fn in_pieces<'s, 'a: 's>(
-    laps: Laps,
-    bars: impl Iterator<Item = &'s Cross<'a>>,
-) -> Assumption {
+/// What is said of the laps of bars, the longest `longest` m, where their ends
+/// are looked at.
+pub(crate) fn in_pieces(laps: Laps, longest: f64) -> Assumption {
     if !laps.given() {
-        return in_one_piece(bars);
+        return in_one_piece(longest);
     }
-    let longest = bars.map(|b| b.bar.length).fold(0.0, f64::max);
     match laps.piece {
         Some(p) if !laps.needed(longest) => neutral(&format!(
             "none of these bars is lapped: the longest, {longest:.1} m, is no longer than the \
@@ -240,7 +237,7 @@ pub(super) fn in_pieces<'s, 'a: 's>(
 }
 
 /// What is said of the bond along laps; `links`: they take the shear.
-pub(super) fn assumed_of_laps(laps: Laps, links: bool) -> Vec<Assumption> {
+pub(crate) fn assumed_of_laps(laps: Laps, links: bool) -> Vec<Assumption> {
     let mut out = vec![
         safe(
             "the laps lie where the bar pulls most, whatever is planned, and there the two pieces \
@@ -277,10 +274,14 @@ pub(super) fn assumed_of_laps(laps: Laps, links: bool) -> Vec<Assumption> {
     out
 }
 
-/// Said of `bars` that nothing is said of laps for: they are calculated as
-/// they are drawn, each from end to end.
-fn in_one_piece<'s, 'a: 's>(bars: impl Iterator<Item = &'s Cross<'a>>) -> Assumption {
-    let longest = bars.map(|b| b.bar.length).fold(0.0, f64::max);
+/// The length of the longest of `bars`, m.
+pub(super) fn longest<'s, 'a: 's>(bars: impl Iterator<Item = &'s Cross<'a>>) -> f64 {
+    bars.map(|b| b.bar.length).fold(0.0, f64::max)
+}
+
+/// Said of bars that nothing is said of laps for: they are calculated as they
+/// are drawn, each from end to end.
+fn in_one_piece(longest: f64) -> Assumption {
     not_safe_here(&format!(
         "nothing is said of laps: every bar is taken as one piece from end to end, the longest \
          {longest:.1} m. Bars come in limited lengths, and a longer one is lapped, often where it \
@@ -320,4 +321,9 @@ pub(super) fn assumed(links: bool, meets: &str) -> Vec<Assumption> {
              of that push, and a code can ask for a length then too",
         ),
     ]
+}
+
+/// [`assumed`] of bars that no links hold.
+pub(crate) fn assumed_of_bond(meets: &str) -> Vec<Assumption> {
+    assumed(false, meets)
 }

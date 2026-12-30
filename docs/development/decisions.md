@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: how a slab's bars are held, and its moments drawn)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#how-a-slab-bends).
+
+- **The bond** each of the slab's four layers of bars needs beyond where it is needed, as for pads: at every place where the slab bends, with the shear in the pull, over the shorter straight length.
+- **Along laps** where a lap is given: the largest pull of the layer over the lap.
+- **The report draws** the four moments over the slab's plan, in the case that governs, each place the largest of all states of the ground.
+- **In the window** the slab has rows in the table of what the concrete takes; before, its values stood in the report and the summary alone.
+- **Still compared with nothing.** Limits of design codes for the slab, and its bending given back to the structure, are open.
+- No file format changed: `[slab.pad_bars]` had the bars and their laps already. The results' file has two more methods, `slab-bars-ends` and `slab-bars-laps`.
+
 ## 2026-12-30 (foundations: the chimney beside the edges of a plain pad)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#the-chimney-beside-the-pads-edges).

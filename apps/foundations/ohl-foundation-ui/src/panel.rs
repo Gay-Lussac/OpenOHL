@@ -1701,8 +1701,8 @@ const INSIDE: [Inside; 2] = [
         title: sections::TITLE,
         salt: "-sections",
         heading: "What the concrete and its bars take",
-        help: "Axial force, shear and bending moment in the chimney, the pad, the block and the \
-               beams, and what they make of stress in the bars and the concrete: of each the foot \
+        help: "Axial force, shear and bending moment in the chimney, the pad, the block, the slab \
+               and the beams, and what they make of stress in the bars and the concrete: of each the foot \
                and the load case with the most, without a factor. Nothing in this table is compared \
                with a strength: what a design code says of it stands among its verdicts above.",
     },

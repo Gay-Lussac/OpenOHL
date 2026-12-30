@@ -405,14 +405,14 @@ fn on_a_slab(input: &Input, foundation: &FoundationType, times: &[f64]) -> Resul
     leaves_out.truncate(if gives { 1 } else { 2 });
     let columns = column::columns(&as_footing)?;
     let sites = sites(&as_footing, &columns)?;
-    let mut bends = slab::method(input, &sites[0]);
-    if bends.missing.is_empty() {
+    let mut bends = slab::methods(input, &sites[0]);
+    if bends[0].missing.is_empty() {
         slab::NOT_COMPARED.clone_into(&mut leaves_out[0]);
         if !out.from_uphill.is_empty() {
-            bends.assumptions.push(slab::pushed());
+            (bends.iter_mut()).for_each(|m| m.assumptions.push(slab::pushed()));
         }
     }
-    out.frame.push(bends);
+    out.frame.append(&mut bends);
     out.not_calculated.splice(0..0, leaves_out);
     Ok(out)
 }

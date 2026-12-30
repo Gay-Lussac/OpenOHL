@@ -19,19 +19,27 @@
 use ohl_foundation_model::loads::{FootLoad, SupportLoads};
 use ohl_foundation_model::origin::Missing;
 
+mod bars;
+
+pub(crate) use bars::{BARS_NOT_COMPARED, ENDS_ID, NOT_COMPARED};
+
+use bars::{Grips, Layer};
+
 use crate::footings::SAME;
 use crate::methods::{Method, neutral, not_safe, not_safe_here, safe};
 use crate::plate::{Bent, On, Plate, Push, Side};
-use crate::result::{Assumption, CaseResult, Kind, MethodResult};
+use crate::result::{Assumption, CaseResult, Kind, MethodResult, OverPlan};
 use crate::search::in_parallel;
 use crate::sections::along_lines;
 use crate::site::Site;
 use crate::{Input, movement, value};
 
+/// How the ids of the methods of a slab that bends begin.
+pub const OF: &str = "slab-";
 /// The method's id.
 pub const ID: &str = "slab-bending";
 /// Its title.
-pub const TITLE: &str = "How the slab bends on the ground";
+pub const TITLE: &str = "Inside the concrete, slab: how it bends on the ground";
 
 /// Elements along each side of the slab, at the least.
 const ALONG: f64 = 24.0;
@@ -116,6 +124,11 @@ struct Laid {
     even: f64,
     /// What a chimney weighs more than the ground beside it, N.
     chimney: f64,
+    /// The bars whose hold is looked at: below across and along the line, above
+    /// the same.
+    layers: [Option<Layer>; 4],
+    /// The middle of the feet in plan: where the slab's is.
+    middle: [f64; 2],
 }
 
 impl Laid {
@@ -171,6 +184,8 @@ impl Laid {
             lever: site.foot + site.top + site.depth - high / 2.0,
             even,
             chimney,
+            layers: bars::layers(input),
+            middle,
         })
     }
 
@@ -272,8 +287,18 @@ impl Laid {
     }
 
     /// What `cells` have at the most.
-    fn most(&self, cells: &[Cell], bed: &[f64], legs: &[[f64; 3]]) -> Most {
+    /// `over`: what the slab bends with at every place, where it is larger.
+    fn most(
+        &self,
+        cells: &[Cell],
+        bed: &[f64],
+        legs: &[[f64; 3]],
+        over: &mut [Vec<Option<f64>>; 4],
+    ) -> Most {
         let mut out = Most::default();
+        for of in over.iter_mut() {
+            of.resize(cells.len(), None);
+        }
         let [m, n] = self.plate.elements();
         let under: Vec<bool> = (self.middles.iter())
             .map(|p| self.legs.iter().any(|l| l.has(*p)))
@@ -305,8 +330,20 @@ impl Laid {
                 // moments grow towards its middle.)
                 let inside = near(i).map_or(*c, |k| cells[k]);
                 for (along, twist) in [(c[i], c[2]), (inside[i], inside[2])] {
-                    out.lower[i].larger(along + twist.abs(), p);
-                    out.upper[i].larger(twist.abs() - along, p);
+                    let (lower, upper) = (along + twist.abs(), twist.abs() - along);
+                    out.lower[i].larger(lower, p);
+                    out.upper[i].larger(upper, p);
+                    for (layer, m) in [(i, lower), (i + 2, upper)] {
+                        let most = over[layer][k].unwrap_or(0.0).max(MESH * m);
+                        over[layer][k] = Some(most);
+                    }
+                    for (k, m) in [(i, lower), (i + 2, upper)] {
+                        if let Some(layer) = &self.layers[k] {
+                            let at = p[i] + self.middle[i];
+                            let grip = layer.grip(MESH * m, MESH * c[3 + i], at, p);
+                            out.grips[k].larger(grip, at, layer, self.plate.thickness);
+                        }
+                    }
                 }
             }
             let far =
@@ -419,6 +456,8 @@ struct Most {
     presses: At,
     /// The share of the slab that lifts.
     rises: f64,
+    /// What the bars of each layer have to be held with.
+    grips: [Grips; 4],
 }
 
 impl Most {
@@ -504,116 +543,6 @@ fn place(loads: &SupportLoads, legs: &[Leg], p: [f64; 2]) -> String {
     }
 }
 
-/// Said in the place of what is not calculated.
-pub(crate) const NOT_COMPARED: &str = "NOT ON THE SAFE SIDE: the slab's moments and shear are given and \
-     compared with nothing; nor are the stresses of its bars calculated: the slab can fail before \
-     the ground does; safe once a design code's strengths and rules are held against them";
-
-/// The same where the stresses of its bars are given.
-pub(crate) const BARS_NOT_COMPARED: &str = "NOT ON THE SAFE SIDE: the stresses in the chimneys, the \
-     slab and its bars are given and compared with nothing; how the slab's bars are held at their \
-     ends and in laps is not looked at: steel or concrete can fail before the ground does; safe \
-     once a design code's strengths and rules are held against them";
-
-/// Bars of one direction in one face of the slab.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Mat {
-    /// Their area per metre of the slab, m.
-    pub area: f64,
-    /// From the face that is pressed to their middle, m.
-    pub deep: f64,
-}
-
-/// The pull in bars of `mat` and the pressure on the concrete, Pa, under the
-/// moment `m`, N·m per metre, with the concrete cracked where it is pulled;
-/// `ratio`: the steel's modulus over the concrete's. In balance about the
-/// pressed zone, x high: x²/2 = n a (d − x).
-fn cracked(mat: Mat, m: f64, ratio: f64) -> [f64; 2] {
-    let na = ratio * mat.area;
-    let x = na * ((1.0 + 2.0 * mat.deep / na).sqrt() - 1.0);
-    let arm = mat.deep - x / 3.0;
-    [m / arm / mat.area, 2.0 * m / arm / x]
-}
-
-/// Adds to the slab's method what its bars take: `mats` below across, below
-/// along, above across, above along, each where it is given.
-pub(crate) fn with_bars(method: &mut MethodResult, mats: [Option<Mat>; 4], ratio: Option<f64>) {
-    const PULLS: [(&str, &str); 4] = [
-        ("pull in the lower bars across the line", "σs+x"),
-        ("pull in the lower bars along the line", "σs+y"),
-        ("pull in the upper bars across the line", "σs−x"),
-        ("pull in the upper bars along the line", "σs−y"),
-    ];
-    // (What is pushed through the slab has the lower bars, what is pulled the
-    // upper ones: the least of them.)
-    let deep = mats
-        .iter()
-        .flatten()
-        .map(|m| m.deep)
-        .fold(f64::INFINITY, f64::min);
-    let all = mats.iter().all(Option::is_some);
-    for c in method.cases.iter_mut().filter(|c| c.open.is_none()) {
-        let of = |k: usize| {
-            c.values
-                .iter()
-                .find(|v| v.symbol == NAMES[k].1)
-                .map_or(0.0, |v| v.value)
-        };
-        let mut more = Vec::new();
-        let mut presses = 0.0_f64;
-        let mut bare = Vec::new();
-        for (k, mat) in mats.into_iter().enumerate() {
-            let (name, symbol) = PULLS[k];
-            let m = of(k);
-            match (mat, ratio) {
-                (Some(mat), Some(ratio)) => {
-                    let [pull, press] = cracked(mat, m, ratio);
-                    presses = presses.max(press);
-                    more.push(value(name, symbol, pull, "Pa"));
-                }
-                (None, _) if m > 0.0 => bare.push(name.trim_start_matches("pull in ")),
-                _ => (),
-            }
-        }
-        if !more.is_empty() {
-            more.push(value(
-                "largest pressure in the slab's concrete",
-                "σc",
-                presses,
-                "Pa",
-            ));
-        }
-        if all {
-            let tau = of(4) / deep;
-            more.push(value(
-                "shear round a leg over the depth to the bars",
-                "τ",
-                tau,
-                "Pa",
-            ));
-        }
-        c.values.extend(more);
-        if !bare.is_empty() {
-            c.notes.push(format!(
-                "NOT ON THE SAFE SIDE: the slab bends where it has no bars: {}; safe with bars there",
-                bare.join(", ")
-            ));
-        }
-    }
-    method.assumptions.push(safe(
-        "the concrete takes no pull and the bars on the pressed side no push: the bars on the other \
-         side take it all",
-    ));
-    method.assumptions.push(neutral(
-        "the bars of a layer are spread evenly over the slab's whole side",
-    ));
-    if ratio.is_none() {
-        method
-            .assumptions
-            .push(not_safe_here(crate::sections::NO_MODULI));
-    }
-}
-
 /// Said on a slope that pushes the slab.
 pub(crate) fn pushed() -> Assumption {
     not_safe_here(
@@ -622,8 +551,9 @@ pub(crate) fn pushed() -> Assumption {
     )
 }
 
-/// How the slab of `input` bends; `site`: it as one footing.
-pub(crate) fn method(input: &Input, site: &Site) -> MethodResult {
+/// How the slab of `input` bends, what its bars take and how they are held;
+/// `site`: it as one footing.
+pub(crate) fn methods(input: &Input, site: &Site) -> Vec<MethodResult> {
     let one_soft = site.stiffest(site.depth).is_err();
     let mut assumptions = vec![
         neutral(
@@ -683,11 +613,13 @@ pub(crate) fn method(input: &Input, site: &Site) -> MethodResult {
         assumptions,
     };
     let rank = |c: &CaseResult| c.values.iter().take(4).map(|v| v.value).fold(0.0, f64::max);
-    method.run(rank, || {
+    let mut held = None;
+    let mut bends = method.run(rank, || {
         let mut cases: Vec<CaseResult> = (0..input.loads.cases.len())
             .map(|k| movement::of_all(input.loads, k))
             .collect();
         let mut found: Vec<Vec<(String, Option<Most>)>> = vec![Vec::new(); cases.len()];
+        let mut over = vec![[const { Vec::new() }; 4]; cases.len()];
         for (w, site) in site.waters().enumerate() {
             let laid = Laid::new(input, site, 1)?;
             let loads: Vec<Vec<[f64; 3]>> = (input.loads.cases.iter())
@@ -700,7 +632,7 @@ pub(crate) fn method(input: &Input, site: &Site) -> MethodResult {
                     format!("{name}, the groundwater down at the underside")
                 };
                 for (k, cells) in laid.on(&bed, &loads).into_iter().enumerate() {
-                    let most = cells.map(|c| laid.most(&c, &bed, &loads[k]));
+                    let most = cells.map(|c| laid.most(&c, &bed, &loads[k], &mut over[k]));
                     found[k].push((name.clone(), most));
                 }
             }
@@ -709,8 +641,31 @@ pub(crate) fn method(input: &Input, site: &Site) -> MethodResult {
         for (r, of) in cases.iter_mut().zip(&found) {
             fill(r, of, |p| place(input.loads, &laid.legs, p));
         }
+        for (r, moments) in cases.iter_mut().zip(over).filter(|(r, _)| r.open.is_none()) {
+            let chimneys = (laid.legs.iter().zip(&input.loads.feet))
+                .map(|(l, f)| (f.id.clone(), l.at, l.half))
+                .collect();
+            r.over = Some(OverPlan {
+                lines: laid.plate.lines.clone(),
+                chimneys,
+                moments,
+            });
+        }
+        held = Some((laid, found));
         Ok((Vec::new(), cases))
-    })
+    });
+    // (Drawn for one case: the others' would only fill the memory.)
+    let governs = bends.governing;
+    for (k, c) in bends.cases.iter_mut().enumerate() {
+        c.over = c.over.take().filter(|_| governs == Some(k));
+    }
+    let Some((laid, found)) = held.filter(|(l, _)| l.layers.iter().any(Option::is_some)) else {
+        return vec![bends];
+    };
+    bars::add(&mut bends, &laid.layers);
+    let mut out = vec![bends];
+    out.extend(bars::held(input, &laid, &found));
+    out
 }
 
 /// The largest of all states `of` the ground into `r`.
@@ -755,20 +710,6 @@ fn fill(r: &mut CaseResult, of: &[(String, Option<Most>)], place: impl Fn([f64; 
 mod tests {
     use super::*;
 
-    /// By hand, 100 kN·m per metre on ø20 at 150 mm 0.8 m deep, n = 6.25:
-    /// a = 2094 mm²/m, n a = 13.09 mm, x = 132.3 mm, the arm 755.9 mm; steel
-    /// 63.2 MPa, concrete 2.00 MPa. Both zones hold the same force.
-    #[test]
-    fn bars_in_a_cracked_metre_by_hand() {
-        let mat = Mat {
-            area: 0.01_f64.powi(2) * std::f64::consts::PI / 0.15,
-            deep: 0.8,
-        };
-        let [steel, concrete] = cracked(mat, 100e3, 6.25);
-        assert!((steel / 63.17e6 - 1.0).abs() < 1e-3, "{steel}");
-        assert!((concrete / 2.0e6 - 1.0).abs() < 1e-3, "{concrete}");
-    }
-
     /// 9 × 9 m, 0.9 m high, legs 5 m apart on chimneys of 1 m, no weight.
     fn laid(finer: usize) -> Laid {
         let legs = [[-2.5, -2.5], [2.5, -2.5], [2.5, 2.5], [-2.5, 2.5]];
@@ -794,6 +735,8 @@ mod tests {
             lever: 2.0,
             even: 0.0,
             chimney: 0.0,
+            layers: [const { None }; 4],
+            middle: [0.0; 2],
         }
     }
 
@@ -852,7 +795,15 @@ mod tests {
                 l.even = 40e3;
                 let bed = bed(&l, soft);
                 let all = l.on(&bed, &legs);
-                [0, 1].map(|k| l.most(all[k].as_ref().unwrap(), &bed, &legs[k]).all())
+                [0, 1].map(|k| {
+                    l.most(
+                        all[k].as_ref().unwrap(),
+                        &bed,
+                        &legs[k],
+                        &mut Default::default(),
+                    )
+                    .all()
+                })
             });
             for (a, b) in a.iter().flatten().zip(b.iter().flatten()) {
                 // (Both 4 % larger than found.)

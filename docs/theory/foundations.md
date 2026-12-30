@@ -1830,6 +1830,15 @@ Mindlin/Reissner plate theory and a mixed interpolation*, International Journal 
 
   The area is that of all bars over the slab's side. By hand: 100 kN·m per metre on ø20 at 150 mm, 0.8 m deep, n = 6.25: 63.2 MPa in the steel, 2.0 MPa in the concrete.
   Where the slab bends and has no bars, that is said.
+- **How its bars are held** beyond where they are needed: at every place where their face is stretched, with the moment m and the shear v per metre there and a the bars' area per metre, one of them,
+  \\(A_b\\) in area and \\(\varnothing\\) thick, pulls with F and needs the bond \\(\tau_b\\) along l, the shorter of its two straight lengths from there, up to its first bend:
+
+\\[ F = \frac{m + |v|\,d}{a\,(d - x/3)}\,A_b, \qquad \tau_b = \frac{F}{\pi\,\varnothing\,l} \\]
+
+  The shear adds all of itself, as in [a pad without links](#how-the-bars-are-held-at-their-ends). No place nearer to a bar's end than the slab is high is looked at, as for pads. By hand: the bars above, 8.8 m long,
+  3 m from their middle under 100 kN·m and 50 kN per metre: F = 27.8 kN over l = 1.4 m, so \\(\tau_b\\) = 316 kPa.
+- **Along a lap** the largest F of the layer, wherever it is, goes over the lap's length ([as for pads](#how-the-bars-are-held-at-their-ends)).
+- **The drawing in the report** shows the four moments for the bars at every place of the slab, each the largest of all states of the ground, in the load case that governs.
 
 By hand, for a slab of 9 × 9 m with legs 5 m apart on chimneys of 1 m: the section that ends at the two near edges has two sides of 2.5 m, its middle 0.125 m from the chimney's
 each way, so \\(q = P\,(1/5 + 6 \cdot 0.125/2.5^2) = 0.32\,P\\) per metre. All round the chimney it is 0.25 P. The program gives the same. Its moments over a line through the slab's middle are within 3 % of
@@ -1840,7 +1849,7 @@ than found, as a mesh three times as fine found up to 3.2 % more.
 
 **NOT ON THE SAFE SIDE,** and said:
 
-- The slab's moments, its shear and the stresses of its bars are held against no strength, and how the bars are held at their ends and in laps is not looked at. Safe once a design code's check is done with them.
+- The slab's moments, its shear and the stresses of its bars are held against no strength, and the bond its bars need against no code's lengths. Safe once a design code's check is done with them.
 - The springs do not know of each other. Stiff clay presses more under the slab's edges than they do. Safe with a margin on the moments of the lower bars.
 - Cracks make the slab softer where it bends most. Safe with the calculation repeated with a lower modulus of the concrete.
 - Without a highest stiffness only the soft end is calculated.

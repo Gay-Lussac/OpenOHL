@@ -683,6 +683,70 @@ mod tests {
         assert!(in_files > 0, "the notes name no field");
     }
 
+    /// How a slab bends and how its bars are held stand in the table of what the
+    /// concrete takes, a row each for the whole slab.
+    #[test]
+    fn a_slab_has_its_rows() {
+        const SLAB: &str = r#"
+format = "ohl-foundation"
+version = 4
+id = "slab"
+
+[slab]
+length = "9 m"
+width = "9 m"
+pad_height = "0.9 m"
+chimney_width = "1 m"
+depth = "2 m"
+above_ground = "0.3 m"
+contact = "cast_against_ground"
+
+[slab.pad_bars]
+cover = "50 mm"
+piece = "6 m"
+piece_lap = "900 mm"
+below_along = { diameter = "20 mm", spacing = "150 mm" }
+below_across = { diameter = "20 mm", spacing = "150 mm" }
+above_along = { diameter = "16 mm", spacing = "150 mm" }
+above_across = { diameter = "16 mm", spacing = "150 mm" }
+
+[concrete]
+density = "2500 kg/m3"
+elasticity = "32 GPa"
+
+[steel]
+elasticity = "200 GPa"
+"#;
+        let mut q = question(
+            structure("tutorial-structures/tutorial-pylon.ohls", 1),
+            "pad-footing.ohlfo",
+        );
+        q.foundation = FoundationType::parse(SLAB).unwrap();
+        let (cancel, at) = (CancelToken::new(), At::default());
+        let s = crate::results::Shown::new(answer(q, &cancel, &at).unwrap().unwrap());
+        let of_slab: Vec<[&str; 2]> = (s.rows.iter())
+            .filter(|r| r.place == "the slab")
+            .map(|r| [r.what.as_str(), r.inside.as_deref().unwrap()])
+            .collect();
+        assert_eq!(
+            of_slab,
+            [
+                [
+                    "Inside the concrete, slab: how it bends on the ground",
+                    "moment for the lower bars across the line, per metre"
+                ],
+                [
+                    "Inside the concrete, slab: its bars at their ends",
+                    "bond needed along the straight part beyond"
+                ],
+                [
+                    "Inside the concrete, slab: its bars along their laps",
+                    "bond needed along the lap"
+                ],
+            ]
+        );
+    }
+
     /// Where a leg pulls nearly as much as its footing weighs, the box under the
     /// answer says why the ratio is so large, for which feet, on a line of its
     /// own, and not where nothing presses at all.

@@ -12,6 +12,7 @@ use ohl_foundation_calc::hold::report::largest;
 use ohl_foundation_calc::report::{LoadCases, disagree, hardly_presses, ratio, shown, summary};
 use ohl_foundation_calc::result::{CaseResult, MethodResult};
 use ohl_foundation_calc::sections::BEAM;
+use ohl_foundation_calc::slab;
 use ohl_foundation_link::check::{Calculated, Judged, Outcome};
 use ohl_foundation_link::check_report::{amount, kept, outcome, today, usage};
 use ohl_foundation_link::open::{Open, Point, open};
@@ -255,16 +256,17 @@ impl Shown {
 }
 
 /// What is inside the concrete, a row per foot and method, and one per method
-/// of a frame's beams: of each method the foot with the most first.
+/// of a frame's beams and of a slab: of each method the foot with the most first.
 fn inside(a: &Answer) -> Vec<Row> {
     let of_feet = (a.results.inside.iter().enumerate())
         .flat_map(|(k, f)| f.methods.iter().map(move |m| (Some((k, &f.foot)), m)));
-    let of_beams = (a.results.frame.iter())
-        .filter(|m| m.id.starts_with(BEAM))
+    // (Of all feet together.)
+    let of_all = (a.results.frame.iter())
+        .filter(|m| m.id.starts_with(BEAM) || m.id.starts_with(slab::OF))
         .map(|m| (None, m));
     let mut order: Vec<&str> = Vec::new();
     let mut out: Vec<(usize, f64, Row)> = Vec::new();
-    for (foot, m) in of_feet.chain(of_beams) {
+    for (foot, m) in of_feet.chain(of_all) {
         let n = order.iter().position(|id| *id == m.id).unwrap_or_else(|| {
             order.push(m.id);
             order.len() - 1
@@ -278,7 +280,11 @@ fn inside(a: &Answer) -> Vec<Row> {
         }
         let first = c.and_then(|c| c.values.first());
         let row = Row {
-            place: foot.map_or("the frame".into(), |(_, id)| format!("foot {id}")),
+            place: match foot {
+                Some((_, id)) => format!("foot {id}"),
+                None if m.id.starts_with(slab::OF) => "the slab".into(),
+                None => "the frame".into(),
+            },
             what: m.title.to_owned(),
             case: c.map_or(String::new(), |c| c.title.clone()),
             case_said: String::new(),

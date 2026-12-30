@@ -17,7 +17,9 @@ use ohl_foundation_model::bodies::Part;
 use ohl_foundation_model::inside::{What, plan_of};
 use ohl_foundation_model::laps::Laps;
 
-use super::ends::{Needed, SOURCE, along_laps, assumed, assumed_of_laps, in_pieces, sheared};
+use super::ends::{
+    Needed, SOURCE, along_laps, assumed, assumed_of_laps, in_pieces, longest, sheared,
+};
 use super::{BEAM, BEAM_ENDS, BEAM_LAPS, Cross, NOT_HELD, Of, PLANE, Stress, rectangle, si};
 use crate::framed::FORCES;
 use crate::hold::{About, by_first, found, mark};
@@ -337,7 +339,7 @@ impl Beams<'_> {
             "how the footing takes over from the bars, and whether they lie in its pad or its \
              chimney over all that length, is not looked at; safe once the joint is designed",
         ));
-        said.push(in_pieces(self.laps(), self.bars.iter().flatten()));
+        said.push(in_pieces(self.laps(), longest(self.bars.iter().flatten())));
         let about = About {
             id: BEAM_ENDS,
             title: "Inside the concrete, beams: their bars held in the footings",

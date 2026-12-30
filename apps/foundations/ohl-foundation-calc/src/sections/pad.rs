@@ -40,7 +40,7 @@ use ohl_foundation_model::laps::Laps;
 use ohl_foundation_model::piles::PileHead;
 use ohl_foundation_model::plan::{P, area, cut, outline};
 
-use super::ends::{Held, Needed, SOURCE, along_laps, assumed, assumed_of_laps, in_pieces};
+use super::ends::{Held, Needed, SOURCE, along_laps, assumed, assumed_of_laps, in_pieces, longest};
 use super::{
     Cross, NOT_HELD, Of, PAD_ABOVE, PAD_ABOVE_ENDS, PAD_ABOVE_LAPS, PAD_AROUND, PAD_BELOW,
     PAD_BELOW_ENDS, PAD_BELOW_LAPS, PAD_SHEAR, PLANE, Stress, rectangle,
@@ -822,7 +822,10 @@ impl Pad<'_> {
                  from there comes out above within the pad's height; safe with bent ends or hooks, \
                  or once a code's length is there",
             ),
-            in_pieces(self.laps(), self.bars[usize::from(above)].iter().flatten()),
+            in_pieces(
+                self.laps(),
+                longest(self.bars[usize::from(above)].iter().flatten()),
+            ),
         ]);
         let about = About {
             id: if above {

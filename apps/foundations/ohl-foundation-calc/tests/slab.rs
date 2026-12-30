@@ -229,3 +229,62 @@ fn its_bars_have_their_stresses() {
         c.notes
     );
 }
+
+/// How its bars are held: the pull with the shear in it over the surface of
+/// the straight part beyond, from beside a chimney (its face is 1.45 m from the
+/// bars' ends) or nearer to the end, but no nearer than the slab is high; along
+/// a lap the most a bar pulls with, wherever that is. (Laps are in files from
+/// version 4 on.)
+#[test]
+fn its_bars_are_held() {
+    let lapped = |version: &str, more: &str| {
+        let slab = SLAB.replace("version = 1", version);
+        let bars = BARS.replace("outside", &format!("{more}\noutside"));
+        run(&(slab + &bars), WIND)
+    };
+    let of_id = |r: &Results, id: &str| r.frame.iter().find(|m| m.id == id).cloned();
+    let r = lapped("version = 2", "");
+    assert!(of_id(&r, "slab-bars-laps").is_none());
+    let ends = of_id(&r, "slab-bars-ends").unwrap();
+    let c = &ends.cases[0];
+    let around = std::f64::consts::PI * of(c, "Ø");
+    near(of(c, "τ_b"), of(c, "F") / around / of(c, "l"));
+    assert!(of(c, "l") < 1.45 && of(c, "l") > 0.9 && of(c, "F") > of(c, "F_0"));
+    // Its pull by the moment alone is no more than in the slab's own table.
+    let steel = of(&bends(&r).cases[0], "σs+x") * 314.159e-6;
+    assert!(of(c, "F_0") < 1.001 * steel && of(c, "F_0") > 0.8 * steel);
+
+    let r = lapped("version = 4", "piece = \"6 m\"\npiece_lap = \"900 mm\"");
+    let laps = of_id(&r, "slab-bars-laps").unwrap();
+    let c = &laps.cases[0];
+    near(
+        of(c, "τ_b"),
+        of(c, "F") / (std::f64::consts::PI * of(c, "Ø")) / 0.9,
+    );
+    // Pieces as long as the bars: no lap.
+    let r = lapped("version = 4", "piece = \"12 m\"\npiece_lap = \"900 mm\"");
+    assert!(of_id(&r, "slab-bars-laps").is_none());
+}
+
+/// The drawing of its moments holds at its darkest what the table says, for
+/// the case that governs alone; nothing is drawn over a chimney.
+#[test]
+fn its_moments_over_the_plan() {
+    let r = run(&(SLAB.replace("version = 1", "version = 2") + BARS), WIND);
+    let m = bends(&r);
+    for (k, c) in m.cases.iter().enumerate() {
+        assert_eq!(c.over.is_some(), m.governing == Some(k));
+    }
+    let c = &m.cases[m.governing.unwrap()];
+    let over = c.over.as_ref().unwrap();
+    for (moments, symbol) in over.moments.iter().zip(["m+x", "m+y", "m−x", "m−y"]) {
+        let most = moments.iter().flatten().fold(0.0_f64, |a, v| a.max(*v));
+        near(most, of(c, symbol));
+        assert!(moments.iter().any(Option::is_none));
+        assert_eq!(
+            moments.len(),
+            (over.lines[0].len() - 1) * (over.lines[1].len() - 1)
+        );
+    }
+    assert_eq!(over.chimneys.len(), 4);
+}

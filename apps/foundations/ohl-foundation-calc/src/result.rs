@@ -156,6 +156,25 @@ pub struct CaseResult {
     /// uphill at the surface and without it (only on a slope; [`crate::uphill`]).
     #[serde(skip)]
     pub turned: Vec<Turned>,
+    /// The moments of a slab over its plan (only by the method of how it bends,
+    /// in the case that governs).
+    #[serde(skip)]
+    pub over: Option<OverPlan>,
+}
+
+/// The largest bending moments of a slab at every place of it, whichever state
+/// of the ground they are from.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OverPlan {
+    /// Where its elements begin and end across and along the line, from its
+    /// middle, m.
+    pub lines: [Vec<f64>; 2],
+    /// Its chimneys: the foot, the middle, half the side, m.
+    pub chimneys: Vec<(String, [f64; 2], f64)>,
+    /// The moments that stretch the underside across and along the line, and
+    /// the top the same, N·m per metre, in every element: along the line first,
+    /// then across; none under a chimney.
+    pub moments: [Vec<Option<f64>>; 4],
 }
 
 /// The moment and the shear at one depth of a block under one load.
@@ -672,6 +691,7 @@ impl CaseResult {
             base: Vec::new(),
             bent: Vec::new(),
             turned: Vec::new(),
+            over: None,
         }
     }
 

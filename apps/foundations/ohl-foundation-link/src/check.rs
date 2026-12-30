@@ -1659,6 +1659,7 @@ density = "2420 kg/m3"
             base: Vec::new(),
             bent: Vec::new(),
             turned: Vec::new(),
+            over: None,
         };
         let method = |title: &'static str, c: CaseResult| MethodResult {
             id: title,

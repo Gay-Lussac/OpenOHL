@@ -567,6 +567,7 @@ mod tests {
             base: Vec::new(),
             bent: Vec::new(),
             turned: Vec::new(),
+            over: None,
         };
         let method = |id: &'static str, case: result::CaseResult| result::MethodResult {
             id,

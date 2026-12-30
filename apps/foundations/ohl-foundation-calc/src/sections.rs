@@ -24,10 +24,13 @@ mod ends;
 mod pad;
 mod upright;
 
+pub(crate) use ends::{
+    SOURCE as SOURCE_OF_BOND, assumed_of_bond, assumed_of_laps, in_pieces as bars_in_pieces,
+};
 pub(crate) use pad::along_lines;
 
 use ohl_core::units::{Length, STANDARD_GRAVITY};
-use ohl_foundation_model::bodies::{Body, Part, Shape};
+use ohl_foundation_model::bodies::{Body, Part};
 use ohl_foundation_model::inside::{Bar, Inside, Profiles, What};
 use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::plan::P;
@@ -184,9 +187,10 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
             }
         }
     }
-    if let (Some(slab), true) = (&input.foundation.slab, parts.pad.is_some()) {
-        let sides = [slab.width.si(), slab.length.si()];
-        of.slab_bars(r, sides);
+    if r.frame.iter().any(|m| m.id == slab::ENDS_ID) {
+        let both = [NOT_COMPARED, slab::NOT_COMPARED];
+        (r.not_calculated).retain(|t| !both.contains(&t.as_str()));
+        (r.not_calculated).insert(0, slab::BARS_NOT_COMPARED.to_owned());
     }
     if parts.beams.is_some() {
         beams::add(&of, r);
@@ -256,50 +260,6 @@ impl<'a> Of<'a> {
         let f = input.foundation;
         let steel = f.steel.as_ref()?.elasticity?.si();
         Some(steel / f.concrete.as_ref()?.elasticity?.si())
-    }
-
-    /// The slab's bars under what it bends with; `sides`: across the line and
-    /// along it, m.
-    fn slab_bars(&self, r: &mut Results, sides: [f64; 2]) {
-        let Some(m) = (r.frame.iter_mut()).find(|m| m.id == slab::ID && m.missing.is_empty())
-        else {
-            return;
-        };
-        let Some(Shape::Box { min, max }) =
-            (self.bodies.iter().find(|b| b.part == Part::Slab)).map(|b| &b.shape)
-        else {
-            return;
-        };
-        // (Across the line they lie side by side along it.)
-        let mats = [
-            (What::BelowAcross, 1),
-            (What::BelowAlong, 0),
-            (What::AboveAcross, 1),
-            (What::AboveAlong, 0),
-        ]
-        .map(|(what, beside)| {
-            let all: Vec<_> = self.inside.bars.iter().filter(|b| b.what == what).collect();
-            let first = all.first()?;
-            // (Bent ends go up or down from the straight part, which is the
-            // farthest from the face that is pressed.)
-            let lower = matches!(what, What::BelowAcross | What::BelowAlong);
-            let z = first.line.iter().map(|p| p[2]);
-            let deep = match lower {
-                true => max[2] - z.fold(f64::INFINITY, f64::min),
-                false => z.fold(f64::NEG_INFINITY, f64::max) - min[2],
-            };
-            let one = std::f64::consts::FRAC_PI_4 * first.diameter.powi(2);
-            #[allow(clippy::cast_precision_loss)]
-            let area = one * all.len() as f64 / sides[beside];
-            Some(slab::Mat { area, deep })
-        });
-        if mats.iter().all(Option::is_none) {
-            return;
-        }
-        slab::with_bars(m, mats, self.ratio);
-        let both = [NOT_COMPARED, slab::NOT_COMPARED];
-        (r.not_calculated).retain(|t| !both.contains(&t.as_str()));
-        (r.not_calculated).insert(0, slab::BARS_NOT_COMPARED.to_owned());
     }
 
     fn body(&self, foot: usize, parts: &[Part]) -> Option<&'a Body> {

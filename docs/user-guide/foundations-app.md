@@ -817,11 +817,11 @@ beside each other for a way. On **Measures**, under the bars of a pad, a block o
   stays NOT ON THE SAFE SIDE until one has judged it. None does yet.
 - **The quantities** count the laps: a bar's length there has them in it. With one of the two fields missing they are not
   counted, and that is listed; with neither, nothing is said of them there. In 3D the bars are drawn in one piece.
-- **Under a slab** only the quantities change: the laps of its bars are not calculated.
+- **Under a slab** the row is **Inside the concrete, slab: its bars along their laps**, with a value for each of its four layers.
 
 ### A slab under all legs
 
-*Built, in active development (not approved yet).* With the modulus of its concrete given (page **Measures**, *Concrete*) the row **How the slab bends on the ground** has, per load case:
+*Built, in active development (not approved yet).* With the modulus of its concrete given (page **Measures**, *Concrete*) **Inside the concrete, slab: how it bends on the ground** has, per load case:
 
 | Value | What it is |
 |---|---|
@@ -834,7 +834,16 @@ beside each other for a way. On **Measures**, under the bars of a pad, a block o
 | **σs+x**, **σs+y**, **σs−x**, **σs−y** | With its bars given (`[slab.pad_bars]`) and both moduli: the pull in the lower and the upper bars, across and along the line |
 | **σc**, **τ** | The largest pressure in the slab's concrete, and **q** over the least depth to the bars |
 
-Below them stands where each is largest and with which ground: soft, stiff, or soft under one half. Give a highest stiffness of the layers (`stiffness_upper`), else only the soft end is
+Two more rows with its bars and both moduli given: **Inside the concrete, slab: its bars at their ends**, and with
+the lap given **its bars along their laps**. Each has the bond the bars of the four layers need, **τ_b+x** to **τ_b−y**, in MPa. Longer or
+thinner bars at closer spacing need less.
+
+The report draws the four moments over the plan of the slab, for the load case that governs: where it bends most, and
+where hardly at all.
+
+![The report's drawing: the slab seen from above four times, for the lower bars across and along the line and the upper ones, darker where it bends more; the lower ones are dark at the two pushed legs, the upper ones between the legs](../images/foundations-app-slab-moments.png)
+
+Below the values stands where each is largest and with which ground: soft, stiff, or soft under one half. Give a highest stiffness of the layers (`stiffness_upper`), else only the soft end is
 calculated. What it needs to hold is for a design code: until one judges it, the outcome is no pass. [How it is calculated](../theory/foundations.md#how-a-slab-bends).
 
 ### Judged by a design code

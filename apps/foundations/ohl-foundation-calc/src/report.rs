@@ -25,7 +25,8 @@ use crate::feet::Places;
 pub use crate::footings::HARDLY;
 use crate::footings::PULLS;
 use crate::result::{
-    BeamForces, CaseResult, FootResult, Kind, MethodResult, NOT_COMPLETE, Results, Side, Value,
+    BeamForces, CaseResult, FootResult, Kind, MethodResult, NOT_COMPLETE, OverPlan, Results, Side,
+    Value,
 };
 use crate::{hold, movement, sections, slab, slope};
 
@@ -941,6 +942,15 @@ fn method(doc: &mut Document, m: &MethodResult, which: LoadCases, places: &Place
     {
         frame(doc, c, places);
     }
+    if let Some(over) = m.governing.and_then(|k| m.cases[k].over.as_ref()) {
+        doc.figure(
+            over_plan(over, places),
+            "The largest bending moments of the slab at every place of it under the case named \
+             governing, whichever state of the ground they are from, seen from above; the line runs \
+             up the page, the chimneys are grey. The circle marks the largest of each. They are for \
+             seeing where bars are needed: nothing here says that fewer do elsewhere.",
+        );
+    }
     // (Of the load cases left out too: each thing once, with the first one it
     // is said of.)
     let mut once: BTreeMap<&str, usize> = BTreeMap::new();
@@ -1191,6 +1201,124 @@ fn around(beams: &[BeamForces], places: &Places) -> String {
     out + "</svg>"
 }
 
+/// A slab's moments over its plan: what stretches its underside across and
+/// along the line, and its top the same, in fifths of the largest of all.
+fn over_plan(over: &OverPlan, places: &Places) -> String {
+    const WIDE: f64 = 196.0;
+    const TOP: f64 = 36.0;
+    // One colour, light to dark; the lightest is nearly none.
+    const BANDS: [&str; 5] = ["#edf3fa", "#c3d8ee", "#8db5dd", "#4a86c0", "#1a4f87"];
+    const NAMES: [&str; 4] = [
+        "m+x: underside, across",
+        "m+y: underside, along",
+        "m−x: top, across",
+        "m−y: top, along",
+    ];
+    let [xs, ys] = &over.lines;
+    let ends = |l: &[f64]| [l[0], l[l.len() - 1]];
+    let ([left, right], [behind, ahead]) = (ends(xs), ends(ys));
+    let scale = WIDE / (right - left).max(ahead - behind);
+    let high = (ahead - behind) * scale;
+    let largest = (over.moments.iter().flatten().flatten()).fold(0.0_f64, |a, v| a.max(*v));
+    if largest <= 0.0 {
+        return String::new();
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let band = |v: f64| ((v / largest * 5.0) as usize).min(4);
+    let mut out = format!(
+        "<svg viewBox=\"0 0 850 {:.0}\" width=\"100%\" style=\"max-width:850px\" \
+         font-family=\"sans-serif\" font-size=\"11\">",
+        TOP + high + 44.0
+    );
+    let rows = ys.len() - 1;
+    for (k, of) in over.moments.iter().enumerate() {
+        #[allow(clippy::cast_precision_loss)]
+        let from = 4.0 + k as f64 * (WIDE + 18.0);
+        let x = |v: f64| from + (v - left) * scale;
+        let y = |v: f64| TOP + (ahead - v) * scale;
+        out += &format!("<text x=\"{from:.1}\" y=\"12\">{}</text>", NAMES[k]);
+        let mut most: Option<(f64, [f64; 2])> = None;
+        let of = |i: usize, j: usize| of.get(i * rows + j).copied().flatten();
+        for j in 0..rows {
+            // (Neighbours of one colour are drawn as one.)
+            let mut i = 0;
+            while i + 1 < xs.len() {
+                let first = i;
+                let colour = of(i, j).map(band);
+                while i + 1 < xs.len() && of(i, j).map(band) == colour {
+                    if let Some(v) = of(i, j).filter(|v| most.is_none_or(|m| *v > m.0)) {
+                        let middle = |l: &[f64], k: usize| f64::midpoint(l[k], l[k + 1]);
+                        most = Some((v, [middle(xs, i), middle(ys, j)]));
+                    }
+                    i += 1;
+                }
+                let Some(colour) = colour else { continue };
+                // (A hair wider, for no gaps between them.)
+                out += &format!(
+                    "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{}\"/>",
+                    x(xs[first]),
+                    y(ys[j + 1]),
+                    (xs[i] - xs[first]) * scale + 0.2,
+                    (ys[j + 1] - ys[j]) * scale + 0.2,
+                    BANDS[colour]
+                );
+            }
+        }
+        out += &format!(
+            "<rect x=\"{from:.1}\" y=\"{TOP}\" width=\"{:.1}\" height=\"{high:.1}\" fill=\"none\" \
+             stroke=\"#333\"/>",
+            (right - left) * scale
+        );
+        for (id, at, half) in &over.chimneys {
+            out += &format!(
+                "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"#bbb\" \
+                 stroke=\"#333\"/>",
+                x(at[0] - half),
+                y(at[1] + half),
+                2.0 * half * scale,
+                2.0 * half * scale
+            );
+            // (Named once, where they stand in the first.)
+            if k == 0 {
+                let place = places
+                    .of_foot(id)
+                    .map(|p| format!("<title>{}</title>", escaped(p)));
+                out += &format!(
+                    "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\">{}{}</text>",
+                    x(at[0]),
+                    y(at[1]) + 4.0,
+                    escaped(id),
+                    place.unwrap_or_default()
+                );
+            }
+        }
+        if let Some((v, at)) = most.filter(|m| m.0 > 0.0) {
+            out += &format!(
+                "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4\" fill=\"none\" stroke=\"#d1495b\" \
+                 stroke-width=\"2\"/><text x=\"{from:.1}\" y=\"27\" fill=\"#666\">up to {:.1} \
+                 kN·m/m</text>",
+                x(at[0]),
+                y(at[1]),
+                v / 1e3
+            );
+        }
+    }
+    for (k, colour) in BANDS.iter().enumerate() {
+        #[allow(clippy::cast_precision_loss)]
+        let (from, k) = (4.0 + k as f64 * 128.0, k as f64);
+        let y = TOP + high + 18.0;
+        out += &format!(
+            "<rect x=\"{from:.1}\" y=\"{y:.1}\" width=\"14\" height=\"12\" fill=\"{colour}\" \
+             stroke=\"#999\"/><text x=\"{:.1}\" y=\"{:.1}\">{:.0} to {:.0} kN·m/m</text>",
+            from + 19.0,
+            y + 10.0,
+            k / 5.0 * largest / 1e3,
+            (k + 1.0) / 5.0 * largest / 1e3
+        );
+    }
+    out + "</svg>"
+}
+
 /// A foot's name inside a drawing.
 pub(crate) fn escaped(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;")
@@ -1378,7 +1506,7 @@ pub fn summary(r: &Results) -> Vec<String> {
         out.extend(leans(r, m));
     }
     for m in &r.frame {
-        if m.id.starts_with(sections::BEAM) {
+        if m.id.starts_with(sections::BEAM) || (m.id.starts_with(slab::OF) && m.id != slab::ID) {
             out.push(hold::report::line(m));
             continue;
         }

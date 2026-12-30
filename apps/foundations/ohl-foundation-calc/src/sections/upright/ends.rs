@@ -18,7 +18,7 @@ use ohl_foundation_model::laps::Laps;
 use ohl_foundation_model::plan::away;
 
 use super::super::ends::{
-    Held, Needed, SOURCE, along_laps, assumed, assumed_of_laps, in_pieces, sheared,
+    Held, Needed, SOURCE, along_laps, assumed, assumed_of_laps, in_pieces, longest, sheared,
 };
 use super::super::{
     BLOCK_ENDS, BLOCK_HEADS, BLOCK_LAPS, CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP, Cross,
@@ -174,7 +174,7 @@ impl Upright<'_> {
                 "nearer to the underside than the block is wide no section is looked at: a crack at \
                  45° comes out below there; safe with bent ends, or once a code's length is there",
             ),
-            in_pieces(self.laps(), self.uprights.iter()),
+            in_pieces(self.laps(), longest(self.uprights.iter())),
         ]);
         said.extend(self.is_twisted());
         let about = About {
