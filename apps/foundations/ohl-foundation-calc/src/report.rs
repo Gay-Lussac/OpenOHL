@@ -1714,6 +1714,7 @@ pub fn with_places(blocks: &mut [Block], places: &Places) {
             Block::Heading(_, t) | Block::Para(t) | Block::Note(t) | Block::Verdict(_, t) => say(t),
             Block::Figure { caption, .. } => say(caption),
             Block::List(all) => all.iter_mut().for_each(say),
+            Block::Noted(all) => all.iter_mut().for_each(|(_, t)| say(t)),
             Block::Table(t) => {
                 let feet: Vec<bool> = (t.columns.iter())
                     .map(|c| [FOOT, BEAM].contains(&c.name.as_str()))

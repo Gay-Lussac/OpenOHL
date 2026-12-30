@@ -21,7 +21,7 @@
 //! breaking and no tables over pages, which a report of thousands of rows
 //! needs. A browser's print to PDF has all three.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 mod long;
@@ -29,6 +29,8 @@ mod marks;
 pub mod notes;
 pub use long::{LongTable, Reading, Rows, Sheet};
 pub use marks::{Typed, without_marks};
+
+use notes::{Category, Weight};
 
 /// The warning on every report.
 pub const WARNING: &str = "Pre-alpha software: results must be verified by a qualified engineer.";
@@ -97,7 +99,7 @@ fn head_with(h: &mut String, title: &str, what: &str, date: &str, extra: &str) {
         h,
         "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <title>{what} — {}</title><style>{STYLE}{extra}</style></head><body>\n",
+         <title>{what} — {}</title><style>{STYLE}{NOTED_STYLE}{extra}</style></head><body>\n",
         esc(title)
     );
     let _ = writeln!(h, "<h1>{what} — {}</h1>", esc(title));
@@ -132,15 +134,89 @@ pub fn is_warning(note: &str) -> bool {
     note.contains(NOT_SAFE) || is_open(note)
 }
 
+/// The style of [`noted`]'s headings, after a page's own style.
+pub const NOTED_STYLE: &str = "\
+p.group{font-weight:bold;margin:8px 0 2px}p.type{font-weight:bold;margin:4px 0 2px 14px}\
+p.group,p.type{break-after:avoid}p.type+ul{margin-left:32px}";
+
 /// A list of `items`, those that warn ([`is_warning`]) marked, and those
-/// saying NOT COUNTED (a bill's, which no check counts).
+/// saying NOT COUNTED (a bill's, which no check counts). Where one of several
+/// does, under the headings the windows have ([`noted`]; 2026-12-29).
 pub fn list(h: &mut String, items: &[String]) {
-    h.push_str("<ul>\n");
-    for i in items {
-        if is_warning(i) || i.contains("NOT COUNTED") {
-            let _ = writeln!(h, "<li class=\"notsafe\">{}</li>", esc(i));
+    let of: Vec<(Category, &str)> = (items.iter())
+        .map(|i| (printed_as(i), i.as_str()))
+        .collect();
+    match items.len() > 1 && of.iter().any(|(c, _)| c.is_red()) {
+        true => noted(h, &of, "notsafe", esc),
+        false => items_html(h, of, "notsafe", &esc),
+    }
+}
+
+/// The category of an item of a printed list, as a window's box has it.
+pub fn printed_as(item: &str) -> Category {
+    let weight = match (is_warning(item), item.contains(NOT_COUNTED)) {
+        (true, _) => Weight::Red,
+        (_, true) => Weight::Warning,
+        // (A definition may speak of limits: only what warns is judged.)
+        _ => Weight::Plain,
+    };
+    notes::category(item, weight)
+}
+
+/// What an item of a bill says that no check counts.
+const NOT_COUNTED: &str = "NOT COUNTED";
+
+/// `items` under the headings of the windows with their numbers, the worst first,
+/// and with more than [`notes::FEW`] red ones those not on the safe side by what
+/// they are about: the same headings in the same order as there, but every text
+/// whole, for on paper nothing can be opened. What warns has the class `red`;
+/// `text` writes a text as HTML.
+pub fn noted(h: &mut String, items: &[(Category, &str)], red: &str, text: impl Fn(&str) -> String) {
+    let mut by: BTreeMap<Category, Vec<&str>> = Default::default();
+    for (c, i) in items {
+        by.entry(*c).or_default().push(i);
+    }
+    let many = items.iter().filter(|(c, _)| c.is_red()).count() > notes::FEW;
+    let headings: BTreeMap<Category, &str> = by.keys().map(|c| (*c, c.heading())).collect();
+    let mut left: Vec<(Category, Vec<&str>)> = by.into_iter().collect();
+    while !left.is_empty() {
+        let title = headings[&left[0].0];
+        let (under, rest): (Vec<_>, Vec<_>) =
+            left.into_iter().partition(|(c, _)| headings[c] == title);
+        left = rest;
+        let class = match under[0].0.is_red() {
+            true => format!(" {red}"),
+            false => String::new(),
+        };
+        let n: usize = under.iter().map(|(_, of)| of.len()).sum();
+        let _ = writeln!(h, "<p class=\"group{class}\">{title} ({n})</p>");
+        if many && matches!(under[0].0, Category::NotSafe(_)) {
+            for (c, of) in under {
+                let n = of.len();
+                let _ = writeln!(h, "<p class=\"type{class}\">{} ({n})</p>", c.title());
+                items_html(h, of.into_iter().map(|i| (c, i)), red, &text);
+            }
         } else {
-            let _ = writeln!(h, "<li>{}</li>", esc(i));
+            let of = |(c, of): (Category, Vec<_>)| of.into_iter().map(move |i| (c, i));
+            items_html(h, under.into_iter().flat_map(of), red, &text);
+        }
+    }
+}
+
+/// `items` as a list, those that warn, by their category or their words, with the
+/// class `red`.
+fn items_html<'a>(
+    h: &mut String,
+    items: impl IntoIterator<Item = (Category, &'a str)>,
+    red: &str,
+    text: &impl Fn(&str) -> String,
+) {
+    h.push_str("<ul>\n");
+    for (c, i) in items {
+        if c.is_red() || is_warning(i) || i.contains(NOT_COUNTED) {
+            let _ = writeln!(h, "<li class=\"{red}\">{}</li>", text(i));
+        } else {
+            let _ = writeln!(h, "<li>{}</li>", text(i));
         }
     }
     h.push_str("</ul>\n");
@@ -424,8 +500,12 @@ pub enum Block {
     Verdict(Judgement, String),
     /// A note, in grey: it explains; what warns is a paragraph or a list.
     Note(String),
-    /// A list; items starting with NOT ON THE SAFE SIDE marked.
+    /// A list; items that warn marked, and under the windows' headings
+    /// ([`list`]).
     List(Vec<String>),
+    /// Notes whose categories are known from more than their words, under the
+    /// windows' headings ([`noted`]).
+    Noted(Vec<(Category, String)>),
     /// A table.
     Table(Table),
     /// Text as it is (a file's content).
@@ -592,6 +672,13 @@ impl Document {
         }
     }
 
+    /// Adds notes of known categories (none when `items` is empty).
+    pub fn noted(&mut self, items: Vec<(Category, String)>) {
+        if !items.is_empty() {
+            self.blocks.push(Block::Noted(items));
+        }
+    }
+
     /// Adds a drawing: `svg` an `<svg>` element made by the program (see
     /// [`Block::Figure`]), `caption` under it.
     pub fn figure(&mut self, svg: String, caption: impl Into<String>) {
@@ -686,6 +773,7 @@ impl Document {
                 }
                 Block::Figure { caption, .. } => vec![caption],
                 Block::List(all) => all.iter_mut().collect(),
+                Block::Noted(all) => all.iter_mut().map(|(_, t)| t).collect(),
                 Block::Table(t) => std::iter::once(&mut t.caption)
                     .chain(t.columns.iter_mut().map(|c| &mut c.name))
                     .chain(t.rows.iter_mut().flat_map(|r| r.0.iter_mut()))
@@ -739,6 +827,11 @@ impl Document {
                     let _ = writeln!(h, "<p class=\"note\">{}</p>", esc(text));
                 }
                 Block::List(items) => list(&mut h, items),
+                Block::Noted(items) => {
+                    let of: Vec<(Category, &str)> =
+                        items.iter().map(|(c, t)| (*c, t.as_str())).collect();
+                    noted(&mut h, &of, "notsafe", esc);
+                }
                 Block::Pre(text) => {
                     let _ = writeln!(h, "<pre>{}</pre>", esc(text));
                 }
@@ -920,6 +1013,67 @@ mod tests {
         assert_eq!(h.matches("notsafe").count(), 1);
     }
 
+    /// A list with what warns has the windows' headings in their order, by
+    /// what it is about when there are many, and every text whole.
+    #[test]
+    fn a_printed_list_has_the_headings_of_the_windows() {
+        let page = |items: &[String]| {
+            let mut h = String::new();
+            list(&mut h, items);
+            for i in items {
+                assert_eq!(h.matches(&format!(">{}</li>", esc(i))).count(), 1, "{i}");
+            }
+            let of = |l: &str| {
+                l.strip_suffix("</p>")
+                    .and_then(|l| Some(l.split_once('>')?.1.to_owned()))
+            };
+            h.lines().filter_map(of).collect::<Vec<_>>()
+        };
+        let mut items = vec![
+            "A definition".to_owned(),
+            "NOT ON THE SAFE SIDE: the jumpers' pull is left out".to_owned(),
+            "S2: NOT CHECKED: no ground".to_owned(),
+        ];
+        assert!(page(&items[..2][1..]).is_empty(), "one alone");
+        assert!(page(&items[..1]).is_empty(), "nothing warns");
+        let few = ["Not checked (1)", "Not on the safe side (1)", "Notes (1)"];
+        assert_eq!(page(&items), few);
+        items
+            .extend((0..8).map(|k| format!("NOT ON THE SAFE SIDE: insulator string {k} left out")));
+        let many = page(&items);
+        assert_eq!(
+            many,
+            [
+                "Not checked (1)",
+                "Not on the safe side (9)",
+                "Jumpers (1)",
+                "Strings and posts (8)",
+                "Notes (1)"
+            ]
+        );
+        // Red under a red heading also where the words alone do not say it.
+        let mut h = String::new();
+        noted(
+            &mut h,
+            &[(Category::NotChecked, "no stiffness")],
+            "warns",
+            esc,
+        );
+        assert!(h.contains("<li class=\"warns\">no stiffness</li>"), "{h}");
+        // The same headings as the box of a window.
+        let told: Vec<(Weight, &String)> = (items.iter())
+            .map(|i| match is_warning(i) {
+                true => (Weight::Red, i),
+                false => (Weight::Plain, i),
+            })
+            .collect();
+        let window: Vec<String> = (notes::headings(&told).iter())
+            .map(|h| format!("{} ({})", h.title, h.count()))
+            .collect();
+        let printed: Vec<&String> = many.iter().filter(|l| window.contains(l)).collect();
+        assert_eq!(printed, window.iter().collect::<Vec<_>>());
+    }
+
     #[test]
     fn a_document_is_one_page_without_external_resources() {
         let mut d = Document::new("Line summary", "Example <line>", "2026-12-12");
@@ -1010,7 +1164,9 @@ mod tests {
             "<p class=\"judged open\"><strong>NOT ALL CHECKED.</strong> 1 span</p>",
             "<p class=\"notsafe\">NOT CHECKED: a</p>\n<p>plain</p>",
             "<h3 class=\"notsafe\">NOT ON THE SAFE SIDE here: 1</h3>\n<p class=\"note\">grey</p>",
-            "<li class=\"notsafe\">NOT ALL CHECKED: c</li>\n<li>d</li>",
+            "<p class=\"group notsafe\">Not checked (1)</p>\n<ul>\n\
+             <li class=\"notsafe\">NOT ALL CHECKED: c</li>\n</ul>\n\
+             <p class=\"group\">Notes (1)</p>\n<ul>\n<li>d</li>\n</ul>",
             "<td class=\"notsafe\">NOT CHECKED</td><td class=\"n\">1</td>",
             "<td>checked in full</td>",
             ".notsafe{color:#b00}li.notsafe,p.notsafe{border-left:3px solid #b00",

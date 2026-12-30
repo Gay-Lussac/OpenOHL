@@ -144,8 +144,9 @@ pub fn report_html(input: &ReportInput) -> String {
         h,
         "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <title>Structure report — {}</title><style>{STYLE}</style></head><body>\n",
-        esc(&t.id)
+         <title>Structure report — {}</title><style>{STYLE}{}</style></head><body>\n",
+        esc(&t.id),
+        ohl_document::NOTED_STYLE
     );
     let _ = writeln!(
         h,
@@ -650,11 +651,13 @@ pub fn report_html(input: &ReportInput) -> String {
     if notes.is_empty() {
         h.push_str("<p>None.</p>\n");
     } else {
-        h.push_str("<ul>\n");
-        for n in notes {
-            let _ = writeln!(h, "<li{}>{}</li>", warns(&n), plain(&n));
-        }
-        h.push_str("</ul>\n");
+        // (As the application's box: what is over a limit red too.)
+        let of = |n: &String| match ohl_document::notes::is_over(n) {
+            true => ohl_document::notes::category(n, ohl_document::notes::Weight::Red),
+            false => ohl_document::printed_as(n),
+        };
+        let notes: Vec<_> = notes.iter().map(|n| (of(n), n.as_str())).collect();
+        ohl_document::noted(&mut h, &notes, "warns", plain);
     }
     let _ = writeln!(
         h,

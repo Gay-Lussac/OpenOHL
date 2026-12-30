@@ -96,9 +96,7 @@ fn red_words(n: usize) -> String {
     format!("{n} note{} in red, scroll", if n == 1 { "" } else { "s" })
 }
 
-/// How many red lines [`short_notes`] has before those that are not on the safe
-/// side stand under what they are about.
-pub const FEW: usize = 8;
+pub use ohl_document::notes::FEW;
 
 /// The buttons over [`short_notes`].
 pub const OPEN_ALL: &str = "Open all";
@@ -435,6 +433,36 @@ fn lowered(short: &str) -> bool {
         && !short.starts_with(&format!("{first}:"))
 }
 
+/// A text that stands alone where there is no room for all of it (a cell of
+/// a table): `short` on a line that a click opens to `whole`, each of its lines
+/// under it, word for word, wrapped to the width there is. `short` alone when it is
+/// all there is to say. Kept open by `id`, also after a new run.
+pub fn opening(
+    ui: &mut egui::Ui,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    short: &str,
+    whole: &[String],
+    colour: egui::Color32,
+) {
+    ui.vertical(|ui| {
+        if whole.iter().all(|w| w == short) {
+            let t = egui::RichText::new(short).small().color(colour);
+            ui.add(egui::Label::new(t).wrap());
+            return;
+        }
+        let key = egui::Id::new(("opening-line", id));
+        if fold_line(ui, key, false, short, colour, 0.0).0 {
+            for text in whole {
+                ui.horizontal_top(|ui| {
+                    ui.add_space(STEP);
+                    let t = egui::RichText::new(text).small().color(colour);
+                    ui.add(egui::Label::new(t).wrap());
+                });
+            }
+        }
+    });
+}
+
 /// A line that opens and closes what is under it: whether it is open, where
 /// it is and the text painted.
 fn fold_line(
@@ -736,6 +764,25 @@ mod tests {
     }
 
     /// What was opened stays open after a run that says other numbers.
+    #[test]
+    fn a_text_in_a_cell_opens_to_all_of_it() {
+        let whole = vec!["The first reason, whole".to_owned(), "The second".into()];
+        let mut h = Harness::new_ui(move |ui| {
+            let red = ui.visuals().error_fg_color;
+            opening(ui, "why", "Two reasons", &whole, red);
+            opening(ui, "same", "All there is", &["All there is".into()], red);
+        });
+        h.run();
+        assert!(h.query_by_label("The second").is_none());
+        // (Nothing more to open.)
+        assert!(h.query_by_label("All there is").is_some());
+        h.get_by_label("⏵ Two reasons").click();
+        h.run();
+        for text in ["⏷ Two reasons", "The first reason, whole", "The second"] {
+            assert!(h.query_by_label(text).is_some(), "{text}");
+        }
+    }
+
     #[test]
     fn a_note_opened_stays_open_after_a_new_run() {
         let list = |n: usize| -> Vec<(Tone, String)> {

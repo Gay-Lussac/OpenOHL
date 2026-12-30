@@ -21,11 +21,12 @@ use std::time::Instant;
 
 use eframe::egui;
 use ohl_core::budget::CancelToken;
+use ohl_document::notes::{About, Category};
 use ohl_document::{Column, Document, Flag, Table, Typed};
 use ohl_foundation_link::check::parameters_file;
 use ohl_foundation_link::check_report::{today, without_home};
 use ohl_foundation_link::library;
-use ohl_foundation_ui::open::{HERE, METHOD, Open, Point, SETTLE, across};
+use ohl_foundation_ui::open::{Lack, Open, Point, across};
 use ohl_foundation_ui::{LoadCases, Size, Times, about_words};
 use ohl_structure_link::line_file::LineFile;
 use ohl_ui::tool_window;
@@ -755,28 +756,39 @@ fn what_is_open(doc: &mut Document, rows: &[Row]) {
             .flat_map(|(k, c)| all(&c.open).iter().map(move |p| (k, p)));
         let words = |(p, of): (Point, BTreeSet<usize>)| {
             let at = names(rows, &of, &counts, "with a result");
-            format!("{} [{at}]", Open::default().to_settle(&p, true))
+            let text = format!("{} [{at}]", Open::default().to_settle(&p, true));
+            (matches!(p.lack, Some(Lack::Above)), text)
         };
         across(each).into_iter().map(words).collect::<Vec<_>>()
     };
     let mut gaps = of(|o| &o.gaps);
     // (Of the line, whether they are run or not.)
-    gaps.extend(grouped(rows, &line, |_, r| {
-        let ground = r.stands[1].as_ref().filter(|_| !r.confirmed)?;
-        let mut o = Open::default();
-        o.unconfirmed(ground);
-        Some(o.to_settle(&o.gaps[0], true))
-    }));
-    let settled = gaps.is_empty() && !counts.is_empty();
-    list(SETTLE, gaps);
-    if settled {
-        list(
-            "To settle",
-            vec!["nothing, of the structures with a result".into()],
-        );
+    gaps.extend(
+        grouped(rows, &line, |_, r| {
+            let ground = r.stands[1].as_ref().filter(|_| !r.confirmed)?;
+            let mut o = Open::default();
+            o.unconfirmed(ground);
+            Some(o.to_settle(&o.gaps[0], true))
+        })
+        .into_iter()
+        .map(|t| (false, t)),
+    );
+    if gaps.is_empty() && !counts.is_empty() {
+        doc.para("Nothing is left to settle, of the structures with a result.");
     }
-    list(HERE, of(|o| &o.here));
-    list(METHOD, of(|o| &o.method));
+    // The headings of the window of one foundation. (What the structure says of
+    // its loads is kept with what is of the foundation: `Open::bare`.)
+    let not_safe = |of: About, all: Vec<(bool, String)>| {
+        (all.into_iter()).map(move |(_, t)| (Category::NotSafe(of), t))
+    };
+    let told = (gaps.into_iter())
+        .map(|(over, t)| match over {
+            true => (Category::Over, t),
+            false => (Category::NotChecked, t),
+        })
+        .chain(not_safe(About::Foundation, of(|o| &o.here)))
+        .chain(not_safe(About::Methods, of(|o| &o.method)));
+    doc.noted(told.collect());
 }
 
 /// The report.

@@ -422,11 +422,10 @@ pub fn sheets(
         what.extend(leg_definitions(l));
     }
     what.push(format!("{} structure(s), one page each.", ids.len()));
-    d.list(what);
     if legs.is_some() {
-        d.h2("Not on the safe side");
         d.list(not_safe());
     }
+    d.list(what);
     let mut notes: Vec<String> = staking.notes.clone();
     notes.extend(stakes.notes.iter().cloned());
     if let Some(l) = legs {

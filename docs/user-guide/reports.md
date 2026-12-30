@@ -219,7 +219,17 @@ its requirement; 1 not checked, 3 not on the safe side: see below*), so that
 it cannot be read or quoted without them; the box of a check's own window
 says the same, with the numbers of its headings. A note NOT ON THE SAFE SIDE
 alone does not take the green away: the values were compared and hold, and the note says what the
-calculation leaves out. Then **Notes**: how each value is defined, which
+calculation leaves out.
+
+<a id="notes-on-a-page"></a>**On a page these notes have the headings of the
+windows** (since 2026-12-29; built, in active development, not approved yet),
+in the same order and each with its number: *Not checked*, *Not on the safe
+side*, with more than eight of them by what they are about (*Jumpers*,
+*Strings and posts*, …), then *Notes*. Nothing is folded and nothing is
+shortened: every text stands whole. The reports of OHL-Structure and
+OHL-Foundations are written the same way.
+
+Then **Notes**: how each value is defined, which
 state and weather case it is in, and the sections not made with why.
 
 A distance is written with two decimals (the internal clearances with

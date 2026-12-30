@@ -30,6 +30,7 @@ use serde::{Deserialize, Serialize, Serializer};
 use crate::RIGID;
 use crate::check::{Checked, Judged, Outcome, UNSAFE};
 use crate::stands;
+use ohl_document::notes::{About, Category};
 use ohl_foundation_calc::feet::Places;
 
 /// Over what keeps a foundation from passing.
@@ -327,6 +328,25 @@ impl Open {
             (title, lines)
         })
         .collect()
+    }
+
+    /// Everything with its category, the worst first: what is above its limit or
+    /// not judged, then what is not on the safe side by where that comes from.
+    /// The one place that decides it, for the windows and the printed report.
+    pub fn told(&self) -> Vec<(Category, &Point)> {
+        let gaps = self.gaps.iter().map(|p| match p.lack {
+            Some(Lack::Above) => (Category::Over, p),
+            _ => (Category::NotChecked, p),
+        });
+        let kinds = [
+            (&self.here, About::Foundation),
+            (&self.structure, About::LoadsGiven),
+            (&self.method, About::Methods),
+        ];
+        let not_safe = kinds
+            .into_iter()
+            .flat_map(|(all, of)| all.iter().map(move |p| (Category::NotSafe(of), p)));
+        gaps.chain(not_safe).collect()
     }
 
     /// What is said, without where in the structure and when: enough to say it

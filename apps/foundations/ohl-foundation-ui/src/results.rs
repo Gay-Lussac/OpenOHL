@@ -6,7 +6,7 @@
 //! SIDE ([`ohl_foundation_link::open`]), and the rows of the table.
 
 use ohl_document::Document;
-use ohl_document::notes::{About, Category};
+use ohl_document::notes::Category;
 use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::hold::report::largest;
 use ohl_foundation_calc::report::{LoadCases, disagree, hardly_presses, ratio, shown, summary};
@@ -14,7 +14,7 @@ use ohl_foundation_calc::result::{CaseResult, MethodResult};
 use ohl_foundation_calc::sections::BEAM;
 use ohl_foundation_link::check::{Calculated, Judged, Outcome};
 use ohl_foundation_link::check_report::{amount, kept, outcome, today, usage};
-use ohl_foundation_link::open::{Lack, Open, Point, open};
+use ohl_foundation_link::open::{Open, Point, open};
 use ohl_foundation_link::steel;
 use ohl_foundation_model::inside::{Profiles, What};
 use ohl_foundation_model::loads::FootLoad;
@@ -158,26 +158,15 @@ impl Shown {
                 open.at(p, false),
             ]),
         };
-        let gaps = open.gaps.iter().map(|p| match p.lack {
-            Some(Lack::Above) => of(p, Category::Over, true),
-            _ => of(p, Category::NotChecked, true),
-        });
-        let kinds = [
-            (&open.here, About::Foundation),
-            (&open.structure, About::LoadsGiven),
-            (&open.method, About::Methods),
-        ];
-        let not_safe = kinds
-            .into_iter()
-            .flat_map(|(all, about)| all.iter().map(move |p| (p, Category::NotSafe(about))));
+        let told = open.told().into_iter();
+        let told = told.map(|(c, p)| of(p, c, !matches!(c, Category::NotSafe(_))));
         let plain = |t: &String, other: Tone| Note {
             tone: tone(t, other),
             text: t.clone(),
             category: None,
             parts: None,
         };
-        gaps.chain(not_safe.map(|(p, c)| of(p, c, false)))
-            .chain(self.hardly.iter().map(|t| plain(t, Tone::Warning)))
+        (told.chain(self.hardly.iter().map(|t| plain(t, Tone::Warning))))
             .chain(self.disagree.iter().map(|t| plain(t, Tone::Warning)))
             .chain(self.notes.iter().map(|t| plain(t, Tone::Plain)))
             .collect()

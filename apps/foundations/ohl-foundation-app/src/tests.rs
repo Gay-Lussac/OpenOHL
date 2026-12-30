@@ -311,9 +311,7 @@ fn picked_run_and_out_of_date_after_a_change() {
         assert!(has(&h, heading), "{heading}");
     }
     let report = h.state().panel.report().unwrap();
-    assert!(report.contains(&ohl_document::esc(
-        "NOT ON THE SAFE SIDE, of the structure's loads: "
-    )));
+    assert!(report.contains(">The structure's loads ("));
     assert!(report.contains("body-L0-1 (") && report.contains("The feet, seen with the line"));
     assert!(!is_disabled(&h, "Report\u{2026}"));
     // The place clicked is marked in 3D.

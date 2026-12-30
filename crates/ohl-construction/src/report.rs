@@ -293,9 +293,8 @@ pub fn chart_html(chart: &Chart, title: &str, date: &str) -> String {
             chart.sections.len()
         ));
     }
-    list(&mut h, &what);
-    h.push_str("<h2>Not on the safe side</h2>\n");
     list(&mut h, &chart_not_safe(chart));
+    list(&mut h, &what);
     let failures = chart.failures();
     if !failures.is_empty() {
         h.push_str("<h2>Not made</h2>\n");
@@ -466,9 +465,8 @@ pub fn pull_html(pull: &Pull, title: &str, date: &str) -> String {
         esc(&pull.wire)
     );
     h.push_str("<h2>What it holds</h2>\n");
-    list(&mut h, &pull_definitions(pull));
-    h.push_str("<h2>Not on the safe side</h2>\n");
     list(&mut h, &pull_not_safe());
+    list(&mut h, &pull_definitions(pull));
     if !pull.warnings.is_empty() {
         h.push_str("<h2>To look at</h2>\n");
         list(&mut h, &pull.warnings);

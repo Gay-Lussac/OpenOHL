@@ -173,10 +173,8 @@ fn what_is_open(doc: &mut Document, o: &Open) {
     if o.gaps.is_empty() {
         doc.para("Nothing is left to settle; what is said below stands all the same.");
     }
-    for (title, all) in o.lists(true) {
-        doc.para(format!("{title}: {}", all.len()));
-        doc.list(all);
-    }
+    let told = o.told().into_iter();
+    doc.noted(told.map(|(c, p)| (c, o.to_settle(p, true))).collect());
 }
 
 fn section(doc: &mut Document, c: &Checked, o: &Open) {

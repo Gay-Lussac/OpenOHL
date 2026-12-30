@@ -8,15 +8,14 @@
 
 use std::path::Path;
 
+use ohl_document::notes::{About, Category};
 use ohl_foundation_calc::giving::{ON_GIVING, with_law};
 use ohl_foundation_calc::{Input, calculate, hold, sections};
 use ohl_foundation_link::check::{
     Checked, Norm, Outcome, code, lines, offered, parameters_file, report,
 };
 use ohl_foundation_link::check_report::{outcome, typed};
-use ohl_foundation_link::open::{
-    HERE, Lack, METHOD, NotJudged, Open, Point, SETTLE, STRUCTURE, open,
-};
+use ohl_foundation_link::open::{HERE, Lack, METHOD, NotJudged, Open, Point, open};
 use ohl_foundation_link::stands::GIVES;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -508,8 +507,15 @@ fn what_is_open_is_gathered() {
     assert_eq!(of_it, [bars, miss]);
     assert_eq!((&with.here, &with.method), (&o.here, &o.method));
     let html = page(&l, &c);
-    let title = ohl_document::esc(&format!("{STRUCTURE}: 2"));
-    assert!(html.contains(&title), "{title}");
+    let loads = Category::NotSafe(About::LoadsGiven);
+    let told = with.told().into_iter().filter(|(c, _)| *c == loads);
+    assert_eq!(
+        told.map(|(_, p)| &*p.text).collect::<Vec<_>>(),
+        [bars, miss]
+    );
+    let n = with.told().len() - with.gaps.len();
+    assert!(html.contains(&format!(">Not on the safe side ({n})</p>")));
+    assert!(html.contains(bars) && html.contains(miss));
     // What the methods always leave out is the same for another pad and other
     // loads; on a slope more is said of this one.
     let other = Site::new(&pad.replace("5 m", "4 m"), &ground);
@@ -600,7 +606,7 @@ fn what_is_open_is_gathered() {
             .any(|n| n.as_str().unwrap().contains("load case \"ice 1\""))
     );
     let html = page(&l, &c);
-    assert!(html.contains(SETTLE) && !html.contains("Nothing is left to settle"));
+    assert!(html.contains(">Not checked (") && !html.contains("Nothing is left to settle"));
     // A ground nobody confirmed is one more, behind the others.
     let n = o.gaps.len();
     o.unconfirmed("gravel");

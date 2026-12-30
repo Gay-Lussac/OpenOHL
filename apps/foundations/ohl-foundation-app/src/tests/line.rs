@@ -543,7 +543,9 @@ fn the_line_in_a_report() {
     assert_eq!(html.matches("<h2>To be confirmed on site</h2>").count(), 1);
     says(&html, "<p>Of T3.</p>");
     // Loads missing on every member are listed once, not by each method.
-    assert_eq!(html.matches("member m100: ").count(), 1);
+    let of = |(at, _): (usize, &str)| html[at.saturating_sub(400)..at + 300].to_owned();
+    let lacking: Vec<String> = html.match_indices("member m100: ").map(of).collect();
+    assert_eq!(lacking.len(), 1, "{lacking:#?}");
     says(&html, "None: no verdict: not run, it cannot be: ");
 
     // Stopped: no file, and what is run stays.
