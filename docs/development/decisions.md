@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: the chimney through the corner of wide beams)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#the-chimney-through-a-corner).
+
+- **Found:** the shear of *the chimney through it* was looked at all round the chimney alone and called on the safe side. Beside the free edges of wide beams a section can be shorter,
+  with the force beside its middle. Held against what two codes compare it was up to 1.75 and 2.9 times too small.
+- **Now** the sections that end at one or two free edges are looked at too, with the whole moment, and the largest counts. The result says which, how long it is, and how far the
+  force is beside its middle. Held against a published edge column.
+- **No bound for every code:** by one way to count the moment a section further out can still have 1.13 times as much. A true bound would be up to 4.5 times what codes compare. So
+  *punching* stays said as NOT ON THE SAFE SIDE until a design code judges it.
+- Pads that are no corner of wide beams have the same numbers as before.
+
 ## 2026-12-30 (foundations: corner instead of pad in the bill too)
 
 Built, in active development (not approved yet). [Guide](../user-guide/bom-and-cost.md#foundations).

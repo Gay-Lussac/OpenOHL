@@ -1906,13 +1906,46 @@ By hand, beams 2.4 × 1.0 m, chimneys 0.7 m, legs 6 m apart, two pulling 360 kN 
 | Twist by that, 3.6 m of beam | 38 kN·m |
 | Section where a beam leaves, 0.85 m from its end | 211 + 232 · 0.85 = 408 kN·m, and 58 by the ground: **467 kN·m** where its own end has 211 |
 
-- **NOT ON THE SAFE SIDE,** and said: the chimney **punching** through the beam. The shear round its face is given and held against no strength. Safe once a design
-  code's check is done with it.
+- **NOT ON THE SAFE SIDE,** and said: the chimney [punching](#the-chimney-through-a-corner) through the beam. The shear at its face is given and held against no strength.
+  Safe once a design code's check is done with it.
 - **NOT ON THE SAFE SIDE,** and said: a section no bars cross, as across a pair. The concrete's pull is given; it can crack at once. Safe with bars across the beam under the
   legs.
 - **NOT ON THE SAFE SIDE,** and said: the pull and level moment of a beam beside a section go into the corner in its plane; not counted. Safe with links as close in the corner as beside it.
 - Where no bars are given, nothing of the bending is there, and that is said. Beams on a pad that is deeper, higher or lower are no footing of their own: how they bend across their width
   is then **not calculated**, and said.
+
+#### The chimney through a corner
+
+A section round the chimney ends where the beams do. Beside their free edges it can be shorter than the chimney is round, with the force beside its middle. So the stress is looked
+for in more sections than the one [all round the chimney](#the-pad):
+
+- **which:** at the chimney's face, straight on to one free edge or to two of them. One that ends at three is a straight line across the last beam: that is the *shear beside the
+  chimney*;
+- **the stress** goes straight from side to side, \\(q = a + b x + c y\\) with x and y from the chimney's middle, so that along the section
+
+\\[ \int q\,ds = P, \qquad \int q\,x\,ds = M_x, \qquad \int q\,y\,ds = M_y, \qquad \tau = \max|q| / d \\]
+
+  What the force turns the section by, as it stands beside its middle, is in it. The largest counts; its length u and the distance e are given with it.
+
+*Conservative:* the whole moment goes over as shear. Design codes count a part of it, the rest bends the corner; how the codes do it: Vargas, Lantsoght and Genikomsou,
+[*Flat Slabs in Eccentric Punching Shear*](https://doi.org/10.3390/buildings12122092), Buildings 12 (2022). What the ground under the section takes is not counted either.
+
+By hand, a corner 2.4 m wide, its chimney 1.0 m, two free edges: the section has two sides of 0.7 + 1.0 = 1.7 m, 3.4 m where the chimney is 4 m round. Its middle is 0.075 m
+from the chimney's each way, and the largest \\(q = P\,(1/3.4 + 6 \cdot 0.075/1.7^2) = 0.45\,P\\) per metre. All round the chimney it is 0.25 P.
+
+**Held against a worked example**, an edge column of 600 × 400 mm, 100 mm from the edge, d = 210 mm: 333.56 kN 113.1 mm beside the middle of 2.22 m, 0.434 · 129.89 kN·m as shear.
+Printed 1.209 MPa, here 1.2095. (The slab example of the Canadian *Concrete Design Handbook*, read in Dlubal's
+[verification example 9962](https://www.dlubal.com/en/downloads-and-information/examples-and-tutorials/verification-examples/009962).)
+
+**Why it is no bound for every code.** Codes look at a section further out, where it is longer, but where the force is further beside its middle. In invented corners (beams 1.8 to 3 m, chimneys
+0.5 to 1.2 m, d 0.7 to 1.1 m, the moment up to 0.6 m times the force), a section d/2 from the chimney by two codes' ways to count the moment (as that paper has them), over the stress here:
+
+| | Over the stress here, at most | Over the stress all round the chimney |
+|---|---|---|
+| The section shortened by the force beside its middle, \\(1/(1+e/b)\\), as in the Model Code 2010 | 0.78 | 1.75 |
+| A part of the moment as shear, as in ACI 318 | 1.13 | 2.9 |
+
+The whole moment on that section further out would be a bound for both. It is 1.1 to 2.1 times what the second compares and 1.2 to 4.5 times the first: too much to be of use. So the note stays.
 
 ## Footings on micropiles
 
@@ -2448,7 +2481,8 @@ straight from side to side,
 
 \\[ q = \frac{P}{u} + \frac{M_x\,y}{\oint y^2 ds} + \frac{M_y\,x}{\oint x^2 ds}, \qquad \tau = q/d \\]
 
-*Conservative:* what the ground right under the chimney takes is not counted, nor that a cone is wider further out. With beams between the feet both the leg's own load and what its
+*Conservative:* what the ground right under the chimney takes is not counted, nor that a cone is wider further out. In a corner of wide beams
+[more sections](#the-chimney-through-a-corner) are looked at. With beams between the feet both the leg's own load and what its
 footing keeps of it are looked at.
 **NOT ON THE SAFE SIDE:** uprights that end in the pad pull on the concrete round their ends. Safe where
 they go down to the lower bars and are bent there.

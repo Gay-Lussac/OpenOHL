@@ -107,8 +107,9 @@ const INSTEAD_OF: [&str; 2] = [
 /// bending of its corners is given.
 const ACROSS: &str = "NOT ON THE SAFE SIDE: how a beam wider than its chimney bends";
 const PUNCHING: &str = "NOT ON THE SAFE SIDE: how the chimney punches through a wide beam is not \
-     held against a strength; the shear round the chimney's face is given, and it can fail before \
-     the beam does; safe once a design code's check of punching is done with it";
+     held against a strength; the shear at the chimney's face is given, also in sections that end at \
+     the beams' free edges, and it can fail before the beam does; further out the force is further \
+     beside a section's middle; safe once a design code's check of punching is done with it";
 
 const PLANE: &str = "E. Mörsch, Der Eisenbetonbau (3rd edition, 1908): the section stays plane, \
                      the concrete takes no pull";

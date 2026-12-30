@@ -307,6 +307,42 @@ fn the_legs_own_pull_goes_through_the_corner() {
     assert!(named(c, "shear round") * d >= 360e3 / 4.0, "{c:?}");
 }
 
+/// Beside two free edges a section round the chimney is shorter than the
+/// chimney is round, and the force beside its middle: two sides of 0.7 + 1.0 =
+/// 1.7 m, 3.4 m where the chimney has 4 m round it, their middle 0.075 m from
+/// the chimney's each way. By hand, about the axis that halves its corner and
+/// the one across: P·(1/3.4 + 6·0.075/1.7²) + M·(3 + 1.5)/1.7², where 0.25·P +
+/// 0.75·M are all round the chimney.
+#[test]
+fn beside_free_edges_the_chimney_goes_through_less() {
+    let r = run(FRAME, WIND);
+    let c = inside(&r, 1, "section-pad-around");
+    let of = |name: &str| named(c, name);
+    near(of("length of the section"), 3.4, 1e-9);
+    near(of("the force beside"), 0.075 * 2.0_f64.sqrt(), 1e-9);
+    let says = |c: &CaseResult, t: &str| c.notes.iter().any(|n| n.contains(t));
+    assert!(says(c, "free edges: right and behind"), "{:?}", c.notes);
+    let tau = of("shear round") * of("depth");
+    // The leg's own: 480 kN and the chimney, 1 m² · 2.8 m of 2400 kg/m³; 20 kN
+    // 2.8 m up, towards the free edge on the right.
+    let long = 1.7_f64;
+    let straight = 1.0 / 3.4 + 6.0 * 0.075 / long.powi(2);
+    let (p, m) = (480e3 + 2.8 * 2400.0 * 9.80665, 20e3 * 2.8);
+    let own = p * straight + m * 4.5 / long.powi(2);
+    assert!(tau >= own * 0.999_999, "{tau} {own}");
+    assert!(own > 1.8 * (0.25 * p + 0.75 * m));
+    // The state that counts, whichever way its moment turns: √(4.5 · 5) at most.
+    let (p, m) = (of("the chimney pushes"), of("its moment"));
+    let most = p * straight + m * 22.5_f64.sqrt() / long.powi(2);
+    assert!(
+        tau <= most * 1.000_001 && tau > p * straight,
+        "{tau} {most}"
+    );
+    // A pair has three free edges.
+    let r = run(&pairs(), WIND);
+    assert!(says(inside(&r, 1, "section-pad-around"), "free edges"));
+}
+
 /// With its bars only the punching is left to say.
 #[test]
 fn with_bars_only_the_punching_is_left() {

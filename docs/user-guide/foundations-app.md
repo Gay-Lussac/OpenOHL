@@ -736,7 +736,7 @@ forces are given, and the stresses are said to be missing.
 |---|---|
 | **Chimney: its upright bars**, **Chimney: pressed**, **Chimney: shear** | The pull of an upright bar; the pressure on the concrete; the pull of a link that takes all the shear |
 | **Pad: its lower bars**, **Pad: its upper bars** | The pull of a bar under the bending beside the chimney. The upper ones are pulled where the leg pulls the footing up |
-| **Pad: shear beside the chimney**, **Pad: the chimney through it** | The shear over the depth to the bars, at the chimney's face and round it |
+| **Pad: shear beside the chimney**, **Pad: the chimney through it** | The shear over the depth to the bars, at the chimney's face and round it; in the corner of wide beams also in [sections that end at their free edges](../theory/foundations.md#the-chimney-through-a-corner) |
 | **Chimney: its bars held in the pad**, **… beside the starter bars**, **… beside what holds the leg** | The bond the bars need there: [the ends of the bars](#the-ends-of-the-bars) |
 | **Pad: its lower bars held beyond the chimney**, **… its upper bars …** | The same of the pad's bars |
 | **Block: its upright bars**, **Block: pressed** | The same as a chimney, at its largest moment in the ground |
