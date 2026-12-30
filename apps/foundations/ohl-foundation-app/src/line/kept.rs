@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 const FORMAT: &str = "ohl-line-foundation-results";
 /// The version written.
 ///
-/// 2 (2026-12-24): what is to settle apart from what is not on the safe side.
+/// 2 (2026-12-24): what keeps it from passing apart from what is not on the safe side.
 /// 3 (2026-12-24): all that a result leaves open, for the report, each
 /// different thing written once for all structures; the plugin that judged.
 /// 4 (2026-12-25): the slope as a whole, where it was asked for.
@@ -237,6 +237,13 @@ impl Kept {
         k
     }
 
+    /// Of what keeps it from passing how many are limits exceeded, and how
+    /// many not checked.
+    pub fn keeps(&self) -> (usize, usize) {
+        let over = self.open.over().count().min(self.to_settle);
+        (over, self.to_settle - over)
+    }
+
     /// How it came out in words, the slope as a whole always beside it.
     pub fn said(&self) -> String {
         match &self.slope {
@@ -313,7 +320,7 @@ struct Text {
 struct Row {
     #[serde(flatten)]
     kept: Kept,
-    /// What it leaves open, by the numbers in [`Text::said`]: to settle, not on
+    /// What it leaves open, by the numbers in [`Text::said`]: no pass before, not on
     /// the safe side here, of the methods.
     #[serde(default)]
     open: [Vec<usize>; 3],

@@ -13,7 +13,7 @@
 //! - **Numbers** come from `ohl_foundation_link` alone, the functions the
 //!   command line calls: both give the same.
 //! - **No verdict of its own:** the panel shows what a norm plugin says, in
-//!   the plugin's words, and "calculated, not checked" without one.
+//!   the plugin's words, and "calculated, no design code" without one.
 //! - **What is not judged and what is NOT ON THE SAFE SIDE** stands beside
 //!   the outcome, never behind a scroll bar.
 //! - **A result that is out of date is no result:** it is greyed, and no

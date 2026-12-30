@@ -13,7 +13,7 @@ use clap::Args;
 use ohl_core::budget::Budget;
 use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::report::LoadCases;
-use ohl_foundation_calc::report::{NOT_CHECKED, summary};
+use ohl_foundation_calc::report::{NO_DESIGN_CODE, summary};
 use ohl_foundation_calc::{Input, Results, RotationLimit, calculate, slope, within};
 use ohl_foundation_link::check::{Checked, Inside, Norm, check, lines};
 use ohl_foundation_link::check_report::{Head, report_headed, today, typed};
@@ -209,7 +209,7 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         .map(|n| check(n, &input, &results, structure.as_ref(), inside))
         .collect();
     if checks.is_empty() {
-        println!("{NOT_CHECKED}");
+        println!("{NO_DESIGN_CODE}");
     }
     for c in &checks {
         let places = places.clone().keeping(&c.verdicts);

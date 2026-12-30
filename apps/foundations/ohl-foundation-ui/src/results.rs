@@ -75,7 +75,7 @@ pub(crate) struct Shown {
     pub slope: Option<(String, bool)>,
     /// Something is defined that the code asked does not judge.
     pub beside: bool,
-    /// What is to settle, and what is not on the safe side.
+    /// What keeps it from passing, and what is not on the safe side.
     pub open: Open,
     /// What is said of the calculation besides.
     pub notes: Vec<String>,
@@ -113,7 +113,7 @@ impl Shown {
         Self {
             outcome: match &answer.checked {
                 Some(c) => say(&format!("{} ({})", outcome(c), c.title)),
-                None => "Calculated, not checked: no design code asked".into(),
+                None => "Calculated, no design code asked".into(),
             },
             came_to: answer.checked.as_ref().map(|c| c.outcome),
             slope: (r.slope.as_ref())
@@ -138,9 +138,9 @@ impl Shown {
         }
     }
 
-    /// All that is said of it, for the box under the outcome: what is to
-    /// settle (a load above what holds it, or not checked), what is not on
-    /// the safe side by where that comes from, where the methods do not agree,
+    /// All that is said of it, for the box under the outcome: what
+    /// keeps it from passing (a load above what holds it, or not checked), what
+    /// is not on the safe side by where that comes from, where the methods do not agree,
     /// the other notes. `open`: its own ([`Shown::open`]), with the ground
     /// not confirmed.
     pub fn said(&self, open: &Open) -> Vec<Note> {

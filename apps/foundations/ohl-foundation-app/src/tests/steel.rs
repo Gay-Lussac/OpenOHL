@@ -221,7 +221,7 @@ fn how_the_leg_is_held_is_said_and_marked() {
     h.state_mut().panel.show_steel(false);
     run(&mut h);
     assert!(has(&h, "How the leg is held in the concrete"));
-    assert!(has(&h, "Calculated, not checked"));
+    assert!(has(&h, "Calculated, no design code"));
     assert!(has(&h, "Every foot: 16"));
     let what = "Pulled: the stub's cleats and plate";
     click_row(&mut h, what);

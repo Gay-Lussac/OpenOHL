@@ -163,8 +163,8 @@ impl egui::Plugin for NoMarks {
 }
 
 /// Whether `text` is a note: not the head line over a line's structures, which
-/// only counts them ("12 structures: 3 with nothing to settle, NOT ON THE SAFE
-/// SIDE") and has the colour of the worst.
+/// only counts them ("12 structures: 3 NOT ON THE SAFE SIDE, nothing else
+/// open") and has the colour of the worst.
 fn is_note(text: &str) -> bool {
     let counts = (text.split_once(" structures: "))
         .is_some_and(|(n, _)| n.chars().all(|c| c.is_ascii_digit()));
@@ -294,7 +294,7 @@ fn picked_run_and_out_of_date_after_a_change() {
     screen_shot(&mut h, "foundation-picked");
     assert!(!h.state().panel.running(), "Run never by itself");
     run(&mut h);
-    assert!(has(&h, "Calculated, not checked: no design code asked"));
+    assert!(has(&h, "Calculated, no design code asked"));
     assert!(!has(&h, "Verdict"), "no verdict without a design code");
     assert!(
         has(&h, "Not checked (") && has(&h, "What to do: "),
@@ -329,7 +329,7 @@ fn picked_run_and_out_of_date_after_a_change() {
     )
     .unwrap();
     until(&mut h, "seen as out of date", |h| has(h, "Out of date"));
-    assert!(!has(&h, "Calculated, not checked"));
+    assert!(!has(&h, "Calculated, no design code"));
     assert!(is_disabled(&h, "Report\u{2026}"));
     // One that does not read: said, no run.
     std::fs::write(&file, "id = 3").unwrap();
@@ -337,7 +337,9 @@ fn picked_run_and_out_of_date_after_a_change() {
     assert!(is_disabled(&h, "Run"));
     std::fs::write(&file, text).unwrap();
     // As it was: the result is of it again.
-    until(&mut h, "as before", |h| has(h, "Calculated, not checked"));
+    until(&mut h, "as before", |h| {
+        has(h, "Calculated, no design code")
+    });
     // The structure is saved in OHL-Structure: read again.
     let file = dir.join("tutorial-pylon.ohls");
     let text = std::fs::read_to_string(&file).unwrap();
@@ -388,7 +390,7 @@ fn judged_by_a_plugin_as_the_command_line_judges() {
     let table = h.get_by_label("Verdict").rect().top();
     // The verdicts are in view too, however long the names of clauses are.
     assert!(h.get_by_label("Verdict").rect().right() < 560.0);
-    for text in ["To settle first: ", "Not checked (", "The foundation ("] {
+    for text in ["Not checked, first: ", "Not checked (", "The foundation ("] {
         assert!(bottom(&h, text) < table, "{text}");
     }
     let shown = h.state().panel.outcome().unwrap().to_owned();

@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (OHL-Foundations: "not checked" for what was "to settle")
+
+Built, in active development (not approved yet). [Guide](../user-guide/foundations-of-a-line.md#what-is-open). No computed number, no
+outcome and no file format changes.
+
+- **One word:** what keeps a foundation from passing because it was not looked at is *not checked* in the table of a line, its filter, its counts,
+  the panel and the report; it was *to settle* in some and *not checked* in others.
+- **Limits exceeded stand apart from it there too**, as under the headings of the panel. The table, its counts and the report's column
+  *Open* had them in one number with what is not checked.
+- **A run without a design code** says *calculated, no design code*; it said *calculated, not checked*.
+
 ## 2026-12-30 (a jumper's own pull in the loads where its end cannot give way)
 
 **Decision (2026-12-30):** "Go ahead with both", to this repair with the lower loads where several jumpers end at one point or hang on one

@@ -147,16 +147,18 @@ fn filled(text: &str) -> String {
 
 /// Texts that hold the words and are no notes of a result: explanations of a
 /// setting, and lines that only count the notes.
-const NO_NOTES: [&str; 17] = [
+const NO_NOTES: [&str; 19] = [
     "The swing band holds still air, the full blowouts",
     "On an offline working set's file, a tower of your working set",
     "For looking, not a clearance",
     "not all checked (NOT ON THE SAFE SIDE: hover why)",
     "the usage table's last column says why",
     "Not checked: ",
-    "nothing to settle",
-    "othing is left to settle",
-    "What has to be settled",
+    "NOT ON THE SAFE SIDE, nothing else open",
+    "NOT ON THE SAFE SIDE by their methods alone",
+    "S12 NOT ON THE SAFE SIDE",
+    "Nothing is left open",
+    "What keeps it from passing",
     "<p class=",
     "see the whole text",
     "The longest a bar is in one piece",

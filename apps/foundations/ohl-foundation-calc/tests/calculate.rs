@@ -555,7 +555,7 @@ fn the_report_has_every_input_and_no_verdict() {
     let r = s.run();
     let html = document(&s.input(), &r, "2026-12-22").html();
     for text in [
-        "Calculated, not checked: no norm plugin",
+        "Calculated, no design code: the ratios are demand",
         "To be confirmed on site",
         "subgrade modulus (assumed, to be confirmed)",
         "= 20.0 kN/m³",

@@ -33,8 +33,11 @@ use crate::stands;
 use ohl_document::notes::{About, Category};
 use ohl_foundation_calc::feet::Places;
 
-/// Over what keeps a foundation from passing.
-pub const SETTLE: &str = "To settle, no pass before";
+/// Over the loads above what a method gives, with [`UNCHECKED`] what keeps a
+/// foundation from passing.
+pub const OVER: &str = "Limits exceeded, no pass before";
+/// Over what is not checked.
+pub const UNCHECKED: &str = "Not checked, no pass before";
 /// Over what is not on the safe side because of what is calculated.
 pub const HERE: &str = "NOT ON THE SAFE SIDE here";
 /// Over what the structure's own calculation says of its loads.
@@ -304,7 +307,7 @@ impl Open {
         }
     }
 
-    /// The same of what is to settle, with what to do about it.
+    /// The same of what keeps it from passing, with what to do about it.
     pub fn to_settle(&self, p: &Point, names: bool) -> String {
         match p.lack {
             Some(l) => format!("{}. What to do: {}", self.line(p, names), l.todo()),
@@ -316,10 +319,11 @@ impl Open {
     /// lines; `names` as in [`Open::at`].
     pub fn lists(&self, names: bool) -> Vec<(&'static str, Vec<String>)> {
         [
-            (SETTLE, &self.gaps),
-            (HERE, &self.here),
-            (STRUCTURE, &self.structure),
-            (METHOD, &self.method),
+            (OVER, self.over().collect::<Vec<_>>()),
+            (UNCHECKED, self.unchecked().collect()),
+            (HERE, self.here.iter().collect()),
+            (STRUCTURE, self.structure.iter().collect()),
+            (METHOD, self.method.iter().collect()),
         ]
         .into_iter()
         .filter(|(_, all)| !all.is_empty())
@@ -330,13 +334,23 @@ impl Open {
         .collect()
     }
 
+    /// Of what keeps it from passing the loads above what holds them.
+    pub fn over(&self) -> impl Iterator<Item = &Point> {
+        self.gaps.iter().filter(|p| p.is_over())
+    }
+
+    /// Of what keeps it from passing what is not checked.
+    pub fn unchecked(&self) -> impl Iterator<Item = &Point> {
+        self.gaps.iter().filter(|p| !p.is_over())
+    }
+
     /// Everything with its category, the worst first: what is above its limit or
     /// not judged, then what is not on the safe side by where that comes from.
     /// The one place that decides it, for the windows and the printed report.
     pub fn told(&self) -> Vec<(Category, &Point)> {
-        let gaps = self.gaps.iter().map(|p| match p.lack {
-            Some(Lack::Above) => (Category::Over, p),
-            _ => (Category::NotChecked, p),
+        let gaps = self.gaps.iter().map(|p| match p.is_over() {
+            true => (Category::Over, p),
+            false => (Category::NotChecked, p),
         });
         let kinds = [
             (&self.here, About::Foundation),
@@ -444,6 +458,12 @@ impl Point {
             ratio: self.ratio.filter(|r| r.is_finite()),
             ..self.clone()
         }
+    }
+
+    /// A load above what holds it: a limit exceeded, not something that was
+    /// not checked.
+    pub fn is_over(&self) -> bool {
+        self.lack == Some(Lack::Above)
     }
 
     /// It is said by `method` too.
@@ -576,7 +596,7 @@ fn marked(r: &Results, structure: &OfStructure, out: &mut Open) {
     }
     for (foot, m) in methods(r) {
         for c in &m.cases {
-            // (Loads that are missing are something to settle.)
+            // (Loads that are missing are something not checked.)
             let own = |n: &&String| n.contains(UNSAFE) && !n.starts_with(NOT_COMPLETE);
             for n in c.notes.iter().filter(own) {
                 let all = structure.list(n, out);
@@ -983,7 +1003,7 @@ mod tests {
             sorted(now.not_safe().collect()),
             sorted(before.here.iter().collect())
         );
-        // What the run did not look at is something to settle, no pass.
+        // What the run did not look at is not checked, no pass.
         let mut left = loads.clone();
         let cases = "NOT CHECKED: load case(s) ice 2 of T1's groups not in the library";
         left.notes.push(cases.to_owned());
@@ -1022,7 +1042,7 @@ mod tests {
             o.lists(true),
             [
                 (
-                    SETTLE,
+                    UNCHECKED,
                     ["6", "7"]
                         .map(|k| format!(
                             "no load case for E {k} [feet A, B]. What to do: {}",

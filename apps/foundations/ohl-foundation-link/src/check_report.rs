@@ -12,7 +12,7 @@ use ohl_document::{Column, Document, Flag, Table, Typed};
 use ohl_foundation_calc::Input;
 use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::report::{
-    LoadCases, NOT_CHECKED, begin, calculation, places_of, shown, summary, with_places,
+    LoadCases, NO_DESIGN_CODE, begin, calculation, places_of, shown, summary, with_places,
 };
 use ohl_foundation_calc::result::{Results, Value};
 
@@ -165,13 +165,14 @@ pub fn lines(c: &Checked) -> Vec<String> {
     out
 }
 
-/// What is open, each thing once with where and when: what is to settle first.
+/// What is open, each thing once with where and when: what keeps it from
+/// passing first.
 fn what_is_open(doc: &mut Document, o: &Open) {
     if o.is_empty() {
         return;
     }
     if o.gaps.is_empty() {
-        doc.para("Nothing is left to settle; what is said below stands all the same.");
+        doc.para("Nothing is left open; what is said below stands all the same.");
     }
     let told = o.told().into_iter();
     doc.noted(told.map(|(c, p)| (c, o.to_settle(p, true))).collect());
@@ -419,7 +420,7 @@ pub fn report_headed(
         doc.para(f.clone());
     }
     doc.para(if checks.is_empty() {
-        NOT_CHECKED
+        NO_DESIGN_CODE
     } else {
         CALCULATOR
     });

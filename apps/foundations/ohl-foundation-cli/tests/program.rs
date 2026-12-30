@@ -114,7 +114,7 @@ fn a_pole_from_its_structure_to_the_report() {
         let said = text(&o);
         assert!(o.status.success(), "{said}");
         assert!(said.contains("governs:"), "{said}");
-        assert!(said.contains("no norm plugin"), "{said}");
+        assert!(said.contains("Calculated, no design code:"), "{said}");
         let r: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
         assert_eq!(

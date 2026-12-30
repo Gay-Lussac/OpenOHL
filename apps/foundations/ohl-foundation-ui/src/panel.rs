@@ -61,7 +61,8 @@ const INTRO: &str = "Calculates the foundation this structure stands on under it
 
 const MORE: &str = "The structure is solved for all its load cases on the extension shown, the \
      forces on its feet go into the foundation, and a design code's plugin judges it. The \
-     program has no limit of its own: without a plugin the foundation is calculated, not checked. \
+     program has no limit of its own: without a plugin the foundation is calculated and nothing \
+     judges it. \
      What a plugin leaves open is no pass, and what is NOT ON THE SAFE SIDE says what makes it \
      safe. Nothing here changes the structure; the files picked change only when you edit and \
      save them. What the line says this structure stands on is picked by itself; what you pick \
@@ -893,7 +894,7 @@ impl FoundationPanel {
                     "Check by",
                     "The design code that judges the foundation: a plugin with a foundation \
                      check, looked for in Plugins beside the foundation, beside the structure, \
-                     then among the plugins installed. None: calculated, not checked",
+                     then among the plugins installed. None: calculated, and no verdict",
                 );
                 self.norm_box(ui);
                 ui.end_row();
@@ -1306,14 +1307,17 @@ impl FoundationPanel {
                     let all = open.to_settle(p, false);
                     let todo = p.lack.map_or("", Lack::todo);
                     let what = clipped(&open.line(p, false), 200);
-                    let first =
-                        format!("To settle first: {what}{} What to do: {todo}", stop(&what));
+                    let head = match p.is_over() {
+                        true => "Limits exceeded, first",
+                        false => "Not checked, first",
+                    };
+                    let first = format!("{head}: {what}{} What to do: {todo}", stop(&what));
                     let colour = notes::red_or(ui, &first, ui.visuals().text_color());
                     let first = egui::RichText::new(first).color(colour);
                     ui.add(egui::Label::new(first).wrap()).on_hover_text(all);
                 } else if !open.is_empty() {
-                    let colour = notes::colour(ui, NOTHING_TO_SETTLE);
-                    let text = egui::RichText::new(NOTHING_TO_SETTLE).color(colour);
+                    let colour = notes::colour(ui, NOTHING_OPEN);
+                    let text = egui::RichText::new(NOTHING_OPEN).color(colour);
                     ui.add(egui::Label::new(text).wrap());
                 }
                 for l in self.not_saved() {
@@ -1602,7 +1606,7 @@ const FIRST: usize = 5;
 
 /// Said where nothing keeps it from passing and something is not on the safe
 /// side.
-const NOTHING_TO_SETTLE: &str = "Nothing is left to settle. What is NOT ON THE SAFE SIDE stands \
+const NOTHING_OPEN: &str = "Nothing is left open. What is NOT ON THE SAFE SIDE stands \
      all the same:";
 
 /// What a sentence ends with (one cut: nothing more).

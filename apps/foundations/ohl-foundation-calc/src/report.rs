@@ -31,7 +31,7 @@ use crate::result::{
 use crate::{hold, movement, sections, slab, slope};
 
 /// Said at the top of every report and result.
-pub const NOT_CHECKED: &str = "Calculated, not checked: no norm plugin. The ratios are demand \
+pub const NO_DESIGN_CODE: &str = "Calculated, no design code: the ratios are demand \
                                over the resistance a published method gives, without a factor on \
                                loads, ground or resistance except those already in the inputs; \
                                they are no verdict.";
@@ -1688,7 +1688,7 @@ fn lowest_table(f: &FootResult, which: LoadCases) -> Option<Table> {
 /// The report. `date` as it is printed.
 pub fn document(input: &Input, r: &Results, date: &str) -> Document {
     let mut doc = begin(r, date);
-    doc.para(NOT_CHECKED);
+    doc.para(NO_DESIGN_CODE);
     calculation(&mut doc, input, r, LoadCases::All, &[]);
     doc
 }

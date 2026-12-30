@@ -201,15 +201,15 @@ of each pad, upright bars in each chimney](../images/tutorial-foundation/bars.pn
 2. Leave **Check by** at *None: calculate only*.
 3. Click **Run**. Nothing is ever calculated before you click it.
 
-![The answer: the outcome, what is to settle and the counts of the notes,
+![The answer: the outcome, what is open first and the counts of the notes,
 and the table with what governs each foot](../images/tutorial-foundation/answer.png)
 
 Read it from the top:
 
 | What you see | What it says |
 |---|---|
-| *Calculated, not checked: no design code asked* | There is a result and no verdict. A design code you pick under **Check by** judges it, with its own factors. |
-| *To settle first: Sliding on the base: no answer* | The first thing that is open. In the wind two legs pull their pads up. Nothing presses on the ground there, so nothing can be said about sliding on it. |
+| *Calculated, no design code asked* | There is a result and no verdict. A design code you pick under **Check by** judges it, with its own factors. |
+| *Not checked, first: Sliding on the base: no answer* | The first thing that is open. In the wind two legs pull their pads up. Nothing presses on the ground there, so nothing can be said about sliding on it. |
 | *Not checked (3)* | All that is open. The third: nobody has confirmed that this ground is the one under the structure. |
 | *Not on the safe side (31)* | Where the answer may be too good. Under it stands where that comes from: |
 | *The foundation (7)* | what you gave or did not give, |

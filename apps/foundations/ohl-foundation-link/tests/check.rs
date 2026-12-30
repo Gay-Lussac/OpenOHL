@@ -482,7 +482,7 @@ fn what_is_open_is_gathered() {
         let r = calculate(&site.input(l)).unwrap();
         (open(Some(&r), l, Some(&c)), c)
     };
-    // Kept: nothing to settle, and what is not on the safe side is said.
+    // Kept: nothing open, and what is not on the safe side is said.
     let (o, c) = of(&site, &good);
     assert_eq!(c.outcome, Outcome::Kept);
     assert_eq!(o.gaps, []);
@@ -494,7 +494,7 @@ fn what_is_open_is_gathered() {
         let r = calculate(&site.input(l)).unwrap();
         report(&site.input(l), &r, std::slice::from_ref(c), "2026-12-24").html()
     };
-    assert!(page(&good, &c).contains("Nothing is left to settle"));
+    assert!(page(&good, &c).contains("Nothing is left open"));
     // What the structure leaves out of its loads: apart, though the results and
     // the check's own say it again.
     let bars = "NOT ON THE SAFE SIDE: 2 bars have no section";
@@ -606,7 +606,7 @@ fn what_is_open_is_gathered() {
             .any(|n| n.as_str().unwrap().contains("load case \"ice 1\""))
     );
     let html = page(&l, &c);
-    assert!(html.contains(">Not checked (") && !html.contains("Nothing is left to settle"));
+    assert!(html.contains(">Not checked (") && !html.contains("Nothing is left open"));
     // A ground nobody confirmed is one more, behind the others.
     let n = o.gaps.len();
     o.unconfirmed("gravel");
@@ -733,9 +733,9 @@ fn a_block_is_judged_on_failure_and_rotation() {
         let plain = text.replace("&#39;", "'");
         assert!(html.contains(text) || html.contains(&plain), "{text}");
     }
-    assert!(!html.contains("no norm plugin"));
+    assert!(!html.contains("no design code:"));
     let none = report(&input, &results, &[], "2026-12-22").html();
-    assert!(none.contains("no norm plugin"));
+    assert!(none.contains("Calculated, no design code:"));
 }
 
 /// A pole that holds by Broms' formula and by nothing that is in

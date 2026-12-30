@@ -68,8 +68,8 @@ impl Show {
             Show::All => "every structure",
             Show::NotKept => "not kept, or failed",
             Show::ToRun => "not run, or changed since",
-            Show::Open => "something to settle",
-            Show::NotSafe => "nothing to settle, NOT ON THE SAFE SIDE",
+            Show::Open => "a limit exceeded, or something not checked",
+            Show::NotSafe => "NOT ON THE SAFE SIDE, nothing else open",
             Show::NotConfirmed => "ground not confirmed",
             Show::NotReady => "cannot be run",
             Show::Kept => "kept, nothing open",
@@ -120,8 +120,8 @@ const COLUMNS: [(Column, &str, &str); 11] = [
     (
         Column::Open,
         "Open",
-        "What has to be settled before it can pass, each different thing counted once; with \
-         nothing to settle, what is NOT ON THE SAFE SIDE",
+        "What keeps it from passing: the limits exceeded and what is not checked, each different \
+         thing counted once; without any, what is NOT ON THE SAFE SIDE",
     ),
     (
         Column::Used,
@@ -155,6 +155,7 @@ pub(super) struct Counts {
     of: usize,
     not_kept: usize,
     failed: usize,
+    over: usize,
     open: usize,
     not_safe: usize,
     of_methods: usize,
@@ -173,9 +174,9 @@ pub(super) struct Counts {
 /// counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Leaves {
-    /// So many things to settle.
-    ToSettle(usize),
-    /// Nothing to settle; so many things NOT ON THE SAFE SIDE there.
+    /// So many limits exceeded, so many things not checked.
+    Keeps(usize, usize),
+    /// Neither; so many things NOT ON THE SAFE SIDE there.
     NotSafe(usize),
     /// Only what its methods leave out whatever they calculate.
     OfMethods(usize),
@@ -183,15 +184,13 @@ enum Leaves {
 }
 
 fn leaves(k: &Kept, confirmed: bool) -> Leaves {
-    match (
-        k.to_settle + usize::from(!confirmed),
-        k.not_safe,
-        k.of_methods,
-    ) {
+    let (over, unchecked) = k.keeps();
+    let unchecked = unchecked + usize::from(!confirmed);
+    match (over + unchecked, k.not_safe, k.of_methods) {
         (0, 0, 0) => Leaves::Nothing,
         (0, 0, n) => Leaves::OfMethods(n),
         (0, n, _) => Leaves::NotSafe(n),
-        (n, ..) => Leaves::ToSettle(n),
+        _ => Leaves::Keeps(over, unchecked),
     }
 }
 
@@ -199,7 +198,7 @@ fn leaves(k: &Kept, confirmed: bool) -> Leaves {
 const OF_METHODS: &str = "NOT ON THE SAFE SIDE, whatever is calculated: what its methods leave out \
      for every foundation alike, not because of this one. Open the structure to read it";
 
-/// The ground nobody confirmed, as something to settle.
+/// The ground nobody confirmed, as something not checked.
 const NOT_CONFIRMED: &str = "the ground is not confirmed for this structure. What to do: look \
      whether it is the one under it, then confirm it in OHL-Design";
 
@@ -209,16 +208,14 @@ impl Counts {
         for (n, what) in [
             (self.not_kept, "NOT KEPT"),
             (self.failed, "not to be calculated"),
-            (self.open, "with something to settle"),
-            (
-                self.not_safe,
-                "with nothing to settle, NOT ON THE SAFE SIDE",
-            ),
+            (self.over, "with a limit exceeded"),
+            (self.open, "with something not checked"),
+            (self.not_safe, "NOT ON THE SAFE SIDE, nothing else open"),
             (
                 self.of_methods,
-                "with nothing to settle, NOT ON THE SAFE SIDE by their methods alone",
+                "NOT ON THE SAFE SIDE by their methods alone",
             ),
-            (self.calculated, "calculated, not checked"),
+            (self.calculated, "calculated, no design code"),
             (self.kept, "kept, nothing open"),
             (self.changed, "changed since their last run"),
             (self.not_run, "not run"),
@@ -245,7 +242,7 @@ fn came_to(k: &Kept) -> &'static str {
         CameTo::Kept => "kept",
         CameTo::NotKept => "NOT KEPT",
         CameTo::Open => "not judged, no pass",
-        CameTo::Calculated => "calculated, not checked",
+        CameTo::Calculated => "calculated, no design code",
         CameTo::Failed => "not calculated",
     }
 }
@@ -298,7 +295,7 @@ impl LineTable {
                 State::Current(CameTo::NotKept) | State::Current(CameTo::Failed)
             ),
             Show::ToRun => !matches!(state, State::Current(_)),
-            Show::Open => matches!(self.leaves(k), Some(Leaves::ToSettle(_))),
+            Show::Open => matches!(self.leaves(k), Some(Leaves::Keeps(..))),
             Show::NotSafe => matches!(
                 self.leaves(k),
                 Some(Leaves::NotSafe(_) | Leaves::OfMethods(_))
@@ -325,9 +322,9 @@ impl LineTable {
             let one = match self.state(k) {
                 State::Current(CameTo::NotKept) => &mut c.not_kept,
                 State::Current(CameTo::Failed) => &mut c.failed,
-                State::Current(CameTo::Open) => &mut c.open,
                 State::Current(came) => match (self.leaves(k), came) {
-                    (Some(Leaves::ToSettle(_)), _) => &mut c.open,
+                    (Some(Leaves::Keeps(1.., _)), _) => &mut c.over,
+                    (Some(Leaves::Keeps(..)), _) | (_, CameTo::Open) => &mut c.open,
                     (Some(Leaves::NotSafe(_)), _) => &mut c.not_safe,
                     (Some(Leaves::OfMethods(_)), _) => &mut c.of_methods,
                     (_, CameTo::Kept) => &mut c.kept,
@@ -430,7 +427,7 @@ impl LineTable {
                     (State::Changed(_), _) => 6,
                     (State::NotRun, _) => 7,
                     (State::Current(came), _) => match (self.leaves(k), came) {
-                        (Some(Leaves::ToSettle(_)), _) => 3,
+                        (Some(Leaves::Keeps(..)), _) => 3,
                         (Some(Leaves::NotSafe(_)), _) => 4,
                         (Some(Leaves::OfMethods(_)), _) => 5,
                         (_, CameTo::Calculated) => 8,
@@ -451,7 +448,7 @@ impl LineTable {
                     Some(Leaves::Nothing) => 0.0,
                     Some(Leaves::OfMethods(n)) => n as f64,
                     Some(Leaves::NotSafe(n)) => 1e4 * n as f64,
-                    Some(Leaves::ToSettle(n)) => 1e8 * n as f64,
+                    Some(Leaves::Keeps(over, n)) => 1e12 * over as f64 + 1e8 * n as f64,
                 },
                 String::new(),
             ),
@@ -551,8 +548,8 @@ impl LineTable {
             tool_window::label(
                 ui,
                 "1 Design code",
-                "Every structure run is checked by it. None: the foundations are calculated, not \
-                 checked. A result by another one counts no more",
+                "Every structure run is checked by it. None: the foundations are calculated, and \
+                 nothing judges them. A result by another one counts no more",
             );
             const NONE: &str = "None: calculate only";
             let name = |asked: &Option<String>| match asked {
@@ -819,20 +816,25 @@ impl LineTable {
             (clipped(&all, 70), None, all)
         });
         let open = match (self.leaves(k), current) {
-            (Some(Leaves::ToSettle(n)), Some(c)) => {
+            (Some(Leaves::Keeps(over, unchecked)), Some(c)) => {
                 let (first, hover) = match c.settle.first() {
                     Some(_) => (c.first.as_str(), few(&c.settle, c.to_settle)),
                     None => ("the ground is not confirmed", NOT_CONFIRMED.to_owned()),
                 };
-                let text = format!("{n} to settle: {}", clipped(first, 60));
-                (text, Some(warn), hover)
+                let n = match (over, unchecked) {
+                    (0, n) => format!("{n} not checked"),
+                    (n, 0) => format!("{n} over a limit"),
+                    (n, m) => format!("{n} over a limit, {m} not checked"),
+                };
+                let text = format!("{n}: {}", clipped(first, 60));
+                (text, Some(bad), hover)
             }
             (Some(Leaves::NotSafe(n)), Some(c)) => {
-                let text = format!("nothing to settle; {n} NOT ON THE SAFE SIDE");
+                let text = format!("{n} NOT ON THE SAFE SIDE");
                 (text, Some(bad), few(&c.not_safe_first, n))
             }
             (Some(Leaves::OfMethods(n)), _) => (
-                format!("nothing to settle; {n} of its methods"),
+                format!("{n} of its methods alone"),
                 None,
                 OF_METHODS.to_owned(),
             ),
@@ -933,17 +935,20 @@ impl LineTable {
                 if !c.part.is_empty() {
                     ui.label(format!("Governs: {}, {} {}", c.part, used(c), c.case));
                 }
-                let mut settle = c.settle.clone();
-                let mut to_settle = c.to_settle;
+                let (over, mut unchecked) = c.keeps();
+                // (The limits exceeded weigh most: they are the first of them.)
+                let (exceeded, first) = c.settle.split_at(over.min(c.settle.len()));
+                let mut first = first.to_vec();
                 if !self.confirmed(k) {
-                    settle.push(NOT_CONFIRMED.to_owned());
-                    to_settle += 1;
+                    first.push(NOT_CONFIRMED.to_owned());
+                    unchecked += 1;
                 }
-                if to_settle == 0 {
-                    ui.label("Nothing is left to settle.");
+                if over + unchecked == 0 {
+                    ui.label("Nothing is left open.");
                 }
                 for (title, n, first) in [
-                    ("To settle", to_settle, &settle),
+                    ("Limits exceeded", over, exceeded),
+                    ("Not checked", unchecked, &first[..]),
                     ("NOT ON THE SAFE SIDE here", c.not_safe, &c.not_safe_first),
                 ] {
                     if n == 0 {
@@ -951,7 +956,7 @@ impl LineTable {
                     }
                     let plain = ui.visuals().text_color();
                     let of_all = notes::red_or(ui, title, plain);
-                    let colour = notes::colour(ui, title);
+                    let colour = ui.visuals().error_fg_color;
                     let title = egui::RichText::new(format!("{title}: {n}")).strong();
                     ui.label(title.color(colour));
                     for t in first {
@@ -1085,14 +1090,25 @@ mod tests {
             (kept(0, 0, 0), true, Leaves::Nothing),
             (kept(0, 0, 5), true, Leaves::OfMethods(5)),
             (kept(0, 2, 5), true, Leaves::NotSafe(2)),
-            (kept(3, 2, 5), true, Leaves::ToSettle(3)),
+            (kept(3, 2, 5), true, Leaves::Keeps(0, 3)),
             // A ground nobody confirmed is one more, whatever came out.
-            (kept(0, 0, 0), false, Leaves::ToSettle(1)),
-            (kept(3, 2, 5), false, Leaves::ToSettle(4)),
+            (kept(0, 0, 0), false, Leaves::Keeps(0, 1)),
+            (kept(3, 2, 5), false, Leaves::Keeps(0, 4)),
         ] {
             assert_eq!(leaves(&k, confirmed), says);
             assert_eq!(k.came_to, CameTo::Kept);
         }
+        // A load above what holds it is a limit exceeded: never counted among
+        // what is not checked.
+        let mut k = kept(3, 2, 5);
+        k.open.gaps = ["above", "clause", "missing"]
+            .map(|lack| {
+                let p = serde_json::json!({"text": lack, "lack": lack, "key": ""});
+                serde_json::from_value(p).unwrap()
+            })
+            .to_vec();
+        assert_eq!(leaves(&k, true), Leaves::Keeps(1, 2));
+        assert_eq!(leaves(&k, false), Leaves::Keeps(1, 3));
     }
 
     #[test]

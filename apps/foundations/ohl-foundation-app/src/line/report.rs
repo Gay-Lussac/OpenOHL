@@ -26,7 +26,7 @@ use ohl_document::{Column, Document, Flag, Table, Typed};
 use ohl_foundation_link::check::parameters_file;
 use ohl_foundation_link::check_report::{today, without_home};
 use ohl_foundation_link::library;
-use ohl_foundation_ui::open::{Lack, Open, Point, across};
+use ohl_foundation_ui::open::{Open, Point, across};
 use ohl_foundation_ui::{LoadCases, Size, Times, about_words};
 use ohl_structure_link::line_file::LineFile;
 use ohl_ui::tool_window;
@@ -519,8 +519,8 @@ fn result(r: &Row) -> (String, Flag) {
             CameTo::Open => (format!("no verdict. {}", k.said()), Flag::NotChecked),
             CameTo::Calculated => (
                 match &k.slope {
-                    Some((slope, _)) => format!("no verdict: calculated, not checked. {slope}"),
-                    None => "no verdict: calculated, not checked".into(),
+                    Some((slope, _)) => format!("no verdict: calculated, no design code. {slope}"),
+                    None => "no verdict: calculated, no design code".into(),
                 },
                 Flag::of(
                     k.no_resistance || k.ratio.is_some_and(|r| r > 1.0) || k.slope_wrong(),
@@ -588,13 +588,20 @@ fn table(rows: &[Row]) -> Table {
         let current = r.current.as_ref();
         let of = |f: fn(&Kept) -> String| current.map_or(String::new(), f);
         let open = current.map_or(String::new(), |k| {
-            let settle = k.to_settle + usize::from(!r.confirmed);
-            match (settle, k.not_safe) {
-                (0, 0) => "Not checked: none".into(),
-                (0, n) => format!("Not checked: none; NOT ON THE SAFE SIDE: {n}"),
-                (s, 0) => format!("Not checked: {s}"),
-                (s, n) => format!("Not checked: {s}; NOT ON THE SAFE SIDE: {n}"),
+            // (As the headings behind the table count them.)
+            let (over, unchecked) = k.keeps();
+            let unchecked = match unchecked + usize::from(!r.confirmed) {
+                0 => "Not checked: none".to_owned(),
+                n => format!("Not checked: {n}"),
+            };
+            let mut all = vec![unchecked];
+            if over > 0 {
+                all.insert(0, format!("Limits exceeded: {over}"));
             }
+            if k.not_safe > 0 {
+                all.push(format!("NOT ON THE SAFE SIDE: {}", k.not_safe));
+            }
+            all.join("; ")
         });
         let (result, flag) = result(r);
         t.row_flagged(
@@ -757,7 +764,7 @@ fn what_is_open(doc: &mut Document, rows: &[Row]) {
         let words = |(p, of): (Point, BTreeSet<usize>)| {
             let at = names(rows, &of, &counts, "with a result");
             let text = format!("{} [{at}]", Open::default().to_settle(&p, true));
-            (matches!(p.lack, Some(Lack::Above)), text)
+            (p.is_over(), text)
         };
         across(each).into_iter().map(words).collect::<Vec<_>>()
     };
@@ -774,7 +781,7 @@ fn what_is_open(doc: &mut Document, rows: &[Row]) {
         .map(|t| (false, t)),
     );
     if gaps.is_empty() && !counts.is_empty() {
-        doc.para("Nothing is left to settle, of the structures with a result.");
+        doc.para("Nothing is left open, of the structures with a result.");
     }
     // The headings of the window of one foundation. (What the structure says of
     // its loads is kept with what is of the foundation: `Open::bare`.)
@@ -816,7 +823,7 @@ fn document(mut made: Made, date: &str) -> Document {
     let mut by = vec![
         match &made.norm {
             Some((asked, title)) => format!("Design code: {title} ({asked})"),
-            None => "Design code: none. The foundations are calculated, not checked: there is no \
+            None => "Design code: none. The foundations are calculated only: there is no \
                      verdict, and \"Used\" is the load over the resistance a published method \
                      gives, no factor on either"
                 .into(),
@@ -887,8 +894,8 @@ fn document(mut made: Made, date: &str) -> Document {
         }
     });
     doc.note(
-        "\"Open\", as the headings of the list behind this table: what is not checked, no pass \
-         before it is settled; and what is NOT ON THE SAFE SIDE because of this foundation, its \
+        "\"Open\", as the headings of the list behind this table: a limit exceeded or something \
+         not checked, no pass before; and what is NOT ON THE SAFE SIDE because of this foundation, its \
          ground, its loads or the check.",
     );
     doc.table(table(rows));

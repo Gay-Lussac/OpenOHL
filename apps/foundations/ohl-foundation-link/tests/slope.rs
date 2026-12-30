@@ -311,7 +311,7 @@ fn one_not_finished_is_no_result_and_no_pass() {
         assert!(!said.is_empty(), "{method}: {:?}", c.verdicts);
         assert!(page.contains("NOT ON THE SAFE SIDE: the search for the worst body"));
     }
-    // Without a code: something to settle, said once for all feet.
+    // Without a code: something not checked, said once for all feet.
     let (r, ..) = judged(&ground(36.0, 12.0), "example-whole", 0).unwrap();
     let o = open(Some(&r), &loads(), None);
     let gaps: Vec<_> = o

@@ -21,7 +21,7 @@ norms plugins that check the values but go ahead with recommendations".
 
 - The application gives forces, resistances, settlements and tilts by a
   named published method, and the ratio of resistance to load. It gives
-  **no verdict**: a result says "calculated, not checked".
+  **no verdict**: a result says "calculated, no design code".
 - **No value of a standard** is in these crates: no safety factor, no least
   depth, no typical value of a soil, not as a default nor as an example.
 - A norm plugin gives factors and limits and judges. A factor on a ground

@@ -32,14 +32,14 @@ pub struct Brief {
     /// The slope as a whole in words, where it was asked for, and whether
     /// something is wrong with it: said beside the outcome, always.
     pub slope: Option<(String, bool)>,
-    /// By a norm (none: calculated, not checked).
+    /// By a norm (none: calculated only).
     pub came_to: Option<Outcome>,
     /// The plugin that judged it, with its version and method, in words
-    /// (none: calculated, not checked).
+    /// (none: calculated only).
     pub judged_by: Option<String>,
     /// The worst (none: nothing gives a usage).
     pub governs: Option<Governs>,
-    /// What is to settle, and what is not on the safe side.
+    /// What keeps it from passing, and what is not on the safe side.
     pub open: Open,
 }
 

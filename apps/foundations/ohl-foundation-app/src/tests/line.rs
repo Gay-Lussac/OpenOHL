@@ -346,7 +346,7 @@ fn a_line_is_shown_run_and_found_out_of_date() {
         (&g.part, &g.case, g.ratio)
     );
     assert!(kept.ratio.is_some_and(|r| r > 0.0), "{kept:?}");
-    // Each different thing once, what is to settle apart and first; of T12 the
+    // Each different thing once, what keeps it from passing apart and first; of T12 the
     // ground nobody confirmed too.
     let o = &brief.open;
     assert_eq!(
@@ -507,7 +507,10 @@ fn the_line_in_a_report() {
     }
     let t2 = row(&html, "T2");
     assert!(t2.contains(&used(&h, "T2")), "{t2}");
-    assert!(t2.contains("no verdict: calculated, not checked"), "{t2}");
+    assert!(
+        t2.contains("no verdict: calculated, no design code"),
+        "{t2}"
+    );
     let t3 = row(&html, "T3");
     assert!(t3.starts_with("<tr class=\"open\">"), "{t3}");
     assert!(

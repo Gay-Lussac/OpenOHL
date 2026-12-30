@@ -32,7 +32,7 @@ const FOLDERS: usize = 4;
 pub(crate) struct Chosen {
     pub foundation: Option<PathBuf>,
     pub ground: Option<PathBuf>,
-    /// The norm (none: calculated, not checked).
+    /// The norm (none: calculated only).
     pub norm: Option<String>,
     /// How far its feet were measured to have moved.
     pub feet: Option<PathBuf>,
