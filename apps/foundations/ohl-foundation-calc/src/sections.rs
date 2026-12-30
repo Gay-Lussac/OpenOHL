@@ -8,7 +8,8 @@
 //! ([`ohl_foundation_model::inside`]) and in the concrete.
 //!
 //! - a chimney or a block, with its uprights and links: `sections/upright.rs`;
-//! - a pad, with what presses below and on it: `sections/pad.rs`;
+//! - a pad, with what presses below and on it: `sections/pad.rs`, and with
+//!   piles through it: `sections/pad/heads.rs`;
 //! - the beams of a frame: `sections/beams.rs`;
 //! - how the bars of all of them are held at their ends and along their laps:
 //!   `sections/ends.rs`.
@@ -85,6 +86,8 @@ pub const PAD_ABOVE_LAPS: &str = "section-pad-above-laps";
 pub const PAD_SHEAR: &str = "section-pad-shear";
 /// The chimney pushed or pulled through it.
 pub const PAD_AROUND: &str = "section-pad-around";
+/// A pile pushed or pulled through it.
+pub const PAD_PILES: &str = "section-pad-piles";
 /// What the methods of a frame's beams start with.
 pub const BEAM: &str = "section-beam";
 /// How their bars are held in the footings.
@@ -128,10 +131,13 @@ const TRUSS: &str = "W. Ritter, Die Bauweise Hennebique, Schweizerische Bauzeitu
                      E. Mörsch, Der Eisenbetonbau (3rd edition, 1908): a truss with struts at 45°";
 
 /// Adds to the results `r` of `input` what its chimneys, pads or block and
-/// its beams take; nothing where no bars of theirs are given.
+/// its beams take; nothing where no bars of theirs are given, but how a pile
+/// goes through its pad, which needs none.
 pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
     let parts = input.foundation.inside_parts();
-    if parts.cage.is_none() && parts.pad.is_none() && parts.beams.is_none() {
+    let footing = input.foundation.footing.as_ref();
+    let piled = footing.is_some_and(|f| !f.piles.is_empty());
+    if parts.cage.is_none() && parts.pad.is_none() && parts.beams.is_none() && !piled {
         return;
     }
     let feet: Vec<[f64; 3]> = input.loads.feet.iter().map(|f| f.position).collect();
@@ -148,7 +154,8 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
     };
     // (The bars of beams that are the footing are those of its corners.)
     let corner = parts.beams.is_some() && input.foundation.by_its_beams();
-    if parts.cage.is_some() || parts.pad.is_some() || corner {
+    let barred = parts.cage.is_some() || parts.pad.is_some() || corner;
+    if barred || piled {
         for (k, foot) in input.loads.feet.iter().enumerate() {
             // (A slab is one footing in the ground's results.)
             let found = (input.foundation.slab.is_none())
@@ -161,7 +168,10 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
             };
             let on_a_slab = found.is_none();
             if let Some(found) = found {
-                methods.extend(pad::methods(&of, k, found));
+                if barred {
+                    methods.extend(pad::methods(&of, k, found));
+                }
+                methods.extend(pad::of_piles(&of, k, found));
             }
             if methods.is_empty() {
                 continue;
@@ -178,6 +188,8 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
                 }),
             }
         }
+    }
+    if barred {
         r.not_calculated
             .retain(|t| !INSTEAD_OF.iter().any(|s| t.starts_with(s)));
         r.not_calculated.insert(0, NOT_COMPARED.to_owned());

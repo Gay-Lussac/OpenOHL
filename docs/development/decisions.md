@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: a pile through its pad)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#a-pile-through-the-pad).
+
+- **New row** *Pad: a pile through it*: the shear round a pile's head, pushed up through the pad or pulled down out of it, with the moment of a head that is held. The stress only.
+- **Sections:** as for the chimney, all round and out to one or two edges. Several heads together where cracks at 45° from them meet.
+- **Half the pad's height out too.** At the head's face alone, one code's way still gave 1.6 times as much on some invented pads; with these it gave at most 0.87.
+- **Without bars too:** nothing about it needs them. So a pad on micropiles without bars has the table now, and a design code that judges nothing of the pad says so for it.
+- **The note** on the pad round the piles' heads names only the bars there now.
+- **Left open, and said:** how far a head goes into the pad and what holds a pulled one are not in the file. The whole height counts, and the shear per metre stands beside it.
+- No file format changed. The results' file has one more method, `section-pad-piles`.
+
 ## 2026-12-30 (the check of a network: NOT CHECKED is not "every part checked", and an exit status)
 
 Built, in active development (not approved yet). [Guide](../user-guide/getting-started.md#what-a-checks-exit-status-says).

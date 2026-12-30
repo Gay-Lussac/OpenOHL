@@ -31,6 +31,10 @@
 //! be shorter than the chimney is round, with the force beside its middle. In a
 //! plain pad the ground under such a section takes a share of the force, which
 //! is taken off where that makes less of it ([`Pad::within`]).
+//!
+//! **A pile through it**: `sections/pad/heads.rs`.
+
+mod heads;
 
 use nalgebra::{Matrix3, Vector3};
 use ohl_foundation_model::bends::beyond;
@@ -38,12 +42,12 @@ use ohl_foundation_model::bodies::Part;
 use ohl_foundation_model::inside::{What, plan_of};
 use ohl_foundation_model::laps::Laps;
 use ohl_foundation_model::piles::PileHead;
-use ohl_foundation_model::plan::{P, area, cut, outline};
+use ohl_foundation_model::plan::{P, area, common, cut, outline, to_the_edge};
 
 use super::ends::{Held, Needed, SOURCE, along_laps, assumed, assumed_of_laps, in_pieces, longest};
 use super::{
     Cross, NOT_HELD, Of, PAD_ABOVE, PAD_ABOVE_ENDS, PAD_ABOVE_LAPS, PAD_AROUND, PAD_BELOW,
-    PAD_BELOW_ENDS, PAD_BELOW_LAPS, PAD_SHEAR, PLANE, Stress, rectangle,
+    PAD_BELOW_ENDS, PAD_BELOW_LAPS, PAD_PILES, PAD_SHEAR, PLANE, Stress, rectangle,
 };
 use crate::bending;
 use crate::hold::{About, Found, found, mark};
@@ -101,11 +105,31 @@ const SIDES: [(usize, f64, &str); 4] = [
 /// The same as edges.
 const WAYS: [&str; 4] = ["right", "left", "ahead", "behind"];
 
+/// What the pad under `foot` and its bars take.
 pub(super) fn methods(of: &Of, foot: usize, found: &FootResult) -> Vec<MethodResult> {
-    let (Some(pad), Some(chimney)) = (of.body(foot, &[Part::Pad]), of.body(foot, &[Part::Chimney]))
-    else {
+    let Some(p) = pad(of, foot, found) else {
         return Vec::new();
     };
+    let mut out = vec![p.bent(false), p.bent(true), p.shear(), p.around()];
+    out.extend([false, true].into_iter().filter_map(|above| p.ends(above)));
+    out.extend(
+        [false, true]
+            .into_iter()
+            .filter_map(|above| p.lapped(above)),
+    );
+    out
+}
+
+/// A pile through the pad under `foot`: no bars are needed for it.
+pub(super) fn of_piles(of: &Of, foot: usize, found: &FootResult) -> Option<MethodResult> {
+    let footing = of.input.foundation.footing.as_ref()?;
+    (!footing.piles.is_empty())
+        .then(|| Some(pad(of, foot, found)?.heads_through(&footing.piles)))?
+}
+
+fn pad<'a>(of: &'a Of<'a>, foot: usize, found: &'a FootResult) -> Option<Pad<'a>> {
+    let pad = of.body(foot, &[Part::Pad])?;
+    let chimney = of.body(foot, &[Part::Chimney])?;
     let ([x, y], half, _, bottom, top) = plan_of(&pad.shape);
     let (_, column, round, from, to) = plan_of(&chimney.shape);
     // (Of a round one the square within it.)
@@ -143,7 +167,7 @@ pub(super) fn methods(of: &Of, foot: usize, found: &FootResult) -> Vec<MethodRes
             all
         })
     };
-    let p = Pad {
+    Some(Pad {
         of,
         foot,
         found,
@@ -159,15 +183,7 @@ pub(super) fn methods(of: &Of, foot: usize, found: &FootResult) -> Vec<MethodRes
         corner,
         leaves: SIDES.map(|(axis, sign, _)| corner && of.goes_on(foot, axis, sign)),
         round: of.round(half, top - bottom),
-    };
-    let mut out = vec![p.bent(false), p.bent(true), p.shear(), p.around()];
-    out.extend([false, true].into_iter().filter_map(|above| p.ends(above)));
-    out.extend(
-        [false, true]
-            .into_iter()
-            .filter_map(|above| p.lapped(above)),
-    );
-    out
+    })
 }
 
 /// Where the bar was found that needs the most: its side, how far beyond the
@@ -244,6 +260,12 @@ fn along_edges(p: &[P], down: f64, moment: [f64; 2]) -> [f64; 3] {
 /// close, nor be alike on both sides: where the origin is beside their middle,
 /// what `down` turns them by is in it.
 pub(crate) fn along_lines(lines: &[[P; 2]], down: f64, moment: [f64; 2]) -> Option<[f64; 3]> {
+    let q = second_of(lines).try_inverse()? * Vector3::new(down, moment[0], moment[1]);
+    Some([q[0], q[1], q[2]])
+}
+
+/// The length of `lines`, its first and its second moments.
+fn second_of(lines: &[[P; 2]]) -> Matrix3<f64> {
     let mut k = Matrix3::zeros();
     for [a, b] in lines {
         let mid = [0, 1].map(|i| f64::midpoint(a[i], b[i]));
@@ -253,12 +275,16 @@ pub(crate) fn along_lines(lines: &[[P; 2]], down: f64, moment: [f64; 2]) -> Opti
             k += v * v.transpose() * (w * long(&[*a, *b]) / 6.0);
         }
     }
-    let q = k.try_inverse()? * Vector3::new(down, moment[0], moment[1]);
-    Some([q[0], q[1], q[2]])
+    k
 }
 
 fn of_all(lines: &[[P; 2]], of: impl Fn(&[P; 2]) -> f64) -> f64 {
     lines.iter().map(of).sum()
+}
+
+/// The lines once round `p`.
+fn edges(p: &[P]) -> impl Iterator<Item = [P; 2]> {
+    (0..p.len()).map(|k| [p[k], p[(k + 1) % p.len()]])
 }
 
 fn long([a, b]: &[P; 2]) -> f64 {
@@ -270,8 +296,15 @@ fn long([a, b]: &[P; 2]) -> f64 {
 struct Round {
     lines: Vec<[P; 2]>,
     ends: Vec<usize>,
-    /// How far it goes to the left and right, and behind and ahead.
-    far: [P; 2],
+    /// What of the pad lies within it.
+    part: Vec<P>,
+}
+
+/// Adds a force `f` at a place, and what it turns about the middle by.
+fn add(out: &mut [f64; 3], f: f64, [x, y]: P) {
+    for (o, v) in out.iter_mut().zip([f, f * x, f * y]) {
+        *o += v;
+    }
 }
 
 fn at([a, b, c]: [f64; 3], p: P) -> f64 {
@@ -329,53 +362,46 @@ impl Pad<'_> {
         }
     }
 
-    /// What holds the pad within `far` (left and right, behind and ahead of its
-    /// middle) from below, less what lies on it there: the force, N, and its
-    /// first moments, N·m. `ends`: the edges it reaches.
-    fn within(&self, on: &OnBase, far: [P; 2], ends: &[usize]) -> [f64; 3] {
-        let [x, y] = far;
+    /// What holds the pad within the convex `part` of it from below, less what
+    /// lies on it there: the force, N, and its first moments, N·m. `ends`: the
+    /// edges it reaches; `up`: what presses up on the pad ([`Self::up`]).
+    fn within(&self, on: &OnBase, up: &Up, part: &[P], ends: &[usize]) -> [f64; 3] {
+        let mut out = self.presses_within(up, part, ends);
+        for p in (on.piles.iter()).filter(|p| to_the_edge(&[p.at], part) >= 0.0) {
+            add(&mut out, p.up, p.at);
+        }
+        let own = second(part);
+        for (i, o) in out.iter_mut().enumerate() {
+            *o -= on.over * own[(0, i)];
+        }
+        out
+    }
+
+    /// The same of the ground alone, or of what holds the pad along its edges.
+    fn presses_within(&self, up: &Up, part: &[P], ends: &[usize]) -> [f64; 3] {
         let mut out = [0.0; 3];
-        let add = |out: &mut [f64; 3], f: f64, [x, y]: P| {
-            for (o, v) in out.iter_mut().zip([f, f * x, f * y]) {
-                *o += v;
-            }
-        };
-        match self.up(on) {
+        match up {
             Up::Ground(plane, pressed) => {
-                let part = [
-                    (0, 1.0, x[0]),
-                    (0, -1.0, -x[1]),
-                    (1, 1.0, y[0]),
-                    (1, -1.0, -y[1]),
-                ]
-                .into_iter()
-                .fold(pressed, |p, (axis, sign, s)| {
-                    cut(&p, |p: P| sign * p[axis] - s)
-                });
-                let k = second(&part);
+                let k = second(&common(pressed, part));
                 out = [0, 1, 2].map(|i| (0..3).map(|j| plane[j] * k[(i, j)]).sum());
             }
             Up::Edges(q) => {
-                for s in ends {
-                    let [a, b] = match SIDES[*s] {
-                        (0, sign, _) => y.map(|v| [sign * self.half[0], v]),
-                        (_, sign, _) => x.map(|v| [v, sign * self.half[1]]),
-                    };
+                for [a, b] in edges(part).filter(|l| ends.iter().any(|s| self.is_on(l, *s))) {
                     let mid = [0, 1].map(|i| f64::midpoint(a[i], b[i]));
                     // (Simpson's rule is exact for a square.)
                     for (p, w) in [(a, 1.0), (mid, 4.0), (b, 1.0)] {
-                        add(&mut out, at(q, p) * w * long(&[a, b]) / 6.0, p);
+                        add(&mut out, at(*q, p) * w * long(&[a, b]) / 6.0, p);
                     }
                 }
             }
         }
-        let inside = |p: &P| (x[0]..=x[1]).contains(&p[0]) && (y[0]..=y[1]).contains(&p[1]);
-        for p in on.piles.iter().filter(|p| inside(&p.at)) {
-            add(&mut out, p.up, p.at);
-        }
-        let middle = far.map(|[a, b]| f64::midpoint(a, b));
-        add(&mut out, -on.over * (x[1] - x[0]) * (y[1] - y[0]), middle);
         out
+    }
+
+    /// Whether a line lies along the pad's edge `side` ([`SIDES`]).
+    fn is_on(&self, line: &[P; 2], side: usize) -> bool {
+        let (axis, sign, _) = SIDES[side];
+        (line.iter()).all(|p| (sign * p[axis] - self.half[axis]).abs() < 1e-9)
     }
 
     /// Shear force and bending moment in the section square to `axis`, `s`
@@ -1041,13 +1067,10 @@ impl Pad<'_> {
     /// or two of the pad's free edges. (One that ends at three is a straight
     /// line across what is left: the shear beside the chimney.)
     fn rounds(&self) -> Vec<Round> {
-        let n = self.chimney.len();
         let mut out = vec![Round {
-            lines: (0..n)
-                .map(|k| [self.chimney[k], self.chimney[(k + 1) % n]])
-                .collect(),
+            lines: edges(&self.chimney).collect(),
             ends: Vec::new(),
-            far: self.face.map(|f| [-f, f]),
+            part: self.chimney.clone(),
         }];
         let free: Vec<usize> = (0..4).filter(|s| !self.leaves[*s]).collect();
         let one = free.iter().map(|s| vec![*s]);
@@ -1064,18 +1087,11 @@ impl Pad<'_> {
                 }
             });
             let [x, y] = [[far[1], far[0]], [far[3], far[2]]];
-            let lines = (0..4)
-                .filter(|s| !ends.contains(s))
-                .map(|s| match SIDES[s].0 {
-                    0 => [[far[s], y[0]], [far[s], y[1]]],
-                    _ => [[x[0], far[s]], [x[1], far[s]]],
-                })
+            let part = vec![[x[0], y[0]], [x[1], y[0]], [x[1], y[1]], [x[0], y[1]]];
+            let lines = edges(&part)
+                .filter(|l| !ends.iter().any(|s| self.is_on(l, *s)))
                 .collect();
-            out.push(Round {
-                lines,
-                ends,
-                far: [x, y],
-            });
+            out.push(Round { lines, ends, part });
         }
         out
     }
@@ -1139,6 +1155,8 @@ impl Pad<'_> {
                     [x, y]
                 };
                 let deep = self.deep(force < 0.0, 0..4);
+                // (What beams bring is not split up so.)
+                let below = on.filter(|_| !self.corner).map(|on| (on, self.up(on)));
                 // (Where it presses the more.)
                 let sign = if force < 0.0 { -1.0 } else { 1.0 };
                 for of in &rounds {
@@ -1153,9 +1171,8 @@ impl Pad<'_> {
                             continue;
                         };
                         let whole = most(q);
-                        // (What beams bring is not split up so.)
-                        let less = on.filter(|_| !self.corner).and_then(|on| {
-                            let [f, a, b] = self.within(on, of.far, &of.ends);
+                        let less = below.as_ref().and_then(|(on, up)| {
+                            let [f, a, b] = self.within(on, up, &of.part, &of.ends);
                             let turns = [y - a, -x - b];
                             along_lines(&of.lines, force - f, turns).map(most)
                         });

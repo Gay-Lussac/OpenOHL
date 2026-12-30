@@ -726,7 +726,7 @@ much concrete is beside it.
 
 ### What the concrete and its bars take
 
-Once bars are given, **Run** adds a second table of the same kind: **What the concrete and its bars take**.
+Once bars are given, or the pad stands on micropiles, **Run** adds a second table of the same kind: **What the concrete and its bars take**.
 It needs the **modulus of elasticity** under **Steel** and under **Concrete**. Without them the
 forces are given, and the stresses are said to be missing.
 
@@ -737,6 +737,7 @@ forces are given, and the stresses are said to be missing.
 | **Chimney: its upright bars**, **Chimney: pressed**, **Chimney: shear** | The pull of an upright bar; the pressure on the concrete; the pull of a link that takes all the shear |
 | **Pad: its lower bars**, **Pad: its upper bars** | The pull of a bar under the bending beside the chimney. The upper ones are pulled where the leg pulls the footing up |
 | **Pad: shear beside the chimney**, **Pad: the chimney through it** | The shear over the depth to the bars, at the chimney's face and round it; also in sections that end at [the pad's edges](../theory/foundations.md#the-chimney-beside-the-pads-edges) or at [the free edges of wide beams](../theory/foundations.md#the-chimney-through-a-corner) |
+| **Pad: a pile through it** | The shear round the head of a pile that is pushed up through the pad or pulled down out of it, also in sections out to [the pad's edges](../theory/foundations.md#a-pile-through-the-pad) and round several heads together. It needs no bars. How far the head goes into the pad is not known: the whole height counts, and the shear per metre is given beside it for the height there is |
 | **Chimney: its bars held in the pad**, **… beside the starter bars**, **… beside what holds the leg** | The bond the bars need there: [the ends of the bars](#the-ends-of-the-bars) |
 | **Pad: its lower bars held beyond the chimney**, **… its upper bars …** | The same of the pad's bars |
 | **Block: its upright bars**, **Block: pressed** | The same as a chimney, at its largest moment in the ground |

@@ -12,7 +12,7 @@ use ohl_foundation_calc::result::{Assumption, CaseResult, Kind, MethodResult, On
 use ohl_foundation_calc::sections::{
     BEAM, BEAM_ENDS, BEAM_LAPS, BLOCK, BLOCK_ENDS, BLOCK_HEADS, BLOCK_LAPS, BLOCK_SHEAR, CHIMNEY,
     CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP, CHIMNEY_PRESSED, CHIMNEY_SHEAR, PAD_ABOVE,
-    PAD_ABOVE_ENDS, PAD_AROUND, PAD_BELOW, PAD_BELOW_ENDS, PAD_BELOW_LAPS, PAD_SHEAR,
+    PAD_ABOVE_ENDS, PAD_AROUND, PAD_BELOW, PAD_BELOW_ENDS, PAD_BELOW_LAPS, PAD_PILES, PAD_SHEAR,
 };
 use ohl_foundation_calc::{Input, Results, calculate, within};
 use ohl_foundation_model::foundation::FoundationType;
@@ -1040,4 +1040,149 @@ fn the_bond_along_laps() {
     let c = &method(&r, BLOCK_LAPS).cases[0];
     near(of(c, "τ_b"), of(c, "F") / (PI * 0.02 * 0.4), 1e-9);
     assert!(of(c, "F") >= of(&method(&r, BLOCK_ENDS).cases[0], "F"));
+}
+
+/// The way round the casing of 140 mm of a pile of [`piled`], m: a polygon of 48
+/// corners on it.
+fn way_round() -> f64 {
+    48.0 * 0.14 * (PI / 48.0).sin()
+}
+
+/// [`piled`] with its heads at `at`.
+fn piled_at(at: &str) -> String {
+    let text = piled("head = \"hinged\"");
+    let from = text.find("at = [[").unwrap();
+    let to = from + text[from..].find('\n').unwrap();
+    format!("{}at = [{at}]{}", &text[..from], &text[to..])
+}
+
+/// The section `r` round the middle of a head `a` from two edges that goes to
+/// both of them: `a` to either and a quarter of the way round it, by hand along the diagonal of
+/// the corner, to which it is alike on both sides. Its length, how far the head
+/// is beside its middle, and the largest shear per metre of a force of 1:
+/// 1/u + e·s/I.
+fn to_a_corner(a: f64, r: f64) -> [f64; 3] {
+    // (Pieces of it: how far along the diagonal from the corner, how long.)
+    let part = |k: i32| (f64::from(k) + 0.5) / 1000.0;
+    let straight = (0..1000).map(|k| ((a * part(k) + a + r) / 2_f64.sqrt(), a / 1000.0));
+    let bend = (0..1000).map(|k| {
+        let (sin, cos) = (PI / 2.0 * part(k)).sin_cos();
+        (
+            (2.0 * a + r * (cos + sin)) / 2_f64.sqrt(),
+            PI / 2.0 * r / 1000.0,
+        )
+    });
+    let all: Vec<(f64, f64)> = straight.clone().chain(straight).chain(bend).collect();
+    let u: f64 = all.iter().map(|(_, l)| l).sum();
+    let middle = all.iter().map(|(s, l)| s * l).sum::<f64>() / u;
+    let i: f64 = all.iter().map(|(s, l)| (s - middle).powi(2) * l).sum();
+    let e = 2_f64.sqrt() * a - middle;
+    let ends = [(a + r) / 2_f64.sqrt(), 2_f64.sqrt() * a + r];
+    let most = ends.map(|s| (1.0 / u + e * (s - middle) / i).abs());
+    [u, e.abs(), most[0].max(most[1])]
+}
+
+/// Four piles with 0.5 m of concrete above them, its bars below only, the upper
+/// of them 420 mm under its top; 1 m from the edges. The way all round a head,
+/// 0.44 m, is the weakest through the pad.
+#[test]
+fn a_pile_through_its_pad() {
+    let all = weights().1;
+    let through = |r: &Results| method(r, PAD_PILES).cases[0].clone();
+    for (force, deep) in [(-900e3, 0.5), (6000e3, 0.42)] {
+        let load = [load([0.0, 0.0, force], [0.0; 3])];
+        let each = (all - force) / 4.0;
+        let inner =
+            r#"["0.5 m", "0.5 m"], ["-0.5 m", "0.5 m"], ["-0.5 m", "-0.5 m"], ["0.5 m", "-0.5 m"]"#;
+        let c = through(&run(&piled_at(inner), &load));
+        near(of(&c, "P"), each, 1e-4);
+        near(of(&c, "u"), way_round(), 1e-9);
+        near(of(&c, "q"), each.abs() / way_round(), 1e-4);
+        near(of(&c, "d"), deep, 1e-9);
+        near(of(&c, "τ"), each.abs() / way_round() / deep, 1e-4);
+        assert!(of(&c, "e") < 1e-9 && of(&c, "M") < 1.0);
+        assert!(c.notes[0].starts_with("largest all round pile "), "{c:?}");
+    }
+    // It needs no bars, and what is left out is then only those there.
+    let text = piled("");
+    let bare = format!(
+        "{}[concrete]{}",
+        text.split("[footing.chimney_bars]").next().unwrap(),
+        text.split("[concrete]").nth(1).unwrap()
+    );
+    let r = run(&bare, &[load([0.0, 0.0, 600e3], [0.0; 3])]);
+    assert_eq!(r.inside[0].methods.len(), 1);
+    near(of(&through(&r), "d"), 0.5, 1e-9);
+    let heads = (r.not_calculated.iter()).find(|t| t.contains("round the piles' heads"));
+    assert!(!heads.unwrap().contains("goes through"));
+    // A pad without piles has none.
+    let r = run(PAD, &[load([0.0, 0.0, -900e3], [0.0; 3])]);
+    assert!(r.inside[0].methods.iter().all(|m| m.id != PAD_PILES));
+}
+
+/// Piles 0.3 m from two edges of a pad of 5.8 m each way, far from each other:
+/// the weakest way through goes out to both edges, half the pad's height out
+/// from the head, 0.32 m from its middle, where it is longer than at the head's
+/// face and the force farther beside its middle.
+#[test]
+fn a_pile_near_a_corner_of_its_pad() {
+    let at =
+        r#"["2.6 m", "2.6 m"], ["-2.6 m", "2.6 m"], ["-2.6 m", "-2.6 m"], ["2.6 m", "-2.6 m"]"#;
+    let wide = piled_at(at).replace("\"3 m\"", "\"5.8 m\"");
+    let r = run(&wide, &[load([0.0, 0.0, -900e3], [0.0; 3])]);
+    let c = &method(&r, PAD_PILES).cases[0];
+    let [[_, _, face], [u, e, q]] = [0.07, 0.32].map(|r| to_a_corner(0.3, r));
+    near(of(c, "u"), u, 2e-3);
+    near(of(c, "e"), e, 2e-2);
+    near(of(c, "q"), of(c, "P") * q, 5e-3);
+    assert!(q > 1.2 * face && q > 1.2 / way_round());
+    let said = &c.notes[0];
+    assert!(said.contains("pad's edges") && said.contains("half the pad's height out"));
+}
+
+/// A pile under the chimney pushes into it, and its pull goes down round it.
+#[test]
+fn a_pile_under_the_chimney() {
+    let one = piled_at(r#"["0 m", "0 m"]"#).replace("pad_carries = false", "");
+    let push = run(&one, &[load([0.0, 0.0, -900e3], [0.0; 3])]);
+    let c = &method(&push, PAD_PILES).cases[0];
+    assert!(of(c, "τ") == 0.0 && c.notes[0].contains("stands under the chimney"));
+    let pull = run(&one, &[load([0.0, 0.0, 900e3], [0.0; 3])]);
+    let c = &method(&pull, PAD_PILES).cases[0];
+    near(of(c, "q"), -of(c, "P") / way_round(), 1e-9);
+}
+
+/// Two heads 0.2 m apart, far from the edges: once round both is less than
+/// twice round one, 2 P over 0.84 m against P over 0.44 m.
+#[test]
+fn piles_near_each_other_go_through_together() {
+    let at =
+        r#"["0.9 m", "0.1 m"], ["0.9 m", "-0.1 m"], ["-0.9 m", "0.1 m"], ["-0.9 m", "-0.1 m"]"#;
+    let wide = piled_at(at).replace("\"3 m\"", "\"5.8 m\"");
+    let r = run(&wide, &[load([0.0, 0.0, 6000e3], [0.0; 3])]);
+    let c = &method(&r, PAD_PILES).cases[0];
+    near(of(c, "u"), way_round() + 0.4, 1e-9);
+    // (With what lies on the pad between them, which pushes it the same way.)
+    let on_it = (FRAC_PI_4 * 0.14 * 0.14 + 0.2 * 0.14) * weights().0;
+    let q = (on_it - of(c, "P")) / (way_round() + 0.4);
+    near(of(c, "q"), q, 1e-5);
+    assert!(q > 0.5 * -of(c, "P") / way_round());
+    assert!(c.notes[0].contains("2 piles together"), "{:?}", c.notes);
+}
+
+/// A head held in the pad turns the way round it: M / (π r²) per metre at its
+/// edge, by the moments the piles' bending finds.
+#[test]
+fn a_held_head_turns_the_way_round_it() {
+    let r = run(
+        &piled("head = \"fixed\""),
+        &[load([90e3, 0.0, -900e3], [0.0; 3])],
+    );
+    let c = &method(&r, PAD_PILES).cases[0];
+    let states = r.feet[0].methods.iter().flat_map(|m| &m.cases[0].base);
+    let most = (states.flat_map(|b| &b.piles))
+        .map(|p| p.up.abs() / (PI * 0.14) + p.turns[0].hypot(p.turns[1]) / (PI * 0.07 * 0.07))
+        .fold(0.0, f64::max);
+    near(of(c, "q"), most, 1e-2);
+    assert!(of(c, "M") > 1e3 && most > 1.2 * of(c, "P") / (PI * 0.14));
 }

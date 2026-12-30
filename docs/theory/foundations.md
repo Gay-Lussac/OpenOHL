@@ -2190,8 +2190,8 @@ stresses.
 - **A screwed casing** (`threaded = true`) counts in bending with half its wall (equation 5-26)
   wherever the largest moment lies: *conservative*, a joint need not be there. **NOT ON THE SAFE
   SIDE** where it is not said.
-- **NOT ON THE SAFE SIDE:** the shear in the steel, the pad's reinforcement round the heads, and a pile that goes through the pad.
-  Safe once shown with the forces given.
+- **NOT ON THE SAFE SIDE:** the shear in the steel, and the pad's reinforcement round the heads. Safe once shown with the
+  forces given. How [a pile goes through the pad](#a-pile-through-the-pad) is given as a stress and compared with nothing.
 - **No equilibrium** means that the ground beside the piles gives way or that they buckle under
   the push: *no resistance*.
 
@@ -2562,7 +2562,54 @@ By hand, a pad of 3 × 3 m with a chimney of 0.7 m, pushed straight down: the se
 
 So for a pad pressed on ground the section all round was a bound for both. For one that is pulled, or stands on piles, it was not. What the depth further out still leaves open is not covered by these cases: a design code judges it.
 
-**A pile through the pad**, at its head, is not calculated: **NOT ON THE SAFE SIDE**, and said. Near an edge it has less concrete round it. Safe once shown.
+[A pile through the pad](#a-pile-through-the-pad) is looked at in the same way.
+
+#### A pile through the pad
+
+*Built 2026-12-30, in active development, not approved.* A pile that is pushed can go up through the pad, one that is pulled down and out of it. As for the chimney, the program gives the shear
+\\(q\\) per metre of a section and \\(\tau = q/d\\), and no strength beside it. It needs no bars. Our own derivation from equilibrium, no published source.
+
+**The sections**, at the head's face (its casing's width, or its hole's without one), round \\(D\\):
+
+- **all round the head**, with its force \\(P\\) and, where the pad holds it, its moment \\(M\\): \\(q = P/(\pi D) + 4M/(\pi D^2)\\);
+- **out to one or two of the pad's edges**, straight from the head's face, the force beside the section's middle, as [for the chimney](#the-chimney-beside-the-pads-edges);
+- **round several heads at once**, all round and out to the edges. Heads count together where cracks at 45° from one and the next meet within the pad's height;
+- **the same ones half the pad's height out**, where a crack at 45° is half way through. All round a head there is less there. In a section that ends at an edge the force stands farther beside
+  the middle there, and that can give more.
+
+The largest of all counts. The table's line says which it is, and round which piles.
+
+- \\(d\\) goes from the pad's underside to its upper bars for a push, from its top to the lower ones for a pull; without bars it is the pad's height.
+- *Conservative:* what the ground presses within the section, and what lies on the pad there, count where they give more and not where they give less.
+- *Conservative:* a moment counts whole as shear, and is left out where it would give less. A head that reaches far into the pad presses sideways against it too, which takes a part of the moment.
+- *Neutral:* a section that goes under the chimney is none: what the piles there push goes into the chimney. So a pile wholly under it has a section only when it is pulled.
+- **NOT ON THE SAFE SIDE,** and said: how far a head goes into the pad, and what holds a pulled one there, is not in the foundation's file. The whole height counts. Safe with \\(q\\), which is given
+  too, over the height there is: from the head up, or from the plate down.
+- **NOT ON THE SAFE SIDE,** and said: a head that is pushed sideways towards an edge near it can break out there. Safe with rings round the head that hold it.
+- **NOT ON THE SAFE SIDE,** and said: the bars round the heads are not calculated.
+
+By hand, a pile of 140 mm that pushes with \\(P\\) into a pad 0.5 m high: all round it \\(q = P/0.44 = 2.3\,P\\) per metre. 0.3 m from two edges of the pad, 0.25 m out from its face, the section
+is 1.10 m long, the head 0.20 m beside its middle, and \\(q = 4.4\,P\\). Two such piles 0.2 m apart, far from the edges: 0.84 m round both, \\(2.4\,P\\). The program gives the same.
+
+**Held against codes' ways.** Largest stress by the two ways [named above](#the-chimney-through-a-corner), in sections half the depth out, over the stress here. 1966 invented pads of 1.2 to 4 m with
+one to seven piles of 90 to 300 mm anywhere beside the chimney, depth 0.25 to 0.9 m, pushed alike, pushed unlike, or some pulled; moments up to the force times 0.1 m:
+
+| Sections looked at | Largest ratio | Above 1 | In the middle of all pads |
+|---|---|---|---|
+| All round each head alone | 8.4 | 22 % | 0.37 |
+| With those out to the edges | 4.5 | 11 % | 0.36 |
+| With several heads together | 1.6 | 0.7 % | 0.28 |
+| With the same half the height out | 0.87 | none | 0.28 |
+
+So all of them are needed near an edge, and together they were a bound for both ways. *Conservative:* mostly by a good deal. A thin pile has little round it at its face, and codes look further out. A design code's
+own check, with \\(P\\) and \\(M\\) from here, finds less.
+
+*Conservative*, and by the most where heads that push and heads that pull stand beside each other: the forces of the group nearly cancel, what is left stands far beside the section's middle, and
+all of that turning counts as shear. In truth the pad's bending takes most of it. In the example `pad-on-micropiles`, with 8 piles round a pad of 2 m, the largest stress is 28 times
+the mean over its section, and about 5 times what the larger of the two codes' ways gives.
+
+Which heads count together is found by every rectangle along the pad's sides, and turned by 45°, with the heads in it. All groups there are would take too long with many piles; on 99 of 100 of
+these pads the worst of all was among those.
 
 ### A block
 
