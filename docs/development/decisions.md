@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: anchor bolts off the leg's axis are turned by a force across)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#a-base-plate-on-anchor-bolts).
+
+- **The fault:** bolts given one by one (`at`) can have their middle off the leg's axis. The force across was shared evenly all the same, and a twist taken about the axis: too small a
+  shear in the worst bolt, NOT ON THE SAFE SIDE. For four bolts in a square of side s, their middle e off the axis, the worst bolt has 1.3 times what was given at e = s/4, 1.6 times
+  at s/2 and 2.2 times at s; two bolts beside each other 1 + 2e/s times. With a twist of the leg it could be off either way.
+- **Now** both act about the bolts' own middle, and the force times how far it passes beside it is a twist too (value *Mt*). Behind a shear key the bolts have the leg's twist only.
+- **Said** where the middle is more than half a millimetre off the axis, with the distance.
+- **Not concerned:** bolts on a circle or in rows (always about the axis), pull, pressure under the plate, cones and the distance to a face, which always took each bolt where it is.
+- **To run again:** foundations whose base plate has its bolts one by one and not evenly about the leg.
+
 ## 2026-12-30 (foundations: one anchor bolt holds no twist)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#a-base-plate-on-anchor-bolts).

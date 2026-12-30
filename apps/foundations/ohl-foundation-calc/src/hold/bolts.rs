@@ -39,6 +39,9 @@ const TESTS: &str = "Hasselwander, Jirsa, Breen, Lo: Strength and behavior of an
 /// them. A coil or trapezoidal thread can cut deeper: it needs its area given.
 const ROOT_SHARE: f64 = 0.6;
 
+/// Bolts are centred on the leg's axis up to here, m.
+const CENTRED: f64 = 5e-4;
+
 /// A bolt, from the middle of the plate.
 struct Bolt<'a> {
     piece: &'a Piece,
@@ -152,6 +155,22 @@ impl<'a> Held<'a> {
                  elasticity`)",
             )
         }
+    }
+
+    /// The bolts' own middle, from that of the plate (all are alike).
+    fn middle(&self) -> P {
+        let n = self.bolts.len() as f64;
+        [0, 1].map(|i| self.bolts.iter().map(|b| b.at[i]).sum::<f64>() / n)
+    }
+
+    /// How far that is off the leg's axis, m.
+    fn beside(&self) -> f64 {
+        let [x, y] = self.middle();
+        x.hypot(y)
+    }
+
+    fn is_beside(&self) -> bool {
+        self.beside() > CENTRED
     }
 
     fn pulls(&self, s: &Stresses) -> Vec<f64> {
@@ -376,24 +395,22 @@ const ONE_BOLT: &str = "one bolt holds no twist, and the leg's twist, or its for
 
 fn sideways(h: &Held, key: Option<&(f64, f64, f64)>, r: &mut CaseResult, load: &FootLoad) {
     let [vx, vy, _] = load.force;
-    let twist = load.moment[2];
-    if let [one] = &h.bolts[..]
-        && (twist + vx * one.at[1] - vy * one.at[0]).abs() > NO_TWIST
-    {
+    // (A key stands in the middle and takes all of the force there.)
+    let [fx, fy] = if key.is_some() { [0.0; 2] } else { [vx, vy] };
+    // About the bolts' own middle, where the force does nothing but push them.
+    let middle = h.middle();
+    let twist = load.moment[2] - (middle[0] * fy - middle[1] * fx);
+    if h.bolts.len() == 1 && twist.abs() > NO_TWIST {
         return r.open = Some(ONE_BOLT.into());
     }
-    let polar: f64 = h
-        .bolts
-        .iter()
-        .map(|b| b.at[0].powi(2) + b.at[1].powi(2))
+    let from = |b: &Bolt| [0, 1].map(|i| b.at[i] - middle[i]);
+    let polar: f64 = (h.bolts.iter().map(from))
+        .map(|p| p[0].powi(2) + p[1].powi(2))
         .sum();
     let n = h.bolts.len() as f64;
-    let direct = if key.is_some() { 0.0 } else { 1.0 / n };
-    let each: Vec<f64> = (h.bolts.iter())
-        .map(|b| {
-            let by = if polar > 0.0 { twist / polar } else { 0.0 };
-            (vx * direct - by * b.at[1]).hypot(vy * direct + by * b.at[0])
-        })
+    let by = if polar > 0.0 { twist / polar } else { 0.0 };
+    let each: Vec<f64> = (h.bolts.iter().map(from))
+        .map(|p| (fx / n - by * p[1]).hypot(fy / n + by * p[0]))
         .collect();
     let (_, most) = largest(&each);
     if let Some((along, across, deep)) = key {
@@ -430,6 +447,10 @@ fn sideways(h: &Held, key: Option<&(f64, f64, f64)>, r: &mut CaseResult, load: &
         if key.is_none() {
             r.values
                 .push(value("shear in all", "V", load.horizontal(), "N"));
+            if h.is_beside() {
+                let what = "what turns them about their own middle";
+                r.values.push(value(what, "Mt", twist.abs(), "N\u{b7}m"));
+            }
         }
         (r.parts).extend(each.iter().enumerate().map(|(k, v)| h.part(k, 0.0, *v)));
         if key.is_none() {
@@ -663,6 +684,20 @@ pub(super) fn methods(of: &Of, p: &BasePlate) -> Vec<MethodResult> {
             None => run(&|h| of.cases(|r, l| sideways(h, None, r, l))),
         },
     ));
+    if let Some(h) = held.as_ref().ok().filter(|h| h.is_beside()) {
+        let off = 1e3 * h.beside();
+        for m in &mut out {
+            let what = match (m.id, &given) {
+                (PULL | PUSH, _) => "the pull or push and its moment are held",
+                (SHEAR, None) => "a force across turns the plate about it, and they are sheared",
+                _ => continue,
+            };
+            m.assumptions.push(neutral(&format!(
+                "the bolts' middle lies {off:.0} mm off the leg's axis: {what} by each bolt where \
+                 it is"
+            )));
+        }
+    }
     if let Ok(h) = &held {
         let wide = p.bolts.as_ref().and_then(|b| b.end_size).map(|s| s.si());
         out.push(against_tests(h, end, wide));

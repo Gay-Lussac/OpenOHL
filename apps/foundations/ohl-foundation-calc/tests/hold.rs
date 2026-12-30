@@ -516,7 +516,8 @@ fn one_bolt_holds_no_twist() {
         "[block.base_plate.shear_key]\nlength = \"150 mm\"\nwidth = \"150 mm\"\n\
          depth = \"200 mm\"\n[concrete]",
     );
-    let beside = one.replace("along = 1\n    across = 1", "at = [[\"0 m\", \"0.1 m\"]]");
+    let off = |text: &str| text.replace("along = 1\n    across = 1", "at = [[\"0 m\", \"0.1 m\"]]");
+    let (beside, beside_key) = (off(&one), off(&key));
     let of_it = |force, twist| FootLoad {
         force,
         moment: [0.0, 0.0, twist],
@@ -532,6 +533,8 @@ fn one_bolt_holds_no_twist() {
         (&one, [true, true, false, false]),
         (&key, [true, true, false, false]),
         (&beside, [true, true, true, false]),
+        // (The key takes the force in the middle: the bolt has none of it.)
+        (&beside_key, [true, true, false, false]),
     ] {
         let r = run(text, &Profiles::default(), &loads);
         let m = method(&r, SHEAR);
@@ -544,6 +547,118 @@ fn one_bolt_holds_no_twist() {
     }
     let r = run(&one, &Profiles::default(), &loads);
     near(of(&method(&r, SHEAR).cases[2], "Vb"), 30e3, 1e-9);
+}
+
+/// [`PLATE`] with its bolts one by one, m across and along from the leg's axis.
+fn placed(at: &[[f64; 2]]) -> String {
+    let at: Vec<String> = (at.iter())
+        .map(|[x, y]| format!("[\"{x} m\", \"{y} m\"]"))
+        .collect();
+    PLATE
+        .replace(
+            "along = 2\n    across = 2",
+            &format!("at = [{}]", at.join(", ")),
+        )
+        .replace("    spacing_along = \"0.4 m\"\n", "")
+        .replace("    spacing_across = \"0.4 m\"\n", "")
+}
+
+/// Two bolts 0.1 m and 0.2 m from the leg's axis on one side, 30 kN across:
+/// half each, and 30 kN · 0.15 m over the 0.1 m between them: 45 kN more on
+/// the nearer one, 45 kN the other way on the farther. The same with a twist
+/// that takes the turning away: 15 kN each. A key in the middle takes the
+/// force: the bolts have none of it, and a twist by their own distance.
+#[test]
+fn a_group_beside_the_axis_is_turned() {
+    let two = placed(&[[0.0, 0.1], [0.0, 0.2]]);
+    let of_it = |twist| FootLoad {
+        force: [30e3, 0.0, -100e3],
+        moment: [0.0, 0.0, twist],
+    };
+    let loads = [of_it(0.0), of_it(-30e3 * 0.15), of_it(30e3 * 0.15)];
+    let r = run(&two, &Profiles::default(), &loads);
+    let m = method(&r, SHEAR);
+    near(of(&m.cases[0], "Vb"), 60e3, 1e-9);
+    near(of(&m.cases[0], "Mt"), 4.5e3, 1e-9);
+    let each = |k: usize| m.cases[k].parts.iter().map(|p| p.shear).collect::<Vec<_>>();
+    near(each(0)[0], 60e3, 1e-9);
+    near(each(0)[1], 30e3, 1e-9);
+    near(of(&m.cases[1], "Vb"), 15e3, 1e-9);
+    near(of(&m.cases[2], "Vb"), 105e3, 1e-9);
+    // Said of the pull and of what goes across, and not where it is centred.
+    let said = |r: &Results, id| {
+        (method(r, id).assumptions.iter()).any(|a| a.text.contains("150 mm off the leg's axis"))
+    };
+    assert!(said(&r, SHEAR) && said(&r, PULL));
+    let centred = run(PLATE, &Profiles::default(), &loads);
+    for id in [SHEAR, PULL] {
+        let of = &method(&centred, id).assumptions;
+        assert!(!of.iter().any(|a| a.text.contains("off the leg's axis")));
+    }
+    assert!(!(method(&centred, SHEAR).cases[0].values.iter()).any(|v| v.symbol == "Mt"));
+
+    let key = two.replace(
+        "[concrete]",
+        "[block.base_plate.shear_key]\nlength = \"150 mm\"\nwidth = \"150 mm\"\n\
+         depth = \"200 mm\"\n[concrete]",
+    );
+    let r = run(&key, &Profiles::default(), &loads);
+    let m = method(&r, SHEAR);
+    near(of(&m.cases[0], "V"), 30e3, 1e-9);
+    assert!(!m.cases[0].values.iter().any(|v| v.symbol == "Vb"));
+    near(of(&m.cases[2], "Vb"), 45e3, 1e-9);
+}
+
+/// What each bolt has does not depend on where the leg's axis is in the
+/// group, nor on which way it is turned: three bolts, no two alike, and the
+/// same three turned by 25° and moved, the force turned with them and the
+/// twist more by what the force has about the new axis.
+#[test]
+fn a_group_turned_and_moved_takes_the_same() {
+    let at = [[-0.05, -0.06], [0.1, 0.0], [0.02, 0.11]];
+    let (force, twist) = ([20e3, -7e3], 3e3);
+    let (sin, cos) = 25_f64.to_radians().sin_cos();
+    let turned = |p: [f64; 2]| [cos * p[0] - sin * p[1], sin * p[0] + cos * p[1]];
+    let shears = |at: &[[f64; 2]], force: [f64; 2], twist: f64| {
+        let load = FootLoad {
+            force: [force[0], force[1], -100e3],
+            moment: [0.0, 0.0, twist],
+        };
+        let r = run(&placed(at), &Profiles::default(), &[load]);
+        let c = &method(&r, SHEAR).cases[0];
+        c.parts.iter().map(|p| p.shear).collect::<Vec<_>>()
+    };
+    let first = shears(&at, force, twist);
+    assert_eq!(first.len(), 3);
+    for by in [[0.0, 0.0], [0.12, -0.09], [-0.15, 0.11]] {
+        let moved = at.map(turned).map(|p| [p[0] + by[0], p[1] + by[1]]);
+        let f = turned(force);
+        let other = shears(&moved, f, twist + by[0] * f[1] - by[1] * f[0]);
+        for (a, b) in first.iter().zip(&other) {
+            near(*a, *b, 1e-9);
+        }
+    }
+}
+
+/// Pulled and pressed the group was always taken where it is: four bolts,
+/// 0.2 m from each other, their middle 20 mm off the axis, pulled with
+/// 80 kN: 80 · 0.12/0.2 = 48 kN on the nearer two. And the concrete beside them is
+/// that beside the outermost one.
+#[test]
+fn a_group_beside_the_axis_is_pulled_where_it_is() {
+    let four = placed(&[[-0.08, -0.1], [-0.08, 0.1], [0.12, -0.1], [0.12, 0.1]]);
+    let r = run(&four, &Profiles::default(), &[force([0.0, 0.0, 80e3])]);
+    let m = method(&r, PULL);
+    near(of(&m.cases[0], "T"), 24e3, 1e-9);
+    let beside = m.inputs.iter().find(|v| v.symbol == "c").unwrap();
+    near(beside.value, 1.5 - 0.12 - 0.04, 1e-9);
+    // No cone reaches a face: they cover what those of the same four do in the
+    // middle.
+    let four = placed(&[[-0.1, -0.1], [-0.1, 0.1], [0.1, -0.1], [0.1, 0.1]]);
+    let middle = run(&four, &Profiles::default(), &[force([0.0, 0.0, 80e3])]);
+    let [a, b] = [&r, &middle].map(|r| &method(r, CONE).cases[0]);
+    near(of(a, "F"), 80e3, 1e-9);
+    near(of(a, "A"), of(b, "A"), 1e-9);
 }
 
 /// Against published tests: only with the concrete's strength, for comparison

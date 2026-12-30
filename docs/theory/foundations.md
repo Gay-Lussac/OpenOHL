@@ -2402,10 +2402,14 @@ Newton's steps, the integrals exact over the pressed part.
   What breaks a thread is a little more than the circle at its root. **This holds for a 60° thread only:**
   a coil or a trapezoidal thread can cut deeper, and needs its area given. The result says so.
 - **At a bolt's end** its pull presses on the area of the plate, nut or hook less the bolt's own.
-- **Across** all bolts share alike, a twist by their distance from the middle; friction under the plate
-  is not counted: *conservative*. **NOT ON THE SAFE SIDE** where the holes have play: the first bolt to
+- **Across** all bolts share alike, a twist by their distance from their own middle. Where that middle is
+  off the leg's axis, the force across times how far it passes beside it is a twist too: two bolts 0.1 m
+  apart, their middle 0.15 m off the axis, have 60 kN and 30 kN of 30 kN across, not 15 kN each (before
+  2026-12-30 this was left out: **NOT ON THE SAFE SIDE** for bolts given one by one off the axis; bolts on a
+  circle or in rows are always about it). Friction under the plate is not counted: *conservative*. **NOT ON THE SAFE SIDE** where the holes have play: the first bolt to
   touch takes more. One bolt by itself holds no twist: then there is no answer, and that is said (before
-  2026-12-30 the twist was left out). A shear key takes all of the shear. Over the grout a bolt bends as a cantilever:
+  2026-12-30 the twist was left out). A shear key takes all of the shear in the middle of the plate, and the
+  bolts a twist of the leg only. Over the grout a bolt bends as a cantilever:
   *conservative*.
 
 ### The concrete's cone
