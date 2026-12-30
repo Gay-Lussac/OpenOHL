@@ -1457,11 +1457,7 @@ fn rules_caption(ui: &mut egui::Ui, rules: &crate::detail_tools::Rules) {
     let mut ends: Vec<_> = rules.iter().collect();
     ends.sort_by(|x, y| x.0.cmp(y.0));
     for ((m, j), r) in ends {
-        ui.label(
-            egui::RichText::new(format!("{m} at {j}: {}", r.words()))
-                .small()
-                .weak(),
-        );
+        crate::notes::small(ui, &format!("{m} at {j}: {}", r.words()));
     }
 }
 

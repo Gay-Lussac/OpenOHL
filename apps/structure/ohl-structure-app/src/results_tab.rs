@@ -161,7 +161,10 @@ fn state_hover(s: &ohl_structure_link::State) -> String {
         lines.push(format!("and {more} more reason(s)"));
     }
     if lines.is_empty() {
-        lines.push("Every part checked, none over its capacity.".into());
+        // (Nothing has a usage: grey, no pass.)
+        let none = "No part is compared with a capacity.";
+        let all = "Every part checked, none over its capacity.";
+        lines.push(if s.usage.is_none() { none } else { all }.into());
     }
     format!("{}\n\n{STATE_HELP}", lines.join("\n"))
 }
@@ -1068,19 +1071,16 @@ impl StructureApp {
                     ui.colored_label(rgb(state_colour(&state)), pct(s.usage))
                         .on_hover_text(state_hover(&state));
                     ui.label(&s.case);
-                    reason_ui(ui, &s.governs);
+                    let plain = ui.visuals().text_color();
+                    reason_ui(ui, &format!("{} governs", s.check), &s.governs, plain);
                     ui.end_row();
                     // Why it is not green: what its parts are marked with,
                     // equal ones once with their count (2026-12-21).
                     if !state.passes() {
-                        ui.label("");
-                        ui.colored_label(rgb(state_colour(&state)), state.words())
-                            .on_hover_text(state_hover(&state));
-                        ui.label("");
-                        let why = s.state.findings.first();
-                        let why = why.map_or(String::new(), |f| f.words());
-                        let colour = crate::notes::red_or(ui, &why, ui.visuals().text_color());
-                        ui.label(egui::RichText::new(why).small().color(colour));
+                        for _ in 0..3 {
+                            ui.label("");
+                        }
+                        why_ui(ui, s.check, &state);
                         ui.end_row();
                     }
                     if !s.failed.is_empty() {
@@ -1353,7 +1353,7 @@ fn pole_ui(ui: &mut egui::Ui, p: &PoleResult) {
             egui::Grid::new("pole-grid").num_columns(2).show(ui, |ui| {
                 ui.strong("usage");
                 let class = rgb(usage_colour(Some(p.usage), &p.governs));
-                ui.colored_label(crate::notes::red_or(ui, &p.governs, class), &p.governs);
+                reason_ui(ui, "the pole", &p.governs, class);
                 ui.end_row();
                 ui.strong("ground moment");
                 ui.label(format!(
@@ -1380,27 +1380,56 @@ fn pole_ui(ui: &mut egui::Ui, p: &PoleResult) {
         });
 }
 
-/// What governs, the cause in words first, wrapped; the check's own words
-/// with every number on the hover (2026-12-21: they were one line some
-/// thousand pixels long).
-fn reason_ui(ui: &mut egui::Ui, governs: &str) {
-    let plain = crate::design_steps::plain_reason(governs);
+/// The widest a text of the results stands beside others, px.
+const TEXT_WIDTH: std::ops::RangeInclusive<f32> = 160.0..=460.0;
+
+/// `short` in the width there is; a click opens the `whole` text under it
+/// ([`ohl_ui::notes::opening`]).
+fn short_ui(ui: &mut egui::Ui, id: &str, short: &str, whole: &[String], colour: egui::Color32) {
     ui.scope(|ui| {
-        ui.set_max_width(ui.available_width().clamp(240.0, 460.0));
-        let warns = |t: &str| crate::notes::tone(t) == ohl_ui::notes::Tone::Red;
-        let text = match (warns(governs), warns(&plain)) {
-            (true, false) if governs.contains(ohl_structure_link::state::NOT_SAFE_NOTE) => {
-                format!("{plain}. NOT ON THE SAFE SIDE: see the whole text")
-            }
-            (true, false) => format!("{plain}. NOT CHECKED: see the whole text"),
-            _ => plain.clone(),
-        };
-        let colour = crate::notes::red_or(ui, &text, ui.visuals().text_color());
-        let r = ui.add(egui::Label::new(egui::RichText::new(text).color(colour)).wrap());
-        if *governs != plain {
-            r.on_hover_text(format!("The check's own words:\n{governs}"));
-        }
+        let (least, most) = (*TEXT_WIDTH.start(), *TEXT_WIDTH.end());
+        ui.set_max_width(ui.available_width().clamp(least, most));
+        ohl_ui::notes::opening(ui, ("results", id), short, whole, colour);
     });
+}
+
+/// What governs, in a person's words in the width there is
+/// ([`crate::design_steps::plain_reason`]), red where the check's own say that
+/// something is not checked or not on the safe side, else in the colour
+/// `other`; a click opens the check's own words (2026-12-29: they stood on the
+/// hover, or ran out of the window).
+fn reason_ui(ui: &mut egui::Ui, id: &str, governs: &str, other: egui::Color32) {
+    let plain = bracket_closed(crate::design_steps::plain_reason(governs));
+    let warns = |t: &str| crate::notes::tone(t) == ohl_ui::notes::Tone::Red;
+    let text = match (warns(governs), warns(&plain)) {
+        (true, false) if governs.contains(ohl_structure_link::state::NOT_SAFE_NOTE) => {
+            format!("{plain}. NOT ON THE SAFE SIDE: see the whole text")
+        }
+        (true, false) => format!("{plain}. NOT CHECKED: see the whole text"),
+        _ => plain,
+    };
+    let colour = crate::notes::red_or(ui, governs, other);
+    short_ui(ui, id, &text, &[governs.to_owned()], colour);
+}
+
+/// `words` cut inside a bracket, the bracket closed over what is left out.
+fn bracket_closed(words: String) -> String {
+    let n = |c| words.matches(c).count();
+    match n('(') > n(')') {
+        true => format!("{} …)", words.trim_end_matches('…').trim_end()),
+        false => words,
+    }
+}
+
+/// Why a result does not pass: how many parts are in which state and the
+/// first reason in short; a click opens every reason whole.
+fn why_ui(ui: &mut egui::Ui, id: &str, state: &ohl_structure_link::State) {
+    let mut short = state.words();
+    if let Some(f) = state.findings.first() {
+        short.push_str(&format!(": {}", ohl_document::notes::short(&f.why)));
+    }
+    let red = ui.visuals().error_fg_color;
+    short_ui(ui, id, &short, &state.lines(), red);
 }
 
 /// The notes of `run` and of its cases that say something is not on the safe
@@ -1472,10 +1501,7 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
                             class,
                             format!("member {} — {:.0} %", g.id, 100.0 * g.usage.unwrap_or(0.0)),
                         );
-                        ui.colored_label(
-                            crate::notes::red_or(ui, &g.governs, class),
-                            format!("({})", g.governs),
-                        );
+                        reason_ui(ui, "governing", &g.governs, class);
                     });
                 }
                 None => {

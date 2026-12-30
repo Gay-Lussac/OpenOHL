@@ -93,12 +93,13 @@ names and what to give, since 2026-12-26), what concerns one case by name — e.
 density](structure-loads.md#a-low-ice-density)) — and every red note of the cases. The case picked below has a box
 of its own, with all its notes.
 
-![The same results with the notes opened: Not checked (3) with its three short lines, Not on the safe side (1) with one, above the table of the checks](../images/structure-app/structure-fe-results-notes.png)
+![The same results with the notes opened: Not checked (3) with one short line for the same note of three load cases, the first one named, Not on the safe side (1) with one, above the table of the checks](../images/structure-app/structure-fe-results-notes.png)
 
 **Usage per check.** Over the cases the panel lists each check —
 *members (FE)*, *joints (plates, bolts)* and *pole* — with its **usage**
 (the largest), the **governing case** and **what governs** (the cause in
-words since 2026-12-21, the check's own words with every number on hover); cases that
+words since 2026-12-21; since 2026-12-29 one short line, and a click on it opens the check's own
+words with every number); cases that
 did not solve are listed under it. Under the joints, a row **at ends left
 for a hand detail** counts apart the joint checks' rows at member ends
 the joint layout left as they were (their largest usage, its case, the
@@ -121,9 +122,10 @@ in the view and Joint details:
 A member the file says is there for the model only (`check = false`) is no
 part of the count.
 
-Under a check that is not green, a line says how many parts are marked and
-the most frequent reason with the first parts named — equal reasons are
-one line with their count; the hover text lists them all. Before, the
+Under a check that is not green, a line in red says how many parts are marked
+and the first reason in short; a click opens every reason whole, equal ones
+once with their count and the first parts named (since 2026-12-29; before, one
+long line that ran out of the window). Before 2026-12-21 the
 colour was the most used part's alone: a case with a pole or hundreds of
 members marked *not on the safe side* could be green.
 
@@ -131,7 +133,7 @@ For the case shown:
 
 | Row or column | Unit | What it is |
 |---|---|---|
-| **governing** | % | the most used member, its usage and what governs (`member m2 — 51 % (compression 9.4 kN of 18.3 kN (KL/r 130) …)`) |
+| **governing** | % | the most used member, its usage and, in short, what governs; a click opens the check's own words (`member m2 — 51 % (compression 9.4 kN of 18.3 kN (KL/r 130) …)`) |
 | **joints that do not fit** | count | *as given* (red) and *as assumed — not detailed* (orange): failing, without a usage ([A joint that does not fit](../theory/joint-groups.md#a-joint-that-does-not-fit)) |
 | **rows at ends left for a hand detail** | count | the joint checks' rows at member ends the joint layout left as they were (read in their default drawing), in blue: the rows, their joints, those failing, the largest usage; counted apart, their results kept ([A row at an end left for a hand detail](../theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72)) |
 | **largest displacement** | mm | and its joint |
@@ -346,7 +348,7 @@ type-02 — as written (by ohl-structure-report 0.0.4)
 members: 22.0 % in case model (member m2 (compression 38.4 kN of 174.3 kN (KL/r 130) [assumed: …] [not on the safe side: …]))
   wind: NOT ON THE SAFE SIDE
   wind: members 6.5 % — member m2 (compression 11.3 kN of 174.3 kN (KL/r 130) [assumed: …] [not on the safe side: …])
-      NOT ALL CHECKED: 6 row(s) without a value left out (no line value, no area, …): …
+      NOT ALL CHECKED: 6 row(s) of load case "wind" without a value left out (no line value, no area, …): …
   …
   model: NOT ON THE SAFE SIDE
   model: members 22.0 % — member m2 (compression 38.4 kN of 174.3 kN (KL/r 130) [assumed: …] [not on the safe side: …])
