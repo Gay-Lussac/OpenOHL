@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 
 use ohl_line::Line;
 
-use crate::{AttachmentLoad, ByPoint, CaseOut, Loads, envelope, post_ice};
+use crate::{AttachmentLoad, ByPoint, CaseOut, Loads, envelope, moments};
 
 /// The points where a component of the load has one sign with the posts
 /// giving way and the other with them rigid: the smaller of the two is not
@@ -62,17 +62,6 @@ impl Turned {
     }
 }
 
-/// The whole moment of `l` about its point, the force's at its lever and its
-/// own, structure axes (right, ahead, up), N·m: unfactored and factored.
-fn moments(l: &AttachmentLoad) -> [[f64; 3]; 2] {
-    let of = |force: [f64; 3], own: [f64; 3]| {
-        // (Down is positive in the loads, up in these axes.)
-        let m = post_ice::cross(l.lever, [force[0], force[1], -force[2]]);
-        [0, 1, 2].map(|i| m[i] + own[i])
-    };
-    [of(l.local, l.couple), of(l.factored, l.couple_factored)]
-}
-
 /// The larger of both, point by point; what did not solve in either.
 fn loads(way: Loads, rigid: Loads, line: &Line, turned: &mut Turned) -> Loads {
     let (mut at, mut failed, mut missing, _): Loads = way;
@@ -84,21 +73,8 @@ fn loads(way: Loads, rigid: Loads, line: &Line, turned: &mut Turned) -> Loads {
         };
         turned.look(e, &l);
         let span = e.broken_span;
-        let (mut most, other) = (moments(e), moments(&l));
-        for i in 0..3 {
-            if other[1][i].abs() > most[1][i].abs() {
-                (most[0][i], most[1][i]) = (other[0][i], other[1][i]);
-            }
-        }
         envelope(e, &l, line);
         e.broken_span = span;
-        // Its own moment: what the larger one has more than the forces kept
-        // give at the lever.
-        let kept = moments(e);
-        for i in 0..3 {
-            e.couple[i] += most[0][i] - kept[0][i];
-            e.couple_factored[i] += most[1][i] - kept[1][i];
-        }
     }
     for x in rigid.1 {
         if !failed.contains(&x) {

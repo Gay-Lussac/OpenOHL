@@ -3127,8 +3127,17 @@ fn without_removed(line: &Line, removed: &[RemovedWire], notes: &mut Vec<String>
 /// of the components kept (the envelope of a broken wire in every span: the
 /// components may come from different spans and the smaller of a load down
 /// and an uplift is not kept, so the checks take each break on its own,
-/// [`CaseLoads::broken_each`]).
+/// [`CaseLoads::broken_each`]). The moment about its point too, each component
+/// the larger of both: what that has more than the forces kept give at the
+/// lever is in its own moment (2026-12-30; before, the first load's own
+/// moment whatever the others had: not on the safe side).
 fn envelope(e: &mut AttachmentLoad, l: &AttachmentLoad, line: &Line) {
+    let (mut most, other) = (moments(e), moments(l));
+    for i in 0..3 {
+        if other[1][i].abs() > most[1][i].abs() {
+            (most[0][i], most[1][i]) = (other[0][i], other[1][i]);
+        }
+    }
     let mut kept = e.broken_span.unwrap_or_default();
     let theirs = l.broken_span.unwrap_or_default();
     for i in 0..3 {
@@ -3170,6 +3179,22 @@ fn envelope(e: &mut AttachmentLoad, l: &AttachmentLoad, line: &Line) {
         e.local[0] * right[1] + e.local[1] * ahead[1],
         -e.local[2],
     ];
+    let now = moments(e);
+    for i in 0..3 {
+        e.couple[i] += most[0][i] - now[0][i];
+        e.couple_factored[i] += most[1][i] - now[1][i];
+    }
+}
+
+/// The whole moment of `l` about its point, the force's at its lever and its
+/// own, structure axes (right, ahead, up), N·m: unfactored and factored.
+fn moments(l: &AttachmentLoad) -> [[f64; 3]; 2] {
+    let of = |force: [f64; 3], own: [f64; 3]| {
+        // (Down is positive in the loads, up in these axes.)
+        let m = post_ice::cross(l.lever, [force[0], force[1], -force[2]]);
+        [0, 1, 2].map(|i| m[i] + own[i])
+    };
+    [of(l.local, l.couple), of(l.factored, l.couple_factored)]
 }
 
 /// The loads by (structure, point).
@@ -4836,6 +4861,8 @@ mod two_jumpers_tests;
 #[cfg(test)]
 mod unheld_tests;
 
+#[cfg(test)]
+mod kept_moment_tests;
 #[cfg(test)]
 mod level_tests;
 

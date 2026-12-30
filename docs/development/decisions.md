@@ -64,6 +64,16 @@ Built, in active development (not approved yet). [Guide](../user-guide/ohl-serve
 - **Cost** (optimised, a line of 12 000 structures, 500 assignments on objects, other builds running beside): 0.001 ms for an edit that makes and deletes
   nothing and for its undo, 0.7 ms for a rename, 1.1 ms for its undo, 27 ms for 500 renames in one command (4.6 s as a whole).
 
+## 2026-12-30 (the moment on a post insulator's base, of several solves)
+
+Built, in active development (not approved yet). No file format changes.
+
+- With a wire broken in every span, and at calculation levels 3 and 4, the structure loads keep the largest of each part of the force. The
+  moment a jumper puts on a post's clamp was the first solve's, whatever the others had: on an invented line 207 N·m in place of 393 N·m.
+  The largest of each part now, as for posts that give way.
+- It is what the Structure loads page and the CSV show; the checks of members, poles and allowable loads take each solve on its own and were
+  right. **To be looked at again:** loads read from that page or the CSV for a post insulator with jumpers on it.
+
 ## 2026-12-30 (`ohl line` with routes chosen measures to the other routes' wires)
 
 Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/terrain.md#only-the-routes-chosen-solved),

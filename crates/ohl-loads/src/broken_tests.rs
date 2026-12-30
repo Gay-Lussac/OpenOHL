@@ -17,7 +17,7 @@ fn library() -> ohl_cables::Library {
 /// Three level 300 m spans, a suspension string at T2 and T3 (3 m,
 /// 800 N), the dead-end wire points fixed at T1 and T4; strung at 28 kN
 /// at 15 °C. INVENTED.
-fn three_spans() -> Line {
+pub(super) fn three_spans() -> Line {
     Line::from_json(
         r#"{
   "format": "ohl-line", "version": 6, "name": "three spans", "crs": "local",
