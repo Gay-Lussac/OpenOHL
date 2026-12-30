@@ -16,7 +16,17 @@ Built, in active development (not approved yet).
 - **Now** 0.8 m in `pad-footing.ohlfo` and `pad-with-stub.ohlfo` (2.8 × 2.8 m). **Invented like the rest of them, no rule and no recommendation:** the program proposes no thickness, and *Add a foundation* asks for it
   as before.
 - The tests' hand figures follow. The other examples are as they were.
-- **The tutorial's pad** is 2.3 × 2.3 × 0.8 m instead of 2.4 × 2.4 × 0.5 m. With 2.4 m and 0.8 m its weight would be just over the pull of the wind and it would tip by itself; with 2.3 m the pull governs, as before.
+- **The tutorial's pad** is 2.3 × 2.3 × 0.8 m instead of 2.4 × 2.4 × 0.5 m. With 2.4 m and 0.8 m its weight would be just over the pull of the wind (next entry); with 2.3 m the pull governs, as before.
+
+## 2026-12-30 (foundations: a leg that pulls nearly as much as its footing weighs)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#a-leg-that-pulls-and-hardly-presses).
+
+- **Found with the tutorial's pad:** 0.7 m thick 0.68, 0.8 m thick 61.68. A slightly heavier footing cannot be ninety times worse.
+- **The light one was not silent:** nothing presses, so sliding and tipping have *no answer*. They stand under *Not checked* with their feet and load cases, and it is no pass. A test holds that now, for 0.5 to 1.2 m.
+- **The heavy one said too little.** Its ratio is right for the base alone: 2 kN press beside 55 kN sideways. Now the answer, the report and the command line say why it is so large, for which feet, and what helps; a design code's list of what is not judged
+  too. No number changed.
+- **No method joins the two sides**, the base and the ground beside a footing that is pulled: no source read has one.
 
 ## 2026-12-30 (foundations: the three usual types, and changing them)
 

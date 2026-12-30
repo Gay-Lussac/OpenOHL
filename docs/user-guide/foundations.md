@@ -160,7 +160,8 @@ to letting it tip over. Read it beside the pull on each leg, never instead of it
   not bear the movement given with it (a centimetre or two). If it is not counted, the
   method's assumptions say why; most often `dug_away_to` is missing.
 - **A leg that pulls** hardly presses on its base. A ratio above 1 in sliding or tipping
-  then says what the base alone takes, not that the structure fails. *No answer* means that
+  then says what the base alone takes, not that the structure fails: a very large one means that
+  hardly anything presses. The answer says so with the feet and what helps. *No answer* means that
   nothing presses there at all. Look at *Pulled up* and *The structure as a whole* instead,
   and show separately that the ground beside takes the horizontal force
   ([why](../theory/foundations.md#a-leg-that-pulls-and-hardly-presses)).

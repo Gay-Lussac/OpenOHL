@@ -1166,7 +1166,8 @@ nothing. Where a layer has an undrained strength too, the pressure is at most
 Its base is then the wrong thing to ask. The result says so instead of *no resistance*:
 
 - **It presses a little:** the ratio stands, and says what the base alone takes of the horizontal
-  force and the moment. Above 1 it does not mean that the structure fails.
+  force and the moment. Above 1 it does not mean that the structure fails. The result says why it
+  is so large and what helps.
 - **Nothing presses, or what presses lies outside the pad:** *no answer*. This is said in the
   summary too.
 
@@ -1174,6 +1175,20 @@ Whether the footing is held is then said by [Pulled up](#pulled-up) and [The str
 whole](#the-structure-as-a-whole): these two govern. **NOT ON THE SAFE SIDE:** the ground beside
 has to take the horizontal force and the moment the base does not, and that is not calculated.
 Safe once it is shown another way, or with a footing heavy enough to press.
+
+**A little heavier can look much worse.** An invented footing 2.4 × 2.4 m, 2.5 m deep, under a leg
+that pulls 289 kN and pushes 55 kN sideways:
+
+| Pad, m | It presses with | *Pulled up* | Tipping, sliding |
+|---|---|---|---|
+| 0.7 | nothing | 0.66 | no answer |
+| 0.8 | 2 kN | 0.66 | 61.7, 44.0 |
+| 1.0 | 8 kN | 0.65 | 14.2, 10.1 |
+
+The heavier one is not worse. Lighter than the pull, the base has nothing to say and the same force
+and moment stay without an answer; no pass. Just heavier, the 2 kN are asked to hold them alone.
+*Conservative* there: the ground at the sides counts nothing, though *Pulled up* counts its
+friction.
 
 ### The structure as a whole
 

@@ -683,6 +683,39 @@ mod tests {
         assert!(in_files > 0, "the notes name no field");
     }
 
+    /// Where a leg pulls nearly as much as its footing weighs, the box under the
+    /// answer says why the ratio is so large, for which feet, on a line of its
+    /// own, and not where nothing presses at all.
+    #[test]
+    fn a_ratio_large_for_little_pressing_is_said() {
+        // (Pads 2.6 and 2 m wide.)
+        let mut said = [2.6, 2.0].map(|wide| {
+            let mut q = question(
+                structure("tutorial-structures/tutorial-pylon.ohls", 1),
+                "pad-footing.ohlfo",
+            );
+            let pad = q.foundation.footing.as_mut().unwrap();
+            for side in [&mut pad.width, &mut pad.length] {
+                *side = toml::Value::from(format!("{wide} m")).try_into().unwrap();
+            }
+            let a = answer(q, &CancelToken::new(), &At::default());
+            let s = crate::results::Shown::new(a.unwrap().unwrap());
+            s.said(&s.open)
+                .into_iter()
+                .map(|n| n.text)
+                .collect::<Vec<_>>()
+        });
+        let of = |all: &mut Vec<String>| {
+            all.retain(|t| t.contains("leaves too little to press on the base"));
+            all.clone()
+        };
+        let [wide, narrow] = &mut said;
+        let one = of(wide);
+        assert!(one.len() == 1 && one[0].contains("What helps: "), "{one:?}");
+        assert!(one[0].contains("(ahead, left)"), "{one:?}");
+        assert_eq!(of(narrow), [""; 0]);
+    }
+
     /// The parts of a run timed: what [`crate::times`] is made of. Run it on
     /// a quiet computer with `--release --ignored --nocapture`; with the
     /// example plugin built, checked by it too (its code compiled before).

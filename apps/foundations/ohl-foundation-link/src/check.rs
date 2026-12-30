@@ -39,6 +39,7 @@
 use std::path::{Path, PathBuf};
 
 use ohl_core::units::{Angle, Density, Stress};
+use ohl_foundation_calc::report::HARDLY;
 use ohl_foundation_calc::result::{CaseResult, EQUILIBRIUM, Kind, MethodResult, Results};
 use ohl_foundation_calc::slope::{self, Slope};
 use ohl_foundation_calc::{Input, RotationLimit, calculate_with, framed, pairs, within};
@@ -866,6 +867,10 @@ fn above(
         return Some((words.clone(), words, Some(f64::INFINITY)));
     }
     let ratio = c.ratio? * by;
+    let little = match c.notes.iter().any(|n| n == HARDLY) {
+        true => ", as the leg's pull leaves too little to press on the base",
+        false => "",
+    };
     (ratio > 1.0).then(|| {
         let limit = if m.kind == Kind::Failure {
             "resistance"
@@ -878,8 +883,8 @@ fn above(
             format!(" with the factor {by} on the resistance")
         };
         (
-            format!("demand / {limit} {ratio:.2}{factor}"),
-            format!("the load is above the {limit}{factor}"),
+            format!("demand / {limit} {ratio:.2}{factor}{little}"),
+            format!("the load is above the {limit}{factor}{little}"),
             Some(ratio),
         )
     })

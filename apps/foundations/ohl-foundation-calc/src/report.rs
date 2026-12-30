@@ -22,6 +22,7 @@ use ohl_foundation_model::piles::PileRow;
 use crate::Input;
 use crate::column::Under;
 use crate::feet::Places;
+pub use crate::footings::HARDLY;
 use crate::footings::PULLS;
 use crate::result::{
     BeamForces, CaseResult, FootResult, Kind, MethodResult, NOT_COMPLETE, Results, Side, Value,
@@ -1365,6 +1366,7 @@ pub fn summary(r: &Results) -> Vec<String> {
         }
     }
     out.extend((said.iter()).map(|(text, places)| format!("{}: {text}", places.join("; "))));
+    out.extend(hardly_presses(r));
     if let Some(m) = &r.whole {
         out.push(match m.governing.map(|k| &m.cases[k]) {
             Some(c) => format!("{}: {}: demand / limit {}", m.title, c.title, ratio(c)),
@@ -1453,6 +1455,45 @@ pub fn with_open(f: &FootResult, c: &CaseResult) -> String {
         [] => ratio(c),
         open => format!("{}; no answer: {}", ratio(c), open.join(", ")),
     }
+}
+
+/// The feet whose ratio is above 1 because their leg's pull leaves little to
+/// press on the base ([`HARDLY`]), with why and what helps; none: there are
+/// none.
+pub fn hardly_presses(r: &Results) -> Option<String> {
+    let several = r.feet.len() > 1;
+    let mut feet = Vec::new();
+    for f in &r.feet {
+        let all = (f.methods.iter()).flat_map(|m| m.cases.iter().map(move |c| (m, c)));
+        let of: Vec<_> = all
+            .filter(|(_, c)| c.notes.iter().any(|n| n == HARDLY))
+            .collect();
+        let worst = (of.iter()).max_by(|a, b| {
+            let [a, b] = [a, b].map(|(_, c)| c.ratio.unwrap_or(0.0));
+            a.total_cmp(&b)
+        });
+        let Some((_, worst)) = worst else { continue };
+        let here = of.iter().filter(|(_, c)| c.case == worst.case);
+        let ratios: Vec<String> = here
+            .map(|(m, c)| format!("{} {}", m.title, ratio(c)))
+            .collect();
+        let mut said = format!("\"{}\": {}", worst.title, ratios.join(", "));
+        if let Some(down) = worst.value("N") {
+            said += &format!(", {:.1} kN press there", down / 1e3);
+        }
+        let cases: std::collections::BTreeSet<usize> = of.iter().map(|(_, c)| c.case).collect();
+        said += &match cases.len() - 1 {
+            0 => String::new(),
+            1 => ", and so in 1 more load case".into(),
+            n => format!(", and so in {n} more load cases"),
+        };
+        feet.push(match several {
+            true => format!("foot {}, {said}", f.foot),
+            false => said,
+        });
+    }
+    let (what, why) = HARDLY.split_once(": ")?;
+    (!feet.is_empty()).then(|| format!("{what}: {}. There {why}", feet.join("; ")))
 }
 
 /// Where the methods do not agree on whether the ground holds a load case,

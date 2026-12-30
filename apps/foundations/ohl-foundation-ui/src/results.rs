@@ -9,7 +9,7 @@ use ohl_document::Document;
 use ohl_document::notes::{About, Category};
 use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::hold::report::largest;
-use ohl_foundation_calc::report::{LoadCases, disagree, ratio, shown, summary};
+use ohl_foundation_calc::report::{LoadCases, disagree, hardly_presses, ratio, shown, summary};
 use ohl_foundation_calc::result::{CaseResult, MethodResult};
 use ohl_foundation_calc::sections::BEAM;
 use ohl_foundation_link::check::{Calculated, Judged, Outcome};
@@ -83,6 +83,8 @@ pub(crate) struct Shown {
     pub rows: Vec<Row>,
     /// Where the methods do not agree on whether the ground holds, per foot.
     pub disagree: Vec<String>,
+    /// The feet with little to press on the base, and what that means.
+    pub hardly: Option<String>,
     /// The calculation in lines.
     pub lines: Vec<String>,
 }
@@ -120,6 +122,7 @@ impl Shown {
             disagree: (r.feet.iter())
                 .filter_map(|f| Some(say(&format!("foot {}: {}", f.foot, disagree(f)?))))
                 .collect(),
+            hardly: hardly_presses(r).map(|t| say(&t)),
             lines: summary(r).iter().map(|l| say(l)).collect(),
             // (Those not on the safe side have their own list.)
             notes: (r.notes.iter())
@@ -174,6 +177,7 @@ impl Shown {
             parts: None,
         };
         gaps.chain(not_safe.map(|(p, c)| of(p, c, false)))
+            .chain(self.hardly.iter().map(|t| plain(t, Tone::Warning)))
             .chain(self.disagree.iter().map(|t| plain(t, Tone::Warning)))
             .chain(self.notes.iter().map(|t| plain(t, Tone::Plain)))
             .collect()

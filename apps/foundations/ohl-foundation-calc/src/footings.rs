@@ -516,6 +516,22 @@ pub const PULLS: &str = "the leg pulls, and only what its weights leave of that 
      up\" and \"The structure as a whole\"; what the base does not take has to go into the ground \
      beside, which is not calculated for a leg that pulls";
 
+/// Said where the ratio of a leg that pulls is above 1.
+pub const HARDLY: &str = "a ratio above 1 because the leg's pull leaves too little to press on the \
+     base: it says what the base alone takes of the horizontal force and the moment, not that the \
+     structure fails. On the safe side: the ground at the footing's sides counts nothing here, \
+     though \"Pulled up\" counts its friction. A lighter footing is no way out: then nothing \
+     presses, there is no answer, and the same force and moment are left. What helps: a wider, \
+     deeper or heavier footing, or what the ground beside takes, shown by hand or by a test";
+
+/// What is said of the ratio of `r` where the leg pulls.
+fn of_a_pull(r: &CaseResult) -> String {
+    match r.ratio {
+        Some(ratio) if ratio > 1.0 => HARDLY.into(),
+        _ => PULLS.into(),
+    }
+}
+
 /// Said where a leg pulls and the base takes nothing of it.
 fn nothing_presses(why: &str) -> String {
     format!(
@@ -815,6 +831,9 @@ pub(crate) fn bearing(site: &Site, input: &Input) -> MethodResult {
                             r.notes.push(too_slanting(site, &b));
                         }
                         r.factor(over(most, b.down));
+                        if load.uplift() > 0.0 && r.ratio.is_some_and(|ratio| ratio > 1.0) {
+                            r.notes.push(HARDLY.into());
+                        }
                     }
                     r.resistance = None;
                     r.values
@@ -961,7 +980,7 @@ fn slides(site: &Site, input: &Input, turned: bool) -> MethodResult {
                     };
                     r.factor(with(most));
                     if pulled {
-                        r.notes.push(PULLS.into());
+                        r.notes.push(of_a_pull(r));
                     } else if let Ok(e) = &s.beside
                         && r.ratio.is_some()
                     {
@@ -1041,7 +1060,7 @@ pub(crate) fn tipping(site: &Site, input: &Input) -> MethodResult {
                         let alone = most(None);
                         r.factor(alone);
                         if load.uplift() > 0.0 {
-                            r.notes.push(PULLS.into());
+                            r.notes.push(of_a_pull(r));
                         } else if let Ok(e) = &s.beside
                             && b.push != [0.0; 2]
                         {
