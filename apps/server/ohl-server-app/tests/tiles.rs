@@ -136,6 +136,7 @@ fn stop_ends_the_work_soon_and_the_next_run_goes_on() {
     h.run_steps(2);
     click(&mut h, "Look at the files");
     until(&mut h, "what was found", |a| a.tiles.found().is_some());
+    let first = h.state().tiles.found().unwrap().photos.clone().unwrap();
     click(&mut h, "Run");
     until(&mut h, "some of it", |a| {
         a.tiles
@@ -161,7 +162,11 @@ fn stop_ends_the_work_soon_and_the_next_run_goes_on() {
     click(&mut h, "Look at the files");
     until(&mut h, "what was found", |a| a.tiles.found().is_some());
     let left = h.state().tiles.found().unwrap().photos.clone().unwrap();
-    assert!(left.read < 36, "{left:?}");
+    // What was finished is kept. (A finished picture is read once more where a
+    // tile lies on it and on an unfinished one, so how many are read depends
+    // on which were under way: all 36 on a busy computer, 2026-12-30.)
+    assert!(left.kept > 0, "{left:?}");
+    assert!(left.near.0 < first.near.0, "{left:?} {first:?}");
     click(&mut h, "Run");
     until(&mut h, "the end", |a| a.tiles.ended().is_some());
     let made = h.state().tiles.ended().unwrap().clone().unwrap();
