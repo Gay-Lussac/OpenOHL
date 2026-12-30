@@ -687,6 +687,13 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("Parameters per route: each set taken for all the sections of a structure at once"),
     ),
     (
+        "each solve has both under one set. Left out",
+        Some(About::Values),
+        Some(
+            "Parameters per route: sections joined to each other are taken under one set at a time",
+        ),
+    ),
+    (
         "the broken ones hanging in the spacers of the wires left",
         Some(About::Wires),
         Some("Broken wires taken as gone, not as hanging in the spacers of the wires left"),

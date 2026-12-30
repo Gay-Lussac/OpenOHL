@@ -150,6 +150,98 @@ impl check_ui::WindowRule for TensionRule {
     }
 }
 
+/// The check of the wires under one parameter set ([`OneSet::check`]).
+struct OneSet<'a> {
+    library: &'a ohl_cables::Library,
+    rules: &'a [TensionRule],
+    cases: &'a [ohl_weather::WeatherCase],
+    /// Each weather case (its place) once per calculation its rules ask.
+    plan: &'a [(usize, ohl_clearance::calculation::Calc)],
+    on: &'a RunOn,
+    cancel: &'a ohl_core::budget::CancelToken,
+}
+
+/// What [`OneSet::check`] gives.
+struct OneSetReport {
+    report: TensionReport,
+    tally: ohl_loads::LevelTally,
+    /// The largest change of level 3 or 4 against rigid, in words.
+    change: Option<String>,
+}
+
+/// The sections of a line solved in a weather case.
+type Sections = Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>;
+
+impl OneSet<'_> {
+    /// The spans of the sections `takes` says of `line` (each section under
+    /// one set), at the calculation level `at`; at level 2 solved by `rigid`.
+    fn check(
+        &self,
+        line: &ohl_line::Line,
+        at: &ohl_loads::CheckLevel,
+        takes: &dyn Fn(&str) -> bool,
+        rigid: &dyn Fn(&ohl_line::Line, &ohl_weather::WeatherCase) -> Sections,
+    ) -> Result<OneSetReport, String> {
+        let flexible = at.setup.is_some();
+        let tag = format!(" (level {})", at.level.number());
+        let mut tally = ohl_loads::LevelTally::default();
+        let budget = ohl_loads::default_budget().cancel_token(self.cancel.clone());
+        let mut notes = Vec::new();
+        // Each case once per calculation its rules ask (2026-11-01):
+        // the rigid solve, and at level 3 the level-3 solve too.
+        let mut solved = Vec::new();
+        let mut at_level = Vec::new();
+        for &(k, calc) in self.plan {
+            if self.cancel.is_cancelled() {
+                return Err("cancelled".into());
+            }
+            let case = &self.cases[k];
+            let line = ohl_clearance::calculation::line_for(line, calc);
+            let label = ohl_clearance::calculation::label(&case.name, calc);
+            let (still, level3) = if flexible {
+                let s = at.solve(&line, self.library, case, &budget);
+                tally.add(&s);
+                let f = s.flexible().map(<[_]>::to_vec);
+                (s.rigid, f)
+            } else {
+                (rigid(&line, case), None)
+            };
+            let mut keep_shapes = |results: Sections, what: &str| {
+                let (mut shapes, failed) = self.on.exact_of(&line, results);
+                let failed = failed.into_iter().filter(|(id, _)| takes(id));
+                notes.extend(failed.map(|(id, e)| {
+                    format!(
+                        "{}: \"{label}\"{what}: section {id} not solved: {e}",
+                        ohl_clearance::not_checked::MARK
+                    )
+                }));
+                shapes.retain(|s| takes(&s.section));
+                shapes
+            };
+            solved.push((case.name.as_str(), calc, keep_shapes(still, "")));
+            if let Some(f) = level3 {
+                at_level.push((case.name.as_str(), calc, keep_shapes(f, &tag)));
+            }
+        }
+        let check = |solved: &[(&str, ohl_clearance::calculation::Calc, Vec<_>)]| {
+            let v: Vec<(&str, _, &[ohl_line::solve::SectionShape])> =
+                (solved.iter().map(|(n, c, s)| (*n, *c, s.as_slice()))).collect();
+            tension::check_one_set(line, self.library, &v, self.rules, &Default::default())
+        };
+        let mut report = check(&solved);
+        let mut change = None;
+        if flexible {
+            (report, change) = tension::envelope(report, check(&at_level), at.level.number());
+        }
+        report.notes.splice(0..0, notes);
+        Ok(OneSetReport {
+            report,
+            tally,
+            change,
+        })
+    }
+}
+
 impl WireTensionsWindow {
     /// Starts a check: each weather case of the rules solved in the
     /// background (as the line is), every span checked.
@@ -221,13 +313,6 @@ impl WireTensionsWindow {
             // At level 3 or 4 the structures set up once for every case.
             let at = level.prepare(line, &library, &cases);
             let flexible = at.setup.is_some();
-            let tag = format!(" (level {})", at.level.number());
-            let mut tally = ohl_loads::LevelTally::default();
-            let budget = ohl_loads::default_budget().cancel_token(cancel.clone());
-            // Each case once per calculation its rules ask (2026-11-01):
-            // the rigid solve, and at level 3 the level-3 solve too.
-            let mut solved = Vec::new();
-            let mut at_level = Vec::new();
             let names: Vec<&str> = cases.iter().map(|c| c.name.as_str()).collect();
             let plan = ohl_clearance::calculation::solves(
                 &names,
@@ -235,59 +320,41 @@ impl WireTensionsWindow {
                 |r, c| r.applies(c),
                 |r| r.calculation,
             );
-            for (k, calc) in plan {
-                if cancel.is_cancelled() {
-                    return Err("cancelled".into());
-                }
-                let case = &cases[k];
-                let line = ohl_clearance::calculation::line_for(line, calc);
-                let label = ohl_clearance::calculation::label(&case.name, calc);
-                let (rigid, level3) = if flexible {
-                    let s = at.solve(&line, &library, case, &budget);
-                    tally.add(&s);
-                    let f = s.flexible().map(<[_]>::to_vec);
-                    (s.rigid, f)
-                } else {
-                    (local.sections(&line, &library, case), None)
-                };
-                let mut keep_shapes =
-                    |results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
-                     what: &str| {
-                        let (mut shapes, failed) = on.exact_of(&line, results);
-                        notes.extend(failed.into_iter().map(|(id, e)| {
-                            format!(
-                                "{}: \"{label}\"{what}: section {id} not solved: {e}",
-                                ohl_clearance::not_checked::MARK
-                            )
-                        }));
-                        shapes.retain(|s| on.checks(&s.section));
-                        shapes
-                    };
-                solved.push((case.name.clone(), calc, keep_shapes(rigid, "")));
-                if let Some(f) = level3 {
-                    at_level.push((case.name.clone(), calc, keep_shapes(f, &tag)));
-                }
-            }
-            let check = |solved: &[(
-                String,
-                ohl_clearance::calculation::Calc,
-                Vec<ohl_line::solve::SectionShape>,
-            )]| {
-                let v: Vec<(
-                    &str,
-                    ohl_clearance::calculation::Calc,
-                    &[ohl_line::solve::SectionShape],
-                )> = solved
-                    .iter()
-                    .map(|(n, c, s)| (n.as_str(), *c, s.as_slice()))
-                    .collect();
-                tension::check(line, &library, &v, &rules, &Default::default())
+            let run = OneSet {
+                library: &library,
+                rules: &rules,
+                cases: &cases,
+                plan: &plan,
+                on: &on,
+                cancel: &cancel,
             };
-            let mut report = check(&solved);
-            let mut change = None;
-            if flexible {
-                (report, change) = tension::envelope(report, check(&at_level), at.level.number());
+            let kept = |line: &ohl_line::Line, case: &ohl_weather::WeatherCase| {
+                local.sections(line, &library, case)
+            };
+            let drawn = run.check(line, &at, &|id| on.checks(id), &kept)?;
+            // The sections on routes of different parameters under each other
+            // set (2026-12-30), solved on the part of the line they read: not
+            // kept, as the last lines' solves are for the views.
+            let takes = |s: &ohl_line::Section| {
+                on.checks(&s.id) && rules.iter().any(|r| r.targets.takes(s))
+            };
+            let mut others = Vec::new();
+            for again in ohl_clearance::parameter_sets::solves_again(line, &takes, flexible) {
+                let at = level.prepare(&again.line, &library, &cases);
+                let once = |line: &ohl_line::Line, case: &ohl_weather::WeatherCase| {
+                    ohl_line::solve::solve_line(line, &library, case)
+                };
+                let theirs = |id: &str| again.set.sections.contains(id);
+                let mut under = run.check(&again.line, &at, &theirs, &once)?;
+                under.report.notes.extend(at.notes(&under.tally, None));
+                others.push((again.set, under.report));
             }
+            let OneSetReport {
+                report,
+                tally,
+                change,
+            } = drawn;
+            let mut report = tension::worst_of_sets(line, report, others, flexible);
             notes.extend(at.notes(&tally, change.clone()));
             report.notes.splice(0..0, notes);
             local.finish(LOCAL.1, started.elapsed());
@@ -627,14 +694,15 @@ impl WireTensionsWindow {
         let text = match worst {
             Some(r) if failed > 0 => format!(
                 "✖ {failed} span{} × case above the allowed tension — worst {}: {:.1} kN of \
-                 {:.1} kN ({:.0} %), rule {}, case {}",
+                 {:.1} kN ({:.0} %), rule {}, case {}{}",
                 if failed == 1 { "" } else { "s" },
                 Cell::span(&r.section, r.span).text,
                 r.tension / 1000.0,
                 r.allowed / 1000.0,
                 100.0 * r.usage,
                 report.rules[r.rule].name,
-                r.case
+                r.case,
+                r.under_words()
             ),
             Some(r) => format!(
                 "✔ Every span within its allowed tension ({} spans × cases × rules; highest usage \
@@ -667,29 +735,31 @@ impl WireTensionsWindow {
             .common
             .rows
             .get_or_build(key, || table_rows(report, line));
-        if let Some(k) = check_ui::ResultTable::new(
-            "wire-tension-rows",
-            vec![
-                Col::text("Span"),
-                Col::text("Rule"),
-                Col::text("Case"),
-                Col::num("Tension [kN]"),
-                Col::num("Allowed [kN]"),
-                Col::num("Usage [%]"),
-                Col::text("Verdict"),
-            ],
-        )
-        .rows_kept(rows)
-        .group_by(&[1, 2, 0])
-        .span_structures(0)
-        .csv("wire-tensions-table.csv")
-        .full_csv(
-            "wire-tensions.csv",
-            "Every row with every field (the span's structures, wire type, RTS, factor, \
+        let mut columns = vec![
+            Col::text("Span"),
+            Col::text("Rule"),
+            Col::text("Case"),
+            Col::num("Tension [kN]"),
+            Col::num("Allowed [kN]"),
+            Col::num("Usage [%]"),
+            Col::text("Verdict"),
+        ];
+        // The set each worst is under, on a line with such sections.
+        if several_sets(&report.report) {
+            columns.push(Col::text("Parameters"));
+        }
+        if let Some(k) = check_ui::ResultTable::new("wire-tension-rows", columns)
+            .rows_kept(rows)
+            .group_by(&[1, 2, 0])
+            .span_structures(0)
+            .csv("wire-tensions-table.csv")
+            .full_csv(
+                "wire-tensions.csv",
+                "Every row with every field (the span's structures, wire type, RTS, factor, \
              tensions in N, the point), as ohl tensions writes it",
-            || report.report.csv(&report.rules, line),
-        )
-        .ui(ui)
+                || report.report.csv(&report.rules, line),
+            )
+            .ui(ui)
         {
             let r = &report.report.rows[k];
             out.go = Some(Selection::Span {
@@ -701,17 +771,24 @@ impl WireTensionsWindow {
     }
 }
 
+/// Whether some row is of a section on routes of different parameters.
+fn several_sets(report: &TensionReport) -> bool {
+    report.rows.iter().any(|r| r.under.is_some())
+}
+
 /// The results table's rows: one per span × case × rule.
 fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
     use check_ui::Cell;
+    let several = several_sets(&report.report);
     report
         .report
         .rows
         .iter()
         .map(|r| {
             let rule = &report.rules[r.rule];
+            let under = r.under.as_deref().unwrap_or_default();
             check_ui::Row::new(
-                vec![
+                [
                     Cell::span(&r.section, r.span),
                     Cell::text(&rule.name),
                     Cell::text(ohl_clearance::calculation::label(&r.case, r.calculation)),
@@ -719,7 +796,10 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
                     Cell::num(Some(r.allowed / 1000.0), 2),
                     Cell::num(Some(100.0 * r.usage), 1).bad(!r.passes()),
                     Cell::text(if r.passes() { "pass" } else { "fail" }).bad(!r.passes()),
-                ],
+                ]
+                .into_iter()
+                .chain(several.then(|| Cell::text(under)))
+                .collect(),
                 !r.passes(),
             )
             .export(line.span_structures(&r.section, r.span))

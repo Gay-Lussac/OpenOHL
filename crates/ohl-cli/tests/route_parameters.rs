@@ -227,6 +227,65 @@ fn the_wire_clearances_keep_the_worst_set() {
     }
 }
 
+/// The wire tensions (2026-12-30; before, under the first route's set alone,
+/// said to be not on the safe side): each span's largest share of what is
+/// allowed under either set, whichever is the line's.
+#[test]
+fn the_wire_tensions_keep_the_worst_set() {
+    let dir = folder("tensions");
+    std::fs::write(
+        dir.join("rules.ohlr"),
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"invented\"\n\
+         [[tension_rule]]\nname = \"half\"\nfactor = 0.5\n",
+    )
+    .unwrap();
+    let run = |name: &str, line: ObliqueLaw, main: Option<ObliqueLaw>| {
+        let file = example(&dir, name, line, main);
+        let csv = dir.join(format!("{name}.csv"));
+        let (_, out, err) = common::ohl_status(&[
+            "tensions".as_ref(),
+            file.as_os_str(),
+            "--weather".as_ref(),
+            dir.join("cases.ohlwc").as_os_str(),
+            "--rules".as_ref(),
+            dir.join("rules.ohlr").as_os_str(),
+            "--csv".as_ref(),
+            csv.as_os_str(),
+        ]);
+        assert!(!err.contains("error:"), "{out}{err}");
+        let table = std::fs::read_to_string(&csv).unwrap();
+        let of = |section: &str| {
+            column(&table, 8, &|r| r[2] == section)
+                .into_iter()
+                .fold(0.0, f64::max)
+        };
+        (["S1", "S2", "S3"].map(of), out)
+    };
+    let (projected, _) = run("projected", Projected, None);
+    let (cross, said) = run("cross", CrossFlow, None);
+    assert!(!said.contains("parameters"), "{said}");
+    assert!((0..3).all(|k| projected[k] > 1.02 * cross[k]));
+    for (name, line, main) in [
+        ("both", Projected, CrossFlow),
+        ("round", CrossFlow, Projected),
+    ] {
+        let (both, said) = run(name, line, Some(main));
+        for k in 0..3 {
+            assert!((both[k] - projected[k]).abs() < 0.2, "{name} {k}: {both:?}");
+        }
+        // The parameters that govern, on every row.
+        let of = match name {
+            "both" => ", under the line's parameters",
+            _ => ", under route main's parameters",
+        };
+        assert!(
+            said.lines().filter(|l| l.ends_with(of)).count() > 3,
+            "{said}"
+        );
+        assert!(!said.contains("the first route's only"), "{said}");
+    }
+}
+
 /// Two wires each under its own route's set (2026-12-25; before, only said to
 /// be left out): S1 and S2 beside each other on the same towers, the wind from
 /// 45° swinging the one more under the projected area than the other under the

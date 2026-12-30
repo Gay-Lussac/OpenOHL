@@ -250,7 +250,11 @@ impl SagToLimitsWindow {
                     line,
                     Some(&library),
                     [],
-                    ohl_clearance::solve_notes::Check::FORCES,
+                    // (Each section under every set it takes.)
+                    ohl_clearance::solve_notes::Check {
+                        every_set: true,
+                        ..ohl_clearance::solve_notes::Check::FORCES
+                    },
                 ),
             );
             notes.extend(out.notes);
@@ -454,11 +458,12 @@ fn rules_of_file(model: &Model) -> Result<(Vec<TensionRule>, bool), String> {
 pub fn governing(found: &Found, s: &SagToLimits) -> String {
     s.governing.as_ref().map_or(String::new(), |g| {
         format!(
-            "\"{}\" in {}, span {} ({:.2} %)",
+            "\"{}\" in {}, span {} ({:.2} %){}",
             found.rules.get(g.rule).map_or("?", String::as_str),
             ohl_clearance::calculation::label(&g.case, g.calculation),
             g.span + 1,
-            100.0 * g.usage
+            100.0 * g.usage,
+            tension::under_words(g.under.as_deref())
         )
     })
 }

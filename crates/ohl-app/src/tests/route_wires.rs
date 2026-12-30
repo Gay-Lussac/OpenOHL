@@ -20,6 +20,12 @@ use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
 /// id (`ENTRY__route1`) from a file of its own put into the model's
 /// library, as a route's library set is.
 fn wires(m: &mut model::Model) -> (String, String) {
+    wires_of_strength(m, 1.0)
+}
+
+/// [`wires`], the release of `strength` times the model's rated tensile
+/// strength.
+fn wires_of_strength(m: &mut model::Model, strength: f64) -> (String, String) {
     let own = m.line.sections[0].cable.clone();
     let dir = root().join("libraries/cables");
     let (file, one) = std::fs::read_dir(&dir)
@@ -44,6 +50,7 @@ fn wires(m: &mut model::Model) -> (String, String) {
         .map(|l| {
             scaled(l, "mass_per_length", 1.25)
                 .or_else(|| scaled(l, "diameter", 1.2))
+                .or_else(|| scaled(l, "rated_tensile_strength", strength))
                 .unwrap_or_else(|| l.to_owned())
         })
         .collect::<Vec<_>>()
@@ -551,4 +558,95 @@ fn a_structure_is_drawn_as_its_routes_version_of_its_type() {
         why.contains("a release of its own of type type-02"),
         "{why}"
     );
+}
+
+/// The Wire tensions window on a line whose sections are on two routes, one
+/// with a heavier wire of its own (2026-12-30; before, the first route's wire
+/// alone): each row is the worst of the whole line solved under each set, bit
+/// for bit, with a column that names it; with one route worked on, the same
+/// rows of its sections; at calculation level 3 never below level 2.
+#[test]
+fn the_wire_tensions_window_keeps_the_worst_set() {
+    use ohl_clearance::tension::{self, TensionRow, TensionRule};
+    let mut m = synthetic();
+    let (own, heavy) = wires_of_strength(&mut m, 0.75);
+    let (main, branch) = (m.line.routes[0].id.clone(), m.line.routes[1].id.clone());
+    // S3 alone on both.
+    let at: Vec<String> = m.line.sections[2]
+        .points
+        .iter()
+        .map(|p| p.structure.clone())
+        .collect();
+    let mut line = with_set(&m.line, &own, &heavy, Some(vec![branch.clone()]));
+    for s in line.structures.iter_mut().filter(|s| at.contains(&s.id)) {
+        s.routes = vec![main.clone(), branch.clone()];
+    }
+    m.line = line.into();
+    let sets = m.line.parameter_sets();
+    assert!(sets.own[2].len() == 2, "{:?}", sets.of_section);
+    let rule = TensionRule {
+        factor: 0.5,
+        cases: vec!["glaze ice".into()],
+        ..TensionRule::blank("invented")
+    };
+    let run = |m: &model::Model| {
+        let mut w: crate::wire_tensions::WireTensionsWindow =
+            crate::check_ui::with_rules(vec![rule.clone()]);
+        w.start(m, &egui::Context::default());
+        super::calculation_level::wait(&mut w.job).unwrap()
+    };
+    let key = |r: &TensionRow| (r.section.clone(), r.span);
+    let ice = &(m.cases.iter().find(|c| c.case.name == "glaze ice").unwrap()).case;
+    let under = |i: usize| -> Vec<TensionRow> {
+        let line = m.line.with_parameters(&sets.sets[i].0);
+        let shapes: Vec<ohl_line::solve::SectionShape> =
+            (ohl_line::solve::solve_line(&line, &m.library, ice).into_iter())
+                .map(Result::unwrap)
+                .collect();
+        let solved = [("glaze ice", None, &shapes[..])];
+        let rules = std::slice::from_ref(&rule);
+        tension::check(&line, &m.library, &solved, rules, &Default::default()).rows
+    };
+    let each = [under(0), under(1)];
+    let whole = run(&m).report;
+    assert!(!whole.rows.is_empty());
+    let mut taken = std::collections::BTreeSet::new();
+    for r in &whole.rows {
+        let k = m
+            .line
+            .sections
+            .iter()
+            .position(|s| s.id == r.section)
+            .unwrap();
+        let of = |i: usize| each[i].iter().find(|x| key(x) == key(r)).unwrap().usage;
+        let most = (sets.own[k].iter()).map(|&i| of(i)).fold(0.0, f64::max);
+        assert_eq!(r.usage, most, "{r:?}");
+        assert_eq!(r.under.is_some(), sets.own[k].len() > 1, "{r:?}");
+        taken.extend(r.under.clone());
+    }
+    assert!(taken.contains(&sets.words(1)), "{taken:?}");
+    let said = |notes: &[String], words: &str| notes.iter().any(|n| n.contains(words));
+    assert!(!said(&whole.notes, "under the first route's only"));
+    assert!(said(&whole.notes, "kept and its parameters named"));
+
+    // The branch worked on.
+    m.set_work_routes([branch].into());
+    let part = run(&m).report;
+    let sections: std::collections::BTreeSet<&str> =
+        part.rows.iter().map(|r| r.section.as_str()).collect();
+    assert!(sections.contains("S3") && !part.rows.is_empty());
+    let of_whole: Vec<&TensionRow> = (whole.rows.iter())
+        .filter(|r| sections.contains(r.section.as_str()))
+        .collect();
+    assert_eq!(dbg(&part.rows.iter().collect::<Vec<_>>()), dbg(&of_whole));
+    m.set_work_routes(Default::default());
+
+    // At calculation level 3 (the example's types have a pole among them).
+    m.line.solver.structures = ohl_line::StructuresInSolve::Linear;
+    let three = run(&m).report;
+    assert_eq!(three.rows.len(), whole.rows.len());
+    for r in &three.rows {
+        let two = whole.rows.iter().find(|x| key(x) == key(r)).unwrap();
+        assert!(r.usage >= two.usage * (1.0 - 1e-6), "{r:?} {two:?}");
+    }
 }

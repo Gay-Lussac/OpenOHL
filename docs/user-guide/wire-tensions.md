@@ -84,13 +84,16 @@ weather case. Below it the notes (what was not checked, the model of
 bimetallic wires, local conditions), then the table: one row per span ×
 case × rule — span, rule, case (with the calculation when the rule gives
 one), **Tension [kN]**, **Allowed [kN]**, **Usage [%]**, **Verdict** —
-the largest usage first, failures in red. A click on a row selects its
+the largest usage first, failures in red. On a line with sections on routes of
+different [parameters](route-parameters.md) a last column **Parameters** says under
+which ones the row was found: the worst of those its routes give (since
+2026-12-30). The views draw such a section under its first route's. A click on a row selects its
 span and draws it in the row's case. **Export CSV…** writes the rows
 shown, with the span's **From structure** and **To structure** after
 Span (its first and last structure in the line's direction; only in the
 file, 2026-12-02); **Full report (CSV)…** every row with every field
 (the span's structures, wire type, RTS, factor, tensions in N, the
-marked point, the limit), as `ohl tensions` writes it.
+marked point, the limit, the parameters), as `ohl tensions` writes it.
 
 The spans above their allowed tension — none failing: the one of the
 largest usage — are **marked** at their most tensioned support (the
@@ -179,7 +182,8 @@ narrows its wires further (its **Wires**).
   measured on the first run*).
 - **Run** and **Stop**: the check runs in the background; Stop keeps the
   previous results. Its time grows with the cases × the calculations of
-  the rules × the sections: one solve of the line each.
+  the rules × the sections: one solve of the line each. A section on routes
+  of different parameters is solved once more for each other set.
 
 ![The Wire tensions window, Results tab after a run: the verdict and the table of spans with tension, limit and usage](../images/analyses/wire-tensions-results.png)
 

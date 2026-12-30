@@ -14,6 +14,8 @@
 //! OHL_BENCH_FILE=DIR/country.ohl cargo test --profile bench-fast -p ohl-app country_checks_benchmark -- --ignored --nocapture
 //! # OHL_BENCH_ROUTES=all|one   the routes worked on (default one)
 //! # OHL_BENCH_ROUTE=ID         the one (default: the one of middle size)
+//! # OHL_BENCH_SETS=N          the routes take N parameter sets in turn, the
+//! #                            strings' stiffness of each another (default 1)
 //! # OHL_BENCH_ONLY=TEXT        the checks whose name holds it, or run-on:
 //! #                            what a run prepares at Run, ten times
 //! ```
@@ -99,6 +101,17 @@ fn country_checks_benchmark() {
     m.set_check_plugins(vec![
         crate::tests::root().join("plugins/tests/check-distance"),
     ]);
+    let sets: usize = var("OHL_BENCH_SETS").map_or(1, |n| n.parse().unwrap());
+    if sets > 1 {
+        let own = m.line.parameters();
+        for (k, r) in m.line.routes.iter_mut().enumerate() {
+            let mut p = own.clone();
+            p.defaults.insulator_stiffness *= 1.0 - 0.5 * (k % sets) as f64 / sets as f64;
+            r.parameters = Some(p);
+        }
+        let several = m.line.parameter_sets().several().len();
+        println!("{sets} parameter sets, {several} sections under more than one");
+    }
     if !all {
         let route = var("OHL_BENCH_ROUTE").unwrap_or_else(|| middle_route(&m));
         m.set_work_routes([route].into());

@@ -26,7 +26,8 @@ use ohl_clearance::rules::RuleSet;
 use ohl_clearance::tension;
 
 use crate::analysis_run::{
-    CaseArgs, Loaded, ModelArgs, cases, check_level, load_with_structures, not_solved,
+    CaseArgs, Loaded, ModelArgs, cases, check_level, check_level_on, load_with_structures,
+    not_solved,
 };
 use crate::verdict::{Verdict, left_out_words};
 
@@ -109,11 +110,12 @@ fn sag_to_limits(
         };
         let governs = s.governing.as_ref().map_or(String::new(), |g| {
             format!(
-                "governed by \"{}\" in {}, span {} ({:.2} %)",
+                "governed by \"{}\" in {}, span {} ({:.2} %){}",
                 rules[g.rule].name,
                 ohl_clearance::calculation::label(&g.case, g.calculation),
                 g.span + 1,
-                100.0 * g.usage
+                100.0 * g.usage,
+                tension::under_words(g.under.as_deref())
             )
         });
         println!(
@@ -209,57 +211,69 @@ pub(crate) fn checked(
     // The line's calculation level (or --structures-as): at level 3 each
     // case solved rigid and flexible, the worse kept.
     let level = check_level(l, chosen)?;
-    let (solved, tally) = crate::analysis_run::solve_for_rules(
-        &l.line,
+    let line = &l.line;
+    let drawn = under_one_set(l, line, &level, set, chosen, &|_| true);
+    // The sections on routes of different parameters under each other set.
+    let takes = |s: &ohl_line::Section| set.tension_rules.iter().any(|r| r.targets.takes(s));
+    let flexible = level.setup.is_some();
+    let mut others = Vec::new();
+    for again in ohl_clearance::parameter_sets::solves_again(line, &takes, flexible) {
+        let level = check_level_on(l, &again.line, chosen)?;
+        let theirs = |id: &str| again.set.sections.contains(id);
+        let report = under_one_set(l, &again.line, &level, set, chosen, &theirs);
+        others.push((again.set, report));
+    }
+    let mut report = tension::worst_of_sets(line, drawn, others, flexible);
+    let gone = crate::analysis_run::cases_gone(cases, &set.tension_rules)?;
+    report.notes.splice(0..0, gone);
+    let rest = crate::analysis_run::check_not_taken(set, line);
+    report.notes.splice(0..0, rest);
+    Ok((report, level.level.number()))
+}
+
+/// The tension check of the sections `on` says of `line`, that of `l` with
+/// each section under one parameter set, at `level`: every span once, with what
+/// its solves say.
+fn under_one_set(
+    l: &Loaded,
+    line: &ohl_line::Line,
+    level: &ohl_loads::CheckLevel,
+    set: &RuleSet,
+    chosen: &[ohl_weather::WeatherCase],
+    on: &dyn Fn(&str) -> bool,
+) -> tension::TensionReport {
+    let (mut solved, tally) = crate::analysis_run::solve_for_rules(
+        line,
         &l.library,
         chosen,
         &set.tension_rules,
         |r, c| r.applies(c),
         |r| r.calculation,
-        &level,
+        level,
     );
-    let (line, library) = (&l.line, &l.library);
-    let views: Vec<(
-        &str,
-        ohl_clearance::calculation::Calc,
-        &[ohl_line::solve::SectionShape],
-    )> = solved
-        .iter()
-        .map(|s| (s.case.as_str(), s.calc, s.rigid.as_slice()))
-        .collect();
-    let mut report = tension::check(
-        line,
-        library,
-        &views,
-        &set.tension_rules,
-        &Default::default(),
-    );
+    for s in &mut solved {
+        s.rigid.retain(|x| on(&x.section));
+        s.flexible
+            .iter_mut()
+            .for_each(|f| f.retain(|x| on(&x.section)));
+        s.failed.retain(|(id, _)| on(id));
+    }
+    let check = |solves: Vec<(&str, _, &[ohl_line::solve::SectionShape])>| {
+        let rules = &set.tension_rules;
+        tension::check_one_set(line, &l.library, &solves, rules, &Default::default())
+    };
+    let rigid = solved.iter();
+    let mut report = check(rigid.map(|s| (&s.case[..], s.calc, &s.rigid[..])).collect());
     let mut change = None;
     if level.setup.is_some() {
-        let flexible: Vec<(
-            &str,
-            ohl_clearance::calculation::Calc,
-            &[ohl_line::solve::SectionShape],
-        )> = solved
-            .iter()
-            .filter_map(|s| Some((s.case.as_str(), s.calc, s.flexible.as_deref()?)))
-            .collect();
-        let at_level = tension::check(
-            line,
-            library,
-            &flexible,
-            &set.tension_rules,
-            &Default::default(),
-        );
+        let flexible = solved.iter();
+        let flexible = flexible.filter_map(|s| Some((&s.case[..], s.calc, s.flexible.as_deref()?)));
+        let at_level = check(flexible.collect());
         (report, change) = tension::envelope(report, at_level, level.level.number());
     }
     report.notes.splice(0..0, level.notes(&tally, change));
-    let gone = crate::analysis_run::cases_gone(cases, &set.tension_rules)?;
-    report.notes.splice(0..0, gone);
-    let rest = crate::analysis_run::check_not_taken(set, line);
-    report.notes.splice(0..0, rest);
     report.notes.splice(0..0, not_solved(&solved));
-    Ok((report, level.level.number()))
+    report
 }
 
 /// Runs `ohl tensions`: whether every span is within its allowed tension.
@@ -306,7 +320,7 @@ pub fn run(a: &TensionsArgs) -> Result<Verdict, String> {
             )
         });
         println!(
-            "{:<24} {:<16} {:<12} {:>4} {:>11.2} {:>11.2} {:>8.1} {}{both}",
+            "{:<24} {:<16} {:<12} {:>4} {:>11.2} {:>11.2} {:>8.1} {}{both}{}",
             set.tension_rules[r.rule].name,
             ohl_clearance::calculation::label(&r.case, r.calculation),
             r.section,
@@ -314,7 +328,8 @@ pub fn run(a: &TensionsArgs) -> Result<Verdict, String> {
             r.tension / 1000.0,
             r.allowed / 1000.0,
             100.0 * r.usage,
-            if r.passes() { "pass" } else { "FAIL" }
+            if r.passes() { "pass" } else { "FAIL" },
+            r.under_words()
         );
     }
     let failed = report.failures().count();

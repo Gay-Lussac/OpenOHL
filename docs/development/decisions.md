@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (the wire tensions under every set a section's routes give)
+
+Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). Only lines with sections on routes of
+different parameters, or of different versions of a wire type; every other result is the same.
+
+- **What was wrong:** the wire tensions and the sag to limits took such a section under its first route's parameters alone. They said so,
+  not on the safe side, but a span could pass that fails under the other route's.
+- **Now** the section is solved under every set its routes give, as for the wire clearances. Each span, weather case and rule keeps the largest
+  share of what is allowed, and the row names its parameters: a column in the window, `parameters` as the last column of the CSV file (added), a
+  few words in what `ohl tensions` writes and in the reports. The same in OHL-Design, on the command line and at calculation levels 3 and 4.
+- **Sagging to the limits** holds a section to the rules under each set at every trial, at the one stringing it has.
+- **The mark** that only one route's parameters are taken is gone from both. In its place, only where two sections of different sets are joined:
+  each solve has both under one set, which is not on the safe side.
+- **The sets of its own routes only**, not those of a section it is joined to (which the wire clearances take too): a wire would be held to
+  the strength of one it does not have.
+- **Not changed:** the string check, the internal clearances, the clearance zones and the thermal rating still take the first route's and say so.
+- **Time:** [measured](performance.md#the-wire-tensions-under-every-parameter-set-2026-12-30) on the example line and on a country.
+
 ## 2026-12-30 (the tutorial: working together)
 
 Built, in active development (not approved yet). [Chapter 13](../tutorial/13-together.md). No calculation, no file format and no program change.

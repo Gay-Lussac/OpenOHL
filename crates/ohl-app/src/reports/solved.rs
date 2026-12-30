@@ -697,6 +697,7 @@ mod tests {
                 usage: 1.2,
                 at: [0.0; 3],
                 levels: None,
+                under: None,
             }],
             notes: Vec::new(),
         };

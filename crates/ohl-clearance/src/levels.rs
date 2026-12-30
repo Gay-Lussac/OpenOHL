@@ -131,6 +131,7 @@ mod tests {
             usage: 0.5,
             at: [span as f64, 0.0, 0.0],
             levels: None,
+            under: None,
         };
         let report = |case: &str| TensionReport {
             rows: (0..40).map(|k| tension(case, k)).collect(),

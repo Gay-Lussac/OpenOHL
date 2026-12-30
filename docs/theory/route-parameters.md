@@ -550,8 +550,34 @@ modelled for), the envelope may miss the mixed state.
   margin and zone width (**conservative**: more wind positions, more
   points and a wider zone checked) — said in their notes with the set
   giving each.
+- **The wire tensions and the sag to limits** (since 2026-12-30; before,
+  each section under its first route's set alone, said as not on the safe
+  side; `ohl_clearance::tension::worst_of_sets`): a section whose own routes give
+  several sets \( P_s \) is solved again under each one it is not drawn with, and checked
+  against that set's limits (its version of the wire type has a strength and a
+  weight of its own). Per span, weather case and rule the largest share of
+  what is allowed is kept, and its set is named in the row:
+
+  \[ u = \max_{p \in P_s} \frac{T^{(p)}}{T_{\text{allowed}}^{(p)}} \]
+
+  *Conservative:* the solve the wires are drawn with is among them. Each set is
+  solved only on the part of the line those sections read, the same numbers as on
+  the whole line, bit for bit; at calculation levels 3 and 4 on the whole line,
+  as each wire of a structure moves the others there. **Sagging to the limits**
+  holds a section to the rules under every set at each trial tension, at the one
+  stringing it has. A section that only meets one of another route's set (a
+  jumper between them) is not taken under that set, as the wire clearances do: it
+  would be held to the strength of a wire it does not have.
+
+  > **NOT ON THE SAFE SIDE** (where a section is joined to another one by an
+  > assembly, a spacer or a jumper, at calculation
+  > levels 3 and 4 also through a structure, and the two can be under different
+  > sets) — *what is left out:* the two each under its own route's set at the
+  > same time: each solve has both under one; *why it can be unsafe:* what joins
+  > them then weighs or moves otherwise and can pull a wire tighter than in any of the
+  > solves; *what makes it safe:* the same parameters on the routes that meet.
 - **Every other result** (the drawn wires, the tables, the profile, the
-  wire tensions, the strings, the internal clearances, the clearance zones
+  strings, the internal clearances, the clearance zones
   and the vegetation, the thermal rating) takes each section's governing
   set's solve. A check says so, **NOT ON THE SAFE SIDE**, with the sections
   it concerns: *what is left out:* the other sets of their routes; *why it

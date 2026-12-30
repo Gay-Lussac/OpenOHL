@@ -540,10 +540,20 @@ pub(crate) fn check_level(
     l: &Loaded,
     cases: &[WeatherCase],
 ) -> Result<ohl_loads::CheckLevel, String> {
+    check_level_on(l, &l.line, cases)
+}
+
+/// [`check_level`] with the structures as they stand on `line`: that of `l`
+/// under another parameter set.
+pub(crate) fn check_level_on(
+    l: &Loaded,
+    line: &Line,
+    cases: &[WeatherCase],
+) -> Result<ohl_loads::CheckLevel, String> {
     let level = l.line.solver.structures.level();
     let started = Instant::now();
     let out = ohl_loads::prepare_check_level(
-        &l.line,
+        line,
         &l.library,
         &l.types,
         &l.sections,
@@ -577,8 +587,8 @@ pub(crate) struct RuleSolve {
     pub rigid: Vec<SectionShape>,
     /// The level-3 solve's (none: level 2, or the case without one).
     pub flexible: Option<Vec<SectionShape>>,
-    /// The sections not solved, and why.
-    pub failed: Vec<String>,
+    /// The sections not solved, each with what is said of it.
+    pub failed: Vec<(String, String)>,
 }
 
 /// The chosen weather cases (the line gets the file's condition cases).
@@ -648,10 +658,11 @@ pub(crate) fn solve_for_rules<R>(
                 for (section, r) in l.sections.iter().zip(results) {
                     match r {
                         Ok(s) => shapes.push(s.clone()),
-                        Err(e) => failed.push(format!(
-                            "\"{label}\"{what}: section {} not solved: {e}",
-                            section.id
-                        )),
+                        Err(e) => {
+                            let id = &section.id;
+                            let why = format!("\"{label}\"{what}: section {id} not solved: {e}");
+                            failed.push((id.clone(), why));
+                        }
                     }
                 }
                 shapes
@@ -678,7 +689,7 @@ pub(crate) fn not_solved(solves: &[RuleSolve]) -> Vec<String> {
     solves
         .iter()
         .flat_map(|s| &s.failed)
-        .map(|f| format!("{}: {f}", ohl_clearance::not_checked::MARK))
+        .map(|(_, f)| format!("{}: {f}", ohl_clearance::not_checked::MARK))
         .collect()
 }
 

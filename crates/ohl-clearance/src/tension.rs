@@ -31,7 +31,8 @@
 //! No factor is built in: the factors are the user's or a design code
 //! plugin's preset (a preset with `checks = ["tension"]`).
 
-use std::collections::HashSet;
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
 
 use ohl_line::Line;
 use ohl_line::solve::SectionShape;
@@ -413,9 +414,24 @@ pub struct TensionRow {
     /// less safe than rigid). None: the rigid solve alone (level 2, or the
     /// case without a level-3 solve).
     pub levels: Option<[f64; 2]>,
+    /// The parameters it was found under, in words ("route B's parameters"),
+    /// for a section on routes of different parameters: the row is the worst
+    /// of them ([`worst_of_sets`], 2026-12-30). None: a section of one set.
+    pub under: Option<String>,
+}
+
+/// ", under route B's parameters" (nothing for a section of one set): the
+/// parameter set `under` after what was found with it.
+pub fn under_words(under: Option<&str>) -> String {
+    under.map_or(String::new(), |w| format!(", under {w}"))
 }
 
 impl TensionRow {
+    /// The parameters it was found under, after its values ([`under_words`]).
+    pub fn under_words(&self) -> String {
+        under_words(self.under.as_deref())
+    }
+
     /// Which solve governs the row: 3 when the level-3 solve's tension is
     /// the larger, else 2 (rigid; also a row of the rigid solve alone).
     pub fn level(&self) -> u8 {
@@ -451,6 +467,100 @@ pub fn envelope(
         notes: merged.notes,
     };
     (report, change)
+}
+
+/// The checks of a line whose routes carry parameters, merged (each section
+/// under every set its own routes give, 2026-12-30; before, each such section under its first route's set alone):
+/// `drawn` with each section under the set it is drawn with, `others` the
+/// sections again under each of their other sets
+/// ([`crate::parameter_sets::solves_again`]), each [`check_one_set`]'s (at
+/// calculation level 3 or 4, `flexible`, with [`envelope`] taken before). Each
+/// span, weather case and rule once, with the largest share of what is
+/// allowed, and its set named ([`TensionRow::under`]). What is not on the safe
+/// side or not checked under another set is said with it.
+///
+/// Expected cost: none when no route carries parameters; else the sets of the
+/// line once and a pass over the rows.
+pub fn worst_of_sets(
+    line: &Line,
+    drawn: TensionReport,
+    others: Vec<(crate::parameter_sets::Again, TensionReport)>,
+    flexible: bool,
+) -> TensionReport {
+    use crate::levels::LevelRow;
+    let mut out = drawn;
+    if !line.has_route_parameters() {
+        return out;
+    }
+    let sets = line.parameter_sets();
+    let several = (0..line.sections.len()).filter(|&k| sets.own[k].len() > 1);
+    let under: HashMap<&str, String> = several
+        .map(|k| (line.sections[k].id.as_str(), sets.words(sets.governing(k))))
+        .collect();
+    let mut at: HashMap<_, usize> = HashMap::with_capacity(out.rows.len());
+    for (k, r) in out.rows.iter_mut().enumerate() {
+        r.under = under.get(r.section.as_str()).cloned();
+        at.insert(r.key(), k);
+    }
+    let mut notes = Vec::new();
+    for (set, other) in others {
+        for mut r in other.rows {
+            r.under = Some(set.words.clone());
+            match at.get(&r.key()) {
+                Some(&k) if r.usage > out.rows[k].usage => out.rows[k] = r,
+                Some(_) => {}
+                // (Not solved as drawn: said there.)
+                None => {
+                    at.insert(r.key(), out.rows.len());
+                    out.rows.push(r);
+                }
+            }
+        }
+        // (A rule without a case is the line's, not the set's; what another
+        // section's solve leaves out is said with that one's.)
+        let more = (other.notes.into_iter()).filter(|n| {
+            crate::not_checked::is_warning(n)
+                && !crate::not_checked::is_no_case(n)
+                && !out.notes.contains(n)
+        });
+        notes.extend(more.map(|n| format!("under {}: {n}", set.words)));
+    }
+    out.rows.sort_by(|a, b| b.usage.total_cmp(&a.usage));
+    let rows: HashSet<&str> = out.rows.iter().map(|r| r.section.as_str()).collect();
+    let mut checked = Vec::from_iter(line.sections.iter().map(|s| s.id.as_str()));
+    checked.retain(|id| rows.contains(id));
+    let several: Vec<&&str> = checked
+        .iter()
+        .filter(|id| under.contains_key(*id))
+        .collect();
+    if !several.is_empty() {
+        notes.push(format!(
+            "Section(s) {} on routes of different parameters: the tensions under each set their \
+             routes give; per span, weather case and rule the largest share of what is allowed is \
+             kept and its parameters named (the safe side; Criteria › Parameters per route).",
+            crate::solve_notes::named(&several)
+        ));
+    }
+    let joined = crate::parameter_sets::joined_to_another_set(line, flexible);
+    checked.retain(|id| joined.contains(*id));
+    if !checked.is_empty() {
+        let how = if flexible {
+            "is held with another one by a structure that gives way, or joined to it"
+        } else {
+            "is joined to another one"
+        };
+        notes.push(format!(
+            "NOT ON THE SAFE SIDE: each of section(s) {} {how} by an assembly, a spacer or a \
+             jumper, and the two can be under different routes' parameters at the same time; each \
+             solve has both under one set. Left out: the two each under its own route's \
+             parameters. Why it can be unsafe: what joins them then weighs or moves otherwise and \
+             can pull a wire tighter than in any of the solves. Safe: the same parameters on the \
+             routes that meet (Criteria › Parameters per route)",
+            crate::solve_notes::named(&checked)
+        ));
+    }
+    out.notes.extend(notes);
+    out
 }
 
 impl crate::levels::LevelRow for TensionRow {
@@ -531,14 +641,14 @@ impl TensionReport {
     pub fn csv(&self, rules: &[TensionRule], line: &Line) -> String {
         use std::fmt::Write;
         let mut out = String::from(
-            "rule,case,section,span,from_structure,to_structure,wire_type,measure,tension_n,rts_n,factor,allowed_n,usage_pct,status,x,y,z,limit\n",
+            "rule,case,section,span,from_structure,to_structure,wire_type,measure,tension_n,rts_n,factor,allowed_n,usage_pct,status,x,y,z,limit,parameters\n",
         );
         for r in &self.rows {
             let rule = &rules[r.rule];
             let [from, to] = line.span_structures(&r.section, r.span);
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{},{},{},{:.1},{:.1},{},{:.1},{:.2},{},{:.3},{:.3},{:.3},{}",
+                "{},{},{},{},{},{},{},{},{:.1},{:.1},{},{:.1},{:.2},{},{:.3},{:.3},{:.3},{},{}",
                 ohl_core::text::csv_field(&rule.name),
                 ohl_core::text::csv_field(&crate::calculation::label(&r.case, r.calculation)),
                 ohl_core::text::csv_field(&r.section),
@@ -557,6 +667,7 @@ impl TensionReport {
                 r.at[1],
                 r.at[2],
                 ohl_core::text::csv_field(&rule.limit().describe()),
+                ohl_core::text::csv_field(r.under.as_deref().unwrap_or_default()),
             );
         }
         out
@@ -571,7 +682,24 @@ impl TensionReport {
 /// against that version of its type, which it is solved with (2026-12-30:
 /// against the line's). The notes start with what the solve leaves out
 /// ([`crate::solve_notes::of`]).
+///
+/// Of a line with sections on routes of different parameters: `solved` has them
+/// under one set, which the notes say. [`worst_of_sets`] takes them all.
 pub fn check(
+    line: &Line,
+    library: &ohl_cables::Library,
+    solved: &[(&str, crate::calculation::Calc, &[SectionShape])],
+    rules: &[TensionRule],
+    filter: &ohl_weather::CaseFilter,
+) -> TensionReport {
+    let mut report = check_one_set(line, library, solved, rules, filter);
+    crate::solve_notes::add(&mut report.notes, crate::solve_notes::one_set_only(line));
+    report
+}
+
+/// [`check`] for a caller that gives the result to [`worst_of_sets`]: without
+/// the note that the sections are under one parameter set.
+pub fn check_one_set(
     line: &Line,
     library: &ohl_cables::Library,
     solved: &[(&str, crate::calculation::Calc, &[SectionShape])],
@@ -587,7 +715,10 @@ pub fn check(
             line,
             Some(library),
             solved.iter().flat_map(|(_, _, shapes)| *shapes),
-            crate::solve_notes::Check::FORCES,
+            crate::solve_notes::Check {
+                every_set: true,
+                ..crate::solve_notes::Check::FORCES
+            },
         ),
         ..TensionReport::default()
     };
@@ -744,6 +875,7 @@ fn span_rows(
             usage: tension / allowed,
             at: if last[2] > first[2] { last } else { first },
             levels: None,
+            under: None,
         });
     }
 }
@@ -767,6 +899,9 @@ pub struct Governing {
     pub span: usize,
     /// Tension / allowed there.
     pub usage: f64,
+    /// The parameters it governs under, in words, for a section on routes of
+    /// different parameters ([`TensionRow::under`]).
+    pub under: Option<String>,
 }
 
 /// A section sagged to the limits of the tension rules
@@ -840,13 +975,18 @@ impl SaggedToLimits {
 /// line the rules allow: the least sag — and the highest loads on the
 /// structures; clearances are to be checked after it, which the notes say.
 ///
+/// **A section on routes of different parameters** is held to the rules under
+/// every set it takes, at one stringing (2026-12-30; before, under its first
+/// route's alone): as [`worst_of_sets`] checks it.
+///
 /// Exit clauses: `budget` per section (its time limit, cancellation): the
 /// bracket's low end is then given, valid but not the tightest, and said;
 /// 60 trials at most.
 ///
 /// Expected cost: about 40 trials per section, each one section solve per
-/// weather case and calculation of the rules (10–100 ms for 10 spans; a
-/// stringing after creep or load works its initial tension back in each).
+/// weather case, calculation of the rules and parameter set the section takes
+/// (10–100 ms for 10 spans; a stringing after creep or load works its initial
+/// tension back in each).
 pub fn sag_to_limits(
     line: &Line,
     library: &ohl_cables::Library,
@@ -885,11 +1025,37 @@ pub fn sag_to_limits(
     let asked: HashSet<&str> = sections.iter().map(String::as_str).collect();
     let on = |section: &str, _: &str| asked.is_empty() || asked.contains(section);
     out.notes.extend(wire_note(line, Computed::Stringing, &on));
-    for section in &line.sections {
+    let again = crate::parameter_sets::again_of_own_routes(line);
+    let of_sets = (!again.is_empty()).then(|| {
+        let index = ohl_line::index::LineIndex::of(line);
+        (index, line.parameter_sets())
+    });
+    let mut several = Vec::new();
+    for (k, section) in line.sections.iter().enumerate() {
         if !sections.is_empty() && !sections.contains(&section.id) {
             continue;
         }
-        let sagged = sag_section(line, library, rules, weather, section, filter, budget);
+        // Under its own routes' parameters, once for every trial; and under
+        // each other set it takes.
+        let own = line.for_section_alone(section);
+        let mut under: Vec<UnderSet> = Vec::new();
+        if let Some((index, _)) = &of_sets {
+            let others = again.iter().filter(|a| a.sections.contains(&section.id));
+            under.extend(others.map(|a| UnderSet {
+                line: Cow::Owned(crate::parameter_sets::alone(line, index, k, a)),
+                words: Some(a.words.clone()),
+            }));
+        }
+        if !under.is_empty() {
+            several.push(&section.id);
+        }
+        let first = UnderSet {
+            line: Cow::Borrowed(own.as_deref().unwrap_or(line)),
+            words: (of_sets.as_ref().filter(|_| !under.is_empty()))
+                .map(|(_, sets)| sets.words(sets.governing(k))),
+        };
+        under.insert(0, first);
+        let sagged = sag_section(&under, library, rules, weather, section, filter, budget);
         if let (Some(s), Some(target)) = (
             &sagged.stringing,
             out.line.sections.iter_mut().find(|s| s.id == section.id),
@@ -903,7 +1069,66 @@ pub fn sag_to_limits(
             out.notes.push(format!("no section {id}"));
         }
     }
+    if !several.is_empty() {
+        out.notes.push(format!(
+            "Section(s) {} on routes of different parameters: held to the rules under each set \
+             their routes give, and the parameters that govern named (the safe side; Criteria › \
+             Parameters per route).",
+            crate::solve_notes::named(&several)
+        ));
+    }
     out
+}
+
+/// The line a section is sagged on under one of the parameter sets it takes.
+struct UnderSet<'a> {
+    line: Cow<'a, Line>,
+    /// The set in words; none for a section of one set.
+    words: Option<String>,
+}
+
+/// A section under one of its sets, strung at the trial tensions.
+struct Trial<'a> {
+    line: &'a Line,
+    words: Option<&'a String>,
+    /// The section, its wire type the set's.
+    section: ohl_line::Section,
+    wire: WireLimits,
+    /// The rules taking it whose limit its wire can give.
+    taking: Vec<(usize, &'a TensionRule)>,
+    strung: crate::implausible::Strung<'a>,
+}
+
+impl<'a> Trial<'a> {
+    fn of(
+        under: &'a UnderSet<'_>,
+        library: &ohl_cables::Library,
+        rules: &'a [TensionRule],
+        section: &ohl_line::Section,
+    ) -> Self {
+        let line: &Line = &under.line;
+        // (Its wire type as the set reads it.)
+        let section = (line.section_by_id(&section.id)).map_or_else(
+            || section.clone(),
+            |s| ohl_line::Section {
+                cable: s.cable.clone(),
+                ..section.clone()
+            },
+        );
+        let wire = WireLimits::of(line, library, &section);
+        let taking = (rules.iter().enumerate())
+            .filter(|(_, r)| r.problem().is_none() && r.targets.takes(&section))
+            .filter(|(_, r)| r.allowed(wire.rts, wire.weight).is_some())
+            .collect();
+        Self {
+            line,
+            words: under.words.as_ref(),
+            section,
+            wire,
+            taking,
+            strung: crate::implausible::Strung::of(line),
+        }
+    }
 }
 
 /// The note where the line asks for the structures' flexibility (calculation
@@ -1031,9 +1256,10 @@ fn not_sagged(above: &str, tension: f64, slack: &(f64, String)) -> String {
     )
 }
 
-/// One section of [`sag_to_limits`].
+/// One section of [`sag_to_limits`], held to the rules under each of the sets
+/// `under`.
 fn sag_section(
-    line: &Line,
+    under: &[UnderSet],
     library: &ohl_cables::Library,
     rules: &[TensionRule],
     weather: &[ohl_weather::WeatherCase],
@@ -1057,26 +1283,21 @@ fn sag_section(
             .push("clipped in: only a section in the blocks is sagged".into());
         return result;
     }
-    // Under its own routes' parameters, once for every trial.
-    let own = line.for_section_alone(section);
-    let line = own.as_deref().unwrap_or(line);
-    let wire = WireLimits::of(line, library, section);
-    // The rules taking it whose limit its wire can give, and what to
-    // solve for them.
-    let taking: Vec<(usize, &TensionRule)> = rules
-        .iter()
-        .enumerate()
-        .filter(|(_, r)| r.problem().is_none() && r.targets.takes(section))
-        .filter(|(_, r)| r.allowed(wire.rts, wire.weight).is_some())
+    let mut each: Vec<Trial> = (under.iter())
+        .map(|u| Trial::of(u, library, rules, section))
         .collect();
     let names: Vec<&str> = weather.iter().map(|c| c.name.as_str()).collect();
-    let solves = crate::calculation::solves(
-        &names,
-        &taking,
-        |(_, r), c| r.applies(c),
-        |(_, r)| r.calculation,
-    );
-    if solves.is_empty() {
+    let solves: Vec<Vec<(usize, crate::calculation::Calc)>> = (each.iter())
+        .map(|t| {
+            crate::calculation::solves(
+                &names,
+                &t.taking,
+                |(_, r), c| r.applies(c),
+                |(_, r)| r.calculation,
+            )
+        })
+        .collect();
+    if solves.iter().all(Vec::is_empty) {
         result.notes.push(
             "no tension rule limits it in the weather cases given (its wire type, its cases, \
              a factor without a rated tensile strength): not sagged"
@@ -1084,7 +1305,19 @@ fn sag_section(
         );
         return result;
     }
-    result.notes = left_out(rules, section, wire, &names);
+    for t in &each {
+        crate::solve_notes::add(
+            &mut result.notes,
+            left_out(rules, &t.section, t.wire, &names),
+        );
+    }
+    let rts = (each.iter().map(|t| t.wire.rts))
+        .filter(|r| r.is_finite() && *r > 0.0)
+        .fold(f64::INFINITY, f64::min);
+    // Every rule taking it, under any of its sets.
+    let taking: std::collections::BTreeSet<usize> = (each.iter())
+        .flat_map(|t| t.taking.iter().map(|(index, _)| *index))
+        .collect();
     let (temperature, condition) = (
         section.stringing.temperature(),
         section.stringing.condition(),
@@ -1095,46 +1328,55 @@ fn sag_section(
         condition,
     };
     // The rows of the section strung at a trial tension.
-    let mut trial = section.clone();
     let trials = std::cell::Cell::new(0usize);
     let unsolved = std::cell::Cell::new(0usize);
-    // The last trial that solved: the weather case's place, the section.
+    // The last trial that solved: the weather case's place, the section, once
+    // per set.
     let last = std::cell::RefCell::new(Vec::<(usize, SectionShape)>::new());
     // Why the last trial's solve is none, where it lost some of the wire
     // ([`crate::implausible`]): strung too slack for its clamps, so a larger
     // tension can be sound.
     let slack = std::cell::RefCell::new(None::<String>);
-    let strung = crate::implausible::Strung::of(line);
     let mut solve_at = |tension: f64| -> Result<Vec<TensionRow>, String> {
         trials.set(trials.get() + 1);
         slack.replace(None);
-        trial.stringing = stringing(tension);
-        let mut solved = Vec::with_capacity(solves.len());
+        let mut solved = Vec::with_capacity(solves.iter().map(Vec::len).sum());
         let mut rows = Vec::new();
-        for &(k, calc) in &solves {
-            trial.calculation = calc.unwrap_or(section.calculation);
-            let shape = ohl_line::solve::solve_one(line, &trial, library, &weather[k])
-                .map_err(|e| e.to_string())?;
-            let lost = (library.get(&trial.cable))
-                .and_then(|cable| strung.alone(&trial, cable, &weather[k], &shape));
-            if let Some(why) = lost {
-                slack.replace(Some(why.clone()));
-                return Err(why);
-            }
-            for &(index, rule) in &taking {
-                if rule.calculation == calc && rule.applies(names[k]) {
-                    span_rows(
-                        (index, rule),
-                        (names[k], calc),
-                        &trial,
-                        wire,
-                        &shape,
-                        filter,
-                        &mut rows,
-                    );
+        for (t, solves) in each.iter_mut().zip(&solves) {
+            let said = |why: String| match t.words {
+                Some(w) => format!("under {w}: {why}"),
+                None => why,
+            };
+            t.section.stringing = stringing(tension);
+            for &(k, calc) in solves {
+                t.section.calculation = calc.unwrap_or(section.calculation);
+                let shape = ohl_line::solve::solve_one(t.line, &t.section, library, &weather[k])
+                    .map_err(|e| said(e.to_string()))?;
+                let lost = (library.get(&t.section.cable))
+                    .and_then(|cable| t.strung.alone(&t.section, cable, &weather[k], &shape));
+                if let Some(why) = lost.map(said) {
+                    slack.replace(Some(why.clone()));
+                    return Err(why);
                 }
+                let first = rows.len();
+                for &(index, rule) in &t.taking {
+                    if rule.calculation == calc && rule.applies(names[k]) {
+                        span_rows(
+                            (index, rule),
+                            (names[k], calc),
+                            &t.section,
+                            t.wire,
+                            &shape,
+                            filter,
+                            &mut rows,
+                        );
+                    }
+                }
+                for r in &mut rows[first..] {
+                    r.under = t.words.cloned();
+                }
+                solved.push((k, shape));
             }
-            solved.push((k, shape));
         }
         last.replace(solved);
         Ok(rows)
@@ -1143,11 +1385,8 @@ fn sag_section(
         |tension: f64| solve_at(tension).inspect_err(|_| unsolved.set(unsolved.get() + 1));
     let run = budget.start();
     // The bracket: within the rules at `lo`, beyond them at `hi`.
-    let ceiling = if wire.rts.is_finite() && wire.rts > 0.0 {
-        wire.rts
-    } else {
-        f64::INFINITY
-    };
+    // (Of several sets' wires the weakest one's strength.)
+    let ceiling = rts;
     let start = if ceiling.is_finite() {
         0.1 * ceiling
     } else {
@@ -1324,10 +1563,11 @@ fn sag_section(
             calculation: r.calculation,
             span: r.span,
             usage: r.usage,
+            under: r.under.clone(),
         });
     result.usages = taking
-        .iter()
-        .map(|&(index, _)| {
+        .into_iter()
+        .map(|index| {
             let usage = kept
                 .iter()
                 .filter(|r| r.rule == index)
@@ -1659,6 +1899,172 @@ mod sag_tests {
         let wires = line.route_wires().sections;
         assert_eq!(wires, [cable.clone(), cable.clone(), format!("{cable}__2")]);
         (line, library)
+    }
+
+    /// [`with_a_routes_own_wire`] with every structure on both routes: each
+    /// section under the line's wire and under the branch's.
+    fn on_both_routes() -> (Line, ohl_cables::Library) {
+        let (mut line, library) = with_a_routes_own_wire();
+        let both: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+        for s in &mut line.structures {
+            s.routes = both.clone();
+        }
+        (line, library)
+    }
+
+    fn still() -> ohl_weather::WeatherCase {
+        ohl_weather::WeatherCase::still("still", Temperature::from_celsius(15.0))
+    }
+
+    /// The horizontal tension at 15 °C within 0.2 of the strength.
+    fn fifth_of_the_strength() -> TensionRule {
+        TensionRule {
+            cases: vec!["still".into()],
+            measure: TensionMeasure::Horizontal,
+            factor: 0.2,
+            ..TensionRule::blank("invented")
+        }
+    }
+
+    /// The check of `line`, each section under every set it takes.
+    fn every_set(line: &Line, library: &ohl_cables::Library) -> TensionReport {
+        let rule = [fifth_of_the_strength()];
+        let of = |line: &Line, on: &dyn Fn(&str) -> bool| {
+            let shapes: Vec<SectionShape> = ohl_line::solve::solve_line(line, library, &still())
+                .into_iter()
+                .map(Result::unwrap)
+                .filter(|s| on(&s.section))
+                .collect();
+            let solved = [("still", None, &shapes[..])];
+            check_one_set(line, library, &solved, &rule, &Default::default())
+        };
+        let others = (crate::parameter_sets::solves_again(line, &|_| true, false).into_iter())
+            .map(|a| {
+                let report = of(&a.line, &|id| a.set.sections.contains(id));
+                (a.set, report)
+            })
+            .collect();
+        worst_of_sets(line, of(line, &|_| true), others, false)
+    }
+
+    /// A section on routes of two wires is held to the weaker one's strength
+    /// too (2026-12-30: to the first route's alone, a third more tension than
+    /// the other's is allowed, which the check then passed). By hand: 0.2 of
+    /// the smaller strength.
+    #[test]
+    fn a_section_on_routes_of_two_wires_is_sagged_to_the_weaker_one() {
+        let (line, library) = on_both_routes();
+        let own = library.get("acsr-drake-26-7__2").unwrap();
+        let by_hand = 0.2 * own.rated_tensile_strength.si();
+        let rule = [fifth_of_the_strength()];
+        let (cases, none) = ([still()], Default::default());
+        let found = sag_to_limits(&line, &library, &rule, &cases, &[], &none, &budget());
+        let mut n = 0;
+        // (One clipped in is not sagged.)
+        for s in found.sections.iter().filter(|s| !clipped(&line, s)) {
+            n += 1;
+            let Some(Stringing::Tension {
+                horizontal_tension: h,
+                ..
+            }) = s.stringing
+            else {
+                panic!("{:?}", s.notes);
+            };
+            assert!((h / by_hand - 1.0).abs() < 0.02, "{}: {h}", s.section);
+        }
+        assert!(n > 1);
+    }
+
+    fn clipped(line: &Line, s: &SagToLimits) -> bool {
+        let of = line.section_by_id(&s.section).unwrap();
+        of.stringing.clipped()
+    }
+
+    /// The same line checked: every row the worst of the whole line under each
+    /// of its sets, named; the note that only one set is taken where it is so
+    /// alone.
+    #[test]
+    fn the_check_keeps_the_worst_of_a_sections_sets() {
+        let (line, library) = on_both_routes();
+        let sets = line.parameter_sets();
+        assert_eq!((sets.sets.len(), sets.several().len()), (2, 3));
+        // By itself: the whole line under each set.
+        let rule = [fifth_of_the_strength()];
+        let each: Vec<TensionReport> = (sets.sets.iter())
+            .map(|(p, _)| {
+                let line = line.with_parameters(p);
+                let shapes: Vec<SectionShape> =
+                    ohl_line::solve::solve_line(&line, &library, &still())
+                        .into_iter()
+                        .map(Result::unwrap)
+                        .collect();
+                let solved = [("still", None, &shapes[..])];
+                check(&line, &library, &solved, &rule, &Default::default())
+            })
+            .collect();
+        let found = every_set(&line, &library);
+        assert_eq!(found.rows.len(), each[0].rows.len());
+        for r in &found.rows {
+            let of = |i: usize| {
+                let mut rows = each[i].rows.iter();
+                let same = rows.find(|x| (&x.section, x.span) == (&r.section, r.span));
+                same.unwrap().usage
+            };
+            let i = usize::from(of(1) > of(0));
+            assert_eq!(r.usage, of(i), "{r:?}");
+            assert_eq!(r.under, Some(sets.words(i)), "{r:?}");
+            // (The same stringing, a quarter less strength.)
+            assert_eq!(i, 1, "{r:?}");
+        }
+        let has = |notes: &[String], words: &str| notes.iter().any(|n| n.contains(words));
+        assert!(has(&found.notes, "kept and its parameters named"));
+        assert!(!has(&found.notes, "under the first route's only"));
+        // S3's jumper joins it to S1 and S2: said once, with what it leaves out.
+        let joined = |n: &&String| n.contains("each solve has both under one set");
+        let joined: Vec<&String> = found.notes.iter().filter(joined).collect();
+        assert_eq!(joined.len(), 1, "{:?}", found.notes);
+        assert!(joined[0].starts_with("NOT ON THE SAFE SIDE: "));
+        let csv = found.csv(&rule, &line);
+        let rows: Vec<&str> = csv.lines().collect();
+        assert!(rows[0].ends_with(",limit,parameters"));
+        assert!(rows[1].ends_with(&sets.words(1)), "{}", rows[1]);
+        let shapes: Vec<SectionShape> = ohl_line::solve::solve_line(&line, &library, &still())
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        let one = [("still", None, &shapes[..])];
+        let one = check(&line, &library, &one, &rule, &Default::default());
+        assert!(has(&one.notes, "under the first route's only"));
+        assert!(one.rows.iter().all(|r| r.under.is_none()));
+
+        // Sagged, the parameters that govern named, and the check at its limit.
+        let (cases, none) = ([still()], Default::default());
+        let sagged = sag_to_limits(&line, &library, &rule, &cases, &[], &none, &budget());
+        for s in sagged.sections.iter().filter(|s| !clipped(&line, s)) {
+            let g = s.governing.as_ref().unwrap();
+            assert_eq!(g.under, Some(sets.words(1)), "{}", s.section);
+            assert!(g.usage <= 1.0 + 1e-8);
+        }
+        assert!(has(&sagged.notes, "held to the rules under each set"));
+        let after = every_set(&sagged.line, &library).rows;
+        let most = (after.iter())
+            .filter(|r| !line.section_by_id(&r.section).unwrap().stringing.clipped())
+            .map(|r| r.usage)
+            .fold(0.0, f64::max);
+        assert!((most - 1.0).abs() < 0.005, "{most}");
+    }
+
+    /// With only S3 on the branch, joined to S1 and S2 by a jumper: each is held
+    /// to its own routes' wire, not to the other's; that the two are solved
+    /// under one set is said.
+    #[test]
+    fn a_section_joined_to_another_routes_keeps_its_own_wire() {
+        let (line, library) = with_a_routes_own_wire();
+        let found = every_set(&line, &library);
+        assert!(found.rows.iter().all(|r| r.under.is_none()));
+        let said = |words: &str| found.notes.iter().any(|n| n.contains(words));
+        assert!(said("each solve has both under one set") && !said("its parameters named"));
+        assert!(!said("under the first route's only"));
     }
 
     /// A section on a route with a library release of its own is sagged to the

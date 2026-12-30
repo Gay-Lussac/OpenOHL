@@ -2487,8 +2487,11 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   name `"tension"` (`PresetCheck::Tension`). The check
   (`tension::check`) gives `TensionReport` rows (rule, case, section,
   span, wire type, tension, RTS, allowed, usage, the marked point), its
-  CSV `rule, case, section, span, wire_type, measure, tension_n, rts_n,
-  factor, allowed_n, usage_pct, status, x, y, z`. The app keeps the
+  CSV `rule, case, section, span, from_structure, to_structure,
+  wire_type, measure, tension_n, rts_n, factor, allowed_n, usage_pct,
+  status, x, y, z, limit, parameters` (`parameters`: the set of parameters
+  the row is the worst under, empty for a section of one set; added
+  2026-12-30). The app keeps the
   window's rules in `<model>.tension-rules.ohlr` among the project's
   clearance rules. Since 2026-10-22 too, a span above its wire's RTS
   adds a warning to `SectionShape::flags` (`solve::rts_flags`,

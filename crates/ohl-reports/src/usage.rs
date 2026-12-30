@@ -304,10 +304,11 @@ fn wires(line: &Line, report: &TensionReport, rules: &[TensionRule], out: &mut U
                 status: if r.passes() { "pass" } else { "over" }.into(),
                 usage: Some(r.usage),
                 governs: format!(
-                    "tension {:.2} kN of {:.2} kN, span {} ({from} – {to})",
+                    "tension {:.2} kN of {:.2} kN, span {} ({from} – {to}){}",
                     r.tension / 1000.0,
                     r.allowed / 1000.0,
-                    r.span + 1
+                    r.span + 1,
+                    r.under_words()
                 ),
                 case: label(&r.case, r.calculation),
                 rule: rules.get(r.rule).map_or(String::new(), |r| r.name.clone()),

@@ -7331,3 +7331,29 @@ table (the same rows). Half of the 20 routes with a wire library of their own (`
 | 15 000 | yes | 653 s | 0.31 s |
 | 15 000 | no | 0.21 s | 0.08 s |
 | 45 000 | no | 2.9 s (the run above) | 0.24 s |
+
+### The wire tensions under every parameter set (2026-12-30)
+
+A section on routes of different parameters is solved under each of its routes' sets and the worst tension is kept. *Wire tensions* on the synthetic example
+(3 sections) and on the synthetic country (`ohl synth country --lidar-density 0`: 12 000 pylons, 147 routes, 50 936 sections), 5 weather cases, one run each,
+other builds running (load 8 to 28; Apple M1 Max, 2026-12-30). *Sets* gives the routes that many different sets of parameters in turn:
+
+```bash
+OHL_BENCH_FILE=country.ohl OHL_BENCH_SETS=20 OHL_BENCH_ROUTES=all OHL_BENCH_ONLY="wire tensions" \
+  cargo test --profile bench-fast -p ohl-app country_checks_benchmark -- --ignored --nocapture
+```
+
+| Line | Routes worked on | Sets | Sections under more than one | Before: one set per section | Now: every set |
+|---|---|---|---|---|---|
+| example | all | 1 | 0 | 0.02 s | 0.02 s |
+| example | all | 2 | 2 | 0.04 s | 0.04 s |
+| example | all | 20 | 2 | 0.03 s | 0.04 s |
+| country | one (514 sections) | 1 | 0 | 0.76 s | 0.78 s |
+| country | one (514 sections) | 2 | 8 909 | 1.20 s | 1.34 s |
+| country | one (514 sections) | 20 | 12 949 | 1.16 s | 1.73 s |
+| country | all | 1 | 0 | 47 s | 47 s |
+| country | all | 2 | 8 909 | 102 s | 125 s |
+| country | all | 20 | 12 949 | 92 s | 126 s |
+
+With one set for the whole line nothing is solved again. With several, only the sections on routes of different sets are. The window was held for 25 ms at
+the most, before and now: the solves run beside it.

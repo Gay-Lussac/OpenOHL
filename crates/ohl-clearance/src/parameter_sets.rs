@@ -30,7 +30,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ohl_line::Line;
-use ohl_line::parameters::Parameters;
+use ohl_line::index::LineIndex;
+use ohl_line::parameters::{Parameters, SetPart, SetParts};
 
 use crate::checks::{PairResult, Wire};
 use crate::rules::{Rule, Target};
@@ -144,7 +145,7 @@ impl EachUnder {
         Some(Self {
             words: (0..sets.sets.len()).map(|i| sets.words(i)).collect(),
             of,
-            coupled: (coupled(line, &sets.own).into_iter())
+            coupled: (coupled(line, &sets.own, false).into_iter())
                 .map(|k| line.sections[k].id.clone())
                 .collect(),
         })
@@ -235,10 +236,10 @@ impl EachUnder {
 /// jumper where the sets `own` of the joined ones are not one and the same: two
 /// sections that both take the same two sets count, as the one can be under
 /// the first and the other under the second. (Not through a structure: the
-/// clearance checks solve on rigid ones.)
+/// clearance checks solve on rigid ones; `structures`: through one too.)
 ///
 /// Expected cost: a pass over the sections, spacers and jumpers.
-fn coupled(line: &Line, own: &[Vec<usize>]) -> BTreeSet<usize> {
+fn coupled(line: &Line, own: &[Vec<usize>], structures: bool) -> BTreeSet<usize> {
     let mut groups = ohl_line::solve::coupled_groups(line);
     groups.extend(ohl_line::solve::spacer_groups(line));
     let mut holding: HashMap<&ohl_line::SectionPoint, Vec<usize>> = HashMap::new();
@@ -262,6 +263,15 @@ fn coupled(line: &Line, own: &[Vec<usize>]) -> BTreeSet<usize> {
             }
         }
         groups.push(joined);
+    }
+    if structures {
+        let mut at: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (k, s) in line.sections.iter().enumerate() {
+            for p in &s.points {
+                at.entry(p.structure.as_str()).or_default().push(k);
+            }
+        }
+        groups.extend(at.into_values());
     }
     let mut out = BTreeSet::new();
     for group in groups {
@@ -322,7 +332,7 @@ pub fn again(line: &Line) -> Vec<Again> {
     if several.is_empty() {
         return Vec::new();
     }
-    let index = ohl_line::index::LineIndex::of(line);
+    let index = LineIndex::of(line);
     let ends: Vec<(&str, Vec<&str>)> = line
         .jumpers
         .iter()
@@ -356,6 +366,116 @@ pub fn again(line: &Line) -> Vec<Again> {
                 jumpers,
             })
         })
+        .collect()
+}
+
+/// Sections a check looks at each by itself (the wire tensions), solved again
+/// under a set they take besides the one they are drawn with
+/// ([`solves_again`]).
+#[derive(Debug, Clone)]
+pub struct SolvedAgain {
+    /// The set, with the sections to take from the solve and no other: the
+    /// line may hold more, which those read.
+    pub set: Again,
+    /// The line to solve: under the set.
+    pub line: Line,
+}
+
+/// The sets each section of `line` takes from its own routes besides the one it
+/// is drawn with; empty for a line of one set. Not, as [`again`], those of the
+/// sections solved together with it: what is checked of a wire by itself (its
+/// tension against its strength) is of the wire its own routes give.
+///
+/// Expected cost: as [`again`].
+pub fn again_of_own_routes(line: &Line) -> Vec<Again> {
+    let mut sets = again(line);
+    if sets.is_empty() {
+        return sets;
+    }
+    let of_line = line.parameter_sets();
+    for set in &mut sets {
+        let own: BTreeSet<&str> = (line.sections.iter().zip(&of_line.own))
+            .filter(|(_, own)| own.contains(&set.set))
+            .map(|(s, _)| s.id.as_str())
+            .collect();
+        set.sections.retain(|id| own.contains(id.as_str()));
+    }
+    sets.retain(|set| !set.sections.is_empty());
+    sets
+}
+
+/// The sections of `line` that `on` says and whose own routes give several
+/// sets, under each they are not drawn with ([`again_of_own_routes`]): what to
+/// solve for a check that looks at each section by itself. At calculation level
+/// 2 the part of the line those sections read ([`SetParts`]: their results are
+/// the whole line's, bit for bit); at level 3 or 4 (`flexible`) the whole line,
+/// as every wire of a structure moves the others there.
+///
+/// Expected cost: none when no route carries parameters; else [`again`], and
+/// per set the line's index and a copy of the part.
+pub fn solves_again(
+    line: &Line,
+    on: &dyn Fn(&ohl_line::Section) -> bool,
+    flexible: bool,
+) -> Vec<SolvedAgain> {
+    let mut sets = again_of_own_routes(line);
+    if sets.is_empty() {
+        return Vec::new();
+    }
+    let taken: BTreeSet<&str> = (line.sections.iter())
+        .filter(|s| on(s))
+        .map(|s| s.id.as_str())
+        .collect();
+    for set in &mut sets {
+        set.sections.retain(|id| taken.contains(id.as_str()));
+    }
+    sets.retain(|set| !set.sections.is_empty());
+    let of_line = line.parameter_sets();
+    let under = |set: &Again| {
+        if flexible {
+            return line.with_parameters(&set.parameters);
+        }
+        // Only the sections asked for are this set's here.
+        let mut only = of_line.clone();
+        only.governing_set = (line.sections.iter())
+            .map(|s| match set.sections.contains(&s.id) {
+                true => set.set,
+                false => usize::MAX,
+            })
+            .collect();
+        let part = SetParts::new(line, &only).part(set.set);
+        (part.as_ref().map_or(line, |p| &p.line)).with_parameters(&set.parameters)
+    };
+    (sets.into_iter())
+        .map(|set| SolvedAgain {
+            line: under(&set),
+            set,
+        })
+        .collect()
+}
+
+/// The line section `k` of `line` (indexed by `index`) is solved on by itself
+/// under `set`: the part of it that solving the section reads.
+///
+/// Expected cost: a copy of the part.
+pub(crate) fn alone(line: &Line, index: &LineIndex, k: usize, set: &Again) -> Line {
+    let part = SetPart::from_exact(line, index, BTreeSet::from([k]));
+    (part.as_ref().map_or(line, |p| &p.line)).with_parameters(&set.parameters)
+}
+
+/// The sections of `line` joined to another one ([`coupled`]; `flexible`: also
+/// by a structure, at calculation level 3 or 4) where the two can be under
+/// different sets at the same time: each solve has both under one.
+///
+/// Expected cost: none when no route carries parameters; else the sets of the
+/// line once and a pass over its sections, spacers and jumpers.
+pub(crate) fn joined_to_another_set(line: &Line, flexible: bool) -> BTreeSet<String> {
+    if !line.has_route_parameters() {
+        return BTreeSet::new();
+    }
+    let sets = line.parameter_sets();
+    (coupled(line, &sets.own, flexible).into_iter())
+        .map(|k| line.sections[k].id.clone())
         .collect()
 }
 

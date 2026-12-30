@@ -39,6 +39,10 @@ usage, pass or fail — are sorted by usage, the largest first. A span
 above its allowed tension fails. A wire type without an RTS is not
 checked (said in the notes).
 
+**A section on routes of different parameters** is checked under each set its
+routes give, and each span keeps the largest usage, its set named (since
+2026-12-30): [Parameters per route](route-parameters.md).
+
 **Other limits than a factor** (*built, in active development — not
 approved yet*). In place of the factor a rule may give an absolute
 tension \\( T_{\text{allowed}} \\) (`tension = "25 kN"`), or a largest

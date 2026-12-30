@@ -106,6 +106,15 @@ first, then the routes' in their order), and:
   structures minutes per load case (about a minute with one set, 1½ to 4 with two,
   [measured](../development/performance.md#several-versions-of-wires-and-towers-on-a-country-2026-12-27)):
   tick the routes you need in **Versions › Working on…** first;
+- the **wire tensions** and **sagging to the limits** take a section under every
+  set of its own routes (since 2026-12-30; before, under its own routes' first one only: **run the
+  check again** on a line with such sections). Each row keeps the largest
+  share of what is allowed and names its parameters: the column **Parameters** of
+  the window, `parameters` in the CSV file, "under route B's parameters" in what
+  `ohl tensions` writes and in the reports. Where a section is joined to one of another
+  route's parameters by an assembly, a spacer or a jumper (at calculation levels 3
+  and 4 also through a structure), the two are taken under one set at a time: the
+  results say so, **NOT ON THE SAFE SIDE**;
 - the **string check** takes a jumper on a **fixed post insulator** under the
   parameters of its route, and where its two ends are on routes of different
   parameters under each, the largest usage kept (at most 64 combinations per post; above, the result
@@ -133,8 +142,8 @@ first, then the routes' in their order), and:
   depth, the largest band, margin and width: conservative), and say
   which in their notes.
 
-The wire clearances and the structure loads are the same in OHL-Design, on
-the command line and in a network's checks (since 2026-12-24; before, the last
+The wire tensions are the same in OHL-Design and on the command line; the wire
+clearances and the structure loads there and in a network's checks (since 2026-12-24; before, the last
 two took the first route's parameters only: make those results of such lines
 again).
 
