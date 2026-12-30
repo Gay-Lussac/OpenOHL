@@ -268,6 +268,13 @@ twin's points.
   rigid (calculation level 2). A line set to level 3 or 4 takes the larger
   of the rigid and the flexible solve's loads in its own checks; here the
   flexible solve is not made.
+- **Not on the safe side (said with the tower, its line and the jumper,
+  since 2026-12-30):** a jumper's own pull where a line's loads take the
+  estimate, its size the largest over the cases computed; and a pull in the
+  loads that no wire holds, mostly a length typed wrong. In the words of the
+  line's own loads ([jumpers](jumpers.md)). What makes it safe: *The jumper's
+  own pull* in that line's calculation options, or the jumper's right length.
+  A string several jumpers of a line hang on is in the loads once, as there.
 - **On an offline working set's file** (2026-11-24): OHL-Design's
   Structure loads window runs this same computation on the file
   (`ohl_server::offline_checks::shared_tower_loads`, the network's check

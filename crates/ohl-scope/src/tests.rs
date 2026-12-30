@@ -774,6 +774,145 @@ fn a_broken_wire_in_a_slack_section_is_said_with_its_line() {
     assert!(on("T7").is_empty());
 }
 
+/// Line A has points of its own at T2 (`sets`: the set, its place above the
+/// tower's) and jumpers between them, `(from, to, length)`; line B has none.
+fn with_jumpers(
+    tag: &str,
+    sets: &[(u32, [f64; 3])],
+    jumpers: &[(&str, u32, u32, f64)],
+    more: impl Fn(&mut ohl_line::Structure),
+) -> Net {
+    let mut net = two_lines(tag, 0.0, |code, line| {
+        if code != "A" {
+            return;
+        }
+        let t2 = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+        let at = t2.position;
+        for (set, p) in sets {
+            t2.wires.push(ohl_line::WirePoint {
+                description: Default::default(),
+                label: format!("W{set}"),
+                position: [0, 1, 2].map(|k| at[k] + p[k]),
+                set: Some(*set),
+                weight: 0.0,
+            });
+        }
+        more(t2);
+        for (id, from, to, length) in jumpers {
+            let mut j = line.jumpers[0].clone();
+            let end = |set: u32| ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("T2", set));
+            (j.id, j.from, j.to) = ((*id).to_owned(), end(*from), end(*to));
+            (j.length, j.sag) = (Some(*length), None);
+            line.jumpers.push(j);
+        }
+    });
+    let cases = Arc::make_mut(&mut net.cases);
+    let of = ohl_loads::LoadCase::from_weather;
+    cases.loads = vec![of("10 °C"), of(&cases.weather[0].name)];
+    net
+}
+
+fn on_tower(structure: &str) -> WorkingSet {
+    WorkingSet {
+        model: "A".into(),
+        sections: Vec::new(),
+        jumpers: Vec::new(),
+        structures: vec![structure.to_owned()],
+    }
+}
+
+/// Line A's jumper J at T2 is shorter than its ends are apart, V hangs from one
+/// above the other and does not solve: what the loads of the shared tower have
+/// or miss of their own pull is said once each, with the line and the jumper
+/// (2026-12-30: not said there); not on another tower, nor of line B.
+#[test]
+fn the_own_pull_of_a_jumper_on_a_shared_tower_is_said_with_its_line() {
+    let sets = [
+        (41, [-3.0, 2.0, 31.0]),
+        (42, [0.0, 2.0, 31.0]),
+        (43, [0.0, 2.0, 33.0]),
+    ];
+    let jumpers = [("J", 41, 42, 2.9), ("V", 42, 43, 2.002)];
+    let mut net = with_jumpers("own-pull", &sets, &jumpers, |_| ());
+    let budget = ohl_loads::default_budget();
+    let mut on = |structure: &str| -> Vec<String> {
+        let r = crate::loads::shared_tower_loads(&mut net, &on_tower(structure), &budget);
+        let r = r.expect("runs");
+        let [tower] = &r.towers[..] else {
+            panic!("{:?}", r.not_all_checked)
+        };
+        let is =
+            |n: &&String| (n.split_once(": ")).is_some_and(|n| ohl_loads::own_pull::is_note(n.1));
+        tower.notes.iter().filter(is).cloned().collect()
+    };
+    let [beyond, missing] = &on("T2")[..] else {
+        panic!("two notes: {:?}", on("T2"));
+    };
+    assert!(
+        missing.starts_with("line A: NOT ON THE SAFE SIDE") && missing.contains("V (in \""),
+        "{missing}"
+    );
+    assert!(
+        beyond.starts_with("line A: NOT ON THE SAFE SIDE") && beyond.contains("J (in \""),
+        "{beyond}"
+    );
+    assert!(on("T4").is_empty());
+}
+
+/// The string two jumpers of a line hang on alone is in the loads of a shared
+/// tower once, as in the line's own: by hand, what each jumper brings with it
+/// less the string's weight counted with both.
+#[test]
+fn the_string_of_two_jumpers_loads_a_shared_tower_once() {
+    const WEIGHT: f64 = 500.0;
+    let sets = [
+        (4, [-3.0, 2.0, 30.0]),
+        (5, [0.0, 2.0, 30.0]),
+        (6, [4.0, 2.0, 30.0]),
+    ];
+    let hung = |t2: &mut ohl_line::Structure| {
+        let string = format!(
+            r#"{{"label": "S5", "top": "A5", "wire": "W5", "length": 1.0,
+                "weight": {WEIGHT}, "stiffness": 5e7}}"#
+        );
+        t2.strings.push(serde_json::from_str(&string).unwrap());
+        let [x, y, z] = t2.position;
+        let mut top = t2.points[0].clone();
+        (top.label, top.position) = ("A5".into(), [x, y + 2.0, z + 31.0]);
+        t2.points.push(top);
+    };
+    let both = [("back", 5, 4, 3.6), ("ahead", 5, 6, 4.8)];
+    let budget = ohl_loads::default_budget();
+    let force = |tag: &str, jumpers: &[(&str, u32, u32, f64)]| {
+        let mut net = with_jumpers(tag, &sets, jumpers, hung);
+        let r = crate::loads::shared_tower_loads(&mut net, &on_tower("T2"), &budget).unwrap();
+        assert_eq!(r.towers[0].twins.len(), 1);
+        let case = (r.towers[0].cases.iter())
+            .find(|c| c.line == "A" && c.case == "weather: 10 °C")
+            .unwrap();
+        let on = case.points.iter().find(|p| p.point == "A5").unwrap().force;
+        // As the line's own loads have it.
+        let cases = &net.cases.loads[..1];
+        let line = net.line("A");
+        let own =
+            ohl_loads::structure_loads(line, &net.library, &net.cases.weather, cases, &budget);
+        let own = own.unwrap().remove(0).loads.into_iter();
+        let own = own.filter(|l| l.structure == "T2" && l.point == "A5");
+        assert_eq!(vec![on], own.map(|l| l.force).collect::<Vec<_>>());
+        on
+    };
+    let two = force("string-both", &both);
+    let (back, ahead) = (
+        force("string-back", &both[..1]),
+        force("string-ahead", &both[1..]),
+    );
+    let once = back[2] + ahead[2] - two[2];
+    assert!(
+        (once + WEIGHT).abs() < 1.0,
+        "{once}: {two:?} {back:?} {ahead:?}"
+    );
+}
+
 /// The loads on shared towers, every line's sections on them under each
 /// line's cases: scoped (each line's sections there, as solving them
 /// alone reads them) equal to the whole network's (every line whole), to

@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (a shared tower says what its loads miss of a jumper's own pull)
+
+Built, in active development (not approved yet). [Theory](../theory/scoped-checks.md#loads-on-shared-towers). No load changes.
+
+- **Both notes of a line's own loads** are now said with the loads of a tower several lines share, with the line and the jumper: the own pull
+  missing where the loads take the estimate, and a pull in the loads that no wire holds. Before, they were in that line's own loads only.
+- **Once for all cases**, with the largest size of them, for the jumpers at that tower alone.
+- **Looked at and right already:** the string several jumpers of a line hang on is in the shared tower's loads once, as in the line's own.
+
 ## 2026-12-30 (the checks beside the solve take a route's own version of the wire type)
 
 Built, in active development (not approved yet). [Theory](../theory/route-parameters.md#library-sets-per-route). Only lines

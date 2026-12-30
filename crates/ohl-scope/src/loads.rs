@@ -1054,6 +1054,9 @@ fn tower_loads(
     let mut combined = Vec::new();
     // The suspension strings the wire lifts at the twins.
     let mut lifted = ohl_line::solve::LiftedStrings::default();
+    // Per line, its jumpers at the tower whose own pull is missing in the
+    // loads, or is one that no wire holds: the largest over every case.
+    let mut own_pull = vec![ohl_loads::own_pull::OwnPull::default(); parts.len()];
     for (x, _) in group {
         let cases = match net.cases(x) {
             Ok(c) => c,
@@ -1068,7 +1071,7 @@ fn tower_loads(
         let known: Vec<String> = cases.loads.iter().map(|c| c.name.clone()).collect();
         // Every line's loads at its twin in line x's cases.
         let mut per_line: Vec<OfLine> = Vec::new();
-        for (m, t, _, library, under) in &parts {
+        for ((m, t, _, library, under), own_pull) in parts.iter().zip(&mut own_pull) {
             let (line, said) = OfLine::of(m, t, x, &cases.loads, under, |part| {
                 ohl_loads::structure_loads_each(
                     part,
@@ -1080,6 +1083,9 @@ fn tower_loads(
                 )
             });
             notes.extend(said);
+            for (_, loads) in line.cases.iter().flatten() {
+                loads.iter().for_each(|l| own_pull.merge(&l.own_pull));
+            }
             per_line.push(line);
         }
         let solved: Vec<usize> = per_line.iter().map(|l| l.solved).collect();
@@ -1174,6 +1180,11 @@ fn tower_loads(
         }
     }
     notes.extend(lifted.notes());
+    for ((m, t, part, ..), own_pull) in parts.iter().zip(&own_pull) {
+        let of = ohl_loads::own_pull::Of::Loads;
+        let said = ohl_loads::own_pull::notes(part, own_pull, of, &|s| s == t);
+        notes.extend(said.into_iter().map(|n| format!("line {m}: {n}")));
+    }
     notes.sort();
     notes.dedup();
     let parts = (parts.into_iter())
