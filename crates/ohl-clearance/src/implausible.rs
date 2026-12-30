@@ -6,7 +6,7 @@
 //! need too (2026-12-29), and how the checks here say them.
 
 pub use ohl_loads::implausible::{
-    ROOM, Strung, jumper, real_jumper, real_section, real_sections, section,
+    ROOM, Strung, jumper, real_alone, real_jumper, real_section, real_sections, section,
 };
 
 #[cfg(test)]

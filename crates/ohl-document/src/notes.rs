@@ -515,6 +515,11 @@ fn apart<'b>(a: &str, b: &'b str) -> Option<(usize, usize, &'b str)> {
 /// `{pulls}`: the names or the numbers in it).
 const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
     (
+        "the wire is too slack to be solved",
+        Some(About::Wires),
+        Some("Not sagged: so low a tension makes the wire too slack to be solved"),
+    ),
+    (
         "taken from your working set (no access any more)",
         Some(About::Values),
         Some("{}"),

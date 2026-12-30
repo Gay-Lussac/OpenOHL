@@ -1012,6 +1012,17 @@ fn whole_newtons(
     out
 }
 
+/// The note of a section with no tension found because up to `tension` its
+/// solve lost some of its wire; `slack`: a trial there, and why; `above`: what
+/// ended the search above it.
+fn not_sagged(above: &str, tension: f64, slack: &(f64, String)) -> String {
+    let (at, why) = slack;
+    format!(
+        "NOT CHECKED, not sagged: {above}up to {tension:.0} N the wire is too slack to be \
+         solved. At {at:.0} N: {why}"
+    )
+}
+
 /// One section of [`sag_to_limits`].
 fn sag_section(
     line: &Line,
@@ -1081,8 +1092,14 @@ fn sag_section(
     let unsolved = std::cell::Cell::new(0usize);
     // The last trial that solved: the weather case's place, the section.
     let last = std::cell::RefCell::new(Vec::<(usize, SectionShape)>::new());
+    // Why the last trial's solve is none, where it lost some of the wire
+    // ([`crate::implausible`]): strung too slack for its clamps, so a larger
+    // tension can be sound.
+    let slack = std::cell::RefCell::new(None::<String>);
+    let strung = crate::implausible::Strung::of(line);
     let mut solve_at = |tension: f64| -> Result<Vec<TensionRow>, String> {
         trials.set(trials.get() + 1);
+        slack.replace(None);
         trial.stringing = stringing(tension);
         let mut solved = Vec::with_capacity(solves.len());
         let mut rows = Vec::new();
@@ -1090,6 +1107,12 @@ fn sag_section(
             trial.calculation = calc.unwrap_or(section.calculation);
             let shape = ohl_line::solve::solve_one(line, &trial, library, &weather[k])
                 .map_err(|e| e.to_string())?;
+            let lost = (library.get(&trial.cable))
+                .and_then(|cable| strung.alone(&trial, cable, &weather[k], &shape));
+            if let Some(why) = lost {
+                slack.replace(Some(why.clone()));
+                return Err(why);
+            }
             for &(index, rule) in &taking {
                 if rule.calculation == calc && rule.applies(names[k]) {
                     span_rows(
@@ -1125,6 +1148,9 @@ fn sag_section(
     let mut lo = start;
     let mut kept: Option<Vec<TensionRow>> = None;
     let mut last_error = None;
+    // The low end is too slack to be solved: the first trial that was, and
+    // why. No tension is found until a trial above it keeps the rules.
+    let mut too_slack: Option<(f64, String)> = None;
     for _ in 0..12 {
         match rows_at(lo) {
             Ok(rows) if rows.is_empty() => {
@@ -1139,11 +1165,17 @@ fn sag_section(
                 break;
             }
             Ok(_) => last_error = None,
-            Err(e) => last_error = Some(e),
+            Err(e) => {
+                too_slack = slack.take().map(|why| (lo, why));
+                if too_slack.is_some() {
+                    break;
+                }
+                last_error = Some(e);
+            }
         }
         lo /= 2.0;
     }
-    let Some(mut kept) = kept else {
+    if kept.is_none() && too_slack.is_none() {
         result.notes.push(match last_error {
             Some(e) => format!("not sagged: not solved at {:.2} kN: {e}", 2.0 * lo / 1000.0),
             None => format!(
@@ -1153,7 +1185,7 @@ fn sag_section(
         });
         (result.trials, result.unsolved) = (trials.get(), unsolved.get());
         return result;
-    };
+    }
     let mut hi = lo;
     let mut bounded = false;
     // What the high end is: a tension beyond the rules (none), or one the
@@ -1166,14 +1198,16 @@ fn sag_section(
         hi = (hi * 2.0).min(ceiling);
         match rows_at(hi) {
             Ok(rows) if worst(&rows) <= 1.0 => {
-                (lo, kept) = (hi, rows);
+                (lo, kept) = (hi, Some(rows));
             }
+            // Still too slack.
+            Err(_) if kept.is_none() && slack.take().is_some() => lo = hi,
             // Beyond the rules, or not solved there: the high end.
             Ok(_) => (bounded, refused) = (true, None),
             Err(e) => (bounded, refused) = (true, Some((hi, e))),
         }
     }
-    if !bounded {
+    if !bounded && kept.is_some() {
         result.notes.push(format!(
             "not sagged: the rules do not limit the stringing tension below {:.2} kN{}",
             hi / 1000.0,
@@ -1190,19 +1224,42 @@ fn sag_section(
         if let Err(e) = run.check() {
             result.stopped = true;
             result.notes.push(format!(
-                "{e}: stopped at [{lo:.1}, {hi:.1}] N — the low end is a valid stringing, not \
-                 the tightest"
+                "{e}: stopped at [{lo:.1}, {hi:.1}] N{}",
+                if kept.is_some() {
+                    " — the low end is a valid stringing, not the tightest"
+                } else {
+                    ""
+                }
             ));
             break;
         }
         let mid = 0.5 * (lo + hi);
         match rows_at(mid) {
-            Ok(rows) if worst(&rows) <= 1.0 => (lo, kept) = (mid, rows),
+            Ok(rows) if worst(&rows) <= 1.0 => (lo, kept) = (mid, Some(rows)),
             Ok(_) => (hi, refused) = (mid, None),
+            Err(_) if kept.is_none() && slack.take().is_some() => lo = mid,
             Err(e) => (hi, refused) = (mid, Some((mid, e))),
         }
     }
+    let Some(mut kept) = kept else {
+        let above = match &refused {
+            _ if !bounded => String::new(),
+            Some((_, why)) => format!("at {hi:.0} N the wire did not solve ({why}), and "),
+            None => format!("the rules allow less than {:.0} N, and ", hi.ceil()),
+        };
+        let slack = too_slack.unwrap_or_default();
+        result.notes.push(not_sagged(&above, lo.floor(), &slack));
+        (result.trials, result.unsolved) = (trials.get(), unsolved.get());
+        return result;
+    };
     let written = whole_newtons(lo, &mut rows_at);
+    if let (Err(_), Some(why)) = (&written.rows, slack.take()) {
+        // (Within some newtons of the slackest that solves.)
+        let at = written.tension;
+        result.notes.push(not_sagged("", at, &(at, why)));
+        (result.trials, result.unsolved) = (trials.get(), unsolved.get());
+        return result;
+    }
     let tension = written.tension;
     if let Some(e) = written.refused {
         refused = Some(e);
@@ -1543,6 +1600,80 @@ mod sag_tests {
         line.solver.jumper_loads = ohl_line::JumperLoads::Pull;
         assert_eq!(checked(&line, &shapes), None);
         assert_eq!(found(&line, &[]), Some(every));
+    }
+
+    /// S1 sagged to `limit` N of horizontal tension in still air at 15 °C.
+    fn sagged(line: &Line, library: &ohl_cables::Library, limit: f64) -> SagToLimits {
+        let still = ohl_weather::WeatherCase::still("still", Temperature::from_celsius(15.0));
+        let rule = TensionRule {
+            cases: vec!["still".into()],
+            measure: TensionMeasure::Horizontal,
+            tension: Some(limit),
+            ..TensionRule::blank("invented")
+        };
+        let of = (&Default::default(), &budget());
+        let id = [line.sections[0].id.clone()];
+        let mut out = sag_to_limits(line, library, &[rule], &[still], &id, of.0, of.1);
+        let found = out.sections.remove(0);
+        if let Some(Stringing::Tension { .. }) = &found.stringing {
+            let case = ohl_weather::WeatherCase::still("still", Temperature::from_celsius(15.0));
+            let s = &out.line.sections[0];
+            let shape = ohl_line::solve::solve_one(&out.line, s, library, &case).unwrap();
+            let lost = crate::implausible::section(&out.line, s, library, &case, &shape);
+            assert_eq!(lost, None, "{limit} N");
+        }
+        found
+    }
+
+    /// S1 loses wire up to some 3 230 N ([`crate::implausible`]). A limit that
+    /// allows no more gives no stringing: NOT CHECKED, with why (2026-12-30:
+    /// "not solved at 0.01 kN"); one just above it, and one whose search
+    /// starts at a tension too slack (a wire of INVENTED low strength), the
+    /// tension within it, as before; the simplified model any.
+    #[test]
+    fn a_trial_too_slack_to_be_solved_is_no_answer_and_no_end() {
+        let (mut line, library) = example();
+        let tension = |s: &SagToLimits| match &s.stringing {
+            Some(Stringing::Tension {
+                horizontal_tension: h,
+                ..
+            }) => *h,
+            _ => panic!("{:?}", s.notes),
+        };
+        let types = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../libraries/cables/acsr-examples.ohlw");
+        let weak = std::fs::read_to_string(&types).unwrap();
+        assert!(weak.contains("31200 lbf"));
+        let mut low = ohl_cables::Library::default();
+        low.add_toml(&types, &weak.replace("31200 lbf", "4500 lbf"))
+            .unwrap();
+        for (library, limit, found) in [
+            (&library, 3500.0, 3345.0),
+            (&library, 5000.0, 4922.0),
+            (&low, 4000.0, 3888.0),
+            (&low, 5000.0, 4922.0),
+        ] {
+            let s = sagged(&line, library, limit);
+            assert_eq!(tension(&s), found, "{limit} N: {:?}", s.notes);
+            assert!(!s.notes.iter().any(|n| n.contains("too slack")));
+        }
+        for library in [&library, &low] {
+            for limit in [1500.0, 3000.0] {
+                let s = sagged(&line, library, limit);
+                assert_eq!(s.stringing, None);
+                let said = (s.notes.iter()).find(|n| n.starts_with("NOT CHECKED, not sagged: "));
+                let said = said.unwrap_or_else(|| panic!("{:?}", s.notes));
+                assert!(
+                    said.contains("the rules allow less than 3233 N, and up to 3232 N the wire")
+                        && said.contains(" m of wire are missing in it")
+                        && said.contains("Simplified (equal H) solves it"),
+                    "{said}"
+                );
+            }
+        }
+        line.solver.blocks = ohl_line::InTheBlocks::EqualH;
+        let s = sagged(&line, &library, 3000.0);
+        assert!((2900.0..=3000.0).contains(&tension(&s)), "{}", tension(&s));
     }
 
     /// By hand: a limit on the horizontal tension in the stringing state

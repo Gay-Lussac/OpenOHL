@@ -137,8 +137,7 @@ impl<'l> Strung<'l> {
 
     /// The unstressed wire `section` is strung with, m. None: as
     /// [`Strung::as_typed`].
-    fn whole(&self, section: &Section, library: &Library) -> Option<f64> {
-        let cable = library.get(&wire(self.line, section))?;
+    fn whole(&self, section: &Section, cable: &Cable) -> Option<f64> {
         let (lengths, _) = self.as_typed(section, cable)?;
         Some(lengths.iter().sum())
     }
@@ -244,7 +243,8 @@ impl<'l> Strung<'l> {
     ///
     /// Expected cost: the section's stringing reference (kept from its solve).
     pub fn missing(&self, section: &Section, library: &Library, held: &[f64]) -> Option<String> {
-        short_of(section, self.whole(section, library)?, held)
+        let cable = library.get(&wire(self.line, section))?;
+        short_of(section, self.whole(section, cable)?, held)
     }
 
     /// [`section`]; the line is copied once for all its sections asked of the
@@ -256,6 +256,30 @@ impl<'l> Strung<'l> {
         case: &WeatherCase,
         shape: &SectionShape,
     ) -> Option<String> {
+        let cable = || library.get(&wire(self.line, section));
+        self.solved_with(section, &cable, case, shape)
+    }
+
+    /// The same of a section solved alone with the wire type `cable`
+    /// ([`ohl_line::solve::solve_one`]: the one `section` names, which need
+    /// not be the line's: a section being edited, a wire tried).
+    pub fn alone(
+        &self,
+        section: &Section,
+        cable: &Cable,
+        case: &WeatherCase,
+        shape: &SectionShape,
+    ) -> Option<String> {
+        self.solved_with(section, &|| Some(cable), case, shape)
+    }
+
+    fn solved_with<'c>(
+        &self,
+        section: &Section,
+        cable: &dyn Fn() -> Option<&'c Cable>,
+        case: &WeatherCase,
+        shape: &SectionShape,
+    ) -> Option<String> {
         let far = (shape.spans.iter().enumerate()).find_map(|(k, s)| Some((k, off(&s.points)?)));
         if let Some((k, span)) = far {
             return Some(words(
@@ -264,7 +288,7 @@ impl<'l> Strung<'l> {
                 "its tension first (its stringing), then its wire type",
             ));
         }
-        let gone = lost(self, section, library, case, shape)?;
+        let gone = lost(self, section, cable, case, shape)?;
         // (Those with a wire: not a broken one.)
         let spans = shape.spans.iter().filter(|s| !s.points.is_empty());
         let solved = format!(
@@ -320,10 +344,10 @@ fn wire(line: &Line, section: &Section) -> String {
 /// slack span ([`SLACK`]) a copy of the line and its solve at the stringing
 /// condition besides. With a wire broken only the wire missing at the
 /// stringing condition is found, not one lost in this case alone.
-fn lost(
+fn lost<'c>(
     strung: &Strung<'_>,
     section: &Section,
-    library: &Library,
+    cable: &dyn Fn() -> Option<&'c Cable>,
     case: &WeatherCase,
     shape: &SectionShape,
 ) -> Option<(f64, f64)> {
@@ -336,10 +360,10 @@ fn lost(
     {
         return None;
     }
-    let whole = strung.whole(section, library)?;
+    let cable = cable()?;
+    let whole = strung.whole(section, cable)?;
     let own = strung.line.for_section_alone(section);
     let line = own.as_deref().unwrap_or(strung.line);
-    let cable = library.get(&wire(line, section))?;
     // (The ruling span's own solve does not share the length out so.)
     if section.calculation.method() == Method::Fe
         && let Ok((held, _)) = clip_lengths(line, section, cable)
@@ -566,6 +590,21 @@ pub fn jumpers_on(line: &Line, lost: &BTreeSet<&str>) -> BTreeMap<String, String
     }
 }
 
+/// [`real_section`] of one solved alone with the wire type `section` names
+/// ([`Strung::alone`]).
+pub fn real_alone(
+    line: &Line,
+    section: &Section,
+    library: &Library,
+    case: &WeatherCase,
+    solved: Result<SectionShape, LineError>,
+) -> Result<SectionShape, String> {
+    let shape = solved.map_err(|e| e.to_string())?;
+    let why = (library.get(&section.cable))
+        .and_then(|cable| Strung::of(line).alone(section, cable, case, &shape));
+    why.map_or(Ok(shape), Err)
+}
+
 /// The solution of a jumper, one that is no real wire as not solved.
 pub fn real_jumper<E: std::fmt::Display>(
     solved: Result<JumperShape, E>,
@@ -757,6 +796,36 @@ mod tests {
         ice.ice_thickness = ohl_core::units::Length::from_si(0.02);
         let e = solve(&line, &library, 2, &ice).expect_err("lost wire");
         assert!(e.contains(" of wire are missing"), "{e}");
+    }
+
+    /// A section solved alone with a wire type other than the line's is judged
+    /// with its own: the same length strung as wire, not the line's
+    /// (2026-12-30: a sound one was refused, or one that lost wire passed).
+    #[test]
+    fn one_with_another_wire_type_is_judged_with_its_own() {
+        let (mut line, library) = example();
+        let (mut falsely, mut own) = (0, 0);
+        for pull in [2000.0, 3300.0, 4000.0, 6000.0, 9000.0] {
+            line.sections[0].stringing = Stringing::tension(pull, 15.0);
+            let first = library.get(&line.sections[0].cable).unwrap();
+            for cable in library.iter() {
+                let mut other = line.sections[0].clone();
+                other.cable = cable.id.clone();
+                let mut whole = line.clone();
+                whole.sections[0] = other.clone();
+                let case = still(15.0);
+                let Ok(shape) = ohl_line::solve::solve_one(&line, &other, &library, &case) else {
+                    continue;
+                };
+                let right = section(&whole, &whole.sections[0], &library, &case, &shape);
+                let alone = Strung::of(&line).alone(&other, cable, &case, &shape);
+                assert_eq!(alone, right, "{} {pull} N", cable.id);
+                let as_line = Strung::of(&line).alone(&other, first, &case, &shape);
+                falsely += usize::from(as_line.is_some() != right.is_some());
+                own += usize::from(right.is_some());
+            }
+        }
+        assert!(falsely > 0 && own > 0, "{falsely} {own}");
     }
 
     /// Its sagging table and the lengths to clip in with are refused too, at
