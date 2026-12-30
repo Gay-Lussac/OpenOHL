@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use ohl_foundation_model::corner::Corners;
 use ohl_line::StructureFoundation;
 
 use super::types_drawings::typed_project_edited;
@@ -176,6 +177,48 @@ fn the_bill_counts_as_by_hand() {
     // A part of the line has its own only.
     let one = falls.only(|s| s == "T4" || s == "T5");
     assert_eq!((one.rows.len(), one.open.len(), one.none.len()), (1, 1, 0));
+}
+
+/// Beams that are the footing have corners, no pads, in the bill as in
+/// OHL-Foundations; pads with beams between them stay pads beside them. By
+/// hand, four corners of 2.4 · 2.4 · 1.0 m and beams of 5 − 2.4 = 2.6 m.
+#[test]
+fn a_corner_of_beams_is_no_pad_in_the_bill() {
+    let m = typed_project_edited(
+        "foundation-bill-corner",
+        |structures| {
+            let dir = structures.join("Foundations");
+            std::fs::create_dir_all(&dir).unwrap();
+            for file in ["closed-frame-with-bars.ohlfo", "tie-beams-with-bars.ohlfo"] {
+                std::fs::write(dir.join(file), example(file)).unwrap();
+            }
+        },
+        |line| {
+            stand(line, "T2", "frame-2.4-bars", None);
+            stand(line, "T4", "tied-2.4-bars", None);
+        },
+    );
+    let b = bill(&m);
+    let totals = b.totals();
+    let of = |what: &str, unit: &str| {
+        (totals.iter().find(|t| t.what == what && t.unit == unit)).unwrap_or_else(|| {
+            panic!(
+                "no {what}: {:?}",
+                totals.iter().map(|t| &t.what).collect::<Vec<_>>()
+            )
+        })
+    };
+    let corner = of("corner", "m³");
+    assert!((corner.quantity - 4.0 * 2.4 * 2.4).abs() < 1e-9);
+    for (what, on) in [("corner", ["T2"]), ("pad", ["T4"])] {
+        assert_eq!(of(what, "m³").structures, on);
+        assert_eq!(of(what, "m²").structures, on);
+    }
+    assert_eq!(of("beam", "m³").structures, ["T2", "T4"]);
+    let one = b.only(|s| s == "T2");
+    for said in one.missing() {
+        assert_eq!(Corners::when(true).said(&said), said);
+    }
 }
 
 /// What OHL-Foundations shows of the same foundation under the same structure.

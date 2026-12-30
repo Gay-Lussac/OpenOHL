@@ -355,8 +355,9 @@ impl Open {
         self.gaps.is_empty() && self.not_safe().next().is_none() && self.method.is_empty()
     }
 
-    /// All that is said in other words: what `say` makes of each text.
-    pub fn in_words(&mut self, say: impl Fn(&str) -> String) {
+    /// All that is said in other words: what `say` makes of each text. What is
+    /// a corner by `places` is another thing than a pad, of many structures too.
+    pub fn in_words(&mut self, places: &Places, say: impl Fn(&str) -> String) {
         let kinds = [
             &mut self.gaps,
             &mut self.here,
@@ -365,6 +366,7 @@ impl Open {
         ];
         for p in kinds.into_iter().flatten() {
             p.text = say(&p.text);
+            p.key = places.called(&p.key);
             p.methods.iter_mut().for_each(|m| *m = say(m));
             p.more = p.more.iter().map(|m| say(m)).collect();
         }

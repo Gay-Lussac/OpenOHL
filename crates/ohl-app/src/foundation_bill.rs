@@ -22,6 +22,7 @@ use ohl_bom::parts::quantity_text;
 use ohl_core::budget::CancelToken;
 use ohl_foundation_link::profiles::profiles;
 use ohl_foundation_link::steel::quantities;
+use ohl_foundation_model::corner::Corners;
 use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::quantities::Quantities;
 use ohl_foundation_model::steel::mm;
@@ -61,6 +62,8 @@ pub struct Counted {
     pub foundation: String,
     /// What it takes, shared with the structures alike.
     pub takes: Arc<Quantities>,
+    /// How its concrete is called: a pad, or the corner of beams.
+    pub called: Corners,
     /// What is not in it, in words, beside what that says itself.
     pub said: Vec<String>,
     /// The entries of the library it takes values from (a density, a bar)
@@ -70,8 +73,8 @@ pub struct Counted {
 
 impl Counted {
     /// Everything that is not in it.
-    fn not_counted(&self) -> impl Iterator<Item = &String> {
-        self.takes.not_counted.iter().chain(&self.said)
+    fn not_counted(&self) -> impl Iterator<Item = String> {
+        (self.takes.not_counted.iter().chain(&self.said)).map(|n| self.called.said(n))
     }
 }
 
@@ -120,9 +123,10 @@ fn items(c: &Counted) -> Vec<Adds> {
     let q = &c.takes;
     let mut out: Vec<Adds> = vec![(KINDS[0], c.foundation.clone(), 1.0, "pcs", None)];
     for b in &q.concrete {
-        out.push((KINDS[1], b.part.words().to_owned(), b.volume, "m³", None));
+        let part = c.called.said(b.part.words());
+        out.push((KINDS[1], part.clone(), b.volume, "m³", None));
         if b.formwork > 0.0 {
-            out.push((KINDS[2], b.part.words().to_owned(), b.formwork, "m²", None));
+            out.push((KINDS[2], part, b.formwork, "m²", None));
         }
     }
     for d in q.by_diameter() {
@@ -225,7 +229,7 @@ impl Bill {
         let mut why: Vec<(String, Vec<&str>)> = Vec::new();
         let not_in = (self.open.iter()).map(|(s, e)| (format!("Not in the bill: {e}"), s));
         let not_counted = (self.rows.iter())
-            .flat_map(|r| (r.not_counted()).map(|n| (not_counted(n), &r.structure)));
+            .flat_map(|r| (r.not_counted()).map(|n| (not_counted(&n), &r.structure)));
         let to_confirm = (self.rows.iter())
             .filter_map(|r| Some((r.to_confirm.as_ref()?, &r.structure)))
             .map(|(e, s)| (format!("Counted with {e}"), s));
@@ -346,6 +350,7 @@ impl Inputs {
                     structure: s.id.clone(),
                     foundation: id.clone(),
                     takes,
+                    called: Corners::of(f),
                     said,
                     to_confirm: entries_to_confirm(f),
                 })
@@ -645,7 +650,7 @@ fn structure_rows(bill: &Bill) -> Vec<Row> {
     (bill.rows.iter())
         .map(|r| {
             let q = &r.takes;
-            let not: Vec<&str> = r.not_counted().map(String::as_str).collect();
+            let not: Vec<String> = r.not_counted().collect();
             let cells = vec![
                 Cell::text(&r.structure),
                 Cell::text(&r.foundation),

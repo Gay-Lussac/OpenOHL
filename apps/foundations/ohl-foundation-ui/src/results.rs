@@ -108,7 +108,7 @@ impl Shown {
             }
         }
         let mut open = open(Some(r), loads, answer.checked.as_ref());
-        open.in_words(say);
+        open.in_words(&words.places, say);
         Self {
             outcome: match &answer.checked {
                 Some(c) => say(&format!("{} ({})", outcome(c), c.title)),

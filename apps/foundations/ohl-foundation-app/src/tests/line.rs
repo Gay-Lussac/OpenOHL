@@ -10,6 +10,7 @@
 
 use ohl_foundation_link::RIGID;
 use ohl_foundation_link::open::Point;
+use ohl_foundation_model::corner::Corners;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_ui::{Question, Times, in_brief};
@@ -811,6 +812,46 @@ fn a_slab_gives_in_the_table() {
     let kept = &table(&h).kept["T3"];
     assert_eq!(state(&h, "T3"), State::Current(CameTo::Calculated));
     assert!(kept.ratio.is_some_and(|r| r > 0.0), "{kept:?}");
+}
+
+/// Of a structure whose beams are its footing the table and the report say
+/// corner; what is said of its corners and of another's pads is two things.
+#[test]
+fn a_line_says_corner_of_beams_and_pad_of_pads() {
+    let l = line("corner");
+    let of = |name: &str| l.structures().join("Foundations").join(name);
+    let frame = std::fs::read_to_string(of("closed-frame-with-bars.ohlfo")).unwrap();
+    let frame = frame.replace("id = \"frame-2.4-bars\"", "id = \"pad-2.4-tied\"");
+    std::fs::write(of("pad-with-tie-beams.ohlfo"), frame).unwrap();
+    std::fs::remove_file(of("closed-frame-with-bars.ohlfo")).unwrap();
+    let stub = std::fs::read_to_string(of("pad-with-stub.ohlfo")).unwrap();
+    std::fs::remove_file(of("pad-with-stub.ohlfo")).unwrap();
+    let stub = stub.replace("id = \"pad-2.8-stub\"", "id = \"pad-2.8\"");
+    std::fs::write(of("pad-footing.ohlfo"), stub).unwrap();
+    let mut h = open_line(&l.file);
+    assert_eq!([not_ready(&h, "T2"), not_ready(&h, "T3")], ["", ""]);
+    run(&mut h, &["T2", "T3"]);
+    let corner = |t: &str| Corners::when(true).said(t);
+    let kept = &table(&h).kept["T3"].open;
+    let all = || (kept.gaps.iter().chain(&kept.here)).chain(&kept.method);
+    assert!(all().any(|p| p.text.contains("corner")));
+    for p in all() {
+        for t in [&p.text].into_iter().chain(&p.methods).chain(&p.more) {
+            assert_eq!(corner(t), *t);
+        }
+    }
+    let html = report(&mut h, &l.dir.join("report.html"));
+    let said = |t: &str| {
+        let at = html.find(t).unwrap_or_else(|| panic!("not said: {t}"));
+        let end = at + html[at..].find("</li>").unwrap();
+        html[at..end].to_owned()
+    };
+    // (Both of the methods inside the concrete.)
+    for (what, id) in [("the pad", "[T2]"), ("the corner", "[T3]")] {
+        let line = said(&format!("nearer to the edge than {what} is high"));
+        assert!(line.ends_with(id), "{line}");
+        assert!(!line.contains("other numbers"), "{line}");
+    }
 }
 
 /// A foundation for the ticked structures: handed over with what the line said,

@@ -331,7 +331,7 @@ the entry.
 | Item | How it is counted |
 |---|---|
 | **Foundations** | One per structure, by the foundation's id. |
-| **Concrete** | m³ by part (pad, chimney, beam…): the outer volume; the steel in it is not taken off. |
+| **Concrete** | m³ by part (pad, chimney, beam…): the outer volume; the steel in it is not taken off. Where wide beams tie the feet, what stands under a leg is their **corner**, not a pad, as in OHL-Foundations. |
 | **Formwork** | m² by part: every upright face, those against the ground too. |
 | **Bars** | m and kg by diameter and grade, along the middle of each bar with its bends and laps. |
 | **Other steel** | Stubs, cleats, plates and anchor bolts: pieces and kg. A stub or cleat like the leg takes the leg's profile from the structure type and the section library. |

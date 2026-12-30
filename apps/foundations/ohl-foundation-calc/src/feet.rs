@@ -166,7 +166,12 @@ impl Places {
     ///
     /// Expected cost: the length of `text` times the number of feet.
     pub fn said(&self, text: &str) -> String {
-        self.with_places(&self.under.said(text))
+        self.with_places(&self.called(text))
+    }
+
+    /// `text` with corners for pads where the feet stand on such, no more.
+    pub fn called(&self, text: &str) -> String {
+        self.under.said(text)
     }
 
     fn with_places(&self, text: &str) -> String {

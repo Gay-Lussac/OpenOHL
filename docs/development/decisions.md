@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: corner instead of pad in the bill too)
+
+Built, in active development (not approved yet). [Guide](../user-guide/bom-and-cost.md#foundations).
+
+- **Why:** OHL-Foundations says *corner* where wide beams are the footing. The bill of the foundations in OHL-Design still said *pad*: in its rows, in what is not counted, in the exported table.
+- **Now** it says corner there too. Pads with beams between them stay pads, so a line with both has a row for each.
+- **The line's report in OHL-Foundations** put the note of a corner and the note of a pad together under the words of the first. They are two notes now, each with its own structures.
+- Only shown words. OHL-Structure has no bill of foundations; the exchange file and `ohl parts` hold none.
+
 ## 2026-12-29 (LiDAR import: two hours a file, and a long import is not one cut off)
 
 Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/lidar-points.md#while-points-are-imported).
