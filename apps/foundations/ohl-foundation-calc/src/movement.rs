@@ -508,12 +508,10 @@ fn assumed(site: &Site, input: &Input, pulls: bool) -> Vec<Assumption> {
              surface beside it; that feet pulled up would lift it is left out",
         ),
         not_safe(
-            "the stiffness is one number, and ground gets softer the more of its strength is used; \
-             safe with a stiffness for the pressure these loads bring, or a lower one",
-        ),
-        not_safe(
-            "ground creeps under a lasting load, and loads that come back settle it a little more \
-             each time; not calculated; safe with a stiffness lowered for that",
+            "the stiffness is one number: ground gets softer the more of its strength is used, \
+             creeps under a lasting load and settles a little more each time a load comes back; \
+             safe with a stiffness for the pressure these loads bring, or a lower one, and lowered \
+             for the creep and the loads that come back",
         ),
         not_safe(
             "ground settles too where its water is lowered once the structure stands, by the weight \
@@ -736,7 +734,7 @@ fn out_of_plane(at: &[[f64; 2]], down: &[f64]) -> f64 {
 
 /// The method of the structure on its feet.
 pub(crate) fn structure_method(input: &Input) -> Method {
-    Method {
+    let mut method = Method {
         id: STRUCTURE,
         title: "Tilt of the structure, and its feet against each other",
         source: "the movements of the feet as a rotation of the whole structure and the movement \
@@ -757,11 +755,6 @@ pub(crate) fn structure_method(input: &Input) -> Method {
                 "that the structure holds its feet together is not counted: a stiff one moves load \
                  to the feet that settle less",
             ),
-            not_safe(
-                "the feet's movements are not in the structure's own calculation: one foot out of \
-                 the plane of the others puts load on its members, and a structure that leans gets \
-                 more from its own weight; safe once it is calculated with these movements",
-            ),
             not_safe(if input.ground.lies_uneven() {
                 "each foot settles in the softest ground straight below it, and with the water \
                  there high or low, whichever moves it more: one in stiffer ground, or with its \
@@ -775,7 +768,15 @@ pub(crate) fn structure_method(input: &Input) -> Method {
             }),
             limit(input),
         ],
+    };
+    // (Not so once the structure is solved on feet that give.)
+    if !crate::gives(input) {
+        method.assumptions.push(Assumption {
+            text: crate::ON_FIRM_FEET.to_owned(),
+            ..not_safe("")
+        });
     }
+    method
 }
 
 /// The structure on its feet, from how each of them settles or rises;

@@ -9,15 +9,18 @@
 use std::path::Path;
 
 use ohl_foundation_calc::giving::{ON_GIVING, with_law};
-use ohl_foundation_calc::{Input, calculate};
+use ohl_foundation_calc::{Input, calculate, hold, sections};
 use ohl_foundation_link::check::{
     Checked, Norm, Outcome, code, lines, offered, parameters_file, report,
 };
 use ohl_foundation_link::check_report::{outcome, typed};
-use ohl_foundation_link::open::{HERE, Lack, METHOD, NotJudged, Open, SETTLE, STRUCTURE, open};
+use ohl_foundation_link::open::{
+    HERE, Lack, METHOD, NotJudged, Open, Point, SETTLE, STRUCTURE, open,
+};
 use ohl_foundation_link::stands::GIVES;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::{
     CaseLoads, FailedCase, Foot, FootLoad, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
 };
@@ -366,6 +369,62 @@ fn what_giving_feet_leave_out_is_of_this_foundation() {
     says(&o, "how the slab bends is not calculated");
     says(&o, "that the slab bends, and that the ground is softer");
     assert!(!o.here.iter().any(|p| p.text.contains("not given back")));
+}
+
+/// What several parts leave out alike is one note, with every part named, and
+/// nothing of what they said is lost: a frame of wide beams with its bars, the
+/// foundation with the most of them.
+#[test]
+fn a_frame_with_bars_says_each_thing_it_leaves_out_once() {
+    let site = Site::new(
+        &example("closed-frame-with-bars.ohlfo"),
+        &example("gravel.ohlgr"),
+    );
+    let mut l = loads();
+    for f in &mut l.cases[0].feet {
+        f.force = [20e3, 5e3, -400e3];
+    }
+    let input = site.input(&l);
+    let of = |input: &Input| {
+        let mut r = calculate(input).unwrap();
+        hold::add(&mut r, input, &Profiles::default());
+        sections::add(&mut r, input, &Profiles::default());
+        r
+    };
+    let r = of(&input);
+    let o = open(Some(&r), &l, None);
+    let all: Vec<&Point> = o.here.iter().chain(&o.method).collect();
+    for (once, too, parts) in [
+        // Weight that helps: of a single foot and of the whole structure.
+        ("already off the pull", "asks for where it helps", 2),
+        ("feet that do not move", "gets more from its own weight", 0),
+        (
+            "do not know of each other",
+            "depth and the ground beside",
+            1,
+        ),
+        (
+            "the stiffness is one number",
+            "creeps under a lasting load",
+            1,
+        ),
+        ("mean over the length", "splits along the bars", 4),
+        ("uprights that end in the pad", "the pad's own bars", 2),
+        ("compared with nothing", "the frame's beams' too", 0),
+    ] {
+        let of: Vec<&&Point> = all.iter().filter(|p| p.text.contains(once)).collect();
+        assert_eq!(of.len(), 1, "{once}: {of:#?}");
+        assert!(of[0].text.contains(too), "{too}: {}", of[0].text);
+        assert_eq!(of[0].methods.len(), parts, "{once}: {:?}", of[0].methods);
+    }
+    assert!(o.method.len() <= 28, "{}", o.method.len());
+    // On feet that give, their movements are in the structure's calculation:
+    // not said that they are left out.
+    l.cases[0].solve = ON_GIVING.into();
+    let r = of(&site.input(&l));
+    let o = open(Some(&r), &l, None);
+    let moves = |p: &Point| p.text.contains("gets more from its own weight");
+    assert!(!o.here.iter().chain(&o.method).any(moves));
 }
 
 /// Values of the library that are invented, typical or assumed: said once with

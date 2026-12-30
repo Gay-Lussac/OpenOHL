@@ -731,7 +731,7 @@ fn the_beams_of_a_frame() {
     assert!(
         r.not_calculated
             .iter()
-            .any(|n| n.contains("stresses in the frame's beams"))
+            .any(|n| n.contains("the frame's beams' too"))
     );
     // Its bars end where it does; 0.5 m into the footings they need the bond
     // of their pull there over that.

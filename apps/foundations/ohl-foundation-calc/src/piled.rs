@@ -1065,11 +1065,7 @@ fn pulled_up(site: &Site, input: &Input) -> MethodResult {
         safe(
             "the block reaches down to the shortest pile, and is as wide as the heads or the toes",
         ),
-        not_safe(
-            "the pull is what is left after the structure's own weight in the load case: a factor \
-             on what is left looks larger than one with that weight counted as resistance; safe \
-             with load cases in which the weight has the factor a norm asks for where it helps",
-        ),
+        not_safe(crate::footings::WEIGHT_OFF),
     ];
     if let Ok((_, p, (_, block))) = &ran
         && p.piles.len() > 1

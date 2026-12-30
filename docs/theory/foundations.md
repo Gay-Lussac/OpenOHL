@@ -1740,8 +1740,8 @@ ground that gives way in one place hands its load on.
   beams that hold.
 - **NOT ON THE SAFE SIDE: the ground under a beam** can shrink, settle away or be dug out. Safe once
   `on_ground = false` is calculated too.
-- **NOT ON THE SAFE SIDE:** pads and beams stand on springs that do not know of each other. Safe with a
-  soft and a stiff value far enough apart.
+- **NOT ON THE SAFE SIDE:** pads and beams stand on springs that do not know of each other: a pad settles the ground beside
+  it too. The pads' springs are those of a pad on the surface; their depth makes them stiffer. Safe with a soft and a stiff value far enough apart to cover both.
 - **Soft under some footings and stiff under the others:** one that settles more than the next bends the beams with no load
   on the structure. Where both values are given and the water stands as high over all four, or the ground is dry, all 16 ways round are
   taken, and a load case names the feet: *soft under … and stiff under …*. Tried on an invented frame on gravel and on clay, the water 0.1 and 1 m down
@@ -2484,8 +2484,8 @@ straight from side to side,
 *Conservative:* what the ground right under the chimney takes is not counted, nor that a cone is wider further out. In a corner of wide beams
 [more sections](#the-chimney-through-a-corner) are looked at. With beams between the feet both the leg's own load and what its
 footing keeps of it are looked at.
-**NOT ON THE SAFE SIDE:** uprights that end in the pad pull on the concrete round their ends. Safe where
-they go down to the lower bars and are bent there.
+**NOT ON THE SAFE SIDE:** uprights that end in the pad pull on the concrete round their ends, and how that hands
+their pull on to the pad's own bars is not looked at. Safe where they go down to the lower bars and are bent there.
 
 ### A block
 

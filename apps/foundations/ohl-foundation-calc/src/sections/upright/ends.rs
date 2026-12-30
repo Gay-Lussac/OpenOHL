@@ -86,10 +86,7 @@ impl Upright<'_> {
             "Inside the concrete, chimney: its bars held in the pad",
             -1.0,
             "a bar that is pulled at the chimney's foot does not go on straight into the pad",
-            vec![not_safe(
-                "that the pad hands the bars' pull on, from where they end to its own bars, is not \
-                 looked at; safe where they go down to its lower bars and are bent there",
-            )],
+            vec![not_safe(crate::sections::UPRIGHTS_END)],
         )];
         let lapped = self.of.input.foundation.inside_parts().cage;
         if lapped.is_some_and(|c| c.lap.is_some()) {

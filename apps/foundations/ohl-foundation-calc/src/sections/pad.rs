@@ -1049,10 +1049,7 @@ impl Pad<'_> {
                      chimney, over the depth to the bars on the far side (without bars the pad's \
                      height)",
                 ),
-                not_safe(
-                    "uprights that end in the pad pull on the concrete round their ends; not \
-                     looked at; safe where they go down to its lower bars and are bent there",
-                ),
+                not_safe(super::UPRIGHTS_END),
             ],
         };
         let rounds = self.rounds();

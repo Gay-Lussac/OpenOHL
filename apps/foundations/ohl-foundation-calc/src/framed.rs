@@ -1654,15 +1654,12 @@ fn forces_method(differs: Differs, wide: bool) -> Method {
                   stiffness of a short one, less than the range between cracked and uncracked",
             ),
             not_safe(
-                "pads and beams stand on springs that do not know of each other: ground pressed by \
-                 a pad settles beside it too, under the beam's end and under the next pad; the \
-                 beams can get other moments; safe with a soft and a stiff value of the ground \
-                 far enough apart",
-            ),
-            not_safe(
-                "the pads are calculated as on the surface; their depth and the ground beside make \
-                 them stiffer; safe with a highest stiffness (page Ground layers, *Stiffness, \
-                 highest*: `stiffness_upper`) that covers it",
+                "pads and beams stand on springs that do not know of each other, the pads' as on \
+                 the surface: ground pressed by a pad settles beside it too, under the beam's end \
+                 and under the next pad, and the pads' depth and the ground beside make them \
+                 stiffer; the beams can get other moments; safe with a soft and a stiff value of \
+                 the ground (page Ground layers, *Stiffness, highest*: `stiffness_upper`) far \
+                 enough apart to cover both",
             ),
             one_soft(differs),
             not_safe(

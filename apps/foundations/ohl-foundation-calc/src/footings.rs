@@ -111,6 +111,13 @@ impl Held {
 /// Differences between two states that only the arithmetic makes.
 pub(crate) const SAME: f64 = 1.0001;
 
+/// What every way to be pulled up leaves to the load cases: the same words, so
+/// that it is said once of all of them.
+pub(crate) const WEIGHT_OFF: &str = "the structure's own weight in the load case is already off \
+     the pull, not counted as resistance: a factor on what is left looks larger than one with the \
+     weight on the other side; safe with load cases in which the weight has the factor a norm asks \
+     for where it helps";
+
 /// Said where the footing with its full weight is the worse one.
 pub(crate) const LOW_WATER: &str = "the worse of two: the groundwater down at the underside, the \
                                     footing with its full weight";
@@ -628,11 +635,7 @@ pub(crate) fn pulled_up(site: &Site, input: &Input) -> MethodResult {
              footing to one side and take a part of what holds it; safe once sliding and tipping \
              hold too, and with a factor",
         ),
-        not_safe(
-            "the pull is what is left after the structure's own weight in the load case: a factor \
-             on what is left looks larger than one with that weight counted as resistance; safe \
-             with load cases in which the weight has the factor a norm asks for where it helps",
-        ),
+        not_safe(WEIGHT_OFF),
         not_safe(
             "rain and repeated loads lower the resistance (a measured pad held a quarter less \
              after rain); safe with the water at its highest level and a factor",
@@ -1126,12 +1129,7 @@ pub fn as_a_whole(sites: &[Site], input: &Input) -> Option<MethodResult> {
                 "the ground under the pressed feet is taken as firm, the line through their \
                  middles; safe once bearing holds",
             ),
-            not_safe(
-                "the structure's own weight in the load case is already off the pull, not counted \
-                 as resistance: a factor looks larger than one with the weight on the other side; \
-                 safe with load cases in which the weight has the factor a norm asks for where it \
-                 helps",
-            ),
+            not_safe(WEIGHT_OFF),
         ],
     };
     Some(method.run(

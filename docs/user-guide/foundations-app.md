@@ -121,7 +121,7 @@ structure to be open from there.
 | **Not on the safe side (n)** | Red. What can make the answer too favourable, and what makes it safe. With more than eight red lines, under it where they come from, the next three rows: |
 | &nbsp;&nbsp;**The foundation (n)** | Because of this foundation, its ground or the check; also how the feet stand or give. |
 | &nbsp;&nbsp;**The structure's loads (n)** | What the structure's own calculation leaves out of the loads it hands over (a factor on its weight, members without a strength, a jumper's own pull in the line, …). It is put right in OHL-Structure, not in the foundation. |
-| &nbsp;&nbsp;**The methods themselves (n)** | What the methods leave out whatever they calculate: the same for every foundation. |
+| &nbsp;&nbsp;**The methods themselves (n)** | What the methods leave out whatever they calculate: the same for every foundation. What several methods or parts leave out alike stands once; its long text names them all. |
 | **Warnings (n)**, **Notes (n)** | Where the methods do not agree; where a ratio is above 1 because [the leg's pull leaves too little to press](../theory/foundations.md#a-leg-that-pulls-and-hardly-presses); what was assumed or done, on the safe side. |
 | **Typical, assumed or not given, to be confirmed on site: n** | The values of the ground and the fill the site has still to confirm, and those nobody gave. A click opens the list below the results. |
 | **on giving feet: n** | On [giving feet](#the-structure-on-giving-feet): the load cases that fail and the results missing, NOT ON THE SAFE SIDE. A click opens the list below the results. |

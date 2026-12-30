@@ -92,6 +92,12 @@ pub const BEAM_LAPS: &str = "section-beam-laps";
 /// already.
 pub const TITLE: &str = "Inside the concrete, ";
 
+/// Said of the chimney's bars and of the pad they end in, in the same words:
+/// once in a list.
+const UPRIGHTS_END: &str = "uprights that end in the pad pull on the concrete round their ends, and \
+     how that hands their pull on to the pad's own bars is not looked at; safe where they go down to \
+     its lower bars and are bent there";
+
 /// Said where the forces are given: what is left to show.
 const NOT_COMPARED: &str = "NOT ON THE SAFE SIDE: the forces and stresses in the concrete and its \
      bars, and the bond the bars need at their ends, are given and compared with nothing, and \

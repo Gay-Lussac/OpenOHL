@@ -34,6 +34,14 @@ const NOT_COMPARED: &str = "NOT ON THE SAFE SIDE: the stresses in the frame's be
      on is not looked at: they can fail before the ground does, and the \
      calculation hands them all they are stiff enough for; safe once a design code's strengths and \
      rules are held against them";
+/// The same where the footings have bars too: once of both, in the place of
+/// [`super::NOT_COMPARED`].
+const NONE_COMPARED: &str = "NOT ON THE SAFE SIDE: the forces and stresses in the concrete and its \
+     bars, the frame's beams' too, and the bond the bars need at their ends, are given and compared \
+     with nothing; how the footings hand on what the beams' bars pull, cracks, and loads that come \
+     and go are not looked at: steel or concrete can fail before the ground does, and the beams get \
+     all they are stiff enough for; safe once a design code's strengths and rules are held against \
+     them";
 const INSTEAD_OF: &str = "NOT ON THE SAFE SIDE: the strength of the frame's beams";
 
 struct Beams<'a> {
@@ -302,10 +310,15 @@ pub(super) fn add(of: &Of, r: &mut Results) {
     let lapped = beams.lapped(r);
     let all = bent.into_iter().chain(shear).chain(ends).chain(lapped);
     r.frame.extend(all);
-    for t in &mut r.not_calculated {
-        if t.starts_with(INSTEAD_OF) {
-            NOT_COMPARED.clone_into(t);
+    let of_both = (r.not_calculated.iter()).position(|t| t == super::NOT_COMPARED);
+    match of_both {
+        Some(k) if r.not_calculated.iter().any(|t| t.starts_with(INSTEAD_OF)) => {
+            NONE_COMPARED.clone_into(&mut r.not_calculated[k]);
+            r.not_calculated.retain(|t| !t.starts_with(INSTEAD_OF));
         }
+        _ => (r.not_calculated.iter_mut())
+            .filter(|t| t.starts_with(INSTEAD_OF))
+            .for_each(|t| NOT_COMPARED.clone_into(t)),
     }
 }
 

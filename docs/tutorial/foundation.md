@@ -210,10 +210,10 @@ Read it from the top:
 | *Calculated, not checked: no design code asked* | There is a result and no verdict. A design code you pick under **Check by** judges it, with its own factors. |
 | *To settle first: Sliding on the base: no answer* | The first thing that is open. In the wind two legs pull their pads up. Nothing presses on the ground there, so nothing can be said about sliding on it. |
 | *Not checked (3)* | All that is open. The third: nobody has confirmed that this ground is the one under the structure. |
-| *Not on the safe side (36)* | Where the answer may be too good. Under it stands where that comes from: |
+| *Not on the safe side (31)* | Where the answer may be too good. Under it stands where that comes from: |
 | *The foundation (7)* | what you gave or did not give, |
 | *The structure's loads (2)* | how the pylon was calculated: put right in OHL-Structure, not here, |
-| *The methods themselves (27)* | what the methods leave out for every foundation. |
+| *The methods themselves (22)* | what the methods leave out for every foundation. |
 | *Typical, assumed or not given, to be confirmed on site: 20* | The values a site has to confirm. Here it is all of them: they are invented. |
 
 **What governs** is the table under it: one row for each foot, with the way

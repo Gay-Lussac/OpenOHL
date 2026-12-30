@@ -309,13 +309,11 @@ pub(super) fn assumed(links: bool, meets: &str) -> Vec<Assumption> {
              in it is given beside it, as a code can allow",
         ),
         not_safe(
-            "the bond is the mean over the length; right beside the crack it is larger, and the \
-             longer the bar the more; safe with a code's length, which has this in it",
-        ),
-        not_safe(
-            "not looked at: how the concrete splits along the bars where the cover or the room \
-             between them is small, and how it is crushed inside a bend; safe once a code's rules \
-             for cover, spacing and bends are kept",
+            "the bond is the mean over the length: right beside the crack it is larger, and the \
+             longer the bar the more; nor is looked at how the concrete splits along the bars where \
+             the cover or the room between them is small, and how it is crushed inside a bend; safe \
+             with a code's length, which has the first in it, and its rules for cover, spacing and \
+             bends kept",
         ),
         neutral(
             "only the bars that are pulled; where a bar is pushed the concrete beside it takes most \

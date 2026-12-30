@@ -538,8 +538,14 @@ fn measures(site: &Site, input: &Input, columns: &[Column]) -> Vec<Value> {
 
 /// Of loads on feet that do not move (left out with those on giving feet).
 pub const ON_FIRM_FEET: &str = "NOT ON THE SAFE SIDE: the loads are those of a structure on feet that \
-                            do not move; feet that give put more load on its members and on the \
-                            other feet; safe once the structure is solved on feet that give";
+                            do not move; one foot out of the plane of the others puts more load on \
+                            its members and on the other feet, and a structure that leans gets more \
+                            from its own weight; safe once the structure is solved on feet that give";
+
+/// Whether the loads are those of a structure solved on feet that give.
+fn gives(input: &Input) -> bool {
+    (input.loads.cases.iter()).any(|c| c.solve.starts_with(giving::ON_GIVING))
+}
 
 /// What a calculation of separate footings holds for: nothing left out of one
 /// that is so.
@@ -564,7 +570,7 @@ const BODY: &str = "NOT ON THE SAFE SIDE: the strength of the pole in the ground
 fn not_calculated(site: &Site, input: &Input) -> Vec<String> {
     let mut out: Vec<String> = if site.pad() {
         let piles = (!site.piles().is_empty()).then_some(piled::LEAVES_OUT);
-        let gives = (input.loads.cases.iter()).any(|c| c.solve.starts_with(giving::ON_GIVING));
+        let gives = gives(input);
         (FOOTINGS_LEAVE_OUT.iter().chain(piles.iter().flatten()))
             .filter(|t| !(gives && **t == ON_FIRM_FEET))
             .map(|t| (*t).to_owned())

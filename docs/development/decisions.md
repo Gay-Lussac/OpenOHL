@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (foundations: what is left out alike is said once)
+
+Built, in active development (not approved yet).
+
+- **Found:** the list of a closed frame with its bars was long also because several parts said the same in other words, each as a note of its own.
+- **Now one note each**, with all methods named: the structure's own weight that is already off the pull; feet that move under a structure calculated as if they did not; the springs of the pads and
+  beams; the stiffness that is one number, with creep; the bond along a bar, with splitting; uprights that end in the pad; stresses of footings and beams that are compared with nothing.
+- **No reason is lost:** each note has what every one of them had, and what makes it safe. *The methods themselves*: 28 in place of 34 for that frame, 25 in place of 30 for a pad with a stub.
+- **Put right:** a structure solved on feet that give was still said to be calculated without the feet's movements.
+
 ## 2026-12-30 (foundations: the chimney through the corner of wide beams)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#the-chimney-through-a-corner).

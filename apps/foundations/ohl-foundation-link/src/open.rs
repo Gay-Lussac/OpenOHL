@@ -577,8 +577,13 @@ fn assumed(results: &[&Results], out: &mut Open) {
         feet: BTreeSet<&'a str>,
     }
     let mut shared: Vec<Shared> = Vec::new();
+    // (That the feet do not move is said of the whole result, not of a method.)
+    let of_all = out.method.iter().any(|p| p.text == RIGID)
+        || (results.iter()).any(|r| r.not_calculated.iter().any(|n| n == ON_FIRM_FEET));
+    let once = |text: &str| !of_all || text != ON_FIRM_FEET;
     for (foot, m) in results.iter().flat_map(|r| methods(r)) {
-        for a in m.assumptions.iter().filter(|a| a.side == Side::NotSafe) {
+        let own = (m.assumptions.iter()).filter(|a| a.side == Side::NotSafe && once(&a.text));
+        for a in own {
             let k = (shared.iter().position(|s| s.text == a.text)).unwrap_or_else(|| {
                 shared.push(Shared {
                     text: &a.text,
