@@ -2406,9 +2406,10 @@ fn analyse_one(
         .count();
     if left_out > 0 {
         notes.push(format!(
-            "NOT ALL CHECKED: {left_out} row(s) without a value left out (no line value, no \
+            "NOT ALL CHECKED: {left_out} row(s){} without a value left out (no line value, no \
              area, …): the loads are too low by them, so a usage can be too; give them (the load \
-             table says what each lacks)"
+             table says what each lacks)",
+            state::of_case(&case.name)
         ));
     }
     // Loads at attachment points linked to no joint: left out, said.

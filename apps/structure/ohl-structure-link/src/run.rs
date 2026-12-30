@@ -1035,8 +1035,9 @@ fn pole_case(
         .count();
     if missing > 0 {
         notes.push(format!(
-            "NOT ALL CHECKED: {missing} row(s) at points without a value left out: the pole can \
-             carry more than computed; give them (the load table says what each lacks)"
+            "NOT ALL CHECKED: {missing} row(s) at points{} without a value left out: the pole can \
+             carry more than computed; give them (the load table says what each lacks)",
+            crate::state::of_case(&case.name)
         ));
     }
     let mut wind = [0.0; 2];

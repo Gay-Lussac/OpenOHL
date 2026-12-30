@@ -223,6 +223,18 @@ struct Gather {
     found: BTreeMap<(Standing, String), (String, Vec<String>)>,
 }
 
+/// The load case a note of its results speaks of, named in the note itself
+/// (2026-12-29: the notes of several cases read alike in one list).
+pub(crate) fn of_case(name: &str) -> String {
+    format!(" of load case \"{name}\"")
+}
+
+/// `note` of load case `name` without the name in it (as `of_case` puts it there): where the
+/// case is said beside it, and the same note of several cases is one.
+pub fn without_case(note: &str, name: &str) -> String {
+    note.replace(&of_case(name), "")
+}
+
 /// `words` with every run of digits (and its decimal point) one `#`: the
 /// same reason on parts that differ in a number only.
 fn without_numbers(words: &str) -> String {
@@ -343,8 +355,14 @@ impl Gather {
         self.part(p.usage, &p.governs, name);
     }
 
-    fn notes(&mut self, notes: &[String], of: &str) {
+    /// The `notes` of load case `case` (none: the run's), said of the part `of`,
+    /// which names the case: the same of several cases is one finding.
+    fn notes(&mut self, notes: &[String], of: &str, case: Option<&str>) {
         for n in notes {
+            let n = &match case {
+                Some(c) => without_case(n, c),
+                None => n.clone(),
+            };
             // (The capacity method's count of the marked members: they are
             // counted themselves. What its plugin says of the method counts.)
             if n.starts_with(ohl_member_check::METHOD_NOTE) && !ohl_member_check::method_warns(n) {
@@ -363,7 +381,7 @@ impl Gather {
             for m in &r.members {
                 self.part(m.usage, &m.governs, || format!("member {}", m.id));
             }
-            self.notes(&r.notes, &format!("case {case}"));
+            self.notes(&r.notes, &format!("case {case}"), Some(case));
         }
         if checks.contains(&Check::Plates) {
             for p in &r.plates {
@@ -386,7 +404,8 @@ impl Gather {
             _ if !checks.contains(&Check::Pole) => {}
             Some(Ok(p)) => {
                 self.part(Some(p.usage), &p.governs, || "the pole".into());
-                self.notes(&p.notes, &format!("case {}, the pole", c.name));
+                let of = format!("case {}, the pole", c.name);
+                self.notes(&p.notes, &of, Some(&c.name));
             }
             Some(Err(e)) => {
                 self.take(f64::INFINITY);
@@ -445,7 +464,7 @@ pub fn case_state(c: &StructureCase) -> State {
 /// the run's own notes.
 pub fn run_state(run: &StructureRun) -> State {
     let mut g = Gather::default();
-    g.notes(&run.notes, "every case");
+    g.notes(&run.notes, "every case", None);
     if let Some(Err(e)) = &run.pole {
         g.add(Standing::Fails, "the pole".into(), e);
     }
@@ -526,12 +545,30 @@ mod tests {
         );
     }
 
+    /// The case is named in the note, and in the finding by its part: one of
+    /// several cases, not one each.
+    #[test]
+    fn the_same_note_of_several_cases_is_one_finding() {
+        let mut g = Gather::default();
+        for case in ["wind", "ice"] {
+            let note = format!("NOT ALL CHECKED: 2 row(s){} left out", of_case(case));
+            assert!(note.contains(" of load case \"") && note.contains(case));
+            g.notes(&[note], &format!("case {case}"), Some(case));
+        }
+        let s = g.done();
+        assert_eq!(s.findings.len(), 1, "{:?}", s.findings);
+        assert_eq!(
+            s.findings[0].words(),
+            "2 parts: NOT ALL CHECKED: 2 row(s) left out (case wind, case ice)"
+        );
+    }
+
     #[test]
     fn notes_and_an_old_result_are_never_a_pass() {
         let state = |note: &str| {
             let mut g = Gather::default();
             g.part(Some(0.5), "compression", || "member a".into());
-            g.notes(&[note.to_owned()], "case x");
+            g.notes(&[note.to_owned()], "case x", Some("x"));
             g.done()
         };
         assert!(state("2 members in the check").passes());

@@ -22,6 +22,10 @@ use crate::{NOT_ALL_CHECKED, NOT_CHECKED, NOT_SAFE, is_open};
 /// opens, in small text.
 pub const SHORT: usize = 110;
 
+/// How many red notes a list has before those that are not on the safe side
+/// stand under what they are about.
+pub const FEW: usize = 8;
+
 /// How a window writes a note.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Weight {
@@ -531,9 +535,9 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("A load case takes line forces the line does not send"),
     ),
     (
-        "row(s) without a value left out (no line value",
+        " without a value left out (no line value",
         Some(About::LoadsGiven),
-        Some("{}: the loads are too low by them"),
+        Some("{}: the loads are too low"),
     ),
     (
         "member(s) NOT ON THE SAFE SIDE: part of their check not done",

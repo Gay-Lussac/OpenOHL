@@ -202,8 +202,9 @@ fn short_lines() {
             "\"a: b\": rebound factor 2 is not published",
         ),
         (
-            "NOT ALL CHECKED: 2 row(s) without a value left out (no line value, no area, …): the …",
-            "2 row(s) without a value left out: the loads are too low by them",
+            "NOT ALL CHECKED: 2 row(s) of load case \"wind: 30°\" without a value left out (no line \
+             value, no area, …): the …",
+            "2 row(s) of load case \"wind: 30°\" without a value left out: the loads are too low",
         ),
         (
             "member capacities: ASCE 10-97; 40 member(s) with data assumed on the safe side; 261 \

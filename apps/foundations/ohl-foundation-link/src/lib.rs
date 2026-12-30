@@ -520,15 +520,20 @@ fn feet_of(r: &CaseResult) -> Vec<Foot> {
 /// One solve: its name, the loads on the feet, its notes.
 type Solve = (String, Vec<FootLoad>, Vec<String>);
 
-/// The solves of a case, each with the loads of every foot.
+/// The solves of a case, each with the loads of every foot. (Its notes without
+/// the case's name, which stands beside them wherever they are said.)
 fn solves(c: &StructureCase, feet: &[Foot]) -> Result<Vec<Solve>, String> {
+    let said = |notes: &[String]| -> Vec<String> {
+        let one = |n: &String| ohl_structure_link::state::without_case(n, &c.name);
+        notes.iter().map(one).collect()
+    };
     match (&c.fe, &c.pole) {
         (Some(r), _) => {
             let r = r.as_ref().map_err(Clone::clone)?;
             r.reaction_solves()
                 .into_iter()
                 .map(|s| {
-                    let mut notes = r.notes.clone();
+                    let mut notes = said(&r.notes);
                     let mut sum = r.load_sum;
                     let loads = feet
                         .iter()
@@ -579,7 +584,7 @@ fn solves(c: &StructureCase, feet: &[Foot]) -> Result<Vec<Solve>, String> {
             }
             Ok((of.into_iter())
                 .map(|(solve, g)| {
-                    let mut notes = p.notes.clone();
+                    let mut notes = said(&p.notes);
                     let moment = g.design_moment();
                     let of = |m: [f64; 3]| m[0].hypot(m[1]) / 1e3;
                     if of(moment) > of(g.moment) {
