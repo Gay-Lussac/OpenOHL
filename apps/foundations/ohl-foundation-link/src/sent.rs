@@ -638,7 +638,8 @@ mod tests {
             std::fs::read_to_string(dir.join("../../../examples/foundations").join(name)).unwrap()
         };
         let foundation = FoundationType::parse(&read("pad-on-micropiles.ohlfo")).unwrap();
-        let ground = ohl_foundation_model::ground::GroundProfile::parse(&read("gravel.ohlgr"));
+        let ground =
+            ohl_foundation_model::ground::GroundProfile::parse(&read("clay-over-gravel.ohlgr"));
         let at = [[-4.0, -4.0], [4.0, -4.0], [4.0, 4.0], [-4.0, 4.0]];
         let load = FootLoad {
             force: [45e3, 49e3, -352e3],

@@ -1235,3 +1235,20 @@ fn piles_that_push_and_pull_in_one_section() {
     assert!(!c.notes.iter().any(|n| n.starts_with(why)), "{:?}", c.notes);
     near(of(c, "τ_m"), of(c, "τ"), 0.05);
 }
+
+/// Two piles in a row hold no moment about it: no force of theirs is known
+/// then, and the load case has that as its reason. Without one a design code
+/// would be told that nothing acts there.
+#[test]
+fn piles_that_do_not_hold_the_pad_give_no_stress_but_the_reason() {
+    let row = piled_at(r#"["0.9 m", "0 m"], ["-0.9 m", "0 m"]"#);
+    let down = [0.0, 0.0, -300e3];
+    let r = run(&row, &[load(down, [0.0; 3]), load(down, [900e3, 0.0, 0.0])]);
+    let [held, not] = &method(&r, PAD_PILES).cases[..] else {
+        panic!()
+    };
+    assert!(held.open.is_none() && of(held, "τ") > 0.0);
+    assert!(not.values.is_empty());
+    let why = not.open.as_ref().unwrap();
+    assert!(why.contains("holds no moment about itself"), "{why}");
+}
