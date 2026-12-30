@@ -113,6 +113,68 @@ fn dbg<T: std::fmt::Debug>(v: &T) -> String {
     format!("{v:?}")
 }
 
+/// The checks that read the wire type beside the shapes solved, and the sag to
+/// limits, as text: the tensions, the sections sagged, the galloping spans, the
+/// phases' conductors, ice shedding (with how long the jumps over time take).
+fn checks_by_wire(m: &model::Model, line: &ohl_line::Line) -> [(&'static str, String); 5] {
+    use ohl_clearance::{galloping, ice_shedding, phase_distance, tension};
+    let weather: Vec<ohl_weather::WeatherCase> = m.cases.iter().map(|c| c.case.clone()).collect();
+    let weather = &weather[..];
+    let library = &m.library;
+    let iced = weather.iter().find(|c| c.name == "glaze ice").unwrap();
+    let shapes: Vec<ohl_line::solve::SectionShape> =
+        (ohl_line::solve::solve_line(line, library, iced).into_iter())
+            .map(Result::unwrap)
+            .collect();
+    let rules = [tension::TensionRule {
+        cases: vec![iced.name.clone()],
+        factor: 0.4,
+        ..tension::TensionRule::blank("invented")
+    }];
+    let (filter, budget) = (Default::default(), ohl_loads::default_budget());
+    let solved = [(&iced.name[..], None, &shapes[..])];
+    let tensions = tension::check(line, library, &solved, &rules, &filter);
+    let sagged = tension::sag_to_limits(line, library, &rules, weather, &[], &filter, &budget);
+    let jump = |method| ice_shedding::IceSheddingRule {
+        cases: vec![iced.name.clone()],
+        method,
+        distance: ohl_clearance::rules::Requirement::Fixed(100.0),
+        ..ice_shedding::IceSheddingRule::blank("invented")
+    };
+    let jumps = [jump(ice_shedding::Method::Simplified)];
+    let over_time = [jump(ice_shedding::Method::Dynamic)];
+    let solved = [(iced, None, &shapes[..])];
+    let ask = |rules| ice_shedding::Ask {
+        line,
+        library,
+        rules,
+        cases: weather,
+        checked: weather.len(),
+        solved: &solved,
+        failed: &[],
+        filter: &filter,
+        keep: None,
+        targets: None,
+    };
+    let ice = ice_shedding::check_told(&ask(&jumps), &Default::default(), &budget);
+    let long = ice_shedding::over_time::planned(&ask(&over_time));
+    let guess = ice_shedding::over_time::expected(&ask(&over_time));
+    assert!(long.is_some() && guess.is_some());
+    [
+        ("tensions", dbg(&tensions)),
+        ("sagged", dbg(&(&sagged.sections, &sagged.notes))),
+        (
+            "galloping",
+            dbg(&galloping::galloping_wires(line, &shapes, library)),
+        ),
+        (
+            "phases",
+            dbg(&phase_distance::conductors(line, &shapes, library)),
+        ),
+        ("ice shedding", dbg(&(ice, long, guess))),
+    ]
+}
+
 /// Each family's output on `line`, as text.
 fn families(m: &mut model::Model, line: &ohl_line::Line) -> Vec<(&'static str, String)> {
     let weather: Vec<ohl_weather::WeatherCase> = m.cases.iter().map(|c| c.case.clone()).collect();
@@ -186,6 +248,23 @@ fn one_set_on_every_route_reads_as_the_line_alone_with_its_release() {
         if *what != "wire clearances" {
             assert_ne!(a, b, "{what}: the heavier wire is read");
         }
+    }
+}
+
+/// The checks that read a wire type beside the shapes solved, every route
+/// pinned to a release of its own, as the line that names that version
+/// (2026-12-30: with the strength, the weight and the diameter of the line's).
+#[test]
+fn the_checks_of_a_solved_wire_read_the_routes_version() {
+    let mut m = synthetic();
+    let (own, heavy) = wires(&mut m);
+    let routes = m.line.routes.iter().map(|r| r.id.clone()).collect();
+    let set = checks_by_wire(&m, &with_set(&m.line, &own, &heavy, Some(routes)));
+    let read_alone = checks_by_wire(&m, &alone(&m.line, &own, &heavy));
+    let base = checks_by_wire(&m, &m.line);
+    for (((what, a), (_, b)), (_, line)) in set.iter().zip(&read_alone).zip(&base) {
+        assert_eq!(a, b, "{what}");
+        assert_ne!(a, line, "{what}: the heavier wire is read");
     }
 }
 
@@ -273,6 +352,61 @@ fn a_route_on_a_heavier_wire_reads_it_on_its_sections() {
         assert_eq!(at(&mixed, t), at(&heavy_only, t), "structure {t}");
         assert_ne!(at(&mixed, t), at(&model_only, t), "structure {t}");
     }
+}
+
+/// What the app works out for one section being edited — a tension or a sag
+/// typed in the table, the lengths it is clipped in with — and the initial
+/// tension of the Sections table take the route's own version of its wire type
+/// (2026-12-30: the line's): as on the line that names that version.
+#[test]
+fn a_section_edited_reads_its_routes_own_wire() {
+    let mut m = synthetic();
+    // (One with creep data: what is worked back depends on it.)
+    let mut line = m.line.clone();
+    line.sections
+        .iter_mut()
+        .for_each(|s| s.cable = "us-acsr-drake".into());
+    m.line = line;
+    let (own, heavy) = wires(&mut m);
+    let route = m.line.routes[1].id.clone();
+    let set = with_set(&m.line, &own, &heavy, Some(vec![route]));
+    let read = set.route_wires().sections;
+    let k = read.iter().position(|w| *w == heavy).unwrap();
+    let id = m.line.sections[k].id.clone();
+    let budget = ohl_loads::default_budget();
+    let alone = alone(&m.line, &own, &heavy);
+    let plain = m.line.clone();
+    let mut of = |line: &ohl_line::Line| {
+        let mut line = line.clone();
+        line.sections[k].stringing = ohl_line::Stringing::Tension {
+            horizontal_tension: 22_000.0,
+            temperature: 15.0,
+            condition: ohl_line::StrungAt::Creep,
+        };
+        let cell = crate::tables::worked_back_cell(&line, &m.library, &id, &budget);
+        line.sections[k].stringing = ohl_line::Stringing::tension(22_000.0, 15.0);
+        m.line = line.into();
+        let form = || crate::editors::SectionForm::of(&m, &id).unwrap();
+        let mut clipped = form();
+        clipped.clip_in(&m).unwrap();
+        let mut typed = form();
+        let iced = m.cases.iter().find(|c| c.case.name == "glaze ice").unwrap();
+        crate::tables::reach_sag(&mut typed, &m, &iced.case, 9.0).unwrap();
+        (cell, dbg(&clipped.stringing), dbg(&typed.stringing))
+    };
+    let (cell, clipped, typed) = of(&set);
+    let expected = of(&alone);
+    assert_eq!(
+        (&cell, &clipped, &typed),
+        (&expected.0, &expected.1, &expected.2)
+    );
+    let lines = of(&plain);
+    assert!(cell.is_ok() && cell != lines.0, "{cell:?}");
+    assert!(
+        clipped != lines.1 && typed != lines.2,
+        "{typed} {}",
+        lines.2
+    );
 }
 
 #[test]

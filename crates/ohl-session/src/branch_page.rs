@@ -1884,14 +1884,21 @@ impl Session {
     }
 
     /// The engineering impact of branch `name` (on demand): its sections
-    /// touched solved before and after ([`crate::impact`]).
+    /// touched solved before and after ([`crate::impact`]), its routes with
+    /// the library releases they hold.
     pub fn branch_impact(
         &self,
         name: &str,
         opts: &crate::impact::ImpactOptions<'_>,
     ) -> Result<crate::impact::Impact, SessionError> {
         let (before, after, d) = self.branch_before_after(name)?;
-        Ok(crate::impact::engineering_impact(&before, &after, &d, opts))
+        let opts = crate::impact::ImpactOptions {
+            route_entries: &self.route_library_entries(),
+            ..*opts
+        };
+        Ok(crate::impact::engineering_impact(
+            &before, &after, &d, &opts,
+        ))
     }
 
     /// The performed checks of the main line against those of branch

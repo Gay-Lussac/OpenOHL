@@ -567,7 +567,9 @@ impl TensionReport {
 /// solved in it (`SectionShape::section` naming the section) — against
 /// `rules`, the RTS of each section's wire type from `library`. A wire
 /// type without an RTS (or not in the library) is not checked (a note).
-/// The notes start with what the solve leaves out
+/// A section on a route with a library release of its own is checked
+/// against that version of its type, which it is solved with (2026-12-30:
+/// against the line's). The notes start with what the solve leaves out
 /// ([`crate::solve_notes::of`]).
 pub fn check(
     line: &Line,
@@ -576,6 +578,8 @@ pub fn check(
     rules: &[TensionRule],
     filter: &ohl_weather::CaseFilter,
 ) -> TensionReport {
+    let read = line.reading_wires();
+    let line = &*read;
     // The bimetallic model of the wire types (roadmap O22 item 1): above
     // the knee point the default's tension is the lowest of the models.
     let mut report = TensionReport {
@@ -831,7 +835,8 @@ impl SaggedToLimits {
 ///
 /// Each section is sagged alone (no shared assembly, no spacer pulls it:
 /// the others as they are); check the whole line afterwards
-/// ([`check`] on [`SaggedToLimits::line`]). The result is the **tightest**
+/// ([`check`] on [`SaggedToLimits::line`]). It is sagged with its route's
+/// own version of its wire type (2026-12-30: with the line's). The result is the **tightest**
 /// line the rules allow: the least sag — and the highest loads on the
 /// structures; clearances are to be checked after it, which the notes say.
 ///
@@ -853,6 +858,7 @@ pub fn sag_to_limits(
 ) -> SaggedToLimits {
     let mut out = SaggedToLimits {
         sections: Vec::new(),
+        // (Its wire types as they were: the trials alone read the routes'.)
         line: line.clone(),
         notes: vec![
             "sagged to the limits: the tightest line the tension rules allow — the least sag \
@@ -864,6 +870,8 @@ pub fn sag_to_limits(
                 .to_owned(),
         ],
     };
+    let read = line.reading_wires();
+    let line = &*read;
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {
             out.notes.push(format!(
@@ -1623,6 +1631,110 @@ mod sag_tests {
             assert_eq!(lost, None, "{limit} N");
         }
         found
+    }
+
+    /// The example line, its wire types, and route "branch" (S3) on a release
+    /// of its own of S3's: 25 % heavier and of 25 % less strength (INVENTED).
+    fn with_a_routes_own_wire() -> (Line, ohl_cables::Library) {
+        use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+        let (mut line, mut library) = example();
+        let own = concat!(env!("CARGO_MANIFEST_DIR"), "/../../libraries/cables/");
+        let own = std::fs::read_to_string(format!("{own}acsr-examples.ohlw")).unwrap();
+        let own = own
+            .replace("-26-7\"", "-26-7__2\"")
+            .replace("\"31200 lbf\"", "\"23400 lbf\"")
+            .replace("\"1.094 lbm/ft\"", "\"1.3675 lbm/ft\"");
+        let at = std::path::Path::new("own.ohlw");
+        library.add_toml(at, &own).unwrap();
+        let cable = line.sections[2].cable.clone();
+        let entry = [(cable.clone(), format!("{cable}__2"))].into();
+        line.route_libraries = std::sync::Arc::new(RouteLibraries {
+            sets: vec![RouteLibrary {
+                routes: vec!["branch".into()],
+                entries: [("cables".into(), entry)].into(),
+                words: String::new(),
+            }],
+            ..RouteLibraries::default()
+        });
+        let wires = line.route_wires().sections;
+        assert_eq!(wires, [cable.clone(), cable.clone(), format!("{cable}__2")]);
+        (line, library)
+    }
+
+    /// A section on a route with a library release of its own is sagged to the
+    /// limits of that version of its wire type, and checked against them
+    /// (2026-12-30: those of the line's, so S3 was given a third more than its
+    /// wire is allowed and passed). By hand: 0.2 of the strength, held in the
+    /// stringing state. The line keeps the type it names.
+    #[test]
+    fn a_route_on_its_own_wire_type_is_held_to_that_ones_strength() {
+        let (line, library) = with_a_routes_own_wire();
+        let still = ohl_weather::WeatherCase::still("still", Temperature::from_celsius(15.0));
+        let rule = [TensionRule {
+            cases: vec!["still".into()],
+            measure: TensionMeasure::Horizontal,
+            factor: 0.2,
+            ..TensionRule::blank("invented")
+        }];
+        let cases = std::slice::from_ref(&still);
+        let found = |line: &Line| {
+            let of = (&Default::default(), &budget());
+            sag_to_limits(line, &library, &rule, cases, &[], of.0, of.1)
+        };
+        let tension = |s: &SaggedToLimits, k: usize| match &s.sections[k].stringing {
+            Some(Stringing::Tension {
+                horizontal_tension: h,
+                ..
+            }) => *h,
+            _ => panic!("{:?}", s.sections[k].notes),
+        };
+        let checked = |line: &Line| {
+            let shapes: Vec<SectionShape> = ohl_line::solve::solve_line(line, &library, &still)
+                .into_iter()
+                .map(Result::unwrap)
+                .collect();
+            let of = [("still", None, &shapes[..])];
+            check(line, &library, &of, &rule, &Default::default()).rows
+        };
+        let usage = |rows: &[TensionRow], id: &str| {
+            let of = rows.iter().filter(|r| r.section == id);
+            of.map(|r| r.usage).fold(0.0, f64::max)
+        };
+        let strength = |id: &str| library.get(id).unwrap().rated_tensile_strength.si();
+        let (lines, own) = (strength("acsr-drake-26-7"), strength("acsr-drake-26-7__2"));
+
+        let sagged = found(&line);
+        for (k, rts) in [(0, lines), (2, own)] {
+            let by_hand = 0.2 * rts;
+            let h = tension(&sagged, k);
+            assert!((h / by_hand - 1.0).abs() < 0.02, "{k}: {h} {by_hand}");
+        }
+        let rows = checked(&sagged.line);
+        let s3 = rows.iter().find(|r| r.section == "S3").unwrap();
+        assert_eq!((&s3.wire_type[..], s3.rts), ("acsr-drake-26-7__2", own));
+        for id in ["S1", "S3"] {
+            let u = usage(&rows, id);
+            // (Sagged alone, checked with the jumpers of the line.)
+            assert!(u < 1.005 && u > 0.98, "{id}: {u}");
+        }
+        let named = |l: &Line| l.sections.iter().map(|s| s.cable.clone()).collect();
+        let (before, after): (Vec<String>, Vec<String>) = (named(&line), named(&sagged.line));
+        assert_eq!(before, after);
+
+        // Strung as the line's own type allows: a third too tight.
+        let mut without = line.clone();
+        without.route_libraries = Default::default();
+        let as_line = found(&without);
+        let mut too_tight = line.clone();
+        too_tight.sections[2].stringing = as_line.sections[2].stringing.clone().unwrap();
+        let u = usage(&checked(&too_tight), "S3");
+        eprintln!(
+            "S3 at 0.2 of its strength: {} N, as the line's type {} N, used {:.1} %",
+            tension(&sagged, 2),
+            tension(&as_line, 2),
+            100.0 * u
+        );
+        assert!((u - lines / own).abs() < 0.03, "{u}");
     }
 
     /// S1 loses wire up to some 3 230 N ([`crate::implausible`]). A limit that

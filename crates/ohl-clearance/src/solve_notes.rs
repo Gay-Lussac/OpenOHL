@@ -800,7 +800,7 @@ struct Creepless<'a> {
     /// After creep, of a wire type without creep data.
     none: Vec<&'a str>,
     /// Those wire types.
-    types: Vec<&'a str>,
+    types: Vec<String>,
 }
 
 impl<'a> Creepless<'a> {
@@ -815,7 +815,8 @@ impl<'a> Creepless<'a> {
             none: Vec::new(),
             types: Vec::new(),
         };
-        for s in &line.sections {
+        // (A route's own version of its wire type: that one's creep.)
+        for (s, wire) in line.sections.iter().zip(line.route_wires().sections) {
             let asked = asked(s);
             if asked.contains(&Condition::Initial) {
                 out.initial.push(&s.id);
@@ -823,10 +824,10 @@ impl<'a> Creepless<'a> {
             let creep = asked
                 .iter()
                 .any(|c| matches!(c, Condition::Creep | Condition::MaxSag));
-            if creep && library.get(&s.cable).is_some_and(|c| !creeps(c)) {
+            if creep && library.get(&wire).is_some_and(|c| !creeps(c)) {
                 out.none.push(&s.id);
-                if !out.types.contains(&s.cable.as_str()) {
-                    out.types.push(&s.cable);
+                if !out.types.contains(&wire) {
+                    out.types.push(wire);
                 }
             }
         }
@@ -1105,6 +1106,27 @@ mod tests {
         let crept = before_creep(&line, &library, &[Some(Calculation::CREEP_FE)]);
         let has = creeps(library.get("acsr-drake-26-7").unwrap());
         assert_eq!(crept.is_empty(), has, "{crept:?}");
+        // A route's own version of the type is the one named.
+        let (mut routes, mut library) = (line.clone(), library.clone());
+        let text = "[[cable]]\nid = \"acsr-drake-26-7__2\"\nname = \"own\"\nkind = \"acsr\"\n\
+                    diameter = \"28 mm\"\nmass_per_length = \"1.6 kg/m\"\n\
+                    rated_tensile_strength = \"130 kN\"\n\
+                    outer = { area = \"400 mm²\", modulus = \"55 GPa\", \
+                    thermal_expansion = 23.0e-6 }\n";
+        let at = std::path::Path::new("own.ohlw");
+        library.add_toml(at, text).unwrap();
+        assert!(library.skipped().is_empty(), "{:?}", library.skipped());
+        let entry = [("acsr-drake-26-7".into(), "acsr-drake-26-7__2".into())].into();
+        routes.route_libraries = std::sync::Arc::new(ohl_line::route_libraries::RouteLibraries {
+            sets: vec![ohl_line::route_libraries::RouteLibrary {
+                entries: [("cables".into(), entry)].into(),
+                ..Default::default()
+            }],
+            own: 1,
+            ..Default::default()
+        });
+        let own = before_creep(&routes, &library, &[Some(Calculation::CREEP_FE)]);
+        assert!(own[0].contains("acsr-drake-26-7__2"), "{own:?}");
         // Not for a distance between wires.
         let between = of(&line, Some(&library), [], Check::BETWEEN);
         assert!(!between.iter().any(|n| n.contains("creep")), "{between:?}");

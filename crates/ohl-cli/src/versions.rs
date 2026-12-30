@@ -1973,6 +1973,7 @@ fn impact_text(
             case: &cases.1,
             cases: &cases.0,
             fallback_cables: Some(&library),
+            route_entries: &s.route_library_entries(),
             ground: ground_ref,
             max_sections: args.max_sections,
             time_limit: Duration::from_secs_f64(args.time_limit.max(0.0)),

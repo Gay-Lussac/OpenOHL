@@ -3382,8 +3382,21 @@ impl Session {
 /// `insulators`; one that keeps no insulators takes the shipped ones, as
 /// OHL-Server and `ohl` do): the line as solved.
 pub fn resolved_line(state: &State) -> Result<Line, String> {
+    resolved_line_with(state, &[])
+}
+
+/// [`resolved_line`], its routes on the library releases of their own that
+/// `entries` hold ([`Session::route_library_entries`]: a state does not keep
+/// them).
+pub fn resolved_line_with(
+    state: &State,
+    entries: &[crate::country::RouteEntry],
+) -> Result<Line, String> {
     use ohl_structures::LibraryItem;
-    let line = state.line().map_err(|e| e.to_string())?;
+    let mut line = state.line().map_err(|e| e.to_string())?;
+    if !entries.is_empty() {
+        line.route_libraries = std::sync::Arc::new(crate::route_libraries_from(entries));
+    }
     if !crate::libraries::needed(&line) {
         return Ok(line);
     }
@@ -3393,22 +3406,40 @@ pub fn resolved_line(state: &State) -> Result<Line, String> {
         let item = ohl_structures::StructureType::parse(path, text).map_err(|e| e.to_string())?;
         structures.insert(path, item).map_err(|e| e.to_string())?;
     }
-    let files = state.library_files("insulators");
-    if files.is_empty() {
-        let shipped = ohl_core::files::shipped_library("insulators");
-        let insulators =
-            ohl_structures::InsulatorLibrary::load_dir(&shipped).map_err(|e| e.to_string())?;
-        return line
-            .resolve(&structures, &insulators)
-            .map_err(|e| e.to_string());
+    for (name, text) in engine_files(entries, "structures")? {
+        let path = std::path::Path::new(&name);
+        let item = ohl_structures::StructureType::parse(path, &text).map_err(|e| e.to_string())?;
+        structures.insert(path, item).map_err(|e| e.to_string())?;
     }
-    let mut insulators = ohl_structures::InsulatorLibrary::default();
+    let files = state.library_files("insulators");
+    let mut insulators = if files.is_empty() {
+        let shipped = ohl_core::files::shipped_library("insulators");
+        ohl_structures::InsulatorLibrary::load_dir(&shipped).map_err(|e| e.to_string())?
+    } else {
+        ohl_structures::InsulatorLibrary::default()
+    };
     for (name, text) in files {
         let path = std::path::Path::new(name);
         let item =
             ohl_structures::InsulatorAssembly::parse(path, text).map_err(|e| e.to_string())?;
         insulators.insert(path, item).map_err(|e| e.to_string())?;
     }
+    for (name, text) in engine_files(entries, "insulators")? {
+        let path = std::path::Path::new(&name);
+        let item =
+            ohl_structures::InsulatorAssembly::parse(path, &text).map_err(|e| e.to_string())?;
+        insulators.insert(path, item).map_err(|e| e.to_string())?;
+    }
     line.resolve(&structures, &insulators)
         .map_err(|e| e.to_string())
+}
+
+/// The files the engine reads the entries of `kind` from, by name.
+pub(crate) fn engine_files(
+    entries: &[crate::country::RouteEntry],
+    kind: &str,
+) -> Result<Vec<(String, String)>, String> {
+    (entries.iter().filter(|e| e.kind == kind))
+        .map(crate::country::RouteEntry::engine_file)
+        .collect()
 }

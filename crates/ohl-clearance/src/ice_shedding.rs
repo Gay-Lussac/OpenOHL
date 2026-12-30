@@ -1395,12 +1395,20 @@ fn no_bare_case(e: &str) -> String {
     )
 }
 
-/// [`check`], telling `progress` how far the jumps over time have got.
+/// [`check`], telling `progress` how far the jumps over time have got. A
+/// section on a route with a library release of its own jumps as that
+/// version of its wire type, which it is solved with (2026-12-30: as the
+/// line's).
 pub fn check_told(
     ask: &Ask<'_>,
     progress: &over_time::Progress,
     budget: &Budget,
 ) -> Result<IceSheddingReport, String> {
+    let read = ask.line.reading_wires();
+    let ask = &Ask {
+        line: &read,
+        ..*ask
+    };
     let mut report = simplified(ask, budget)?;
     over_time::check(ask, &mut report, progress, budget)?;
     report

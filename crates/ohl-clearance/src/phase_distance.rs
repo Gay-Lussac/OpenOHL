@@ -281,7 +281,8 @@ fn swinging_height(s: &Structure, node: &str, tension: bool, depth: usize) -> f6
 }
 
 /// The conductors of a solved line: every section span (not jumpers),
-/// with its cable's diameter and mass, its ends' l_k and the spacers on
+/// with its cable's diameter and mass (a route's own version of the wire
+/// type: that one's, 2026-12-30), its ends' l_k and the spacers on
 /// it.
 pub fn conductors(
     line: &Line,
@@ -291,8 +292,9 @@ pub fn conductors(
     // The first section of each id and the first shape of each section,
     // looked up (searched for every wire before: hours on a country).
     let mut sections = std::collections::HashMap::new();
-    for s in &line.sections {
-        sections.entry(s.id.as_str()).or_insert(s);
+    let own = line.route_wires().sections;
+    for of in line.sections.iter().zip(&own) {
+        sections.entry(of.0.id.as_str()).or_insert(of);
     }
     let mut solved_of = std::collections::HashMap::new();
     for s in shapes {
@@ -301,8 +303,9 @@ pub fn conductors(
     wires_of(line, shapes, &[])
         .into_iter()
         .map(|wire| {
-            let section = sections.get(wire.section.as_str()).copied();
-            let cable = section.and_then(|s| library.get(&s.cable));
+            let of = sections.get(wire.section.as_str()).copied();
+            let cable = of.and_then(|(_, own)| library.get(own));
+            let section = of.map(|(s, _)| s);
             // A section's end is held by tension strings (a dead end), the
             // strings marked or not (decided 2026-11-12: "for tension strings
             // the l_k should be 0"; an import without tension insulators

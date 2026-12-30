@@ -1418,6 +1418,8 @@ pub(crate) fn impact_between(r: &Ready, a: &State, b: &State, d: &Diff) -> Optio
     // (Refused where a piece of the ground could not be made: no section
     // shown, the reason said.)
     let watch = crate::job::GroundWatch::begin();
+    // (The routes' own library releases: a revision does not keep them.)
+    let entries = session(model).map_or_else(Vec::new, |s| s.route_library_entries());
     let mut impact = ohl_session::impact::engineering_impact(
         a,
         b,
@@ -1426,6 +1428,7 @@ pub(crate) fn impact_between(r: &Ready, a: &State, b: &State, d: &Diff) -> Optio
             case,
             cases: &cases,
             fallback_cables: Some(&model.library),
+            route_entries: &entries,
             ground: g,
             max_sections: 200,
             time_limit: std::time::Duration::from_secs(10),

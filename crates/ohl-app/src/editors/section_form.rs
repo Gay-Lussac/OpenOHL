@@ -7,6 +7,18 @@
 
 use super::*;
 
+/// Gives `section`, one being edited, the wire type its route's library
+/// release has for it, as the line's sections are solved with
+/// ([`ohl_line::Line::reading_wires`]; 2026-12-30: what was worked out for
+/// one being edited took the line's). `line`: the line it is solved on
+/// ([`ohl_line::Line::for_section_alone`], else the line itself).
+pub(crate) fn read_routes_wire(line: &Line, section: &mut Section) {
+    let libraries = &line.route_libraries;
+    if libraries.has_wires() {
+        section.cable = (libraries.wire_in(libraries.own, &section.cable)).to_owned();
+    }
+}
+
 /// A section of a circuit that a change of another section's circuit
 /// name, phase or system also changes, and what changes on it.
 pub type CircuitMate = (String, Vec<&'static str>);
@@ -248,11 +260,12 @@ impl SectionForm {
         if self.stringing.clipped() {
             return Ok(());
         }
-        let cable = model
-            .library
-            .get(&self.cable)
-            .ok_or_else(|| format!("wire type {} is not in the wire library", self.cable))?;
-        let section = self.section(None)?;
+        let mut section = self.section(None)?;
+        let own = model.line.for_section_alone(&section);
+        read_routes_wire(own.as_deref().unwrap_or(&model.line), &mut section);
+        let cable = &section.cable;
+        let cable = (model.library.get(cable))
+            .ok_or_else(|| format!("wire type {cable} is not in the wire library"))?;
         let (lengths, temperature) =
             ohl_loads::implausible::Strung::of(&model.line).clip_lengths(&section, cable)?;
         self.stringing = Stringing::UnstressedLengths {

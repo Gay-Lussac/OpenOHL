@@ -1172,7 +1172,8 @@ pub(super) fn reach_target(
     // ([`ohl_loads::implausible`]) is slacker than any that is: endlessly.
     let mut eval = |v: f64| -> Result<f64, String> {
         set(form, v);
-        let section = form.section(old)?;
+        let mut section = form.section(old)?;
+        crate::editors::read_routes_wire(line, &mut section);
         let shape = ohl_line::solve::solve_one(line, &section, &model.library, weather)
             .map_err(|e| e.to_string())?;
         let lost = (model.library.get(&section.cable))

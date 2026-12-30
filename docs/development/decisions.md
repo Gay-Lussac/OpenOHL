@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (the checks beside the solve take a route's own version of the wire type)
+
+Built, in active development (not approved yet). [Theory](../theory/route-parameters.md#library-sets-per-route). Only lines
+with a route pinned to a release of its own of the wire types; every other result is the same to the last bit. No file format changes.
+
+- **What was wrong:** the wires are solved with the route's version of their type, but some readers beside the solve took the
+  model's version for the strength, the weight or the diameter.
+- **How much, on an invented line:** a route's wire 25 % heavier and of 25 % less strength, sagged to 0.2 of the strength. Found
+  before: 27 713 N; now 20 782 N. At 27 713 N the wire is used to 133 % of what is allowed, and the check of the tensions said 100 %.
+- **Repaired:** the wire tensions; the sag to limits; the diameters and weights of galloping, of the distance between conductors
+  and of ice shedding (whose jumps over time are solved with them); the note on a wire type without creep data; a tension or a sag
+  typed for a section in its table; the clip-in; the initial tension of the Sections table.
+- **The engineering impact of a change** did not know the routes' releases at all, neither the wires nor the structure types and
+  insulators. Both sides now take those the routes hold at the moment, as a revision does not keep them. On the same kind of line
+  the sag was 6.89 m and is 8.62 m.
+- **Looked at and right already:** the stringing charts, the wire fit, the sagging panel, the thermal limit, the bill of materials, the
+  summary report, unbalanced ice, the structure loads.
+
 ## 2026-12-30 (sections and alignments added are followed too)
 
 Built, in active development (not approved yet). No new message, no schema step. [Measured](performance.md#where-the-time-of-a-merge-goes-2026-12-29-2026-12-30): a branch

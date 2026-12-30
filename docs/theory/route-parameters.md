@@ -181,7 +181,14 @@ rules' wire-type patterns matching the entry's id too), the fields'
 cross-sections and the wires of the electric field, the tables, the IFC
 export, the drawings' circuit list, the server's packages, the clip-in,
 the properties, measurements, curves, sagging tables, wire fits and
-bimetallic notes. A section on routes of several sets is read under each
+bimetallic notes; since 2026-12-30 also the wire tensions, the
+[sag to limits](sagtension.md#sag-to-limits-on-the-line), galloping, the
+distance between conductors, ice shedding, the engineering impact of a
+change, and what is worked out for one section being edited (a tension or
+a sag typed in its table, the clip-in, the initial tension). Before, these
+took the model's version for the strength, the weight or the diameter,
+**not on the safe side** where the route's is weaker, heavier or thicker.
+A section on routes of several sets is read under each
 where the reader keeps the worst: the structure loads (each other set's
 variant, the larger usage kept, as for the parameters), the wire
 clearances (each set checked), the fields (each set's variant), the

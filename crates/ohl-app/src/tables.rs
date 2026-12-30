@@ -51,6 +51,17 @@ use rows::string_sets;
 pub(crate) use rows::{dead_end_sets, is_dead_end};
 use span_objects::*;
 
+/// A largest sag typed in the Sections table (the tests).
+#[cfg(test)]
+pub(crate) fn reach_sag(
+    form: &mut SectionForm,
+    model: &Model,
+    weather: &ohl_weather::WeatherCase,
+    sag: f64,
+) -> Result<(), String> {
+    reach_target(form, model, weather, Measure::Sag, sag, "S")
+}
+
 /// A table's own pages of the manual ([`TableKind::guide`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TableGuide {

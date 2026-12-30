@@ -11,7 +11,10 @@
 //! (on either side); when a library file changed, every section (but for a
 //! foundation's or a ground's file, which no wire reads). Each side
 //! is solved with its own libraries (wires, structure types, insulators;
-//! wires missing in a state are taken from a fallback library).
+//! wires missing in a state are taken from a fallback library), and a route
+//! with library releases of its own with those (2026-12-30: with the
+//! line's): those it holds now, on both sides, as a revision does not keep
+//! them.
 //!
 //! Expected cost: one section solve per touched section and side
 //! (typically < 1 ms each, at most the finite-element budget); bounded by
@@ -24,7 +27,7 @@ use ohl_core::budget::Budget;
 use ohl_line::Line;
 use ohl_weather::WeatherCase;
 
-use crate::versions::{Diff, State, resolved_line};
+use crate::versions::{Diff, State, resolved_line_with};
 use crate::{Kind, affected_sections};
 
 /// Ground height at a plan point (`None`: no ground there).
@@ -39,6 +42,10 @@ pub struct ImpactOptions<'a> {
     pub cases: &'a [WeatherCase],
     /// Wires when a state has no wire library of its own.
     pub fallback_cables: Option<&'a ohl_cables::Library>,
+    /// What the routes hold in library releases of their own
+    /// ([`crate::Session::route_library_entries`]). The states do not keep
+    /// them: both sides are solved with those held now.
+    pub route_entries: &'a [crate::country::RouteEntry],
     /// The ground, for clearances.
     pub ground: Option<Ground<'a>>,
     /// Sections solved at most.
@@ -145,9 +152,10 @@ pub fn engineering_impact(
     opts: &ImpactOptions<'_>,
 ) -> Impact {
     let prepare = |s: &State| {
-        resolved_line(s).map(|mut l| {
+        resolved_line_with(s, opts.route_entries).map(|mut l| {
             l.set_weather_cases(opts.cases);
-            l
+            // (Its sections are solved one by one with the type they name.)
+            l.reading_wires().into_owned()
         })
     };
     let (la, lb) = (prepare(before), prepare(after));
@@ -175,10 +183,20 @@ pub fn engineering_impact(
             .collect(),
     };
     touched.dedup();
-    let (liba, libb) = (
-        wire_library(before, opts.fallback_cables),
-        wire_library(after, opts.fallback_cables),
-    );
+    let library = |s: &State| {
+        let mut lib = wire_library(s, opts.fallback_cables);
+        for e in opts.route_entries.iter().filter(|e| e.kind == "cables") {
+            // (One that does not read is left out, as there. The fallback
+            // may hold it already.)
+            if lib.get(&e.qualified()).is_none()
+                && let Ok((name, text)) = e.engine_file()
+            {
+                let _ = lib.add_toml(std::path::Path::new(&name), &text);
+            }
+        }
+        lib
+    };
+    let (liba, libb) = (library(before), library(after));
     let budget = Budget::new()
         .max_iterations(opts.max_sections as u64)
         .time_limit(opts.time_limit);

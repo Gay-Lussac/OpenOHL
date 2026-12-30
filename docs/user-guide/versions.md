@@ -71,7 +71,9 @@ only.
 
 `ohl project diff … --impact` solves every section the change touches —
 changed sections, sections through changed structures, every section when a
-library file changed — on both sides, each with its own libraries, and
+library file changed — on both sides, each with its own libraries (a route
+pinned to releases of its own: with those it is pinned to now, on both sides,
+as a revision does not keep them), and
 lists per section the largest sag, the largest tension and the smallest
 vertical clearance to the ground, for example:
 

@@ -511,6 +511,9 @@ pub(crate) fn worked_back_cell(
     let s = line
         .section_by_id(id)
         .ok_or_else(|| format!("no section {id}"))?;
+    let own = line.for_section_alone(s);
+    let s = &mut s.clone();
+    crate::editors::read_routes_wire(own.as_deref().unwrap_or(line), s);
     let cable = library
         .get(&s.cable)
         .ok_or_else(|| format!("section {id}: no wire type {}", s.cable))?;

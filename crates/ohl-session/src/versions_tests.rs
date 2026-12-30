@@ -559,6 +559,7 @@ fn engineering_impact_solves_both_sides() {
         case: &case,
         cases: std::slice::from_ref(&case),
         fallback_cables: Some(&cables),
+        route_entries: &[],
         ground: Some(&flat),
         max_sections: 50,
         time_limit: std::time::Duration::from_secs(30),
@@ -586,6 +587,66 @@ fn engineering_impact_solves_both_sides() {
     assert!(none.stopped.is_some());
 }
 
+/// A route on a library release of its own is solved with that version of its
+/// wire type, on both sides (2026-12-30: with the line's): the figures of the
+/// session's line solved whole.
+#[test]
+fn engineering_impact_takes_a_routes_own_wire_type() {
+    let (_, mut s) = with_branch("impact-route-wire");
+    let wires = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables");
+    let mut cables = ohl_cables::Library::load(&wires).unwrap();
+    let text = std::fs::read_to_string(wires.join("acsr-examples.ohlw")).unwrap();
+    // (25 % heavier: INVENTED.)
+    let entry = crate::country::RouteEntry {
+        kind: "cables".into(),
+        file: "acsr-examples.ohlw".into(),
+        entry: "acsr-drake-26-7".into(),
+        version: "0123456789abcdef".into(),
+        text: text.replace("\"1.094 lbm/ft\"", "\"1.3675 lbm/ft\""),
+        routes: vec!["branch".into()],
+    };
+    let entries = [(entry.id(), Some(entry.clone()))];
+    s.library_pins_update_with("ana", &[], &entries, &Default::default(), "pinned")
+        .unwrap()
+        .unwrap();
+    let a = s.working_state().unwrap();
+    shift(&mut s, "ana", "T6", 20.0).unwrap();
+    let b = s.working_state().unwrap();
+    let case =
+        ohl_weather::WeatherCase::still("15 °C", ohl_core::units::Temperature::from_celsius(15.0));
+    let impact = |entries: &[crate::country::RouteEntry]| {
+        let opts = crate::impact::ImpactOptions {
+            case: &case,
+            cases: std::slice::from_ref(&case),
+            fallback_cables: Some(&cables),
+            route_entries: entries,
+            ground: None,
+            max_sections: 50,
+            time_limit: std::time::Duration::from_secs(30),
+        };
+        let mut r = crate::impact::engineering_impact(&a, &b, &diff(&a, &b), &opts);
+        assert_eq!(r.sections.len(), 1);
+        r.sections.remove(0)
+    };
+    let held = impact(&s.route_library_entries());
+    assert_eq!((&held.section[..], &held.errors[..]), ("S3", &[][..]));
+    let (before, after) = (held.before.unwrap(), held.after.unwrap());
+    assert!(before.max_sag != after.max_sag);
+    let as_line = impact(&[]).after.unwrap();
+    let heavier = after.max_tension / as_line.max_tension;
+    eprintln!("S3: {after:?}, with the line's type {as_line:?}");
+    assert!(after.max_sag > 1.1 * as_line.max_sag, "{heavier}");
+
+    let (name, text) = entry.engine_file().unwrap();
+    cables.add_toml(Path::new(&name), &text).unwrap();
+    let mut line = s.line().clone();
+    line.set_weather_cases(std::slice::from_ref(&case));
+    let whole = ohl_line::solve::solve_line(&line, &cables, &case);
+    let s3 = whole[2].as_ref().unwrap();
+    let sag = s3.spans.iter().map(|x| x.sag).fold(0.0, f64::max);
+    assert!((after.max_sag / sag - 1.0).abs() < 1e-9, "{sag} {after:?}");
+}
+
 /// A section strung so slack that its solve loses some of its wire
 /// (2026-12-30: its sag and clearance were those of too little wire): no
 /// figures on that side, and why.
@@ -611,6 +672,7 @@ fn engineering_impact_has_no_figures_of_too_little_wire() {
         case: &case,
         cases: std::slice::from_ref(&case),
         fallback_cables: Some(&cables),
+        route_entries: &[],
         ground: None,
         max_sections: 50,
         time_limit: std::time::Duration::from_secs(30),

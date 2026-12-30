@@ -272,6 +272,10 @@ Not on the safe side, or not covered by this check:
   20 kN and 1 % on a slack span of 1 kN
   ([how much](../theory/clearances.md#what-it-changes-of-the-fields-the-tensions-and-a-measurement)).
   Safe: *The jumper's own pull* ([Calculation options](calculation-options.md)).
+- A section on a route [pinned to a release of its own](library-editors.md)
+  of the wire types is checked against that version's strength and weight,
+  and sagged to its limits with it (since 2026-12-30; before, against the
+  line's version).
 - Only the **weather cases** the rules name are checked, as static
   cases: dynamic effects (ice shedding, galloping) are other windows
   ([Analyses](analyses.md)).

@@ -452,7 +452,8 @@ pub fn swung_sag(points: &[P3]) -> f64 {
 }
 
 /// The spans of a solved line (jumpers left out), with their sags and
-/// conductor diameters from `library`. The sag is the larger of the
+/// conductor diameters from `library` (a route's own version of the wire
+/// type: its diameter, 2026-12-30). The sag is the larger of the
 /// solve's vertical sag and the sag in the swung plane ([`swung_sag`]):
 /// never the smaller one in a case with wind (2026-11-15).
 pub fn galloping_wires(
@@ -462,8 +463,8 @@ pub fn galloping_wires(
 ) -> Vec<GallopingWire> {
     let sags = shapes.iter().flat_map(|s| s.spans.iter().map(|x| x.sag));
     let mut cables = std::collections::HashMap::new();
-    for s in &line.sections {
-        cables.entry(s.id.as_str()).or_insert(s.cable.as_str());
+    for (s, wire) in line.sections.iter().zip(line.route_wires().sections) {
+        cables.entry(s.id.as_str()).or_insert(wire);
     }
     wires_of(line, shapes, &[])
         .into_iter()

@@ -679,6 +679,11 @@ fn jobs<'a>(tasks: &'a [Task<'a>]) -> Vec<Job<'a>> {
 /// long it takes, before any of it is begun (none: no such rule, or nothing
 /// for it).
 pub fn planned(ask: &Ask<'_>) -> Option<Planned> {
+    let read = ask.line.reading_wires();
+    let ask = &Ask {
+        line: &read,
+        ..*ask
+    };
     let mut notes = Vec::new();
     let groups = groups(ask, &mut notes);
     let tasks = tasks(ask, &groups, &mut notes);
@@ -688,6 +693,11 @@ pub fn planned(ask: &Ask<'_>) -> Option<Planned> {
 /// The same before the line is solved ([`Ask::solved`] is not looked at),
 /// from the pull each section was strung with: for whoever sets up a check.
 pub fn expected(ask: &Ask<'_>) -> Option<Planned> {
+    let read = ask.line.reading_wires();
+    let ask = &Ask {
+        line: &read,
+        ..*ask
+    };
     let mut all = Vec::new();
     for (_, rule) in dynamic(ask) {
         let at: BTreeSet<&str> = (ask.line.sections.iter())
