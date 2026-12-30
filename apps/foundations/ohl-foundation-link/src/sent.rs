@@ -631,6 +631,7 @@ mod tests {
     #[test]
     fn a_pile_through_the_pad_is_sent_with_its_force() {
         use ohl_foundation_calc::sections::PAD_PILES;
+        use ohl_foundation_model::inside::Profiles;
         use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad};
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let read = |name: &str| {
@@ -670,14 +671,15 @@ mod tests {
             failed: Vec::new(),
             notes: Vec::new(),
         };
-        let r = ohl_foundation_calc::calculate(&ohl_foundation_calc::Input {
+        let input = ohl_foundation_calc::Input {
             foundation: &foundation,
             ground: &ground.unwrap(),
             loads: &loads,
             rotation_limit: None,
             software: "test",
-        })
-        .unwrap();
+        };
+        let mut r = ohl_foundation_calc::calculate(&input).unwrap();
+        ohl_foundation_calc::within::add(&mut r, &input, &Profiles::default(), &[]);
         let sent = results(0, &r, &[0]);
         let own = (r.inside[0].methods.iter())
             .find(|m| m.id == PAD_PILES)
