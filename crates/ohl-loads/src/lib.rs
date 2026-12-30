@@ -2497,10 +2497,6 @@ pub fn structure_loads_at(
             ));
         }
     }
-    // A post's clamp: the jumpers' moment the rod's, their forces
-    // estimated (2026-11-14).
-    let estimate = jumper_sets::with_loads(&line, ohl_line::JumperLoads::Estimate);
-    set_notes.extend(estimate.and_then(|l| ohl_line::post::moment_with_estimate_note(&l)));
     // What the estimate of the jumpers' loads leaves out; a jumper held from
     // a point of no structure (2026-12-28).
     set_notes.extend(jumper_notes::estimate_note(&line, &|_| true));
@@ -3854,6 +3850,12 @@ fn loads_of_open(
                 .filter_map(|e| e.point())
                 .any(|p| !section_point(p) || fixed_post(p).is_some())
     };
+    // Their own pull goes on a section's clamp that cannot give way, whatever
+    // the option (2026-12-29).
+    let own_pull_on = |under: &Line, j: &ohl_line::Jumper| {
+        under.solver.jumper_loads == ohl_line::JumperLoads::Estimate
+            && (j.points()).any(|p| ohl_line::post::fixed_clamp(line, p))
+    };
     // Jumpers' support clamps: their strings pull on their tops (the
     // string's force towards the clamp, half its weight and wind). On a
     // fixed post (2026-12-26): the jumper's force on the post's top, at the
@@ -3866,10 +3868,13 @@ fn loads_of_open(
         .map(|(under, on)| {
             let ends = ohl_line::jumper::EndLoads::of(under, library, w, &solved);
             let wanted: Vec<usize> = (on.iter().copied())
-                .filter(|&k| takes(&under.jumpers[k]) || !under.jumpers[k].supports().is_empty())
+                .filter(|&k| {
+                    let j = &under.jumpers[k];
+                    takes(j) || !j.supports().is_empty() || own_pull_on(under, j)
+                })
                 .collect();
             if !wanted.is_empty() {
-                let shapes = jumper_sets::solve_these(under, library, w, &solved, &wanted);
+                let shapes = jumper_sets::solve_these(under, library, w, ends.sections(), &wanted);
                 for (k, shape) in shapes.into_iter().enumerate() {
                     if let Some(shape) = shape {
                         ends.know(k, shape);
@@ -3961,8 +3966,10 @@ fn loads_of_open(
     // holding a jumper in a fixed direction, the jumper's moment
     // ([`AttachmentLoad::couple`]). Simplification: the jumper's ends are
     // its wire points as given (their strings are not swung by its pull).
+    // Their own pull, whatever the option for the jumpers' loads (2026-12-29;
+    // before, the estimate: not on the safe side).
     // What the sections and the supports have not (2026-12-27): on the
-    // jumper's ends.
+    // jumper's ends; at a section's clamp that cannot give way its own pull.
     let mut rests: Vec<ohl_line::jumper::EndRest> = Vec::new();
     // Those solved here, for what their own pull is ([`own_pull`]).
     let mut known: own_pull::Known = BTreeMap::new();
@@ -3978,13 +3985,16 @@ fn loads_of_open(
         let mut on_hinged: BTreeMap<(String, String), HingedTop> = BTreeMap::new();
         for &number in on {
             let j = &under.jumpers[number];
-            if !takes(j) {
+            if !takes(j) && !own_pull_on(under, j) {
                 continue;
             }
             let shape = ends.shape(number);
             if under.solver.jumper_loads == ohl_line::JumperLoads::Estimate {
                 let of = shape.as_ref().as_ref();
                 known.insert(number, of.cloned().map_err(|e| e.to_string()));
+            }
+            if !takes(j) {
+                continue;
             }
             let shape = match &*shape {
                 Ok(shape) => shape,
@@ -4007,9 +4017,8 @@ fn loads_of_open(
                 let Some(point) = end.point() else {
                     continue;
                 };
-                // As the sections take them on their clamps: estimated, or
-                // the jumpers' own pull; with what is missing there.
-                let mut force = ends.on_end(number, shape, k);
+                // Its own pull; with what a jumper hanging on it leaves.
+                let mut force = shape.end_forces[k];
                 for rest in rests_of.get(&number).into_iter().flatten() {
                     if rest.at == *point {
                         force = [0, 1, 2].map(|c| force[c] + rest.force[c]);

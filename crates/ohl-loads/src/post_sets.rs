@@ -244,7 +244,7 @@ fn in_every_way(
                     .filter(|k| on.contains(k))
                 {
                     let put = match &*ends.shape(k) {
-                        Ok(shape) => Ok(on_post(&under, p, k, shape, shapes, &ends, &rests)),
+                        Ok(shape) => Ok(on_post(&under, p, k, shape, shapes, &rests)),
                         Err(e) => Err(e.clone()),
                     };
                     on_top.insert((post.0, post.1, k, i), put);
@@ -293,7 +293,6 @@ fn on_post(
     k: usize,
     shape: &JumperShape,
     shapes: &[SectionShape],
-    ends: &EndLoads,
     rests: &[EndRest],
 ) -> Vec<(Point, Point)> {
     let jumper = &line.jumpers[k];
@@ -327,7 +326,7 @@ fn on_post(
         .map(|(e, _)| {
             let force = match p.section {
                 Some(_) => [0.0; 3],
-                None => ends.on_end(k, shape, e),
+                None => shape.end_forces[e],
             };
             let now = shape.points[if e == 0 { 0 } else { shape.points.len() - 1 }];
             let (own, way) = (shape.end_moments[e], moved(now, force));

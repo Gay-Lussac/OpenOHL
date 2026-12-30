@@ -25,11 +25,12 @@ string.
 
 **Jumpers on its clamp.** A jumper ending at the post's top puts its
 load on a clamp fixed to the structure: it goes straight into the post's
-load, as the jumpers' loads on a hanging clamp go into its strings — the
-estimated load (half the jumper's weight, ice and wind) or the jumper's
-own pull, as the line's calculation options say. Where no section ends
-at the post's top (a jumper from a dead end to the post), the jumper's
-end load is the post's alone. *(Before 2026-11-14 a jumper's load on any
+load, as the jumpers' loads on a hanging clamp go into its strings. It is the
+jumper's **own pull**, whatever the line's calculation options say, since
+2026-12-29
+([where the clamp cannot give way](jumpers.md#where-the-clamp-cannot-give-way)).
+Where no section ends at the post's top (a jumper from a dead end to the
+post), the jumper's end load is the post's alone. *(Before 2026-11-14 a jumper's load on any
 clamp fixed to the structure — a post's top, a wire point without
 strings — was left out of the structure loads: not on the safe side.)*
 
@@ -319,17 +320,10 @@ the structure loads (a moment of its own at the base point,
 the safe side:** factored by the largest of the load case's three factors
 (the moment comes from the jumper's weight, ice and wind together).
 
-**NOT ON THE SAFE SIDE with the estimated jumper loads** (the line's
-default): the jumper's end *force* on the clamp is then the estimate the
-sections take (half its weight, ice and wind), while the moment is the
-rod's — and the clamp's moment shifts the jumper's load between its ends,
-so the two are not one state, and the error can go either way. The
-structure loads and the string check say so, naming the jumpers — those of the
-routes that take the estimate, where routes have
-[parameters of their own](route-parameters.md) (the string check since
-2026-12-28, and since 2026-12-29 also where no section ends at the post). Exact:
-the jumpers' own pull (calculation options, `jumper_loads = "pull"`):
-force and moment both from the solved rod. A jumper given no bending
+**Force and moment are one state**, both from the solved rod, whatever the
+calculation option (since 2026-12-29). Before, the force was the estimate with
+the default option while the moment was the rod's: not one state, NOT ON THE
+SAFE SIDE. A jumper given no bending
 stiffness (`bending_stiffness` 0) is hinged: no moment. On a **hinged**
 post's clamp the jumper's moment is not taken (the post's bending from it
 is not checked).

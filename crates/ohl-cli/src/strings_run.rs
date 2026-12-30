@@ -121,7 +121,8 @@ pub(crate) fn checked(
         }
     }
     // The jumpers whose own pull is missing (2026-12-29).
-    let missing = ohl_loads::own_pull::note(line, &own_pull, &|_| true);
+    let of = ohl_loads::own_pull::Of::Strings;
+    let missing = ohl_loads::own_pull::notes(line, &own_pull, of, &|_| true);
     report
         .notes
         .splice(0..0, estimated.into_iter().chain(missing));

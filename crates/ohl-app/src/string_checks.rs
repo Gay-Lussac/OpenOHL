@@ -252,9 +252,12 @@ impl StringChecksWindow {
             notes.extend(ohl_loads::jumper_notes::estimate_note(line, &|s| {
                 on.checks_at(s)
             }));
-            notes.extend(ohl_loads::own_pull::note(line, &own_pull, &|s| {
-                on.checks_at(s)
-            }));
+            notes.extend(ohl_loads::own_pull::notes(
+                line,
+                &own_pull,
+                ohl_loads::own_pull::Of::Strings,
+                &|s| on.checks_at(s),
+            ));
             report.notes.splice(0..0, notes);
             local.finish(LOCAL.1, started.elapsed());
             crate::calc_level::record_run(

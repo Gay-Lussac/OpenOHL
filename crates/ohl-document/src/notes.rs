@@ -575,6 +575,11 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("{of}: the line's forces lack wires that did not solve"),
     ),
     (
+        "with a pull in the loads that no wire holds",
+        Some(About::Jumpers),
+        Some("Jumper pull in the loads that no wire holds"),
+    ),
+    (
         "They may be stale: ",
         Some(About::Values),
         Some(

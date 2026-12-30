@@ -5,25 +5,27 @@
 //! The jumpers whose **own pull is missing** in the loads at their ends
 //! (2026-12-29).
 //!
-//! With the estimate ([`JumperLoads::Estimate`], the default) a jumper's end
-//! holds its share of the jumper's weight, ice and wind. The wire itself pulls
-//! between its ends besides, and one hardly longer than its ends are apart
-//! pulls many times harder than it weighs. The solve of the sections puts that
-//! pull on their clamps only where a jumper is **taut** (its ends at least as
-//! far apart as it is long) between two of them
-//! ([`ohl_line::solve::pulls_when_taut`]). It is missing
+//! With the estimate ([`JumperLoads::Estimate`], the default) a section's clamp
+//! that hangs on strings holds its share of a jumper's weight, ice and wind.
+//! The wire itself pulls between its ends besides, and one hardly longer than
+//! its ends are apart pulls many times harder than it weighs.
+//! [`crate::jumper_notes::estimate_note`] names these clamps; here the jumper,
+//! if the pull missing is a large one ([`OwnPull`]), as of one nearly taut.
 //!
-//! - where **no section ends**: on a fixed or a braced post, on a point fixed to
-//!   the structure, on a string of the jumper alone. (Not where its other end
-//!   has it: on a post that turns with its jumpers, on a span whose loop is
-//!   solved with it, taut on a section's clamp. Then the loads have it at both,
-//!   [`ohl_line::jumper::EndLoads::rests`].)
-//! - on a section's clamp, of a jumper that is not taut. Where that clamp hangs
-//!   on strings, [`crate::jumper_notes::estimate_note`] names it; here only if
-//!   the pull is a large one ([`OwnPull`]), as of a jumper nearly taut.
+//! **The loads on the structures** miss it only of a jumper between two such
+//! clamps, and not where the sections were solved with the pull of taut ones
+//! ([`ohl_line::solve::pulls_when_taut`]). A jumper with an end at what cannot
+//! give way (a point fixed to the structure, a fixed post) or where no section
+//! ends has its own pull in them at both ends, whatever the option (2026-12-29,
+//! [`ohl_line::jumper::EndLoads::rests`]), but not one that does not solve. Its
+//! pull is in the loads even if no wire holds it: said too, a length typed wrong
+//! is the usual reason.
+//!
+//! **The strings** of a section's clamp are solved with the estimate all the
+//! same: their check misses the pull of both kinds ([`Of::Strings`]).
 //!
 //! A riser (given by its tension) has its own pull always, and a rigid jumper
-//! has none. [`note`] names them; no number is changed by it.
+//! has none. [`notes`] names them; no number is changed by it.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -36,7 +38,7 @@ use ohl_weather::WeatherCase;
 use crate::CaseLoads;
 use crate::jumper_notes::{OWN_PULL, hangs, list};
 
-/// How [`note`] begins.
+/// How the first of the [`notes`] begins.
 pub const MISSING: &str = "NOT ON THE SAFE SIDE for the loads at the ends of the jumpers below";
 
 /// The least missing force that is said, N. (It must be more than the whole
@@ -44,32 +46,43 @@ pub const MISSING: &str = "NOT ON THE SAFE SIDE for the loads at the ends of the
 /// nearly taut.)
 const SAID_FROM: f64 = 1000.0;
 
+/// How the second of the [`notes`] begins: a pull in the loads that no wire holds.
+const BEYOND: &str = "NOT ON THE SAFE SIDE for jumpers with a pull in the loads that no wire holds";
+
 /// How much longer than its ends are apart a jumper between two sections'
 /// clamps is looked at, as a share. (A usual one is a tenth longer or more.)
 const NEARLY: f64 = 0.05;
 
-/// What of a jumper's end its load is missing its own pull at.
+/// What [`notes`] are for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Of {
+    /// The loads on the structures.
+    Loads,
+    /// The forces in the strings of the sections' clamps.
+    Strings,
+}
+
+/// What a jumper's end is clamped to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum At {
     /// No section ends there.
     Alone,
     /// A section's clamp fixed to the structure, or on a fixed post.
     Fixed,
-    /// A section's clamp hanging on strings.
+    /// A section's clamp hanging on strings: estimated.
     Hanging,
 }
 
-/// An end of a jumper whose load is estimated.
+/// An end of a jumper.
 struct End<'a> {
     point: &'a SectionPoint,
     at: At,
 }
 
-/// The jumpers of `line` whose load is estimated, each with its ends where the
-/// own pull is missing. Not one with its own pull at an end (on a post that turns
-/// with its jumpers, on a span with the full loop): the other end has what is
-/// missing then ([`ohl_line::jumper::EndLoads::rests`]). Of the jumpers `on` holds
-/// for (their numbers).
+/// The jumpers of `line` whose load on a clamp that hangs on strings is
+/// estimated, each with its ends. Not one on a post that turns with its jumpers
+/// or on a span with the full loop: it is solved with that. Of the jumpers `on`
+/// holds for (their numbers).
 fn estimated<'a>(
     line: &'a Line,
     on: &dyn Fn(usize) -> bool,
@@ -89,12 +102,13 @@ fn estimated<'a>(
     for s in &line.structures {
         by_id.entry(s.id.as_str()).or_insert(s);
     }
-    let has_it = |e: &JumperEnd| match e {
+    let solved_with = |e: &JumperEnd| match e {
         JumperEnd::Wire(p) => !held.contains(p) && turning.iter().any(|t| t.point == *p),
         JumperEnd::Tap { tap: Tap::Span(_) } => line.solver.taps == TapLoads::Loop,
         JumperEnd::Tap { .. } => false,
     };
-    for (number, jumper) in jumpers.filter(|(_, j)| !has_it(&j.from) && !has_it(&j.to)) {
+    for (number, jumper) in jumpers.filter(|(_, j)| ![&j.from, &j.to].into_iter().any(solved_with))
+    {
         let ends = [&jumper.from, &jumper.to].into_iter().filter_map(|e| {
             let point = e.point()?;
             let structure = *by_id.get(point.structure.as_str())?;
@@ -123,6 +137,8 @@ struct Size {
     length: f64,
     /// The case.
     case: String,
+    /// Missing in the strings alone: the loads on the structure have it.
+    strings: bool,
 }
 
 /// Jumpers solved already (by their number), each under the first set it may be
@@ -137,6 +153,8 @@ pub struct OwnPull {
     sizes: BTreeMap<(String, String), Size>,
     /// Why no size is given, and the first case that is so in.
     without: BTreeMap<(String, String), (String, String)>,
+    /// Why the pull in the loads is no real one, and the first such case.
+    beyond: BTreeMap<(String, String), (String, String)>,
 }
 
 impl OwnPull {
@@ -152,12 +170,13 @@ impl OwnPull {
     /// they give way to it, so with the own pull it is less than said here. No
     /// size but why: a jumper that does not solve, one whose solution is no real
     /// wire ([`crate::implausible`]) and one that pulls harder than its wire's
-    /// rated strength.
+    /// rated strength. Where the loads have the pull itself, only the last three
+    /// are said.
     ///
     /// Expected cost: one walk through the sections and the jumpers; one jumper
-    /// solve (some ms, side by side on the cores) for each that ends where no
-    /// section does, and for each other one at most 5 % longer than its ends
-    /// are apart. Several parameter sets: that for each.
+    /// solve (some ms, side by side on the cores) for each not `known` that ends
+    /// where no section does, and for each other one at most 5 % longer than its
+    /// ends are apart. Several parameter sets: that for each.
     pub fn add<'a>(
         &mut self,
         line: &Line,
@@ -244,8 +263,9 @@ impl OwnPull {
             let solved = end.point().and_then(|p| clamps.get(p)).copied();
             solved.or_else(|| ohl_line::jumper::approximate_end(line, end, 0))
         };
-        jumpers.retain(|(_, j, ends)| {
-            ends.iter().any(|e| e.at == At::Alone)
+        jumpers.retain(|(k, j, ends)| {
+            known(*k).is_some()
+                || ends.iter().any(|e| e.at == At::Alone)
                 || (place(&j.from).zip(place(&j.to))).is_some_and(|(a, b)| nearly(j, a, b))
         });
         if jumpers.is_empty() {
@@ -286,48 +306,47 @@ impl OwnPull {
             });
             solved.extend(left.into_iter().zip(shapes));
         }
+        let of = |k: usize| known(k).or_else(|| solved.get(&k));
         let pulls = std::cell::OnceCell::new();
         for (k, jumper, ends) in &jumpers {
-            let Some(cable) = library.get(&jumper.cable) else {
+            let Some((cable, shape)) = library.get(&jumper.cable).zip(of(*k)) else {
                 continue;
             };
-            let Some(shape) = known(*k).or_else(|| solved.get(k)) else {
-                continue;
-            };
-            let why = match shape {
-                Ok(s) => crate::implausible::jumper(s),
-                Err(e) => Some(e.clone()),
-            };
+            // Whether the loads have its own pull at both ends.
+            let own = ends.iter().any(|e| e.at != At::Hanging);
             for end in ends {
                 let key = (end.point.structure.clone(), jumper.id.clone());
-                let s = match (&why, shape) {
-                    (None, Ok(s)) => s,
-                    (why, _) => {
-                        self.put_without(key, why.clone().unwrap_or_default(), case);
+                let s = match shape {
+                    Ok(s) => s,
+                    Err(why) => {
+                        self.put_without(key, why.clone(), case);
                         continue;
                     }
                 };
                 // A taut jumper's pull is on the sections' clamps already where
-                // they were solved with it, and at its other end.
-                if s.taut
+                // they were solved with it.
+                let taut = s.taut
                     && ends.iter().any(|e| e.at != At::Alone)
                     && *pulls
-                        .get_or_init(|| ohl_line::solve::pulls_when_taut(line, solved_as.clone()))
-                {
-                    continue;
-                }
+                        .get_or_init(|| ohl_line::solve::pulls_when_taut(line, solved_as.clone()));
                 let at = usize::from(jumper.from.point() != Some(end.point));
-                match missing(line, jumper, cable, w, s, at) {
-                    Ok(Some(missing)) => {
-                        let size = Size {
-                            missing,
-                            length: s.unstressed_length,
-                            case: case.to_owned(),
-                        };
-                        self.put(key, size);
+                let unreal =
+                    crate::implausible::jumper(s).or_else(|| too_hard(line, jumper, cable, s, at));
+                match unreal {
+                    Some(why) if own => self.put_beyond(key, why, case),
+                    Some(why) if !taut => self.put_without(key, why, case),
+                    None if !taut && end.at == At::Hanging => {
+                        if let Some(missing) = missing(line, jumper, cable, w, s, at) {
+                            let size = Size {
+                                missing,
+                                length: s.unstressed_length,
+                                case: case.to_owned(),
+                                strings: own,
+                            };
+                            self.put(key, size);
+                        }
                     }
-                    Ok(None) => {}
-                    Err(why) => self.put_without(key, why, case),
+                    _ => {}
                 }
             }
         }
@@ -347,6 +366,10 @@ impl OwnPull {
         (self.without.entry(key)).or_insert_with(|| (why, case.to_owned()));
     }
 
+    fn put_beyond(&mut self, key: (String, String), why: String, case: &str) {
+        (self.beyond.entry(key)).or_insert_with(|| (why, case.to_owned()));
+    }
+
     /// Those of another solve too.
     pub fn merge(&mut self, other: &Self) {
         for (key, size) in &other.sizes {
@@ -355,18 +378,21 @@ impl OwnPull {
         for (key, (why, case)) in &other.without {
             self.put_without(key.clone(), why.clone(), case);
         }
+        for (key, (why, case)) in &other.beyond {
+            self.put_beyond(key.clone(), why.clone(), case);
+        }
     }
 
     /// Only those on the structures `keep` holds for.
     pub fn retain(&mut self, keep: impl Fn(&str) -> bool) {
         self.sizes.retain(|(structure, _), _| keep(structure));
         self.without.retain(|(structure, _), _| keep(structure));
+        self.beyond.retain(|(structure, _), _| keep(structure));
     }
 }
 
 /// The force missing at end `k` of `jumper`, solved as `shape` in weather `w`,
-/// N: what it puts there less half its load. None: not much. Err: why it is
-/// given none, for a wire pulled harder than it holds.
+/// N: what it puts there less half its load. None: not much.
 fn missing(
     line: &Line,
     jumper: &Jumper,
@@ -374,25 +400,34 @@ fn missing(
     w: &WeatherCase,
     shape: &JumperShape,
     k: usize,
-) -> Result<Option<f64>, String> {
+) -> Option<f64> {
     let half = half_load(line, jumper, cable, w, shape.unstressed_length);
     let f = shape.end_forces[k];
     // (The wind's half can be on either side: the size is not much of one where
     // that matters.)
     let missing = (f[0].hypot(f[1]) - half[0]).hypot(f[2] + half[1]);
-    if missing < SAID_FROM || missing <= half[0].hypot(half[1]) {
-        return Ok(None);
-    }
+    (missing >= SAID_FROM && missing > half[0].hypot(half[1])).then_some(missing)
+}
+
+/// Why `jumper`, solved as `shape`, is no real one at its end `k`: it pulls
+/// harder than its wire holds. None: it does not.
+fn too_hard(
+    line: &Line,
+    jumper: &Jumper,
+    cable: &ohl_cables::Cable,
+    shape: &JumperShape,
+    k: usize,
+) -> Option<String> {
     let wires = f64::from(line.jumper_bundle(jumper).count.max(1));
     let holds = cable.rated_tensile_strength.si();
-    let pull = f.iter().map(|c| c * c).sum::<f64>().sqrt() / wires;
-    if pull.is_nan() || (holds > 0.0 && pull > holds) {
-        return Err(format!(
+    let pull = shape.end_forces[k].iter().map(|c| c * c).sum::<f64>();
+    let pull = pull.sqrt() / wires;
+    (pull.is_nan() || (holds > 0.0 && pull > holds)).then(|| {
+        format!(
             "it would pull harder than its wire's rated strength, {:.0} kN. Look at its length first",
             holds / 1000.0
-        ));
-    }
-    Ok(Some(missing))
+        )
+    })
 }
 
 /// Whether `jumper` is at most [`NEARLY`] longer than its ends `a` and `b` are
@@ -429,42 +464,25 @@ fn half_load(
 }
 
 /// The jumpers whose own pull is missing in the loads of the structures `at`
-/// holds for, NOT ON THE SAFE SIDE, in one note, those where it is much with its
-/// size (`sizes`). None: no such jumper, or the line takes the jumpers' own
-/// pull. With parameters per route: the jumpers on routes that take the
-/// estimate.
+/// holds for, in one note, with its size (`sizes`); in another those whose pull
+/// is in them though no wire holds it. Both NOT ON THE SAFE SIDE. None: no such
+/// jumper, or the line takes the jumpers' own pull. `of` the loads on the
+/// structures, or of the strings of the sections' clamps, whose forces miss it
+/// also where the loads have it.
 ///
-/// Expected cost: one walk through the sections and the jumpers.
-pub fn note(line: &Line, sizes: &OwnPull, at: &dyn Fn(&str) -> bool) -> Option<String> {
-    let line = &*crate::jumper_sets::with_loads(line, JumperLoads::Estimate)?;
+/// Expected cost: one walk through `sizes`.
+pub fn notes(line: &Line, sizes: &OwnPull, of: Of, at: &dyn Fn(&str) -> bool) -> Vec<String> {
+    if crate::jumper_sets::with_loads(line, JumperLoads::Estimate).is_none() {
+        return Vec::new();
+    }
     // The largest first, one per jumper.
     let mut sized: Vec<(&str, &Size)> = (sizes.sizes.iter())
-        .filter(|((structure, _), _)| at(structure))
+        .filter(|((structure, _), size)| at(structure) && (of == Of::Strings || !size.strings))
         .map(|((_, jumper), size)| (jumper.as_str(), size))
         .collect();
     sized.sort_by(|a, b| (b.1.missing.total_cmp(&a.1.missing)).then(a.0.cmp(b.0)));
     let mut said = HashSet::new();
     sized.retain(|(id, _)| said.insert(*id));
-    // Those without a size, and why: together where it is the same.
-    let mut whys: BTreeMap<(&str, &str), Vec<String>> = BTreeMap::new();
-    let mut told = HashSet::new();
-    for ((structure, jumper), (why, case)) in &sizes.without {
-        if at(structure) && told.insert(jumper.as_str()) {
-            let same = whys.entry((case, why)).or_default();
-            same.push(jumper.clone());
-        }
-    }
-    let without: Vec<String> = (whys.into_iter())
-        .map(|((case, why), names)| format!("{} (in \"{case}\": {why})", list(names)))
-        .collect();
-    said.extend(told);
-    let others: Vec<String> = (estimated(line, &|_| true).iter())
-        .filter(|(_, j, _)| !said.contains(j.id.as_str()))
-        .filter(|(_, _, ends)| {
-            (ends.iter()).any(|e| e.at != At::Hanging && at(e.point.structure.as_str()))
-        })
-        .map(|(_, j, _)| j.id.clone())
-        .collect();
     let mut named = Vec::new();
     if !sized.is_empty() {
         let one = |(id, s): (&str, &Size)| {
@@ -480,28 +498,53 @@ pub fn note(line: &Line, sizes: &OwnPull, at: &dyn Fn(&str) -> bool) -> Option<S
             list(sized.into_iter().map(one).collect())
         ));
     }
-    if !without.is_empty() {
-        named.push(format!("Without a size: {}", list(without)));
+    if let Some(without) = with_why(&sizes.without, at) {
+        named.push(format!("Without a size: {without}"));
     }
-    if !others.is_empty() {
-        let more = if named.is_empty() { "" } else { "Also: " };
-        named.push(format!("{more}{}", list(others)));
-    }
-    (!named.is_empty()).then(|| {
+    let missing = (!named.is_empty()).then(|| {
         format!(
             "{MISSING}: estimated, each end with its share of the jumper's weight, ice and wind \
-             alone. Left out: the wire's own pull between its ends and its bending at the clamps. \
+             alone, or with nothing if the jumper does not solve and no section ends there. Left \
+             out: the wire's own pull between its ends and its bending at the clamps. \
              Unsafe: the structure, its foundation, and the posts and strings there carry more \
              than computed; a wire hardly longer than its ends are apart pulls many times harder \
-             than it weighs. Safe: {OWN_PULL}. {}",
+             than it weighs. Safe: {OWN_PULL}, of a jumper that solves. {}",
             named.join(". ")
         )
-    })
+    });
+    let beyond = with_why(&sizes.beyond, at).map(|of| {
+        format!(
+            "{BEYOND}: a length typed wrong, mostly. Left out: that such a wire breaks or is \
+             another one. Unsafe: what this pull relieves on the structure carries more than \
+             computed. Safe: the jumper's right length. {of}"
+        )
+    });
+    missing.into_iter().chain(beyond).collect()
 }
 
-/// Whether `text` is a [`note`].
+/// The jumpers of `of` on the structures `at` holds for, each once, with why:
+/// together where it is the same. None: none.
+fn with_why(
+    of: &BTreeMap<(String, String), (String, String)>,
+    at: &dyn Fn(&str) -> bool,
+) -> Option<String> {
+    let mut whys: BTreeMap<(&str, &str), Vec<String>> = BTreeMap::new();
+    let mut told = HashSet::new();
+    for ((structure, jumper), (why, case)) in of {
+        if at(structure) && told.insert(jumper.as_str()) {
+            let same = whys.entry((case, why)).or_default();
+            same.push(jumper.clone());
+        }
+    }
+    let each: Vec<String> = (whys.into_iter())
+        .map(|((case, why), names)| format!("{} (in \"{case}\": {why})", list(names)))
+        .collect();
+    (!each.is_empty()).then(|| list(each))
+}
+
+/// Whether `text` is one of the [`notes`].
 pub fn is_note(text: &str) -> bool {
-    text.starts_with(MISSING)
+    text.starts_with(MISSING) || text.starts_with(BEYOND)
 }
 
 /// Says it in every case of `cases` in the same words, with the largest sizes
@@ -513,7 +556,7 @@ pub fn say<'a>(line: &Line, cases: impl Iterator<Item = &'a mut CaseLoads>) {
     for c in &cases {
         all.merge(&c.own_pull);
     }
-    let said = note(line, &all, &|_| true);
+    let said = notes(line, &all, Of::Loads, &|_| true);
     for c in cases {
         c.notes.retain(|n| !is_note(n));
         c.notes.extend(said.clone());

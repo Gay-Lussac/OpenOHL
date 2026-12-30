@@ -831,7 +831,9 @@ carried by the side's still air reached falling).
 A jumper's estimated load on a clamp **fixed to the structure** (a wire
 point without strings, a fixed post's top) goes straight into that
 clamp's `Support` force (`solve_fe`: `on_fixed`; before 2026-11-14 it was
-left out — only clamps on strings took it).
+left out — only clamps on strings took it); the structure loads and the
+posts' loads put the jumper's own pull in its place (2026-12-29,
+`EndLoads::rests`).
 
 `post::PostLoad` (not stored; `ohl_line::post::post_loads(line, library,
 case, shapes)`, 2026-11-14): per fixed post in a weather case, its
@@ -4031,19 +4033,23 @@ with its lever; factored by the largest of the case's three factors;
 zero for every other load. Jumper ends where no section ends (every
 jumper since 2026-11-14, risers before) put their force on the wire
 point's strings' tops, the wire point, or a fixed post's base
-(`ohl_line::jumper::EndLoads::on_end`: the estimate, as the sections take
-it, or the jumper's own pull with `JumperLoads::Pull` and for a riser).
+with the jumper's own pull whatever `JumperLoads` says (2026-12-29).
 What neither the sections nor a jumper's supports have
 (`EndLoads::rests`, `EndRest`: jumper, section point, force; 2026-12-27) is
 added there and at sections' points, named as the jumper's
-(`LoadSource::Jumpers`). No file format changed.
+(`LoadSource::Jumpers`): of a jumper with an end at what cannot give way
+(`ohl_line::post::fixed_clamp`) or where no section ends its own force less its
+estimate, solved between the clamps as the structures are drawn
+(`EndLoads::sections`, `post::as_drawn`). No file format changed.
 `CaseLoads::own_pull` (`ohl_loads::own_pull::OwnPull`, 2026-12-29, an
 output only, never stored): per structure and jumper the force the
-estimate leaves out there, from 1 kN on, with the wire's length and the
-case, and why a jumper has no size (not solved, no real wire by
-`ohl_loads::implausible`, since 2026-12-30 the crate `ohl-implausible`,
-which `ohl-session` and `ohl-server` take too, over its wire's rated strength); `merge`,
-`retain`, `own_pull::note` (the words, which begin with
+estimate leaves out at a clamp on strings, from 1 kN on, with the wire's length
+and the case (and whether only the strings lack it), why a jumper has no size
+(not solved, no real wire by `ohl_loads::implausible`, since 2026-12-30 the
+crate `ohl-implausible`, which `ohl-session` and `ohl-server` take too, over its
+wire's rated strength), and why the pull in the loads is no real one; `merge`,
+`retain`, `own_pull::notes` (the words for the loads or for the strings,
+`own_pull::Of`; the first begins with
 `own_pull::MISSING`), `own_pull::say` (the same words in every case of a
 run). OHL-Structure and OHL-Foundations read them back from the case's
 description (`ohl_structure_link::loads_not_safe`).

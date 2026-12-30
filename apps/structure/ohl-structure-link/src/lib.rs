@@ -1162,7 +1162,8 @@ pub fn library_recipes(
     // largest over the cases sent, the same in each.
     let mut own_pull = ohl_loads::own_pull::OwnPull::default();
     loads.iter().for_each(|c| own_pull.merge(&c.own_pull));
-    let own_pull = ohl_loads::own_pull::note(line, &own_pull, &|s| s == structure);
+    let of = ohl_loads::own_pull::Of::Loads;
+    let own_pull = ohl_loads::own_pull::notes(line, &own_pull, of, &|s| s == structure);
     loads
         .iter()
         .flat_map(CaseLoads::each_break)

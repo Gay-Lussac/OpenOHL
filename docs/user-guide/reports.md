@@ -1070,8 +1070,8 @@ makes it safe:
   largest weight span at a clamp with a jumper on it can be larger, the
   least smaller, by up to 14 m in trials; the clamps are named (since
   2026-12-28 in the words of the weight spans; before, in those of the
-  structure loads). Choose *The jumper's own pull*. The jumpers whose own
-  pull is missing in the loads at a post or fixed point are named too (since
+  structure loads). Choose *The jumper's own pull*. The nearly
+  taut jumpers whose own pull is missing in the loads there are named too (since
   2026-12-29, [how much](../theory/jumpers.md#where-the-own-pull-is-missing)).
 - **Departure angles and blowout**: only the cases ticked, no broken
   wire; an angle is compared only with the limits of the project's rule

@@ -187,10 +187,11 @@ results are marked *out of date* when the line changes
   to be on the safe side; see
   [theory › Jumpers](../theory/jumpers.md).
 - **NOT ON THE SAFE SIDE — jumpers whose own pull is missing** (said since
-  2026-12-29): with the estimate, a post or string that holds a jumper alone
-  carries the jumper's share of weight, ice and wind only, not the pull of the
-  wire between its ends. For a jumper hardly longer than its ends are apart
-  that is kilonewtons, given in the note. Choose *The jumper's own pull*; see
+  2026-12-29): with the estimate, the strings of a section's clamp carry the
+  jumper's share of weight, ice and wind only, not the pull of the wire between
+  its ends. For a jumper hardly longer than its ends are apart that is
+  kilonewtons, given in the note. A post, and a string that holds a jumper alone,
+  have that pull always. Choose *The jumper's own pull*; see
   [theory › Jumpers](../theory/jumpers.md#where-the-own-pull-is-missing).
 - The swing at calculation level 3 is measured from the moved top in the
   structure's axes as drawn, the structure's tilt left out (said in the

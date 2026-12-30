@@ -346,7 +346,9 @@ fn a_ball() -> Vec<ohl_line::JumperPoint> {
 /// jumper's forces are taken there, they are compared with those of the free
 /// one solved, within 3 N, as the clamp swings a few centimetres further with
 /// one than with the other. On a jumper led through a string another hangs
-/// lower and less far out than on a free one: compared without wind.)
+/// lower and less far out than on a free one: with either option its own pull
+/// goes on the point fixed to the structure, and in wind it is compared within
+/// 5 N of the 56 N the wind puts on its 4 m.)
 #[test]
 fn every_outside_force_on_a_jumper_reaches_the_structures_once() {
     let mut wrong = Vec::new();
@@ -381,9 +383,12 @@ fn every_outside_force_on_a_jumper_reaches_the_structures_once() {
                         w.name
                     );
                     let wind = w.wind_pressure.si() > 0.0;
-                    let lower = name == ON_A_JUMPER && loads == JumperLoads::Pull && wind;
-                    let within = if swings && wind { 3.0 } else { 1.0 };
-                    if size > within && !lower {
+                    let within = match name {
+                        ON_A_JUMPER if wind => 5.0,
+                        _ if swings && wind => 3.0,
+                        _ => 1.0,
+                    };
+                    if size > within {
                         wrong.push(said);
                     }
                 }

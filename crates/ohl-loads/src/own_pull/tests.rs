@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The jumpers named, those not, and how near the size said is to what is
-//! really missing. Every line here is INVENTED.
+//! The jumpers named, those not, and the loads where a jumper ends at what
+//! cannot give way: its own pull. Every line here is INVENTED.
 
 use super::*;
 use crate::LoadCase;
@@ -74,104 +74,189 @@ fn said(r: &[CaseLoads]) -> Option<String> {
     first.into_iter().next()
 }
 
-/// How far the force at `point` is off with the estimate, N.
-fn missing(line: &Line, point: &str) -> f64 {
-    let at = |how| {
-        let mut line = line.clone();
-        line.solver.jumper_loads = how;
-        let r = loads(&line, &["still"]);
-        let at = r[0].loads.iter().filter(|l| l.point == point);
-        at.fold([0.0; 3], |f, l| [0, 1, 2].map(|k| f[k] + l.force[k]))
-    };
-    let (own, estimate) = (at(JumperLoads::Pull), at(JumperLoads::Estimate));
-    (0..3)
-        .map(|k| (own[k] - estimate[k]).powi(2))
-        .sum::<f64>()
-        .sqrt()
+/// The force at each point of T2 in the case `still`, N.
+fn on_t2(line: &Line) -> BTreeMap<String, [f64; 3]> {
+    let r = loads(line, &["still"]);
+    let mut out: BTreeMap<String, [f64; 3]> = BTreeMap::new();
+    for l in r[0].loads.iter().filter(|l| l.structure == "T2") {
+        let f = out.entry(l.point.clone()).or_default();
+        (0..3).for_each(|k| f[k] += l.force[k]);
+    }
+    out
 }
 
-/// Jumpers between ends 3.354 m apart: 3.35 m of wire (taut), 3.36 m (nearly)
-/// and 3.6 m (slack). All are named; the first two with the force that is
-/// missing, the taut one's as by hand (T = EA (c − L)/L), both as the loads with
-/// the own pull have it.
+fn with(line: &Line, how: JumperLoads) -> Line {
+    let mut line = line.clone();
+    line.solver.jumper_loads = how;
+    line
+}
+
+fn norm(f: [f64; 3]) -> f64 {
+    f.iter().map(|x| x * x).sum::<f64>().sqrt()
+}
+
+fn sum(of: &BTreeMap<String, [f64; 3]>) -> [f64; 3] {
+    of.values()
+        .fold([0.0; 3], |a, f| [0, 1, 2].map(|k| a[k] + f[k]))
+}
+
+/// A jumper from a point fixed to the structure to a post's top, 3.354 m apart,
+/// taut (3.35 m), nearly (3.36 m) and slack: its own pull at both with either
+/// option, the taut one's as by hand (T = EA (c − L)/L); nothing to name, and
+/// what it puts on the structure in all is its weight.
 #[test]
-fn a_taut_and_a_nearly_taut_jumper_are_named_with_their_size() {
+fn where_no_section_ends_the_loads_have_the_own_pull() {
     let c: f64 = 3.0_f64.hypot(1.5);
     let library = library();
     let cable = library.get("acsr-drake-26-7").unwrap();
-    let by_hand = cable.axial_stiffness().si() * (c - 3.35) / 3.35;
-    for (length, by_hand) in [(3.35, Some(by_hand)), (3.36, None)] {
+    for (length, more_than) in [(3.35, 40e3), (3.36, 20e3), (3.6, 100.0)] {
         let line = line(length, false);
-        let r = loads(&line, &["still"]);
-        let note = said(&r).unwrap();
-        for words in ["NOT ON THE SAFE SIDE", "Left out: ", "Unsafe: ", "Safe: "] {
-            assert!(note.contains(words), "{words}: {note}");
+        let on = on_t2(&line);
+        let own = on_t2(&with(&line, JumperLoads::Pull));
+        assert_eq!(said(&loads(&line, &["still"])), None);
+        for (point, f) in &on {
+            for k in 0..3 {
+                assert!((f[k] - own[point][k]).abs() < 0.01, "{point}: {f:?}");
+            }
         }
-        assert!(note.contains("\"The jumper's own pull\""), "{note}");
-        let size = r[0].own_pull.sizes[&("T2".to_owned(), "J".to_owned())].clone();
-        let words = format!("J: {:.1} kN", size.missing / 1e3);
-        assert!(note.contains(&words), "{note}");
-        // (Its short line reads the numbers from these words.)
-        let short = ohl_document::notes::short(&note);
-        let begins = "Jumper pull missing in the loads: 1 jumper, up to ";
-        assert!(short.starts_with(begins), "{short}");
-        let real = missing(&line, "W5").max(missing(&line, "A4"));
-        if let Some(t) = by_hand {
-            assert!((size.missing / t - 1.0).abs() < 0.01, "{size:?} {t}");
+        assert!(norm(on["W5"]) > more_than, "{length}: {on:?}");
+        if length < c {
+            let t = cable.axial_stiffness().si() * (c - length) / length;
+            assert!((norm(on["W5"]) / t - 1.0).abs() < 0.01, "{on:?} {t}");
         }
-        assert!((size.missing / real - 1.0).abs() < 1e-3, "{size:?} {real}");
+        // (The post weighs 300 N.)
+        let (all, weight) = (sum(&on), cable.weight().si() * length + 300.0);
+        assert!(all[0].abs() < 1.0 && all[1].abs() < 1.0, "{all:?}");
+        assert!((all[2] + weight).abs() < 1.0, "{all:?} {weight}");
     }
-    // Slack: named without a size, less than 1 kN is missing.
-    let line = line(3.6, false);
-    let note = said(&loads(&line, &["still"])).unwrap();
-    assert!(note.ends_with("Calculation options). J"), "{note}");
-    let real = missing(&line, "W5");
-    assert!((100.0..SAID_FROM).contains(&real), "{real}");
 }
 
-/// No size, but why: 3.34 m of wire, which would pull 146 kN by hand where it
-/// holds 139 kN, and 3 m (thousands of kN); a wire typed a thousand times too
-/// long; one that does not solve. In the first case each is so in.
+/// Between two sections' clamps fixed to the structure, and from one of them to
+/// a post: what the jumper pulls there cancels over the structure, which has
+/// its weight, and is what the own pull puts there.
 #[test]
-fn a_jumper_that_is_no_real_wire_is_named_without_a_size() {
+fn on_a_sections_fixed_clamp_the_loads_have_the_own_pull() {
+    let library = library();
+    let cable = library.get("acsr-drake-26-7").unwrap();
+    for length in [3.999, 4.002, 6.0] {
+        let line = between(false, length);
+        let mut bare = line.clone();
+        bare.jumpers.clear();
+        let (on, without) = (on_t2(&line), on_t2(&bare));
+        let own = on_t2(&with(&line, JumperLoads::Pull));
+        for (point, f) in &on {
+            for k in 0..3 {
+                // (The sections' passes end at 0.5 N or 1e-4 of the pull.)
+                let off = (f[k] - own[point][k]).abs();
+                assert!(off < 1.0 + 1e-3 * norm(*f), "{point}: {f:?} {own:?}");
+            }
+        }
+        if length < 5.0 {
+            // (3.999 m: 8.7 kN by hand, EA (c − L)/L.)
+            let pull = [0, 1, 2].map(|k| on["W2"][k] - without["W2"][k]);
+            assert!(norm(pull) > 8e3, "{length}: {pull:?}");
+        }
+        let (a, b) = (sum(&on), sum(&without));
+        let more = [0, 1, 2].map(|k| a[k] - b[k]);
+        let weight = cable.weight().si() * length;
+        assert!(more[0].abs() < 1.0 && more[1].abs() < 1.0, "{more:?}");
+        assert!((more[2] + weight).abs() < 1.0, "{more:?} {weight}");
+        assert_eq!(said(&loads(&line, &["still"])), None);
+    }
+}
+
+/// One of two jumpers on a section's fixed clamp does not solve: it keeps its
+/// estimate there and is named; the other has its own pull all the same.
+#[test]
+fn a_fixed_clamp_with_a_jumper_that_does_not_solve_keeps_its_estimate() {
+    let mut line = between(false, 4.002);
+    let alone = on_t2(&line);
+    let mut above = line.jumpers[0].clone();
+    above.id = "V".into();
+    above.to = JumperEnd::Wire(SectionPoint::new("T2", 4));
+    line.structures[1].wires.push(ohl_line::WirePoint {
+        description: Default::default(),
+        label: "W4".into(),
+        position: [-2.0, 0.0, 32.0],
+        set: Some(4),
+        weight: 0.0,
+    });
+    line.jumpers.push(above);
+    let cases = [LoadCase::from_weather("still")];
+    let budget = crate::default_budget();
+    let r = crate::structure_loads(&line, &library(), &weather(), &cases, &budget).unwrap();
+    assert!(!r[0].failed.is_empty());
+    let note = said(&r).unwrap();
+    assert!(!note.contains("Missing at an end"), "{note}");
+    assert!(note.contains("Without a size: V (in \""), "{note}");
+    let at = |point: &str| {
+        let of = r[0].loads.iter().find(|l| l.point == point).unwrap();
+        of.force
+    };
+    // (Half its weight is estimated.)
+    let half = library().get("acsr-drake-26-7").unwrap().weight().si() * 4.002 / 2.0;
+    let more = [0, 1, 2].map(|k| at("W2")[k] - alone["W2"][k]);
+    assert!((more[2] + half).abs() < 1.0, "{more:?} {half}");
+    assert!(more[0].abs() < 1.0, "{more:?}");
+    let same = [0, 1, 2].map(|k| at("W3")[k] - alone["W3"][k]);
+    assert!(norm(same) < 1.0, "{same:?}");
+}
+
+/// No real wire: 3.34 m of it, which would pull 146 kN by hand where it holds
+/// 139 kN, and 3 m (thousands of kN); one typed a thousand times too long. The
+/// loads have what it pulls, and why it is none is said, in the first case it
+/// is so in. One that does not solve is in no load: missing.
+#[test]
+fn a_jumper_that_is_no_real_wire_is_named_with_why() {
     let of = |line: &Line| {
         let mut size = OwnPull::default();
         for w in weather() {
             size.add(line, &library(), &w, &w.name, std::iter::empty());
         }
         assert!(size.sizes.is_empty(), "{size:?}");
-        let said = note(line, &size, &|_| true).unwrap();
-        assert!(said.contains("Without a size: J (in \"still\": "), "{said}");
-        assert!(!said.contains("Also: "), "{said}");
-        assert!(note(line, &size, &|s| s != "T2").is_none());
+        let [said] = &notes(line, &size, Of::Loads, &|_| true)[..] else {
+            panic!("one note");
+        };
+        let said = said.clone();
+        assert!(
+            is_note(&said) && said.contains("J (in \"still\": "),
+            "{said}"
+        );
+        assert!(notes(line, &size, Of::Loads, &|s| s != "T2").is_empty());
         said
     };
     for length in [3.34, 3.0] {
         let said = of(&line(length, false));
         assert!(said.contains("rated strength, 139 kN"), "{said}");
+        assert!(said.starts_with(BEYOND), "{said}");
         let short = ohl_document::notes::short(&said);
-        assert!(
-            short.ends_with("1 jumper; 1 more than its wire holds"),
-            "{short}"
-        );
+        assert_eq!(short, "Jumper pull in the loads that no wire holds");
     }
     let said = of(&line(3000.0, false));
     assert!(said.contains("No real wire does"), "{said}");
+    assert!(said.starts_with(BEYOND), "{said}");
     // Its ends above each other.
     let mut above = line(3.36, false);
     above.structures[0].wires[1].position = [0.0, 2.0, 31.0];
     let said = of(&above);
     assert!(said.contains("less than 0.1 m apart"), "{said}");
+    for words in ["NOT ON THE SAFE SIDE", "Left out: ", "Unsafe: ", "Safe: "] {
+        assert!(said.contains(words), "{words}: {said}");
+    }
 }
 
 /// Shorter when cold: the size of the worst case, in the words of every one;
 /// said again over the cases together where each was computed alone.
 #[test]
 fn every_case_says_the_largest_of_all() {
-    let line = line(3.36, false);
+    let line = between(true, 3.9991);
     let together = loads(&line, &["still", "cold"]);
     let note = said(&together).unwrap();
     assert!(note.contains("cold\")"), "{note}");
+    // (Its short line reads the numbers from these words.)
+    let short = ohl_document::notes::short(&note);
+    let begins = "Jumper pull missing in the loads: 1 jumper, up to ";
+    assert!(short.starts_with(begins), "{short}");
     let mut alone = loads(&line, &["still"]);
     alone.extend(loads(&line, &["cold"]));
     assert_ne!(alone[0].notes, alone[1].notes);
@@ -179,29 +264,23 @@ fn every_case_says_the_largest_of_all() {
     assert_eq!(said(&alone).unwrap(), note);
 }
 
-/// Nothing is missing with the own pull, of a riser, of a rigid jumper, and at
-/// a post that turns with its jumpers.
+/// Nothing is missing with the own pull, of a riser and of a rigid jumper; a
+/// post that turns with its jumpers has it.
 #[test]
 fn a_jumper_with_its_own_pull_is_not_named() {
-    let named = |line: &Line| note(line, &OwnPull::default(), &|_| true);
-    let own = line(3.36, false);
+    let named = |line: &Line| said(&loads(line, &["still"]));
+    let own = between(true, 3.9991);
     assert!(named(&own).is_some());
-    let mut other = own.clone();
-    other.solver.jumper_loads = JumperLoads::Pull;
-    assert_eq!(named(&other), None);
-    assert_eq!(said(&loads(&other, &["still"])), None);
-    let mut other = own.clone();
-    other.jumpers[0].rigid = true;
-    assert_eq!(named(&other), None);
-    let mut other = own.clone();
-    (other.jumpers[0].length, other.jumpers[0].tension) = (None, Some(500.0));
-    assert_eq!(named(&other), None);
-    assert_eq!(note(&own, &OwnPull::default(), &|s| s == "T9"), None);
-    // On a turning post: at its other end too.
-    let turning = line(3.6, true);
-    assert!(estimated(&turning, &|_| true).is_empty());
-    assert_eq!(said(&loads(&turning, &["still"])), None);
-    let fixed = estimated(&own, &|_| true);
+    assert_eq!(named(&with(&own, JumperLoads::Pull)), None);
+    let mut rigid = own.clone();
+    rigid.jumpers[0].rigid = true;
+    assert!(estimated(&rigid, &|_| true).is_empty());
+    let mut riser = own.clone();
+    (riser.jumpers[0].length, riser.jumpers[0].tension) = (None, Some(500.0));
+    assert!(estimated(&riser, &|_| true).is_empty());
+    assert!(estimated(&line(3.6, true), &|_| true).is_empty());
+    let fixed = line(3.36, false);
+    let fixed = estimated(&fixed, &|_| true);
     assert_eq!(fixed[0].2.len(), 2);
 }
 
@@ -258,9 +337,8 @@ fn between(hanging: bool, length: f64) -> Line {
     line
 }
 
-/// On a section's clamp: named where that is fixed; where it hangs on strings
-/// only a nearly taut jumper is, and a taut one, whose pull the clamps have,
-/// is not.
+/// On a section's clamp that hangs on strings a nearly taut jumper is named, and
+/// a taut one, whose pull the clamps have, is not.
 #[test]
 fn a_jumper_between_sections_is_named_where_its_pull_is_missing() {
     let made = |hanging, length| said(&loads(&between(hanging, length), &["still"]));
@@ -274,68 +352,58 @@ fn a_jumper_between_sections_is_named_where_its_pull_is_missing() {
         "{near}"
     );
     assert_eq!(made(true, 3.96), None);
-    // Fixed to the structure: always named, a taut one without a size.
-    let slack = made(false, 6.0).unwrap();
-    assert!(slack.ends_with(". J"), "{slack}");
-    let near = made(false, 4.002).unwrap();
-    assert!(
-        near.contains("Missing at an end") && near.contains("J: "),
-        "{near}"
-    );
 }
 
-/// A taut jumper from a section's clamp to a point fixed to the structure where
-/// none ends. Its pull is at both ends or at neither: what it puts on the
-/// structure in all is its weight. Alone, the sections are solved without it:
-/// named with its size. Beside one taut between two sections' clamps they are
-/// solved with the pull of both: not named.
+/// A taut jumper from a section's strain string to a point where no section ends:
+/// its own pull is in the loads at both, and cancels over the structure. The
+/// string itself is solved without it: named for the string check alone.
 #[test]
-fn a_taut_jumper_pulls_at_both_ends_or_at_neither() {
-    let library = library();
-    let weight = library.get("acsr-drake-26-7").unwrap().weight().si();
-    let all = |line: &Line| {
-        let r = loads(line, &["still"]);
-        let on = r[0].loads.iter().filter(|l| l.structure == "T2");
-        on.fold([0.0; 3], |a, l| [0, 1, 2].map(|k| a[k] + l.force[k]))
-    };
-    let mut alone = between(false, 3.99);
-    alone.sections.truncate(1);
-    let mut beside = between(false, 3.99);
-    beside.structures[1].wires.push(ohl_line::WirePoint {
+fn a_taut_jumper_with_one_end_on_a_string_is_named_for_the_string() {
+    let mut line = between(true, 3.9);
+    line.structures[1].wires.push(ohl_line::WirePoint {
         description: Default::default(),
         label: "W4".into(),
-        position: [-2.0, 4.0, 30.0],
+        position: [2.0, 0.0, 30.0],
         set: Some(4),
         weight: 0.0,
     });
-    let mut second = beside.jumpers[0].clone();
-    second.id = "K".into();
-    second.to = JumperEnd::Wire(SectionPoint::new("T2", 4));
-    beside.jumpers.push(second);
-    for line in [&alone, &beside] {
-        line.validate().unwrap();
-        let mut bare = line.clone();
-        bare.jumpers.clear();
-        let (with, without) = (all(line), all(&bare));
-        let more = [0, 1, 2].map(|k| with[k] - without[k]);
-        let down = weight * 3.99 * line.jumpers.len() as f64;
-        assert!(more[0].abs() < 2.0 && more[1].abs() < 2.0, "{more:?}");
-        assert!((more[2] + down).abs() < 1.0, "{more:?} {down}");
-    }
-    let note = said(&loads(&alone, &["still"])).unwrap();
+    line.jumpers[0].to = JumperEnd::Wire(SectionPoint::new("T2", 4));
+    let shapes = ohl_line::solve::solve_line(&line, &library(), &weather()[0]);
+    let shapes: Vec<SectionShape> = shapes.into_iter().map(Result::unwrap).collect();
+    let clamp = shapes[0].clamps[1];
+    // 2 mm shorter than its ends are apart.
+    let apart = (2.0 - clamp[0]).hypot(clamp[1]).hypot(clamp[2] - 30.0);
+    line.jumpers[0].length = Some(apart - 0.002);
+    let mut bare = line.clone();
+    bare.jumpers.clear();
+    let r = loads(&line, &["still"]);
+    assert_eq!(said(&r), None);
+    let sizes = &r[0].own_pull;
+    let [note] = &notes(&line, sizes, Of::Strings, &|_| true)[..] else {
+        panic!("one note");
+    };
     assert!(
-        note.contains("J: ") && note.contains(" kN (3.990 m"),
+        note.contains("Missing at an end") && note.contains("J: "),
         "{note}"
     );
-    let r = loads(&beside, &["still"]);
-    assert!(r[0].own_pull.sizes.is_empty(), "{:?}", r[0].own_pull);
+    let size = sizes.sizes.values().next().unwrap();
+    assert!(size.missing > 10e3, "{size:?}");
+    let (on, without) = (on_t2(&line), on_t2(&bare));
+    assert!((norm(on["W4"]) / size.missing - 1.0).abs() < 0.02, "{on:?}");
+    let (a, b) = (sum(&on), sum(&without));
+    let more = [0, 1, 2].map(|k| a[k] - b[k]);
+    let weight = library().get("acsr-drake-26-7").unwrap().weight().si() * apart;
+    // (Along the line a few N of the conductor's 20 kN: its strain string hangs
+    // a little lower with the jumper on it.)
+    assert!(more[0].abs() < 5.0 && more[1].abs() < 1.0, "{more:?}");
+    assert!((more[2] + weight).abs() < 1.0, "{more:?} {weight}");
 }
 
 /// A jumper between two routes of different parameters: the larger size of the
 /// two sets, whichever route has it; of the set alone that takes the estimate.
 #[test]
 fn a_jumper_between_two_routes_has_the_larger_size() {
-    let mut line = between(false, 4.002);
+    let mut line = between(true, 3.9991);
     let w = &weather()[0];
     let size = |line: &Line| {
         let shapes = ohl_line::solve::solve_line(line, &library(), w);
@@ -356,7 +424,7 @@ fn a_jumper_between_two_routes_has_the_larger_size() {
         line.structures[k].routes = on.to_vec();
     }
     let mut stiff = line.parameters();
-    stiff.defaults.jumper_stiffness_factor *= 0.2;
+    stiff.defaults.jumper_stiffness_factor *= 0.6;
     let own = line.parameters();
     let (a, b) = (
         size(&line.with_parameters(&own)).unwrap(),
@@ -372,11 +440,13 @@ fn a_jumper_between_two_routes_has_the_larger_size() {
         let r = loads(&line, &["still"]);
         let most = (r[0].own_pull.sizes.values()).map(|s| s.missing);
         assert!((most.fold(0.0, f64::max) / both - 1.0).abs() < 1e-3);
-        // The other route takes the jumpers' own pull.
+        // The other route takes the jumpers' own pull: the size is that of the
+        // set that takes the estimate, less for the strings of the other giving
+        // way to the pull.
         let mut pull = line.parameters();
         pull.solver.jumper_loads = JumperLoads::Pull;
         line.routes[1 - k].parameters = Some(pull);
         let one = size(&line).unwrap();
-        assert!((one / b - 1.0).abs() < 1e-3, "{one}: {b}");
+        assert!(one > 0.5 * b && one < b * 1.001, "{one}: {b}");
     }
 }

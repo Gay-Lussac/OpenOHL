@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (a jumper's own pull in the loads where its end cannot give way)
+
+Built, in active development (not approved yet). Structure loads and the loads of posts change; no wire, distance or file format does.
+Theory: [Where the clamp cannot give way](../theory/jumpers.md#where-the-clamp-cannot-give-way).
+
+- **What was wrong:** with the estimate, the default, a jumper's end on a point fixed to the structure, on a fixed post or where no
+  section ends had half its weight, ice and wind and nothing of its pull: 27 N in place of 42.4 kN for 3.35 m of wire between ends
+  3.354 m apart. NOT ON THE SAFE SIDE, said since the entry below.
+- **Now** a jumper with such an end has the solved jumper's own force in the loads at **both** ends, with either option, and over the
+  structure its pull cancels. The sections are not solved again.
+- **Clamps on strings:** the section keeps the estimate, so the string check still says what its strings lack; a jumper between two
+  such clamps keeps it in the loads too, and is named as before. The option *The jumper's own pull* solves both.
+- **A post's moment and force are one state now**, and the note that they were not is gone.
+- **A post at calculation levels 3 and 4** lost its section's force where its structure moved by more than 1 mm: found on the way, repaired.
+
 ## 2026-12-30 (the wind and load repairs of jumpers, posts that give way and the held clamp)
 
 **Decision (2026-12-30):** "Ok", to six changes of the wire solve and the structure loads, asked for with their results before and after. All

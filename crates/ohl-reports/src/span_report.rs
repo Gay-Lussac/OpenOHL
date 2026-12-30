@@ -326,7 +326,8 @@ pub fn wind_weight(inp: &Inputs<'_>, run: &Run<'_>) -> WindWeight {
     // The jumpers whose own pull is missing at the structures taken, once.
     let on: BTreeSet<&str> = out.rows.iter().map(|r| r.structure.as_str()).collect();
     let at = |s: &str| inp.sections.is_none() || on.contains(s);
-    let missing = ohl_loads::own_pull::note(&line, &own_pull, &at);
+    let of = ohl_loads::own_pull::Of::Loads;
+    let missing = ohl_loads::own_pull::notes(&line, &own_pull, of, &at);
     ohl_clearance::solve_notes::add(&mut out.notes, missing);
     out.stopped |= stopped();
     // By structure in the line's order, then as solved.

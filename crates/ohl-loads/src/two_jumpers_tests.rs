@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Several jumpers ending at one point no section ends at, their loads
-//! estimated: each one's load there once. By hand: an end carries half of its
-//! jumper's weight and wind. The line is INVENTED.
+//! Several jumpers ending at one point no section ends at: each one's load
+//! there once. By hand: an end
+//! carries half of its jumper's weight and wind; on a post the wires' bending in
+//! the clamp counts too. The line is INVENTED.
 
 use super::*;
 
@@ -111,77 +112,110 @@ fn of_wire(metres: f64) -> (f64, f64) {
     (c.weight().si() * metres, WIND * c.diameter.si() * metres)
 }
 
-/// `force` carries `metres` of jumper and, held by something, that once.
+/// `force` carries `metres` of jumper.
 #[track_caller]
-fn carries(force: [f64; 3], metres: f64, held: bool) {
-    let (weight, area) = if held { OWN } else { (0.0, 0.0) };
+fn carries(force: [f64; 3], metres: f64) {
     let (down, across) = of_wire(metres);
     let near = |got: f64, by_hand: f64| (got - by_hand).abs() < 0.005 * by_hand;
+    assert!(near(-force[2], down), "{force:?}: {down} N down");
+    assert!(near(force[1], across), "{force:?}: {across} N across");
+}
+
+/// `a` is the sum of `of`, to 0.1 N.
+#[track_caller]
+fn is_the_sum(a: [f64; 3], of: &[[f64; 3]]) {
+    let sum = of
+        .iter()
+        .fold([0.0; 3], |s, f| [0, 1, 2].map(|k| s[k] + f[k]));
     assert!(
-        near(-force[2], down + weight),
-        "{force:?}: {down} + {weight} N down"
-    );
-    let wind = area * WIND;
-    assert!(
-        near(force[1], across + wind),
-        "{force:?}: {across} + {wind} N across"
+        (0..3).all(|k| (a[k] - sum[k]).abs() < 0.1),
+        "{a:?}: {sum:?}"
     );
 }
 
-/// Two jumpers of 4 m and 6 m, and a third of 5 m, with their loads estimated:
-/// half of each, 5 m and 7.5 m of wire (before, twice and three times that),
-/// at a point fixed to the structure and on a post. Of the two of 4 m and 6 m
-/// 79.8 N down and 70.4 N across (before, 159.7 N and 140.7 N).
+/// Two jumpers of 4 m and 6 m, and a third of 5 m, between points of one height:
+/// half of each, 5 m and 7.5 m of wire (before, twice and three times that), at
+/// a point fixed to the structure. Of the two of
+/// 4 m and 6 m 79.8 N down and 70.4 N across (before, 159.7 N and 140.7 N).
 #[test]
 fn several_jumpers_at_one_point_load_it_once_each() {
     let (down, across) = of_wire(5.0);
     assert!((down - 79.8).abs() < 0.05 && (across - 70.4).abs() < 0.05);
     let two = [slack("J1", true, 4.0), slack("J2", false, 6.0)];
     let three = [&two[..], &[slack("J3", false, 5.0)]].concat();
-    for on in [On::Fixed, On::Post] {
-        carries(force(&line(on, &two[..1]), on), 2.0, on != On::Fixed);
-        carries(force(&line(on, &two), on), 5.0, on != On::Fixed);
-        carries(force(&line(on, &three), on), 7.5, on != On::Fixed);
+    for (jumpers, metres) in [(&two[..1], 2.0), (&two[..], 5.0), (&three[..], 7.5)] {
+        carries(force(&line(On::Fixed, jumpers), On::Fixed), metres);
     }
 }
 
-/// Beside a riser, whose load is its own pull, the other jumper's half alone
-/// (before, the riser's half too).
+/// On a post, whose clamp holds the wires in their direction (their bending puts
+/// more on one end and less on the other): together what each puts there alone,
+/// the post's own load once.
+#[test]
+fn several_jumpers_on_a_post_add_up() {
+    let three = [
+        slack("J1", true, 4.0),
+        slack("J2", false, 6.0),
+        slack("J3", false, 5.0),
+    ];
+    let on = |j: &[String]| force(&line(On::Post, j), On::Post);
+    let own = [0.0, OWN.1 * WIND, -OWN.0];
+    let less = own.map(|f| -f);
+    let alone: Vec<[f64; 3]> = three.iter().map(|j| on(std::slice::from_ref(j))).collect();
+    is_the_sum(on(&three[..2]), &[alone[0], alone[1], less]);
+    is_the_sum(on(&three), &[alone[0], alone[1], alone[2], less, less]);
+}
+
+/// Beside a riser the other jumper's own load alone (before, the riser's half
+/// too): half of it at a point fixed to the structure.
 #[test]
 fn a_jumper_beside_a_riser_loads_the_point_by_itself() {
     let riser = jumper("R", true, r#""tension": 500.0"#);
     let other = slack("J2", false, 6.0);
     for on in [On::Fixed, On::Post] {
-        let (alone, both) = (
-            force(&line(on, std::slice::from_ref(&riser)), on),
-            force(&line(on, &[riser.clone(), other.clone()]), on),
-        );
+        let at = |j: &[String]| force(&line(on, j), on);
+        let alone = at(std::slice::from_ref(&riser));
+        let both = at(&[riser.clone(), other.clone()]);
         let more = [0, 1, 2].map(|k| both[k] - alone[k]);
-        carries(more, 3.0, false);
+        if on == On::Fixed {
+            carries(more, 3.0);
+        } else {
+            let own = [0.0, OWN.1 * WIND, -OWN.0];
+            let by_itself = at(std::slice::from_ref(&other));
+            is_the_sum(by_itself, &[more, own]);
+        }
     }
 }
 
-/// The post's own check ([`post_sets::post_loads`]): on its top half of each,
-/// on a line of one parameter set and where the routes there have two.
+/// The post's own check ([`post_sets::post_loads`]): on its top what each puts
+/// there alone, on a line of one parameter set and where the routes there have
+/// two (a jumper there is a little stiffer: 1.1 times).
 #[test]
 fn a_post_is_checked_with_each_jumper_once() {
     let two = [slack("J1", true, 4.0), slack("J2", false, 6.0)];
-    let mut line = line(On::Post, &two);
     let w = &weather()[0];
     for sets in [1, 2] {
-        if sets == 2 {
-            let mut own = line.parameters();
-            own.defaults.jumper_stiffness_factor *= 1.1;
-            line.routes[1].parameters = Some(own);
-        }
-        let shapes: Vec<_> = (ohl_line::solve::solve_line(&line, &library(), w).into_iter())
-            .map(Result::unwrap)
-            .collect();
-        let loads = post_sets::post_loads(&line, &library(), w, &shapes);
-        assert_eq!(loads.len(), if sets == 1 { 1 } else { 4 });
-        for l in loads {
-            assert!(l.missing.is_empty(), "{:?}", l.missing);
-            carries(l.top_force, 5.0, false);
+        let tops = |jumpers: &[String]| -> Vec<[f64; 3]> {
+            let mut line = line(On::Post, jumpers);
+            if sets == 2 {
+                let mut own = line.parameters();
+                own.defaults.jumper_stiffness_factor *= 1.1;
+                line.routes[1].parameters = Some(own);
+            }
+            let shapes: Vec<_> = (ohl_line::solve::solve_line(&line, &library(), w).into_iter())
+                .map(Result::unwrap)
+                .collect();
+            let loads = post_sets::post_loads(&line, &library(), w, &shapes);
+            assert!(loads.iter().all(|l| l.missing.is_empty()));
+            loads.iter().map(|l| l.top_force).collect()
+        };
+        let (first, second) = (tops(&two[..1]), tops(&two[1..]));
+        assert_eq!((first.len(), second.len()), (sets, sets));
+        // (Every set of the one with every set of the other.)
+        let both = tops(&two);
+        assert_eq!(both.len(), sets * sets);
+        for (n, top) in both.into_iter().enumerate() {
+            is_the_sum(top, &[first[n % sets], second[n / sets]]);
         }
     }
 }

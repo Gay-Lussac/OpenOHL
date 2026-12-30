@@ -397,18 +397,24 @@ fn a_jumper_on_a_post_reaches_its_base() {
     let line = with_a_jumper(true);
     line.validate().unwrap();
     let r = structure_loads(&line, &lib, &w, &cases, &default_budget()).unwrap();
-    // About half its weight (≈ 3.6 m × 16 N/m) at each end: estimated,
-    // as the sections take a jumper's load on their clamps.
-    let more = down_at(&r[0], "A1", 1.6) - down_at(&plain[0], "A1", 1.6);
-    let far = down_at(&r[0], "W2", 0.0);
-    for x in [more, far] {
-        assert!(x > 15.0 && x < 45.0, "{more} {far}");
-    }
+    // Its own pull at both ends (2026-12-29): together its weight, 7.74 m of it
+    // (held level in the clamp it needs so much wire for its sag; a parabola
+    // has 3.51 m), the most of it at the end below.
+    let of_jumper = |r: &CaseLoads| {
+        let more = down_at(r, "A1", 1.6) - down_at(&plain[0], "A1", 1.6);
+        (more, down_at(r, "W2", 0.0))
+    };
+    let weight = lib.get("acsr-drake-26-7").unwrap().weight().si();
+    let (more, far) = of_jumper(&r[0]);
     // The jumper's clamp moment, on its own and in the post's loads.
     let solved = ohl_line::solve::solve_line(&line, &lib, &w[0]);
     let shapes: Vec<_> = solved.into_iter().map(Result::unwrap).collect();
     let j =
         ohl_line::jumper::solve_one_jumper(&line, &lib, &w[0], &shapes, &line.jumpers[0]).unwrap();
+    assert!((j.unstressed_length - 7.74).abs() < 0.01);
+    assert!((more + far - weight * j.unstressed_length).abs() < 0.5);
+    assert!((more + j.end_forces[0][2]).abs() < 0.5, "{more} {far}");
+    assert!((far + j.end_forces[1][2]).abs() < 0.5, "{more} {far}");
     let m = j.end_moments[0];
     let size = (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).sqrt();
     assert!(size > 1.0, "{m:?}");
@@ -441,16 +447,12 @@ fn a_jumper_on_a_post_reaches_its_base() {
     assert_eq!(couple[0].point, "A1");
     let c = couple[0].couple;
     assert!(((c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt() - size).abs() < 1e-6 * size);
-    // Without a bending stiffness: no moment, about half its weight at
-    // each end.
+    // Without a bending stiffness: no moment, its weight (3.51 m).
     let line = with_a_jumper(false);
     let r = structure_loads(&line, &lib, &w, &cases, &default_budget()).unwrap();
     assert!(r[0].loads.iter().all(|l| l.couple == [0.0; 3]));
-    let more = down_at(&r[0], "A1", 1.6) - down_at(&plain[0], "A1", 1.6);
-    let far = down_at(&r[0], "W2", 0.0);
-    for x in [more, far] {
-        assert!(x > 15.0 && x < 45.0, "{more} {far}");
-    }
+    let (more, far) = of_jumper(&r[0]);
+    assert!((more + far - weight * 3.5103).abs() < 0.5, "{more} {far}");
 }
 
 /// A braced line post: a hinged post standing level 1.5 m out from A1,

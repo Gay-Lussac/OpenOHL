@@ -14,10 +14,18 @@
 //! rest: with it the structures take all outside forces on the jumper, its
 //! objects and its supports, once.
 //!
+//! What **cannot give way** ([`crate::post::fixed_clamp`]: a point fixed to the
+//! structure, a fixed post) and any point where no section ends gets the
+//! jumper's own pull whatever the option (2026-12-29; before, the estimate: not
+//! on the safe side for a jumper hardly longer than its ends are apart). Its
+//! other end then gets it too: what it pulls at one end it pulls back at the
+//! other.
+//!
 //! It is taken where the loads are summed, not in the sections' solve: a
 //! clamp hanging from strings is placed with the estimate (Simplification;
 //! exact: the jumper's own pull, [`crate::JumperLoads::Pull`]).
 
+use std::borrow::Cow;
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::rc::Rc;
@@ -40,6 +48,8 @@ pub struct EndLoads<'a> {
     library: &'a ohl_cables::Library,
     case: &'a WeatherCase,
     shapes: &'a [SectionShape],
+    /// The same between the structures as drawn ([`Self::sections`]).
+    drawn: OnceCell<Cow<'a, [SectionShape]>>,
     /// The jumpers not solved on their own.
     together: BTreeSet<usize>,
     all: OnceCell<Vec<Solved>>,
@@ -102,6 +112,7 @@ impl<'a> EndLoads<'a> {
             library,
             case,
             shapes,
+            drawn: OnceCell::new(),
             together,
             all: OnceCell::new(),
             one: RefCell::default(),
@@ -111,8 +122,20 @@ impl<'a> EndLoads<'a> {
         }
     }
 
-    /// Jumper `k` is `solved` already, as [`super::solve_jumpers`] solves it
-    /// among all of them: not solved again.
+    /// The solved sections the jumpers are solved between: with the estimate
+    /// the clamps back where the structures are drawn, as a jumper's end at a
+    /// point no section holds is ([`crate::post::as_drawn`]).
+    pub fn sections(&self) -> &[SectionShape] {
+        self.drawn.get_or_init(|| {
+            if self.line.solver.jumper_loads == JumperLoads::Pull || self.line.jumpers.is_empty() {
+                return Cow::Borrowed(self.shapes);
+            }
+            crate::post::as_drawn(self.line, self.shapes)
+        })
+    }
+
+    /// Jumper `k` is `solved` already between [`Self::sections`], as
+    /// [`super::solve_jumpers`] solves it among all of them: not solved again.
     pub fn know(&self, k: usize, solved: Result<JumperShape, LineError>) {
         self.one.borrow_mut().insert(k, Rc::new(solved));
     }
@@ -120,7 +143,7 @@ impl<'a> EndLoads<'a> {
     /// Every jumper solved, in the line's order.
     pub fn all(&self) -> &[Rc<Result<JumperShape, LineError>>] {
         self.all.get_or_init(|| {
-            super::solve_jumpers(self.line, self.library, self.case, self.shapes)
+            super::solve_jumpers(self.line, self.library, self.case, self.sections())
                 .into_iter()
                 .map(Rc::new)
                 .collect()
@@ -136,7 +159,8 @@ impl<'a> EndLoads<'a> {
             return self.all()[k].clone();
         }
         let jumper = &self.line.jumpers[k];
-        let solved = solve_one_jumper(self.line, self.library, self.case, self.shapes, jumper);
+        let between = self.sections();
+        let solved = solve_one_jumper(self.line, self.library, self.case, between, jumper);
         let solved = Rc::new(solved);
         self.one.borrow_mut().insert(k, solved.clone());
         solved
@@ -147,20 +171,6 @@ impl<'a> EndLoads<'a> {
         self.estimate
             .get_or_init(|| super::own_estimates(self.line, self.case, self.library))[k]
             .as_ref()
-    }
-
-    /// The force jumper `k` puts on its end `end` (0: `from`) where no
-    /// section carries it, as the sections take a jumper's load on their
-    /// clamps: its own end force (`shape`) when it is given by its tension or
-    /// the line takes the jumpers' own pull ([`JumperLoads::Pull`]), else its
-    /// estimate. Without its rest there ([`Self::rests`]).
-    pub fn on_end(&self, k: usize, shape: &JumperShape, end: usize) -> Point {
-        let jumper = &self.line.jumpers[k];
-        if jumper.tension.is_some() || self.line.solver.jumper_loads == JumperLoads::Pull {
-            return shape.end_forces[end];
-        }
-        self.estimate(k)
-            .map_or(shape.end_forces[end], |e| e.ends[end])
     }
 
     /// Whether `at` is a section's.
@@ -183,58 +193,51 @@ impl<'a> EndLoads<'a> {
         shape.taut && *self.taut.get_or_init(solved)
     }
 
-    /// What end `end` of jumper `k` got: (the force, whether it is an
-    /// estimate).
+    /// What end `end` of jumper `k` got: (the force, whether that is an
+    /// estimate and stays one but for its share of the rest).
     fn given(&self, k: usize, shape: &JumperShape, end: usize) -> (Point, bool) {
         let jumper = &self.line.jumpers[k];
-        let own = (shape.end_forces[end], false);
-        let estimate = || match self.estimate(k) {
-            Some(e) => (e.ends[end], true),
-            None => own,
-        };
+        let own = shape.end_forces[end];
+        let estimate = |stays| (self.estimate(k).map_or(own, |e| e.ends[end]), stays);
         let pull = self.line.solver.jumper_loads == JumperLoads::Pull;
         match [&jumper.from, &jumper.to][end] {
             JumperEnd::Wire(at) if self.is_section_point(at) => {
                 if pull || self.pulled(shape) {
-                    own
+                    (own, false)
                 } else {
-                    estimate()
+                    estimate(!crate::post::fixed_clamp(self.line, at))
                 }
             }
-            JumperEnd::Wire(at) => {
-                let pivots =
-                    (shape.pivots.iter()).any(|x| x.structure == at.structure && x.set == at.set);
-                if pull || pivots || jumper.tension.is_some() {
-                    own
-                } else {
-                    estimate()
-                }
-            }
+            // Where no section ends its own pull is taken as it is.
+            JumperEnd::Wire(_) => (own, false),
             JumperEnd::Tap { tap: Tap::Span(_) } => {
                 if self.line.solver.taps == TapLoads::Loop || self.pulled(shape) {
-                    own
+                    (own, false)
                 } else {
-                    estimate()
+                    estimate(true)
                 }
             }
             // The jumper it hangs on is solved with the estimate
             // ([`super::solve_jumpers`]).
-            JumperEnd::Tap { .. } => estimate(),
+            JumperEnd::Tap { .. } => estimate(true),
         }
     }
 
     /// What of the jumpers' loads neither the sections nor the supports have
-    /// (see [`EndRest`]): at each end that got an estimate its share of
-    /// what is missing, as the solved jumper shares it (the upright part, and
-    /// the level part along its own direction); where helping strings hang
-    /// from a section's clamp, there. A tap's share goes to the two
+    /// (see [`EndRest`]). With an end that has the jumper's own pull, or cannot
+    /// give way: at each end its own force in place of the estimate. Else at
+    /// each its share of what is missing, as the solved jumper shares it (the
+    /// upright part, and the level part along its own direction). Where helping
+    /// strings hang from a section's clamp, there. A tap's share goes to the two
     /// structures of its span by its place, to the ends of the jumper it hangs
     /// on by its place. What the estimate has too much is taken off: the sum
     /// is the outside forces'. None for a jumper without supports whose ends
-    /// both got the estimate: it holds all of it.
+    /// both keep the estimate: it holds all of it; none for one that does not
+    /// solve.
     ///
-    /// Expected cost: the solve of the jumpers with supports, taps or a
-    /// pivoting post (those not solved before); nothing without one.
+    /// Expected cost: the solve of the jumpers with supports, taps, a pivoting
+    /// post or an end at what cannot give way (those not solved before);
+    /// nothing without one.
     pub fn rests(&self) -> Vec<EndRest> {
         self.rests_of(&|_| true)
     }
@@ -350,9 +353,12 @@ impl<'a> EndLoads<'a> {
         let none = [Vector3::zeros(); 2];
         let jumper = &self.line.jumpers[k];
         let held = !jumper.supports().is_empty() || jumper.support().is_some();
-        let free =
-            || (jumper.points()).any(|at| !self.is_section_point(at)) && jumper.length.is_some();
-        if !(held || jumper.on_tap() || self.together.contains(&k) || free()) {
+        let own = || {
+            self.line.solver.jumper_loads == JumperLoads::Estimate
+                && (jumper.points())
+                    .any(|at| !self.is_section_point(at) || crate::post::fixed_clamp(self.line, at))
+        };
+        if !(held || jumper.on_tap() || self.together.contains(&k) || own()) {
             return none;
         }
         let shape = self.shape(k);
@@ -363,18 +369,15 @@ impl<'a> EndLoads<'a> {
             self.chained_rest(k, shape, out);
         }
         let given = [0, 1].map(|end| self.given(k, shape, end));
-        let estimated = given.map(|g| g.1);
-        if estimated == [false; 2] || (!held && estimated == [true; 2]) {
+        let own = shape.end_forces.map(v);
+        let rests = [0, 1].map(|end| own[end] - v(given[end].0));
+        if !given.iter().all(|g| g.1) {
+            return rests;
+        }
+        if !held {
             return none;
         }
-        let own = shape.end_forces.map(v);
-        let rest = own[0] + own[1] - v(given[0].0) - v(given[1].0);
-        if estimated == [true, false] {
-            return [rest, Vector3::zeros()];
-        }
-        if estimated == [false, true] {
-            return [Vector3::zeros(), rest];
-        }
+        let rest = rests[0] + rests[1];
         // Shared as the solved jumper's ends share it.
         let share = |along: Vector3<f64>| {
             let [a, b] = own.map(|f| f.dot(&along).abs());

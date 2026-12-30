@@ -555,33 +555,43 @@ fn snow_left_out_comes_with_the_case_and_stands_on_its_result() {
     assert_eq!(said(&recipes, &values), 0);
 }
 
-/// A taut jumper between two points fixed to T2: that its own pull is missing in
-/// the loads of T2 comes along with every case of T2, once, in the same words with the largest size of them (2026-12-29),
-/// and with none of T6. Not with the jumpers' own pull.
+/// A jumper hardly longer than the strings of T2 it hangs between are apart: that
+/// its own pull is missing in the loads of T2 comes along with every case of
+/// T2, once, in the same words (2026-12-29), and with none of T6. Not with the
+/// jumpers' own pull.
 #[test]
 fn a_jumpers_missing_pull_comes_along_with_the_cases_of_its_structure() {
     let (mut line, library, weather) = example();
-    let t2 = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
-    let [x, y, z] = t2.position;
-    for (label, set, x) in [("X1", 90, x), ("X2", 91, x + 4.0)] {
-        t2.wires.push(ohl_line::WirePoint {
-            description: Default::default(),
-            label: label.into(),
-            position: [x, y, z + 15.0],
-            set: Some(set),
-            weight: 0.0,
-        });
+    // Two clamps on strings as solved.
+    let everyday = weather.iter().find(|w| w.name == "everyday").unwrap();
+    let shapes = ohl_line::solve::solve_line(&line, &library, everyday);
+    let t2 = line.structures.iter().find(|s| s.id == "T2").unwrap();
+    let mut clamps: Vec<(u32, [f64; 3])> = Vec::new();
+    for (section, shape) in line.sections.iter().zip(&shapes) {
+        for (p, at) in section.points.iter().zip(&shape.as_ref().unwrap().clamps) {
+            let wire = t2.wire_at_set(p.set).filter(|_| p.structure == "T2");
+            if wire.is_some_and(|w| t2.strings_to(&w.label).next().is_some()) {
+                clamps.push((p.set, *at));
+            }
+        }
     }
+    let ((from, a), (to, b)) = (clamps[0], clamps[1]);
+    let apart = (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2]);
     let mut jumper = line.jumpers[0].clone();
     jumper.id = "J-T2".into();
-    (jumper.length, jumper.sag) = (Some(3.99), None);
-    jumper.from = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("T2", 90));
-    jumper.to = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("T2", 91));
+    (jumper.length, jumper.sag) = (Some(apart * 1.0005), None);
+    jumper.from = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("T2", from));
+    jumper.to = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("T2", to));
     line.jumpers.push(jumper);
+    // It joins two conductors: they belong to no circuit here.
+    for section in &mut line.sections {
+        (section.system, section.phase_label) = (None, String::new());
+    }
     line.validate().unwrap();
-    let cases: Vec<ohl_loads::LoadCase> = ["everyday", "high wind"]
-        .map(ohl_loads::LoadCase::from_weather)
-        .into();
+    let cases = ["first", "second"].map(|name| ohl_loads::LoadCase {
+        name: name.into(),
+        ..ohl_loads::LoadCase::from_weather("everyday")
+    });
     let said = |line: &Line, structure: &str| -> Vec<Vec<String>> {
         let cases = structure_cases(&weather, &cases);
         let budget = ohl_loads::default_budget();
@@ -596,7 +606,7 @@ fn a_jumpers_missing_pull_comes_along_with_the_cases_of_its_structure() {
     assert_eq!(at[0], at[1]);
     let note = &at[0][0];
     assert!(
-        note.contains("J-T2: ") && note.contains(" kN (3.990 m of wire"),
+        note.contains("J-T2: ") && note.contains(" m of wire"),
         "{note}"
     );
     assert!(!note.contains("J-T3-branch"), "{note}");

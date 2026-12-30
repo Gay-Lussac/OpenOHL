@@ -313,46 +313,75 @@ pub fn wind_on_members(line: &Line, structure: &Structure, case: &WeatherCase) -
     [-a[1] * push, a[0] * push, 0.0]
 }
 
-/// The jumpers held in a fixed post's clamp whose moment there is the
-/// rod's while their forces on the clamps are estimated (the line's
-/// jumper loads not their own pull, [`crate::JumperLoads`]): not one state,
-/// NOT ON THE SAFE SIDE in general (the clamp's moment shifts the jumper's
-/// load between its ends). Their ids; empty with the jumpers' own pull.
-pub fn moment_with_estimate(line: &Line) -> Vec<&str> {
-    if line.solver.jumper_loads == crate::JumperLoads::Pull {
-        return Vec::new();
-    }
-    let on_post = |p: Option<&crate::SectionPoint>| {
-        p.and_then(|p| {
-            let s = line.structure(&p.structure)?;
-            s.post_at(&s.wire_at_set(p.set)?.label)
+/// Whether what is clamped at section point `p` cannot give way: a wire point
+/// fixed to the structure (without strings) or held by a fixed post. What a
+/// jumper puts there goes straight to the structure, so its own pull is taken
+/// there, whatever the calculation option for the jumpers' loads
+/// ([`crate::JumperLoads`]; docs/theory/jumpers.md). (A post that gives way,
+/// [`deflection`], too: the pull between the ends where they are is more than
+/// what is left once it gave way.)
+pub fn fixed_clamp(line: &Line, p: &crate::SectionPoint) -> bool {
+    line.structure(&p.structure).is_some_and(|s| {
+        s.wire_at_set(p.set).is_some_and(|w| {
+            s.strings_to(&w.label).next().is_none() || s.post_at(&w.label).is_some()
         })
-        .is_some()
-    };
-    line.jumpers
-        .iter()
-        .filter(|j| {
-            j.tension.is_none()
-                && !j.rigid
-                && j.bending_stiffness != Some(0.0)
-                && (on_post(j.from.point()) || on_post(j.to.point()))
-        })
-        .map(|j| j.id.as_str())
-        .collect()
+    })
 }
 
-/// [`moment_with_estimate`] in words (none: nothing to say).
-pub fn moment_with_estimate_note(line: &Line) -> Option<String> {
-    let ids = moment_with_estimate(line);
-    (!ids.is_empty()).then(|| {
-        format!(
-            "NOT ON THE SAFE SIDE: the moment of jumpers held in a post's clamp is from their \
-             bending while their forces there are estimated (half their weight, ice and wind) \
-             — not one state, so the moment can be larger than computed; choose the jumpers' \
-             own pull (calculation options) for both: {}",
-            ids.join(", ")
-        )
-    })
+/// `shapes` with the sections' clamps put back by what their structures moved
+/// there (calculation levels 3 and 4): where a jumper between a clamp and a
+/// point no section holds is solved. That point is taken where it is drawn; a
+/// clamp moved some centimetres with the same structure would stretch the
+/// jumper between them by a pull that is not there. What a post gave way by
+/// stays. The structures as drawn: `shapes` themselves.
+///
+/// Expected cost: a pass over the sections' points.
+pub fn as_drawn<'a>(
+    line: &Line,
+    shapes: &'a [SectionShape],
+) -> std::borrow::Cow<'a, [SectionShape]> {
+    let mut by_id = std::collections::HashMap::new();
+    for s in &line.sections {
+        by_id.entry(s.id.as_str()).or_insert(s);
+    }
+    let mut out = std::borrow::Cow::Borrowed(shapes);
+    for (n, shape) in shapes.iter().enumerate() {
+        let Some(section) = by_id.get(shape.section.as_str()) else {
+            continue;
+        };
+        for (k, p) in section.points.iter().enumerate() {
+            let Some(structure) = line.structure(&p.structure) else {
+                continue;
+            };
+            let moved: Vec<Point> = match shape.strings.get(k).map_or(&[][..], Vec::as_slice) {
+                // (The load of what is fixed, and of a post at its top, is
+                // given where the structure moved it to.)
+                [] => (structure.wire_at_set(p.set).into_iter())
+                    .filter(|_| fixed_clamp(line, p))
+                    .flat_map(|w| {
+                        let on = shape.attachment_loads.get(k).into_iter().flatten();
+                        on.map(|s| sub(s.at, w.position))
+                    })
+                    .collect(),
+                strings => (strings.iter())
+                    .filter_map(|x| {
+                        let top = structure.point(&structure.string(&x.label)?.top)?;
+                        Some(sub(x.top, top.position))
+                    })
+                    .collect(),
+            };
+            let share = 1.0 / moved.len().max(1) as f64;
+            let mut by = [0.0; 3];
+            for m in moved {
+                add(&mut by, m.map(|x| x * share));
+            }
+            // (Less is the rounding of the solve.)
+            if norm(by) > 1e-6 && k < shape.clamps.len() {
+                out.to_mut()[n].clamps[k] = sub(shape.clamps[k], by);
+            }
+        }
+    }
+    out
 }
 
 /// The jumpers passing through a fixed post's clamp (2026-12-26), in words:
@@ -1256,7 +1285,9 @@ fn post_loads_open(
                         load.section = Some((section.id.clone(), k));
                     }
                     for s in shape.attachment_loads.get(k).into_iter().flatten() {
-                        if s.label == post.top && norm(sub(s.at, top)) < 1e-3 {
+                        // (At its top, where the structure may have moved it.)
+                        let up = norm(sub(s.at, top)) < norm(sub(s.at, base.position));
+                        if s.label == post.top && up {
                             for c in 0..3 {
                                 load.top_force[c] += s.force[c];
                             }
@@ -1286,7 +1317,7 @@ fn post_loads_open(
                     let force = if sectioned {
                         [0.0; 3]
                     } else {
-                        ends.on_end(number, shape, k)
+                        shape.end_forces[k]
                     };
                     for (c, f) in force.iter().enumerate() {
                         load.clamp_moment[c] += shape.end_moments[k][c];
@@ -1297,7 +1328,8 @@ fn post_loads_open(
                     }
                 }
             }
-            // What the estimate at its top leaves out (2026-12-27).
+            // What the estimate at its top leaves out (2026-12-27): of a jumper
+            // ending there its own pull (2026-12-29).
             if line.jumpers.iter().any(|j| j.points().any(at_top)) || sectioned {
                 for rest in rests.get_or_init(|| ends.rests()) {
                     if at_top(&rest.at) {
@@ -1344,6 +1376,9 @@ fn post_loads_open(
 
 #[cfg(test)]
 mod jumper_pivot_tests;
+
+#[cfg(test)]
+mod own_pull_tests;
 
 #[cfg(test)]
 mod tests {

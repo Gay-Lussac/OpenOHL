@@ -758,15 +758,6 @@ pub type PostCase<'a> = (
     &'a [ohl_line::post::PostLoad],
 );
 
-/// The jumpers held in a fixed post's clamp whose force there is estimated, in
-/// words ([`ohl_line::post::moment_with_estimate_note`]): by the options of
-/// their routes, under which [`ohl_loads::post_sets::post_loads`] and the
-/// sections take them.
-fn clamp_moment_note(line: &Line) -> Option<String> {
-    let estimated = ohl_loads::jumper_sets::with_loads(line, ohl_line::JumperLoads::Estimate)?;
-    ohl_line::post::moment_with_estimate_note(&estimated)
-}
-
 /// The posts whose loads are given under several parameter sets
 /// ([`ohl_loads::post_sets::post_loads`]), in words.
 fn several_sets_note(posts: &[PostCase]) -> Option<String> {
@@ -832,7 +823,6 @@ pub fn check(
         ..StringReport::default()
     };
     if posts.iter().any(|(_, _, p)| !p.is_empty()) {
-        report.notes.extend(clamp_moment_note(line));
         report.notes.extend(several_sets_note(posts));
         report.notes.extend(combinations_note(line, posts));
         report
@@ -1700,18 +1690,16 @@ mod tests {
         );
     }
 
-    /// The remark on the moment in a post's clamp under estimated jumper
-    /// forces follows the option of the jumper's route, not the line's, whether
-    /// a section ends at the post or not (2026-12-29; before, there the line's).
+    /// A post cannot give way: with a jumper on its clamp it has that jumper's
+    /// own pull and moment, one state, whatever the option of its route and of
+    /// the line, whether a section ends at the post or not.
     #[test]
-    fn the_clamp_moment_note_follows_the_routes_option() {
+    fn a_posts_load_has_its_jumpers_own_pull_with_either_option() {
         use ohl_line::JumperLoads::{Estimate, Pull};
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
         let calm = WeatherCase::still("calm", Temperature::from_celsius(10.0));
         let bare = on_a_post();
-        let shapes = solved(&bare, &calm);
-        let posts = ohl_line::post::post_loads(&bare, &library, &calm, &shapes);
         // A jumper from the post's clamp (`on`: a section there, or a second
         // post without one) to a wire point fixed to the structure.
         let with = |on: u32, own: ohl_line::JumperLoads, routes: ohl_line::JumperLoads| {
@@ -1753,22 +1741,24 @@ mod tests {
             }
             line
         };
-        let note = |line: &Line| {
-            let r = check(
-                line,
-                &[("calm", None, &shapes)],
-                &[("calm", None, &posts)],
-                &[StringRule::blank("own")],
-                &Default::default(),
-            );
-            (r.notes.into_iter()).find(|n| n.contains("the moment of jumpers held"))
+        let loads = |line: &Line| {
+            let shapes = solved(line, &calm);
+            let posts = ohl_loads::post_sets::post_loads(line, &library, &calm, &shapes);
+            let of = posts.into_iter().map(|p| (p.top_force, p.clamp_moment));
+            of.collect::<Vec<_>>()
         };
-        let right = note(&with(1, Estimate, Estimate));
-        assert!(right.as_ref().unwrap().contains("J1"), "{right:?}");
-        assert_eq!(note(&with(1, Pull, Estimate)), right);
-        assert_eq!(note(&with(1, Estimate, Pull)), None);
-        assert_eq!(note(&with(2, Pull, Estimate)), right);
-        assert_eq!(note(&with(2, Estimate, Pull)), None);
+        for on in [1, 2] {
+            let own = loads(&with(on, Pull, Pull));
+            assert_eq!(own.len(), 2);
+            for (line, route) in [(Estimate, Estimate), (Pull, Estimate), (Estimate, Pull)] {
+                for (a, b) in loads(&with(on, line, route)).iter().zip(&own) {
+                    for c in 0..3 {
+                        assert!((a.0[c] - b.0[c]).abs() < 1.0, "{on}: {a:?} {b:?}");
+                        assert!((a.1[c] - b.1[c]).abs() < 1.0, "{on}: {a:?} {b:?}");
+                    }
+                }
+            }
+        }
     }
 
     /// Six jumpers from a post's clamp, each on two routes of different
