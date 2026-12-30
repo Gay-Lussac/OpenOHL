@@ -66,6 +66,18 @@ pub fn open_whole(spec: &str) -> Result<Box<dyn PointSource + Send>, String> {
     Ok(Box::new(crate::CloudSource::open_whole(file, name)?))
 }
 
+/// As [`open_whole`], the project file opened to read it only: nothing of it
+/// is written ([`Store::open_read_only`]).
+pub fn open_whole_read_only(spec: &str) -> Result<Box<dyn PointSource + Send>, String> {
+    let (file, name) = ohl_lidar::cloud_spec(spec);
+    if crate::copc::is_copc(file) {
+        return crate::open_source(spec);
+    }
+    Ok(Box::new(crate::CloudSource::open_whole_read_only(
+        file, name,
+    )?))
+}
+
 /// The points of a cloud from the begin of a computation that opens it more
 /// than once until its end.
 pub struct Held {
@@ -104,13 +116,13 @@ pub fn missing_of(spec: &str) -> Result<Vec<String>, String> {
 }
 
 /// The withheld points per class of the cloud `spec` ([`crate::open_source`];
-/// a COPC file has none).
+/// a COPC file has none). Opened to read only.
 pub fn withheld_of(spec: &str) -> Result<Vec<(u8, u64)>, String> {
     let (file, name) = ohl_lidar::cloud_spec(spec);
     if crate::copc::is_copc(file) {
         return Ok(Vec::new());
     }
-    Store::open(file)
+    Store::open_read_only(file)
         .and_then(|store| store.withheld_counts(&store.cloud(name)?))
         .map_err(|e| {
             format!(

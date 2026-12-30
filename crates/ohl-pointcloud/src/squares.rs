@@ -69,6 +69,8 @@ pub trait SquareReader: Send {
 /// The squares of a stored cloud within an area, of some classes.
 pub struct StoredSquares {
     file: PathBuf,
+    /// Opened to read it only.
+    read_only: bool,
     cloud: CloudInfo,
     area: Corridor,
     blocks: BTreeMap<(i64, i64), Vec<Selected>>,
@@ -102,6 +104,7 @@ impl StoredSquares {
         }
         Ok(Some(Self {
             file: file.into(),
+            read_only: store.is_read_only(),
             cloud: cloud.clone(),
             area: area.clone(),
             blocks,
@@ -121,7 +124,12 @@ impl BySquare for StoredSquares {
     fn reader(&self) -> Result<Box<dyn SquareReader + '_>, String> {
         Ok(Box::new(Reader {
             of: self,
-            store: Store::open(&self.file).map_err(|e| e.to_string())?,
+            store: if self.read_only {
+                Store::open_read_only(&self.file)
+            } else {
+                Store::open(&self.file)
+            }
+            .map_err(|e| e.to_string())?,
             kept: None,
         }))
     }
@@ -214,7 +222,8 @@ impl Reader<'_> {
             };
             shas.push(sha);
         }
-        if !new.is_empty() && self.keep(table, &new).is_ok() {
+        self.store.unchanged().map_err(|e| e.to_string())?;
+        if !new.is_empty() && !self.store.is_read_only() && self.keep(table, &new).is_ok() {
             self.kept = Some(true);
         }
         Ok(shas)
@@ -267,7 +276,7 @@ impl SquareReader for Reader<'_> {
                 }
             }
         }
-        Ok(())
+        self.store.unchanged().map_err(|e| e.to_string())
     }
 
     fn digest(&mut self, square: (i64, i64)) -> Result<[u8; 32], String> {

@@ -36,10 +36,10 @@ pub enum Place {
 }
 
 impl Place {
-    /// As it is opened.
+    /// As it is opened: a project to read it only (2026-12-30).
     pub fn cloud(&self) -> rule_points::Cloud<'_> {
         match self {
-            Self::Spec(spec) => rule_points::Cloud::Spec(spec),
+            Self::Spec(spec) => rule_points::Cloud::ReadOnly(spec),
             Self::Tiles(dir) => rule_points::Cloud::Tiles(dir),
         }
     }

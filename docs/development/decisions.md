@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (`ohl line` reads the project's points without writing the file)
+
+Built, in active development (not approved yet). [Data model](data-model.md), [guide](../user-guide/project.md).
+
+- **The project file is opened read-only for its LiDAR points** by `ohl line`: before, the opening set the journal mode and made tables and an index that
+  were missing, so a file or folder that cannot be written was refused, and an older file was changed by a command that only computes.
+- **A file no program has open is read without locks**, so a program writing it meanwhile is not kept out. Its size and time are compared after every
+  reading, the cloud before: where they changed the run ends as NOT CHECKED. Any write counts, also one that changed no point (on the safe side).
+- **OHL-Design opens as before**: it writes digests of the points' blocks, which make its next ground faster.
+
 ## 2026-12-30 (`ohl line` with routes chosen solves these only)
 
 Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/terrain.md#only-the-routes-chosen-solved),

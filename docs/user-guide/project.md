@@ -51,7 +51,11 @@ came from (`cables: the project's (2 files)`).
 command taking a project as its line, `ohl project export`, `log`, `tiles`,
 `query`, `history`, `status` and `diff`, `ohl surface list` and `export`
 leave the file as it is — its bytes and its modification time unchanged, no
-`project.ohl-wal` or `project.ohl-shm` made next to it. A project file of an
+`project.ohl-wal` or `project.ohl-shm` made next to it. Since 2026-12-30 this
+holds for `ohl line` with the project's own LiDAR points too
+(`--pointcloud project.ohl`): the file can lie where you cannot write. Should
+another program write the file while its points are read, the run ends with
+`NOT CHECKED: … was changed by another program …: run again`. A project file of an
 older build is upgraded in memory for the run only (the desktop
 application, or a command that writes, upgrades the file itself). A project
 file that does not exist is not created. The commands that change the

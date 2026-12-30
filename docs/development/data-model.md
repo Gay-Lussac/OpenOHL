@@ -4883,6 +4883,15 @@ untouched. A command that writes fails on a read-only session (SQLite's
 (`import`, `apply`, `undo`, `redo`, `user`, the version-control commands
 that change it, `ohl surface import`, `rename`, `delete`, writing tensions
 back, …) keep `Session::open`.
+**The points read-only** (`ohl_pointcloud::Store::open_read_only`,
+2026-12-30: `ohl line`, its rules and its drawings' points, and the count of
+withheld points everywhere): the same opening. No table and no index is made:
+one that an older file lacks is an empty temporary table of the connection.
+A file read as `immutable` is compared before and after each reading by its
+size and modification time, and the cloud by its mark on a fresh connection:
+where another program wrote in between, the reading is refused (`NOT CHECKED:
+… run again`). The desktop application, the imports, `ohl thermal` and the
+reports open with `Store::open`, which writes.
 Upgrading rewrites no object of a line: schema 5 and 6 add nothing to
 convert. `ohl_pointcloud::Store::open` refuses a `pointcloud_schema`
 above 2; a file of version 1 is read as it is and gets its levels of

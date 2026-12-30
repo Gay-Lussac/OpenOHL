@@ -164,6 +164,13 @@ pub fn open_beside(path: &Path) -> Result<Connection, String> {
 /// immutable when no program has it open (no `-wal` beside it, so none is
 /// made), else beside the program writing it.
 pub fn open_read_only(path: &Path) -> Result<Connection, String> {
+    open_as_it_is(path).map(|(conn, _)| conn)
+}
+
+/// [`open_read_only`], and whether it is read as immutable: what another
+/// program writes from then on is then neither seen nor kept apart, so a long
+/// reading must look whether the file changed.
+pub fn open_as_it_is(path: &Path) -> Result<(Connection, bool), String> {
     let at = |e: String| format!("{}: {e}", path.display());
     let mut wal = path.as_os_str().to_owned();
     wal.push("-wal");
@@ -173,7 +180,7 @@ pub fn open_read_only(path: &Path) -> Result<Connection, String> {
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let conn = Connection::open_with_flags(read_only_uri(path, immutable), flags)
         .map_err(|e| at(e.to_string()))?;
-    take(conn).map_err(at)
+    Ok((take(conn).map_err(at)?, immutable))
 }
 
 /// The SQLite URI reading `path` read-only (`immutable`: as a file no

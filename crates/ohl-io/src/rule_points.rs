@@ -53,6 +53,9 @@ pub fn counted(lidar: Option<u64>, coded: usize) -> Vec<String> {
 pub enum Cloud<'a> {
     /// A project's point cloud (`FILE#cloud-name`) or a COPC file.
     Spec(&'a str),
+    /// The same, the project file opened to read it only
+    /// ([`ohl_pointcloud::of_spec::open_whole_read_only`]).
+    ReadOnly(&'a str),
     /// A folder of LAS/LAZ tiles, or one of them.
     Tiles(&'a Path),
 }
@@ -62,6 +65,7 @@ impl Cloud<'_> {
     pub fn open(&self) -> Result<Box<dyn PointSource>, String> {
         match self {
             Self::Spec(spec) => Ok(ohl_pointcloud::of_spec::open_whole(spec)?),
+            Self::ReadOnly(spec) => Ok(ohl_pointcloud::of_spec::open_whole_read_only(spec)?),
             Self::Tiles(dir) => Ok(Box::new(ohl_pointcloud::TileSource {
                 tiles: ohl_lidar::tiles_in(dir).map_err(|e| e.to_string())?,
                 scheme: None,

@@ -101,3 +101,97 @@ fn computing_commands_leave_the_project_file_unchanged() {
     assert_ne!(std::fs::read(&project).unwrap(), bytes);
     std::fs::remove_dir_all(&d).ok();
 }
+
+/// `ohl line` reads the points of the project's own cloud (2026-12-30; before,
+/// it opened the file to write it): of a file and a folder that cannot be
+/// written, of a build before the tables and the index it would have made.
+#[cfg(unix)]
+#[test]
+fn a_line_is_checked_against_a_cloud_that_cannot_be_written() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-cli-read-only-points-{}", std::process::id())),
+    );
+    std::fs::remove_dir_all(&d).ok();
+    let inside = d.join("project");
+    std::fs::create_dir_all(&inside).unwrap();
+    let project = inside.join("p.ohl");
+    let line = example("synthetic-line.ohl.json");
+    let into: [&OsStr; 7] = [
+        "project".as_ref(),
+        "import".as_ref(),
+        line.as_os_str(),
+        "--into".as_ref(),
+        project.as_os_str(),
+        "--user".as_ref(),
+        "ana".as_ref(),
+    ];
+    let (ok, out, err) = ohl(&into);
+    assert!(ok, "{out}\n{err}");
+    // Ground, and trees 12 m high, below the first spans.
+    let at = |k: u32| ohl_lidar::LidarPoint {
+        x: f64::from(k % 320) * 2.0,
+        y: f64::from(k / 320) * 2.0 - 30.0,
+        z: 498.0 + if k.is_multiple_of(5) { 12.0 } else { 0.0 },
+        class: if k.is_multiple_of(5) { 5 } else { 2 },
+        intensity: 0,
+        return_number: 1,
+        number_of_returns: 1,
+    };
+    let budget = ohl_core::budget::Budget::new();
+    ohl_pointcloud::Store::open(&project)
+        .unwrap()
+        .import_points("scan", "", None, 64.0, 0.001, (0..9600).map(at), &budget)
+        .unwrap();
+    let conn = ohl_project_file::open(&project).unwrap();
+    conn.execute_batch("DROP TABLE pointcloud_lod; DROP INDEX pointcloud_block_place;")
+        .unwrap();
+    drop(conn);
+    let rules = d.join("r.ohlr");
+    std::fs::write(
+        &rules,
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"test\"\n\n\
+         [[rule]]\nname = \"Ground\"\ntarget = \"ground\"\nvertical = \"7 m\"\n\n\
+         [[rule]]\nname = \"Trees\"\ntarget = \"points\"\nclasses = [5]\nradial = \"8 m\"\n",
+    )
+    .unwrap();
+    let mode = |p: &Path, mode: u32| {
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let before = std::fs::read(&project).unwrap();
+    let changed = || std::fs::metadata(&project).unwrap().modified().unwrap();
+    let time = changed();
+    let cloud = format!("{}#scan", project.display());
+    let table = d.join("c.csv");
+    let mut tables = Vec::new();
+    // Held, and a stretch at a time.
+    for held in ["1000000", "100"] {
+        mode(&project, 0o444);
+        mode(&inside, 0o555);
+        let (_, out, err) = ohl(&[
+            "line".as_ref(),
+            project.as_os_str(),
+            "--weather".as_ref(),
+            example("weather-cases.ohlwc").as_os_str(),
+            "--case".as_ref(),
+            "everyday".as_ref(),
+            "--pointcloud".as_ref(),
+            cloud.as_ref(),
+            "--rules".as_ref(),
+            rules.as_os_str(),
+            "--held-points".as_ref(),
+            held.as_ref(),
+            "--clearance-csv".as_ref(),
+            table.as_os_str(),
+        ]);
+        mode(&inside, 0o755);
+        mode(&project, 0o644);
+        let rows = std::fs::read_to_string(&table).unwrap_or_else(|e| panic!("{e}: {out}\n{err}"));
+        assert!(rows.contains(",Trees,"), "{out}\n{err}");
+        std::fs::remove_file(&table).unwrap();
+        tables.push(rows);
+        assert_eq!(std::fs::read_dir(&inside).unwrap().count(), 1);
+        assert!(std::fs::read(&project).unwrap() == before && changed() == time);
+    }
+    assert_eq!(tables[0], tables[1]);
+}

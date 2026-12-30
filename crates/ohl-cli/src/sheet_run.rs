@@ -465,7 +465,7 @@ pub fn sheet_lidar(
         return Ok((options, Vec::new()));
     }
     let source: Box<dyn ohl_pointcloud::PointSource> = match (pointcloud, lidar) {
-        (Some(spec), _) => ohl_pointcloud::of_spec::open_whole(spec)?,
+        (Some(spec), _) => ohl_pointcloud::of_spec::open_whole_read_only(spec)?,
         (None, Some(dir)) => Box::new(ohl_pointcloud::TileSource {
             tiles: ohl_lidar::tiles_in(dir).map_err(|e| e.to_string())?,
             scheme: None,

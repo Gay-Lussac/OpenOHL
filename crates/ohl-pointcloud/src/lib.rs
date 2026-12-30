@@ -511,6 +511,10 @@ pub struct BlockLod {
 /// The project file's point clouds.
 pub struct Store {
     conn: Connection,
+    /// Opened to read it only ([`Store::open_read_only`]).
+    read_only: bool,
+    /// Read as a file that does not change: where it is and as it was.
+    immutable: Option<(PathBuf, FileNow)>,
 }
 
 impl fmt::Debug for Store {
@@ -566,6 +570,52 @@ pub type Move<'a> = &'a dyn Fn(&mut [[f64; 3]]) -> Result<(), String>;
 /// A block's columns as stored: xyz, intensities, returns.
 type BlockColumns = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>);
 
+/// The tables a point cloud is kept in, by name with their columns.
+const TABLES: [(&str, &str); 4] = [
+    (
+        "pointcloud",
+        "id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, crs TEXT NOT NULL DEFAULT '', \
+         scale REAL NOT NULL, chunk_size REAL NOT NULL, class_scheme TEXT, \
+         points INTEGER NOT NULL DEFAULT 0, \
+         xmin REAL, ymin REAL, zmin REAL, xmax REAL, ymax REAL, zmax REAL, \
+         created TEXT NOT NULL DEFAULT (datetime('now'))",
+    ),
+    (
+        "pointcloud_source",
+        "cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE, \
+         path TEXT NOT NULL, points INTEGER NOT NULL, \
+         imported TEXT NOT NULL DEFAULT (datetime('now'))",
+    ),
+    (
+        "pointcloud_block",
+        "id INTEGER PRIMARY KEY, \
+         cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE, \
+         cx INTEGER NOT NULL, cy INTEGER NOT NULL, class INTEGER NOT NULL, \
+         count INTEGER NOT NULL, z0 INTEGER NOT NULL, \
+         xyz BLOB NOT NULL, intensity BLOB, returns BLOB, \
+         UNIQUE (cloud, cx, cy, class)",
+    ),
+    (
+        "pointcloud_lod",
+        "block INTEGER NOT NULL REFERENCES pointcloud_block(id) ON DELETE CASCADE, \
+         level INTEGER NOT NULL, count INTEGER NOT NULL, z1 INTEGER NOT NULL, \
+         xyz BLOB NOT NULL, \
+         PRIMARY KEY (block, level)",
+    ),
+];
+
+/// A file's size and the time it was changed last.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct FileNow(u64, std::time::SystemTime);
+
+impl FileNow {
+    fn of(path: &Path) -> Result<Self, StoreError> {
+        let at = |e: std::io::Error| err(format!("{}: {e}", path.display()));
+        let of = std::fs::metadata(path).map_err(at)?;
+        Ok(Self(of.len(), of.modified().map_err(at)?))
+    }
+}
+
 /// Points of one block being imported (absolute integer coordinates).
 #[derive(Default)]
 struct Pending {
@@ -598,31 +648,12 @@ impl Store {
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
              PRAGMA synchronous = NORMAL;
-             CREATE TABLE IF NOT EXISTS ols_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-             CREATE TABLE IF NOT EXISTS pointcloud (
-                 id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, crs TEXT NOT NULL DEFAULT '',
-                 scale REAL NOT NULL, chunk_size REAL NOT NULL, class_scheme TEXT,
-                 points INTEGER NOT NULL DEFAULT 0,
-                 xmin REAL, ymin REAL, zmin REAL, xmax REAL, ymax REAL, zmax REAL,
-                 created TEXT NOT NULL DEFAULT (datetime('now')));
-             CREATE TABLE IF NOT EXISTS pointcloud_source (
-                 cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
-                 path TEXT NOT NULL, points INTEGER NOT NULL,
-                 imported TEXT NOT NULL DEFAULT (datetime('now')));
-             CREATE TABLE IF NOT EXISTS pointcloud_block (
-                 id INTEGER PRIMARY KEY,
-                 cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
-                 cx INTEGER NOT NULL, cy INTEGER NOT NULL, class INTEGER NOT NULL,
-                 count INTEGER NOT NULL, z0 INTEGER NOT NULL,
-                 xyz BLOB NOT NULL, intensity BLOB, returns BLOB,
-                 UNIQUE (cloud, cx, cy, class));
-             CREATE TABLE IF NOT EXISTS pointcloud_lod (
-                 block INTEGER NOT NULL REFERENCES pointcloud_block(id) ON DELETE CASCADE,
-                 level INTEGER NOT NULL, count INTEGER NOT NULL, z1 INTEGER NOT NULL,
-                 xyz BLOB NOT NULL,
-                 PRIMARY KEY (block, level));
-             PRAGMA foreign_keys = ON;",
+             CREATE TABLE IF NOT EXISTS ols_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
         )?;
+        for (name, columns) in TABLES {
+            conn.execute_batch(&format!("CREATE TABLE IF NOT EXISTS {name} ({columns});"))?;
+        }
+        conn.execute_batch("PRAGMA foreign_keys = ON;")?;
         let version: Option<String> = conn
             .query_row(
                 "SELECT value FROM ols_meta WHERE key = 'pointcloud_schema'",
@@ -645,7 +676,11 @@ impl Store {
                 )));
             }
         }
-        let store = Self { conn };
+        let store = Self {
+            conn,
+            read_only: false,
+            immutable: None,
+        };
         // A store without blocks yet gets the index of its blocks now (at
         // no cost; SQLite keeps it as blocks come).
         if !store.has_index()? {
@@ -659,6 +694,71 @@ impl Store {
             }
         }
         Ok(store)
+    }
+
+    /// Opens the existing project file at `path` to read its points only
+    /// (2026-12-30: `ohl line`): nothing of it is written, neither its bytes
+    /// nor a `-wal` or `-shm` beside it ([`ohl_project_file::open_read_only`]).
+    /// A table an earlier build's file does not have is empty here, in this
+    /// connection's memory alone. What writes fails.
+    ///
+    /// A file no program has open is read as one that does not change: that
+    /// it did not is for the reader to look at ([`Store::unchanged`];
+    /// [`CloudSource`] does at every reading).
+    pub fn open_read_only(path: &Path) -> Result<Self, StoreError> {
+        let as_it_was = FileNow::of(path)?;
+        let (conn, immutable) = ohl_project_file::open_as_it_is(path).map_err(StoreError)?;
+        conn.execute_batch("PRAGMA temp_store = MEMORY;")?;
+        let has = |name: &str| -> Result<bool, StoreError> {
+            let mut stmt = conn
+                .prepare_cached("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1")?;
+            Ok(stmt.exists([name])?)
+        };
+        if has("ols_meta")? {
+            let version: Option<String> = conn
+                .query_row(
+                    "SELECT value FROM ols_meta WHERE key = 'pointcloud_schema'",
+                    [],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if version.is_some_and(|v| v.parse::<u32>().map_or(true, |v| v > SCHEMA_VERSION)) {
+                return Err(err(format!(
+                    "{}: point-cloud schema newer than supported ({SCHEMA_VERSION})",
+                    path.display()
+                )));
+            }
+        }
+        for (name, columns) in TABLES {
+            if !has(name)? {
+                conn.execute_batch(&format!("CREATE TEMP TABLE {name} ({columns});"))?;
+            }
+        }
+        Ok(Self {
+            conn,
+            read_only: true,
+            immutable: immutable.then(|| (path.to_owned(), as_it_was)),
+        })
+    }
+
+    /// Whether the file is opened to read it only.
+    pub fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+
+    /// Refused where the file, read as one that does not change
+    /// ([`Store::open_read_only`]), was written since: what was read of it may
+    /// then be partly of before and partly of after. (Any other sees one state
+    /// whatever is written.) Cost: a look at the file's size and time.
+    pub fn unchanged(&self) -> Result<(), StoreError> {
+        match &self.immutable {
+            Some((path, as_it_was)) if FileNow::of(path)? != *as_it_was => Err(err(format!(
+                "NOT CHECKED: {} was changed by another program while its points were being \
+                 read, so what was read may be partly of before and partly of after: run again",
+                path.display()
+            ))),
+            _ => Ok(()),
+        }
     }
 
     /// Whether the file has the index of its blocks ([`BLOCK_INDEX`]).
@@ -2760,7 +2860,29 @@ impl CloudSource {
     /// refused while an import into the cloud is not finished, and every
     /// reading after another one began or ended ([`importing`]).
     pub fn open_whole(path: &Path, name: Option<&str>) -> Result<Self, String> {
-        let mut source = Self::open(path, name).map_err(|e| e.to_string())?;
+        Self::open(path, name)
+            .map_err(|e| e.to_string())?
+            .whole_only()
+    }
+
+    /// As [`CloudSource::open_whole`], the project file opened to read it only
+    /// ([`Store::open_read_only`]): a reading during which the file was
+    /// written is refused at its end.
+    pub fn open_whole_read_only(path: &Path, name: Option<&str>) -> Result<Self, String> {
+        let open = || -> Result<Self, StoreError> {
+            let store = Store::open_read_only(path)?;
+            let cloud = store.cloud(name)?;
+            Ok(Self {
+                store,
+                cloud,
+                whole: None,
+            })
+        };
+        open().map_err(|e| e.to_string())?.whole_only()
+    }
+
+    fn whole_only(self) -> Result<Self, String> {
+        let mut source = self;
         let mark = source
             .store
             .mark(&source.cloud)
@@ -2770,14 +2892,24 @@ impl CloudSource {
         Ok(source)
     }
 
-    /// What a reading sees until the answer is dropped: one state of the
-    /// file, that of the opening where the points must be whole.
-    fn one_state(&self) -> Result<Option<rusqlite::Transaction<'_>>, String> {
-        let one = importing::one_state(&self.store.conn).map_err(|e| e.to_string())?;
+    /// What `read` gives, all of it read from one state of the file, that of
+    /// the opening where the points must be whole.
+    fn in_one_state<T>(&self, read: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+        let said = |e: StoreError| e.to_string();
+        let one = importing::one_state(&self.store.conn).map_err(said)?;
         if let Some(mark) = &self.whole {
-            mark.same(&self.store.mark(&self.cloud).map_err(|e| e.to_string())?)?;
+            let now = match &self.store.immutable {
+                // (This connection need not see what others wrote.)
+                Some((path, _)) => Store::open_read_only(path).and_then(|s| s.mark(&self.cloud)),
+                None => self.store.mark(&self.cloud),
+            };
+            mark.same(&now.map_err(said)?)?;
         }
-        Ok(one)
+        let out = read();
+        drop(one);
+        // (An error in reading a file that was changed: that it was.)
+        self.store.unchanged().map_err(said)?;
+        out
     }
 
     /// The cloud.
@@ -2829,9 +2961,10 @@ impl PointSource for CloudSource {
         area: &Corridor,
         classes: &[u8],
     ) -> Result<Option<Box<dyn squares::BySquare>>, String> {
-        let _one = self.one_state()?;
-        let all = squares::StoredSquares::new(&self.store, &self.cloud, area, classes)?;
-        Ok(all.map(|s| Box::new(s) as Box<dyn squares::BySquare>))
+        self.in_one_state(|| {
+            let all = squares::StoredSquares::new(&self.store, &self.cloud, area, classes)?;
+            Ok(all.map(|s| Box::new(s) as Box<dyn squares::BySquare>))
+        })
     }
 
     fn visit(
@@ -2841,10 +2974,11 @@ impl PointSource for CloudSource {
         budget: &Budget,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<Stats, String> {
-        let _one = self.one_state()?;
-        self.store
-            .visit(&self.cloud, area, classes, budget, visit)
-            .map_err(|e| e.to_string())
+        self.in_one_state(|| {
+            self.store
+                .visit(&self.cloud, area, classes, budget, visit)
+                .map_err(|e| e.to_string())
+        })
     }
 
     fn visit_with(
@@ -2855,25 +2989,26 @@ impl PointSource for CloudSource {
         progress: Option<&ReadProgress>,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<Stats, String> {
-        let _one = self.one_state()?;
-        self.store
-            .visit_with(&self.cloud, area, classes, budget, progress, visit)
-            .map_err(|e| e.to_string())
+        self.in_one_state(|| {
+            self.store
+                .visit_with(&self.cloud, area, classes, budget, progress, visit)
+                .map_err(|e| e.to_string())
+        })
     }
 
     fn count_in(&self, area: &Corridor, classes: &[u8]) -> Result<Option<u64>, String> {
-        let _one = self.one_state()?;
-        let mut wanted = [false; 256];
-        classes.iter().for_each(|&c| wanted[c as usize] = true);
-        let blocks = (self.store)
-            .blocks_near(&self.cloud, Some(area), &wanted)
-            .map_err(|e| e.to_string())?;
-        Ok(Some(blocks.iter().map(|b| b.4 as u64).sum()))
+        self.in_one_state(|| {
+            let mut wanted = [false; 256];
+            classes.iter().for_each(|&c| wanted[c as usize] = true);
+            let blocks = (self.store)
+                .blocks_near(&self.cloud, Some(area), &wanted)
+                .map_err(|e| e.to_string())?;
+            Ok(Some(blocks.iter().map(|b| b.4 as u64).sum()))
+        })
     }
 
     fn gaps(&self, area: &Corridor, noise: &[u8], budget: &Budget) -> Result<Gaps, String> {
-        let _one = self.one_state()?;
-        self.store.gaps(&self.cloud, area, noise, budget)
+        self.in_one_state(|| self.store.gaps(&self.cloud, area, noise, budget))
     }
 
     fn points(&self) -> Option<u64> {
@@ -2891,10 +3026,11 @@ impl PointSource for CloudSource {
         budget: &Budget,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<(Stats, f64), String> {
-        let _one = self.one_state()?;
-        self.store
-            .visit_share(&self.cloud, area, most, budget, visit)
-            .map_err(|e| e.to_string())
+        self.in_one_state(|| {
+            self.store
+                .visit_share(&self.cloud, area, most, budget, visit)
+                .map_err(|e| e.to_string())
+        })
     }
 
     /// The level of detail holding the share (level k: 1 / 4^k), every
@@ -2906,36 +3042,37 @@ impl PointSource for CloudSource {
         budget: &Budget,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<Stats, String> {
-        let _one = self.one_state()?;
-        let share = share.clamp(1e-9, 1.0);
-        let level = (0..=LOD_LEVELS)
-            .rev()
-            .find(|k| 0.25f64.powi(i32::from(*k)) >= share)
-            .unwrap_or(0);
-        let every = (0.25f64.powi(i32::from(level)) / share).round().max(1.0) as u64;
-        let mut keep = Every::new(every, whole);
-        let mut kept = 0u64;
-        let all = [i64::MIN, i64::MAX];
-        let mut stats = self
-            .store
-            .visit_level(
-                &self.cloud,
-                [all[0]; 2],
-                [all[1]; 2],
-                level,
-                None,
-                whole,
-                budget,
-                &mut |x, y, z, c| {
-                    if keep.keep(c) {
-                        kept += 1;
-                        visit(x, y, z, c);
-                    }
-                },
-            )
-            .map_err(|e| e.to_string())?;
-        stats.points_visited = kept;
-        Ok(stats)
+        self.in_one_state(|| {
+            let share = share.clamp(1e-9, 1.0);
+            let level = (0..=LOD_LEVELS)
+                .rev()
+                .find(|k| 0.25f64.powi(i32::from(*k)) >= share)
+                .unwrap_or(0);
+            let every = (0.25f64.powi(i32::from(level)) / share).round().max(1.0) as u64;
+            let mut keep = Every::new(every, whole);
+            let mut kept = 0u64;
+            let all = [i64::MIN, i64::MAX];
+            let mut stats = self
+                .store
+                .visit_level(
+                    &self.cloud,
+                    [all[0]; 2],
+                    [all[1]; 2],
+                    level,
+                    None,
+                    whole,
+                    budget,
+                    &mut |x, y, z, c| {
+                        if keep.keep(c) {
+                            kept += 1;
+                            visit(x, y, z, c);
+                        }
+                    },
+                )
+                .map_err(|e| e.to_string())?;
+            stats.points_visited = kept;
+            Ok(stats)
+        })
     }
 }
 
@@ -3044,6 +3181,8 @@ impl PointSource for TileSource {
 mod dedup_tests;
 #[cfg(test)]
 mod overlap_tests;
+#[cfg(test)]
+mod read_only_tests;
 #[cfg(test)]
 mod scan_tests;
 #[cfg(test)]
