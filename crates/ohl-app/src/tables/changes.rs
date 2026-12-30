@@ -313,6 +313,7 @@ impl TableKind {
                     } else if x.insulator != before.insulator {
                         another_entry(model, id, x, &before, &c);
                     }
+                    post_cells(model, x, &c, &format!("{id} {label}"))?;
                 }
                 for cells in &page.added {
                     let c = Cells {
@@ -328,6 +329,7 @@ impl TableKind {
                     let s = structures.get_mut(&id).expect("taken");
                     let mut x = ohl_line::InsulatorString::default();
                     string_cells(&mut x, &c, &format!("{id} new string"))?;
+                    post_cells(model, &mut x, &c, &format!("{id} new string"))?;
                     if x.label.is_empty() {
                         x.label = format!("S{}", s.strings.len() + 1);
                     }
@@ -1435,6 +1437,58 @@ pub(super) fn string_cells(
             })?,
         ),
     };
+    Ok(())
+}
+
+/// The cells of a string that are a post's, as typed in the row (`c`): its
+/// clamp's exit angle and direction in plan, its deflection. An untouched one
+/// stays as it is, to the bit.
+///
+/// # Errors
+///
+/// A value on a string that is no post, half a deflection, or no number.
+fn post_cells(
+    model: &Model,
+    x: &mut ohl_line::InsulatorString,
+    c: &Cells,
+    name: &str,
+) -> Result<(), String> {
+    let col = |name: &str| TableKind::Strings.column(name);
+    let (angle, direction) = (col("exit angle °"), col("exit direction °"));
+    let bent = [col("deflection mm"), col("deflection load N")];
+    let typed = |k: usize| match c.typed {
+        Some(_) => c.changed(k),
+        None => !c.get(k).trim().is_empty(),
+    };
+    if ![angle, direction].into_iter().chain(bent).any(typed) {
+        return Ok(());
+    }
+    if typed(angle) {
+        x.exit_angle_deg = opt_num(&c.get(angle), &format!("{name} exit angle"))?;
+    }
+    if typed(direction) {
+        x.exit_direction_deg = opt_num(&c.get(direction), &format!("{name} exit direction"))?
+            .map(|d| d.rem_euclid(360.0));
+    }
+    if bent.into_iter().any(typed) {
+        x.deflection = super::library_tables::deflection_of(&bent.map(|k| c.get(k)), name)?;
+    }
+    if x.exit_angle_deg.is_none() && x.exit_direction_deg.is_none() && x.deflection.is_none() {
+        return Ok(());
+    }
+    let by_entry = || {
+        let (_, library) = model.types.as_ref()?;
+        let entry = library.get(x.insulator.as_deref()?)?;
+        (entry.kind == ohl_structures::AssemblyKind::Post).then_some(())
+    };
+    if !x.post && by_entry().is_none() {
+        return Err(format!(
+            "{name}: an exit angle, an exit direction and a deflection are for a post insulator: \
+             give it a post's library label, or tick post insulator in its window"
+        ));
+    }
+    // (It says so itself where it has a value a post alone has.)
+    (x.post, x.strain) = (true, false);
     Ok(())
 }
 

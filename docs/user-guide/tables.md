@@ -193,11 +193,14 @@ as [Edit on a string](tools-general.md#edit-on-a-string).
 | **Max across [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing across the line, either side: checked by String checks. |
 | **Max along [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing along the line, either way: checked by String checks. |
 | **Ratings** | — | not stated, read as failing loads (the kind it takes with its assembly's ratings, dimmed) | failing load, design value | What its Max load and Compression (a post's cantilever too) are (2026-12-09; before, only in the Insulator assemblies table and the editors): a **failing load** is divided by the rule's strength factor in [String checks](string-checks.md#what-is-assumed), a **design value** compared as given. Where it takes ratings of its own and of its assembly, String checks takes the two kinds together: a design value only where every rating taken says so ([theory](../theory/string-checks.md#load)). Only the kind changes: a failing load without a strength factor is said in the check's results. |
+| **Exit angle [°]** | ° | level | −90 – 90; a post only | The angle from the horizontal its clamp holds a jumper at, negative down, fixed to the structure ([theory](../theory/post-insulators.md#a-jumper-at-its-top-a-fixed-exit-angle)). |
+| **Exit direction [°]** | ° | towards the jumper's other end | any (kept as 0 – 360); a post only | That clamp's direction in plan, in the structure's axes (0 ahead along the line, 90 to the right), as in the string's window. With it the clamp also holds a jumper **passing through** in that line, and the jumper's moment on it goes to the post ([theory](../theory/jumpers.md#a-clamp-held-in-one-direction)); empty, that clamp turns freely, said **NOT ON THE SAFE SIDE**. |
+| **Deflection [mm]**, **Deflection load [N]** | mm, N | its assembly's (dimmed), else rigid | above 0, up to 1000 mm; above 0; a fixed post only; both or none | How far its top moves across it under which load there, from its data sheet (2026-12-30, *built, in active development — not approved yet*): its top [gives way](../theory/post-insulators.md#a-post-that-gives-way-its-deflection) with the wire or jumper on it; its ratings and the loads at its base take the larger of that and of the rigid post. Rigid: **NOT ON THE SAFE SIDE** for the distances at its top. |
 | **Sections** | — | — | derived | The sections through its wire points. |
 | **Description** | — | none | free text | |
 
 A string's direction and counterweight, its wire point's set and a post
-insulator's fields are in its window ([Edit on a
+insulator's other fields are in its window ([Edit on a
 string](tools-general.md#edit-on-a-string)).
 
 ## The Insulator assemblies table
@@ -256,6 +259,7 @@ The same assemblies file by file, with their volumes, are edited in the
 | **Compression [N]** | N | not given | above 0; a post only | A post's rated load in compression along it. |
 | **Ratings** | — | not stated (read as failing loads) | failing load, design value | What its Max load, Cantilever and Compression are (2026-12-08): a **failing load** (the data sheet's specified mechanical failing load) is divided by the rule's strength factor in [String checks](string-checks.md#what-is-assumed); a **design value** (already divided by the material factor γM) is compared as given. Its strings take it with its ratings (design values only where theirs say so too). |
 | **Ice diameter [mm]** | mm | not given | above 0, up to 2000; a post only | A post's diameter over its sheds, for [the ice on the post itself](../theory/post-insulators.md#the-ice-on-the-post-itself) (2026-12-26). Not given: no ice on it, said **NOT ON THE SAFE SIDE** in the cases with ice. |
+| **Deflection [mm]**, **Deflection load [N]** | mm, N | rigid | above 0, up to 1000 mm; above 0; a fixed post only; both or none | How far a post's top moves across it under which load there, from its data sheet (2026-12-30, *built, in active development — not approved yet*): its top [gives way](../theory/post-insulators.md#a-post-that-gives-way-its-deflection), its strings take it unless they give their own. Not given: rigid, **NOT ON THE SAFE SIDE** for the distances at its top. |
 
 ## The String shapes table
 

@@ -74,10 +74,44 @@ pub(super) fn insulator_rows(model: &Model) -> Vec<Row> {
                     .map_or(String::new(), |k| k.as_str().replace('_', " ")),
                 a.ice_diameter
                     .map_or(String::new(), |d| f(d.si() * 1000.0, 1)),
+                deflection_cells(a)[0].clone(),
+                deflection_cells(a)[1].clone(),
             ],
             defaulted: Vec::new(),
         })
         .collect()
+}
+
+/// The deflection cells of assembly `a`: how far, mm; under which load, N.
+fn deflection_cells(a: &ohl_structures::InsulatorAssembly) -> [String; 2] {
+    a.deflection
+        .map(|d| d.si())
+        .map_or_else(Default::default, |d| [f(d.by * 1000.0, 2), f(d.under, 0)])
+}
+
+/// A post's deflection from its two cells (mm, N) of `name`: none when both
+/// are empty.
+///
+/// # Errors
+///
+/// One without the other, or no number.
+pub(super) fn deflection_of(
+    [by, under]: &[String; 2],
+    name: &str,
+) -> Result<Option<ohl_structures::insulators::PostDeflection>, String> {
+    let by = opt_num(by, &format!("{name} deflection"))?;
+    let under = opt_num(under, &format!("{name} deflection load"))?;
+    match (by, under) {
+        (None, None) => Ok(None),
+        (Some(mm), Some(under)) => Ok(Some(ohl_structures::insulators::PostDeflection {
+            by: mm / 1000.0,
+            under,
+        })),
+        _ => Err(format!(
+            "{name}: a post's deflection is two values, how far (mm) and under which load (N): \
+             give both or none"
+        )),
+    }
 }
 
 /// The string library's changes: its files written or deleted; strings
@@ -181,6 +215,10 @@ pub(super) fn insulator_changes(
                 .map_or(String::new(), |d| f(d.si() * 1000.0, 1))
         {
             a.ice_diameter = opt_num(&shown, &what("ice diameter"))?.map(Length::from_millimeters);
+        }
+        let shown = [col("deflection"), col("deflection load")].map(|k| c.get(k));
+        if shown.each_ref().map(|t| t.trim()) != deflection_cells(a).each_ref().map(|t| t.trim()) {
+            a.deflection = deflection_of(&shown, &a.id)?.map(Into::into);
         }
         a.validate().map_err(|e| format!("{}: {e}", a.id))
     };

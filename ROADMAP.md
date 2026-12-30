@@ -2373,9 +2373,13 @@ Built, in active development, not approved yet
   with the wires or jumpers it holds; its ratings and the loads on the
   structure take the larger of that and of the rigid post. Without the value
   every result as before.
+  [x] Entered in OHL-Design's string window, its Strings table and its
+  Insulator assemblies table, and in OHL-Structure's Strings table; the
+  clamp's exit direction in the Strings tables too (2026-12-30).
   [ ] Where two sections end at one post, and with a jumper given by its
-  tension (held rigid, said). [ ] The same value in OHL-Structure's table (its
-  files keep it).
+  tension (held rigid, said). [ ] A note with the clearance results where a
+  post gives no deflection: its wires can hang further aside than shown
+  (today said in the theory and the forms only).
 - [ ] 5 — a rigid conductor (tube or bar) on posts: its own section, wind
   and ice on it, held at its ends and along it by posts (a continuous
   beam, its reactions to the posts), its deflection against an optional
@@ -2391,7 +2395,7 @@ Built, in active development, not approved yet
 > tube dimensions given on the jumper? 5. Short-circuit forces needed?
 > Then the standard's document first. 6. In OHL-Design now, or ground
 > posts and busbars left for OHL-Substations? (Question 2, a rigid post
-> by default: built so; the deflection not yet.)
+> by default: built so; the deflection is part 4d.)
 > **Decision (2026-12-08):** as recommended — 1. a line entry first;
 > 3. on the ground, the pedestal is part of the post support; 4. the
 > tube's sizes given on the jumper; 5. short-circuit forces only with
@@ -2401,7 +2405,10 @@ Built, in active development, not approved yet
 > own ice now; the tube on posts as its own part afterwards;
 > short-circuit forces only with the standard's text (as decided
 > 2026-12-08). A core change of the solve and the insulator library:
-> approved, not built.
+> built as parts 4c and 4d.
+> **Decision (2026-12-30):** "Ok", to 4d, to the clamp held in the post's
+> exit direction (4b) and to four repairs of the wind on what holds a
+> jumper and of its estimated loads.
 > **Open questions (2026-12-27):** 1. A load case's rules for single spans
 > are relative to a structure's own spans; one that holds only a jumper has
 > none, so no rule takes effect there (its case's notes say so).

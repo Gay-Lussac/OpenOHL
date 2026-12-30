@@ -497,6 +497,7 @@ impl TableKind {
                     // The structure as stored, found once (not for each
                     // of its strings).
                     let stored = model.stored_line().and_then(|l| l.structure(&s.id));
+                    let deflection = ["deflection mm", "deflection load N"].map(|c| self.column(c));
                     s.strings.iter().map(move |x| {
                         let sets = string_sets(s, x);
                         let dead_end = if crate::kept::searched() {
@@ -527,14 +528,20 @@ impl TableKind {
                             .and_then(|o| o.string(&x.label))
                             .map_or(x.ratings, |o| o.ratings);
                         let ratings_inherited = x.ratings.is_some() && own_ratings.is_none();
+                        // Its deflection likewise.
+                        let bent_inherited = x.deflection.is_some()
+                            && stored
+                                .and_then(|o| o.string(&x.label))
+                                .is_some_and(|o| o.deflection.is_none());
                         Row {
                             // Not flagged: from where it is.
-                            defaulted: (0..18)
+                            defaulted: (0..super::columns::STRINGS.len())
                                 .map(|c| {
                                     (c == 9 && !x.strain)
                                         || (11..15).contains(&c) && inherited[c - 11]
                                         || c == 15 && ratings_inherited
                                         || c == 8 && push_inherited
+                                        || deflection.contains(&c) && bent_inherited
                                 })
                                 .collect(),
                             key: format!("{}\t{}", s.id, x.label),
@@ -571,6 +578,10 @@ impl TableKind {
                                 own_ratings
                                     .or(x.ratings)
                                     .map_or(String::new(), |k| k.as_str().replace('_', " ")),
+                                limit(x.exit_angle_deg, 2),
+                                limit(x.exit_direction_deg, 2),
+                                limit(x.deflection.map(|d| d.by * 1000.0), 2),
+                                limit(x.deflection.map(|d| d.under), 0),
                                 sets.iter()
                                     .map(|set| {
                                         through.get(&(s.id.as_str(), *set)).copied().unwrap_or(0)

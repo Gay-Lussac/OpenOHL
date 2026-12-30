@@ -416,6 +416,29 @@ fn insulators_are_made_posts() {
     }
     change(&mut iced, &s, StringChange::IceDiameter(None)).unwrap();
     assert!(!iced.to_string().contains("ice_diameter"));
+    // Its deflection (2026-12-30): both values, version 45; nought and metres
+    // for millimetres refused; hinged or taken away, the key goes.
+    let bent = |by, under| {
+        let d = ohl_structures::insulators::PostDeflection { by, under };
+        StringChange::Deflection(Some(d))
+    };
+    let mut way = doc.clone();
+    change(&mut way, &s, bent(0.025, 5000.0)).unwrap();
+    let text = way.to_string();
+    assert!(
+        text.contains("deflection = { by = \"0.025 m\", under = \"5000 N\" }")
+            && text.contains("version = 45"),
+        "{text}"
+    );
+    assert_eq!(
+        read(&way).strings[0].deflection.unwrap().si().stiffness(),
+        200_000.0
+    );
+    for (by, under) in [(0.0, 5000.0), (25.0, 5000.0), (0.025, 0.0)] {
+        assert!(change(&mut way, &s, bent(by, under)).is_err());
+    }
+    change(&mut way, &s, StringChange::Deflection(None)).unwrap();
+    assert!(!way.to_string().contains("deflection"));
     // A brace to a fixed post's wire point: refused; hinged, then braced.
     let t = read(&doc);
     let (b, _) = new_string(&mut doc, &t, &a2, None, 6.5, None).unwrap();

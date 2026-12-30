@@ -1969,7 +1969,9 @@ fn post_ui(ui: &mut egui::Ui, x: &mut StringRow, gives: Option<&Gives>) {
             .checkbox(&mut dir, "in plan")
             .on_hover_text(
                 "Its direction in plan, in the structure's axes (0 ahead along the line, 90 to \
-                 the right). Unticked: towards the jumper's other end",
+                 the right). It also holds the clamp of a jumper passing through in that line, and \
+                 the jumper's moment on it goes to the post's base. Unticked: towards the \
+                 jumper's other end, and a clamp a jumper passes through turns freely",
             )
             .changed()
         {

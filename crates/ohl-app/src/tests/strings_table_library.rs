@@ -18,7 +18,10 @@ use ohl_structures::{Freedom, RatingKind};
 const K: TableKind = TableKind::Strings;
 
 /// The stored line with `cells` (key, column, text) of the table applied.
-fn applied(m: &model::Model, cells: &[(&str, &str, &str)]) -> Result<ohl_line::Line, String> {
+pub(super) fn applied(
+    m: &model::Model,
+    cells: &[(&str, &str, &str)],
+) -> Result<ohl_line::Line, String> {
     let mut page = TablePage::default();
     for (key, column, text) in cells {
         let row = page.edits.entry((*key).to_owned()).or_default();
@@ -36,7 +39,7 @@ fn applied(m: &model::Model, cells: &[(&str, &str, &str)]) -> Result<ohl_line::L
     Ok(line)
 }
 
-fn string<'a>(line: &'a ohl_line::Line, key: &str) -> &'a InsulatorString {
+pub(super) fn string<'a>(line: &'a ohl_line::Line, key: &str) -> &'a InsulatorString {
     let (id, label) = key.split_once('\t').unwrap();
     line.structure(id).unwrap().string(label).unwrap()
 }

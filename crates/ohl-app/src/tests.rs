@@ -89,6 +89,7 @@ mod strings_deleted_assembly;
 mod strings_given_here;
 mod strings_picking;
 mod strings_table_library;
+mod strings_table_posts;
 mod strings_type_shapes;
 mod strings_window_stored;
 mod strings_wrong_entry;

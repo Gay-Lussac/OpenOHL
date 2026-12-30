@@ -408,6 +408,18 @@ pub(super) const INSULATORS: &[Column] = &[
         Yes,
         "mm, a post's diameter over its sheds, for the ice on it in the cases with ice; empty: no ice on the post, said NOT ON THE SAFE SIDE there",
     ),
+    (
+        "deflection",
+        90.0,
+        Yes,
+        "mm, how far a post's top moves across it under the deflection load (its data sheet's): its top gives way as a spring; empty: rigid, NOT ON THE SAFE SIDE for distances at its top",
+    ),
+    (
+        "deflection load",
+        120.0,
+        Yes,
+        "N, the load across a post at its top its deflection is given for; given with it",
+    ),
 ];
 
 pub(super) const STRING_SHAPES: &[Column] = &[
@@ -553,6 +565,30 @@ pub(super) const STRINGS: &[Column] = &[
         100.0,
         Yes,
         "what its ratings (max load, compression; a post's cantilever) are: failing load (the data sheet's specified mechanical failing load, divided by the rule's strength factor in String checks) or design value (already divided by the material factor, compared as given); empty: not stated, read as failing loads. Shown dimmed: the kind it takes with its assembly's ratings. Where it takes ratings of both, String checks takes them together: a design value only where every rating taken says so",
+    ),
+    (
+        "exit angle °",
+        90.0,
+        Yes,
+        "a post's: the angle from the horizontal its clamp holds a jumper at, -90 to 90 (negative: down); empty: level",
+    ),
+    (
+        "exit direction °",
+        110.0,
+        Yes,
+        "a post's: its clamp's direction in plan, in the structure's axes (0 ahead along the line, 90 to the right). It also holds the clamp of a jumper passing through in that line; empty: towards the jumper's other end, and a clamp a jumper passes through turns freely",
+    ),
+    (
+        "deflection mm",
+        95.0,
+        Yes,
+        "a fixed post's: how far its top moves across it under the deflection load (its data sheet's): its top gives way as a spring; empty: its assembly's, else rigid (NOT ON THE SAFE SIDE for distances at its top). Shown dimmed: its assembly's",
+    ),
+    (
+        "deflection load N",
+        120.0,
+        Yes,
+        "the load across a fixed post at its top its deflection is given for; given with it. Shown dimmed: its assembly's",
     ),
     (
         "sections",

@@ -939,6 +939,10 @@ pub enum StringChange {
     /// A fixed post's ice diameter over its sheds, m (structure file version
     /// 43, 2026-12-26; none: its library post's, else no ice on it).
     IceDiameter(Option<f64>),
+    /// How far a fixed post's top moves across it under which load there
+    /// (structure file version 45, 2026-12-30; none: its library post's, else
+    /// rigid).
+    Deflection(Option<ohl_structures::insulators::PostDeflection>),
 }
 
 /// The structure file version that has a string's limits.
@@ -1146,6 +1150,7 @@ fn as_changed(
         StringChange::IceDiameter(v) => {
             x.ice_diameter = v.map(ohl_core::units::Length::from_meters);
         }
+        StringChange::Deflection(v) => x.deflection = v.map(Into::into),
         StringChange::CantileverLoad(v) => x.cantilever_load = v.map(Force::from_newtons),
         StringChange::ExitAngle(v) => x.exit_angle = v.map(Angle::from_degrees),
         StringChange::ExitDirection(v) => x.exit_direction = v.map(Angle::from_degrees),
@@ -1241,6 +1246,7 @@ pub fn set_string(
     let friction_given = matches!(change, StringChange::HingeFriction(Some(_)));
     let ratings_given = matches!(change, StringChange::Ratings(Some(_)));
     let ice_given = matches!(change, StringChange::IceDiameter(Some(_)));
+    let deflection_given = matches!(change, StringChange::Deflection(Some(_)));
     let e = entry(doc, "string", "label", label).ok_or_else(|| format!("no string {label}"))?;
     match change {
         StringChange::Top(top) => {
@@ -1388,6 +1394,17 @@ pub fn set_string(
                 e.remove("ice_diameter");
             }
         },
+        StringChange::Deflection(v) => match v {
+            Some(d) => {
+                let mut bent = toml_edit::InlineTable::new();
+                bent.insert("by", format!("{} m", d.by).into());
+                bent.insert("under", format!("{} N", d.under).into());
+                e.insert("deflection", toml_edit::value(bent));
+            }
+            None => {
+                e.remove("deflection");
+            }
+        },
         StringChange::Ratings(v) => match v {
             Some(k) => {
                 e.insert("ratings", toml_edit::value(k.as_str()));
@@ -1448,6 +1465,12 @@ pub fn set_string(
         raise_version(
             doc,
             i64::from(ohl_structures::structures::ICE_DIAMETER_VERSION),
+        );
+    }
+    if deflection_given {
+        raise_version(
+            doc,
+            i64::from(ohl_structures::structures::DEFLECTION_VERSION),
         );
     }
     if moves {

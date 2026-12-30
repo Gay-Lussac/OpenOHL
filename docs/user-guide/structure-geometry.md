@@ -107,7 +107,7 @@ attachment point to its wire point.
 | **weight** | N, 0–1 000 000 (default: the assembly's) | its weight, a vertical load at its wire point in the line's solve and the structure's loads |
 | **wind area** | m², 0–100 | its area facing the wind, for its wind load in the line |
 | **compression** | tick + N, 0–10 000 000 | its compression rating (a post's): unticked, not given |
-| **post** | — / *library post* / **fixed** / **hinged** | a post insulator ([below](#post-insulators-on-the-structure)); then, each ticked to give it: **rating** N (1–100 000 000), **exit** ° (−90–90), **in plan** ° (0–360), and for a hinged post **friction** N·m (0–10 000 000) |
+| **post** | — / *library post* / **fixed** / **hinged** | a post insulator ([below](#post-insulators-on-the-structure)); then, each ticked to give it: **rating** N (1–100 000 000), **exit** ° (−90–90), **in plan** ° (0–360), for a fixed post **ice Ø** mm (1–2000) and **deflection** mm (up to 1000) **under** kN (0.001–10 000), and for a hinged post **friction** N·m (0–10 000 000) |
 | **limits** | ticks: **load** N (100 000 when first ticked, 1–1 000 000 000), **swing** ° (60), **across** ° (60), **along** ° (30), each 0–180 | the string's limits: its largest load and swing angles. An assembly's are shown dimmed (inherited); ticked: the string's own. Optional: unticked, not given. Compared by OHL-Design's [String checks](string-checks.md) ([theory](../theory/string-checks.md)) |
 | **description** | text | free text |
 | **🗑** | — | deletes the string (its wire point too when no other string reaches it); one undo step |
@@ -146,12 +146,20 @@ Then, for a post, each ticked to give it: **rating** (its cantilever
 rating across it at its top, N; unticked: its library post's, else not
 checked), **exit** (the angle from the horizontal at which its clamp
 holds a jumper; unticked: level) and **in plan** (that clamp's direction,
-clockwise seen from above as the strings' directions; unticked: towards
-the jumper's other end), for a fixed post **ice Ø** (its diameter over the
+clockwise seen from above as the strings' directions, which also holds the
+clamp of a jumper [passing
+through](../theory/jumpers.md#a-clamp-held-in-one-direction) in that line;
+unticked: towards the jumper's other end), for a fixed post **ice Ø** (its diameter over the
 sheds, mm, for [the ice on the post
 itself](../theory/post-insulators.md#the-ice-on-the-post-itself); unticked:
 its library post's, else no ice on it, said **NOT ON THE SAFE SIDE** in a
-line's cases with ice; the file is raised to version 43 when it gets one),
+line's cases with ice; the file is raised to version 43 when it gets one)
+and **deflection** (how far its top moves across it, mm, **under** which
+load there, kN, both from its data sheet: type how far, then the load; in a
+line its top then [gives
+way](../theory/post-insulators.md#a-post-that-gives-way-its-deflection) with
+the wire on it; unticked: its library post's, else rigid, said **NOT ON THE
+SAFE SIDE** for the distances at its top; 2026-12-30, *built, in active development — not approved yet*; the file is raised to version 45 when it gets one),
 and for a hinged post **friction** (its hinge
 friction, N·m: the moment its hinge holds before the post turns — stick,
 then slip —, the moment going into the structure at the post's base;

@@ -390,7 +390,7 @@ fn post_cell(
         let mut dr = (direction.unwrap_or(0.0) + ahead).rem_euclid(360.0);
         let tick = ui.checkbox(&mut on, "in plan").on_hover_text(
             "Its clamp's direction in plan, clockwise seen from above (as the strings' \
-             directions)",
+             directions). It also holds the clamp of a jumper passing through in that line",
         );
         let d = ui
             .add_enabled_ui(on, |ui| {
@@ -435,6 +435,7 @@ fn post_cell(
                     d.is_pointer_button_down_on().then(|| "ice diameter".into()),
                 );
             }
+            deflection_cell(ui, s, put);
             return;
         }
         // Decided 2026-11-15: frictionless by default, a friction moment
@@ -474,6 +475,76 @@ const ICE_DIAMETER_HELP: &str = "The diameter over its sheds, from its data shee
      that gives none either, no ice on the post (NOT ON THE SAFE SIDE in the cases with ice: the \
      post and the pylon can carry more than computed; give the diameter). The loads a line gives \
      have it; loads entered by hand here do not.";
+
+/// How far a fixed post's top moves under which load (2026-12-30): given by
+/// typing how far, unticked to take it away.
+fn deflection_cell(
+    ui: &mut egui::Ui,
+    s: &ohl_structures::TypeString,
+    put: &mut impl FnMut(StringChange, Option<String>),
+) {
+    use ohl_structures::insulators::PostDeflection;
+    let given = s.deflection.map(|d| d.si());
+    let mut on = given.is_some();
+    // (No value to start from: the first one typed gives it.)
+    let tick = ui
+        .add_enabled(on, egui::Checkbox::new(&mut on, "deflection"))
+        .on_hover_text(DEFLECTION_HELP)
+        .on_disabled_hover_text(DEFLECTION_HELP);
+    let now = given.unwrap_or(PostDeflection {
+        by: 0.0,
+        under: 1000.0,
+    });
+    let (mut mm, mut kn) = (now.by * 1000.0, now.under / 1000.0);
+    let largest = 1000.0 * ohl_structures::insulators::LARGEST_DEFLECTION;
+    let by = ui
+        .add(
+            egui::DragValue::new(&mut mm)
+                .range(0.0..=largest)
+                .speed(0.1)
+                .max_decimals(2)
+                .suffix(" mm"),
+        )
+        .on_hover_text(DEFLECTION_HELP);
+    ui.label("under");
+    let under = ui
+        .add_enabled(
+            on,
+            egui::DragValue::new(&mut kn)
+                .range(0.001..=1e4)
+                .speed(0.05)
+                .max_decimals(3)
+                .suffix(" kN"),
+        )
+        .on_hover_text(DEFLECTION_HELP);
+    if tick.changed() {
+        put(StringChange::Deflection(None), None);
+    } else if (by.changed() || under.changed()) && mm > 0.0 {
+        // (The one not touched stays as it is, to the bit.)
+        let d = PostDeflection {
+            by: if by.changed() { mm / 1000.0 } else { now.by },
+            under: if under.changed() {
+                kn * 1000.0
+            } else {
+                now.under
+            },
+        };
+        let dragged = by.is_pointer_button_down_on() || under.is_pointer_button_down_on();
+        put(
+            StringChange::Deflection(Some(d)),
+            dragged.then(|| "deflection".into()),
+        );
+    }
+}
+
+/// What a fixed post's deflection does (OHL-Design's string form says the
+/// same).
+const DEFLECTION_HELP: &str = "How far its top moves across it under a load there, from its data \
+     sheet: type how far (mm), then under which load (kN). Given: in a line its top gives way as \
+     a spring, the wire or jumper on it with it; its ratings and the loads at its base take the \
+     larger of that and of a rigid post. Unticked: its library post's; where that gives none \
+     either, the post is rigid (NOT ON THE SAFE SIDE for clearances at its top: the wire there \
+     can be that far from where it is computed; give the deflection).";
 
 /// What a hinged post's hinge friction does (the post column's hover; the
 /// line's string form says the same).

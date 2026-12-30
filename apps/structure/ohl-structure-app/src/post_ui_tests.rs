@@ -93,6 +93,22 @@ fn a_type_string_is_made_a_post_drawn_and_undone() {
     h.state_mut().undo();
     h.run();
     assert_eq!(text(&h), fixed);
+    // Its deflection (2026-12-30): version 45, shown with both values; undone.
+    let d = ohl_structures::insulators::PostDeflection {
+        by: 0.025,
+        under: 5000.0,
+    };
+    change(&mut h, "S1", StringChange::Deflection(Some(d))).unwrap();
+    let bent = text(&h);
+    assert!(
+        bent.contains("version = 45") && bent.contains("by = \"0.025 m\""),
+        "{bent}"
+    );
+    assert!(shows(&h, "deflection"), "deflection");
+    shot(&mut h, "structure-post-deflection.png");
+    h.state_mut().undo();
+    h.run();
+    assert_eq!(text(&h), fixed);
     // Drawn: from A1 to W1 1.5 m up, thick, its base plate and its exit.
     let (t, insulators) = {
         let f = h.state().file.as_ref().unwrap();
