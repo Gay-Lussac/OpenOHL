@@ -23,9 +23,8 @@ built, in active development (not approved yet). Each has its own entry:
 - [A post insulator that gives way](#2026-12-28-a-post-insulator-that-gives-way-its-deflection), by the deflection of its data sheet.
 - [A clamp on a post held in one direction](#2026-12-28-a-clamp-on-a-post-held-in-one-direction), the post's exit direction.
 
-**Decision (2026-12-30):** "Yes as long as we can easily change it with tools or in the tables". So the deflection (how far, under which load) is
-entered in the string window, the Strings table and the Insulator assemblies table of OHL-Design and in OHL-Structure's Strings table. The exit
-angle and direction are in OHL-Design's Strings table too. An assembly holds no exit direction: it is where the post stands that gives it.
+The deflection (how far, under which load) is entered in the string window, the Strings table and the Insulator assemblies table of OHL-Design
+and in OHL-Structure's Strings table. The exit angle and direction are in OHL-Design's Strings table too. An assembly holds no exit direction: it is where the post stands that gives it.
 
 - **With parameters per route** the jumpers on one post that gives way are solved together under each set they may be under, as those that meet at
   a point no section ends at.

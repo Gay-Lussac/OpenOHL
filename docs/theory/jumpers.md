@@ -405,12 +405,13 @@ Newton's method converges to *any* equilibrium, and two things followed:
   shape is a saddle, the rod buckles sideways (two tests asked for the
   saddle until then; corrected). Since 2026-12-11 (O17's question 28)
   the check first tries the Cholesky decomposition of the Hessian
-  \( H \) over every direction plus a penalty on leaving the
-  constraints, \( \rho A^\mathsf{T} A \) (\( A \) the constraints'
-  rows, \( \rho \) ten times \( \lVert H \rVert / \lVert A^\mathsf{T} A
-  \rVert \)), plus half the allowance (\( 10^{-9} \) of the rod's
+  \\( H \\) over every direction plus a penalty on leaving the
+  constraints, \\( \rho A^\mathsf{T} A \\) (\\( A \\) the constraints'
+  rows, \\( \rho \\) ten times
+  \\( \lVert H \rVert / \lVert A^\mathsf{T} A \rVert \\)), plus half
+  the allowance (\\( 10^{-9} \\) of the rod's
   stiffness scale). Along the directions the constraints allow
-  (\( A z = 0 \)) the penalty is nought, so where the decomposition
+  (\\( A z = 0 \\)) the penalty is nought, so where the decomposition
   exists the least curvature over those directions is above minus half
   the allowance, and the shape is stable by the eigenvalue check as
   well: it is returned as it is, as the eigenvalue check would return
