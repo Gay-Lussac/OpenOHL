@@ -123,6 +123,8 @@ pub(crate) fn larger(way: CaseOut, rigid: CaseOut, line: &Line) -> CaseOut {
     relieved.merge(rigid.relieved);
     let mut own_pull = way.own_pull;
     own_pull.merge(&rigid.own_pull);
+    let mut broken_slack = way.broken_slack;
+    broken_slack.merge(&rigid.broken_slack);
     let flexible = match (way.flexible, rigid.flexible) {
         (Some(Ok((a, mut info))), Some(Ok((b, other)))) => {
             info.passes += other.passes;
@@ -144,6 +146,7 @@ pub(crate) fn larger(way: CaseOut, rigid: CaseOut, line: &Line) -> CaseOut {
         lifted,
         relieved,
         own_pull,
+        broken_slack,
         turned,
     }
 }

@@ -1011,6 +1011,7 @@ fn a_load_that_turns_between_the_two_is_said() {
             relieved: Default::default(),
             turned: Default::default(),
             own_pull: Default::default(),
+            broken_slack: Default::default(),
             flexible: None,
         }
     };
