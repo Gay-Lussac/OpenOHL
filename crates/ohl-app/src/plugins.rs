@@ -409,6 +409,9 @@ fn unsolved_cases(model: &crate::model::Model) -> Vec<String> {
         .collect()
 }
 
+/// Before the sections an export has no wires of.
+const WITHOUT_WIRES: &str = "; without their wires (not solved): ";
+
 /// The sections a solved weather case of `model` holds no wires for (they
 /// did not solve in it), for the export's message: "" when every section
 /// solved, else "; without their wires (not solved): weather case "…":
@@ -427,7 +430,7 @@ pub(crate) fn unsolved_sections_note(model: &crate::model::Model) -> String {
     if cases.is_empty() {
         String::new()
     } else {
-        format!("; without their wires (not solved): {}", cases.join("; "))
+        format!("{WITHOUT_WIRES}{}", cases.join("; "))
     }
 }
 
@@ -484,6 +487,9 @@ pub struct Plugins {
     pub open: bool,
     /// The last thing done, error or not.
     pub status: Option<(String, bool)>,
+    /// What an export wrote, for the status bar (taken by the app); true:
+    /// some wires are not in it.
+    pub exported: Option<(String, bool)>,
     /// A removal waiting for confirmation.
     pub confirm_remove: Option<PathBuf>,
     /// Presets… clicked: the plugin and its folder (taken by the app).
@@ -1017,18 +1023,19 @@ impl Plugins {
                     self.formats = Some(f);
                     self.reloading = false;
                 }
-                Reply::Exported(r) => {
-                    if let Some(w) = &mut self.window {
-                        w.busy = false;
-                        match r {
-                            Ok(t) => {
-                                self.status = Some((t, false));
-                                self.window = None;
-                            }
-                            Err(e) => w.error = Some(e),
-                        }
-                    }
+                Reply::Exported(Ok(t)) => {
+                    let without = t.contains(WITHOUT_WIRES);
+                    self.exported = Some((t, without));
+                    self.window = None;
                 }
+                Reply::Exported(Err(e)) => match &mut self.window {
+                    Some(w) => {
+                        w.busy = false;
+                        w.error = Some(e);
+                    }
+                    // The window closed meanwhile.
+                    None => self.exported = Some((format!("not exported: {e}"), true)),
+                },
                 Reply::ProjectCreated(r) => {
                     self.creating = false;
                     self.project_created = Some(r);

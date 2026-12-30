@@ -137,4 +137,4 @@ Read more: [LiDAR points](../user-guide/lidar-points.md),
 [Terrain surfaces](../user-guide/terrain-surfaces.md),
 [Vegetation and danger trees](../user-guide/vegetation.md).
 
-Back to the [tutorial's contents](index.md).
+Next: [12. Drawings and exports](12-drawings.md).

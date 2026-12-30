@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (the tutorial: drawings and exports; an export says in the status bar what it wrote)
+
+Built, in active development (not approved yet). [Chapter 12](../tutorial/12-drawings.md). No calculation and no file format changes.
+
+- **Chapter 12** draws the line of the tutorial on two sheets, writes the staking table and exports the line as a workbook, each step done by the test that makes the pictures.
+- **File › Export › The line… says in the status bar** what was written, with its size, and in red the sections written without their wires
+  because they did not solve. The window closes when the file is written, and what it had to say stood only in the Plugin manager, closed as a rule, though the guide promised the status bar. An export that fails after its
+  window was closed is said there too.
+
 ## 2026-12-30 (vegetation: points are called points; round buttons have names)
 
 Built, in active development (not approved yet). [Guide](../user-guide/vegetation.md). No calculation and no file format changes.

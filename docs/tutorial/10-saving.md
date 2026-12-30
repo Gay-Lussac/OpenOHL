@@ -49,8 +49,7 @@ New branch…** starts one over the routes you tick. **Versions › History
 - The weather cases, load cases and rules of the code you work to
   ([Design codes](../user-guide/design-codes.md),
   [Weather cases](../user-guide/weather.md)).
-- Drawings: **Plans & sheets › Profile sheets…** ([Drawings and profile
-  exports](../user-guide/drawings.md)).
+- Drawings: [12. Drawings and exports](12-drawings.md).
 
 Read more: [Saving](../user-guide/desktop-app.md#saving),
 [Project files](../user-guide/project.md),

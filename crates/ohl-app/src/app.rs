@@ -3061,6 +3061,9 @@ impl App {
                 command: ohl_session::Command::ReplaceLine { line },
             });
         }
+        if let Some(said) = self.plugins.exported.take() {
+            ready.status = Some(said);
+        }
         self.plugins.manager_ui(ctx);
         // 2026-12-08: the Plugin manager marks what the project joined
         // requires; hosting, the People page's change of the plugin set is

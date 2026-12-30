@@ -8,7 +8,8 @@
 //! route and the alignment, six structures, the set numbers their types
 //! bring, six sections strung, the result looked at, the jumpers at the
 //! angle structure, the results in detail, the checks, the load cases per
-//! group, the project saved and opened again, LiDAR points ([`lidar`]).
+//! group, the project saved and opened again, LiDAR points ([`lidar`]), the profile
+//! sheets, the staking table and the line exported ([`drawings`]).
 //! Each step names its chapter: a UI change that breaks the tutorial fails
 //! here.
 //!
@@ -32,6 +33,7 @@ use super::*;
 use crate::editors::Form;
 use crate::tools::Tool;
 
+mod drawings;
 mod lidar;
 
 /// The alignment points of the tutorial (chapter 2): E, N in metres, on
@@ -123,6 +125,15 @@ pub(crate) const IMAGES: &[&str] = &[
     "vegetation",
     "danger-trees",
     "lidar-surface",
+    // chapter 12
+    "sheet",
+    "profile-sheets",
+    "sheet-preview",
+    "sheet-preview-500",
+    "profile-sheets-export",
+    "drawings-done",
+    "staking-table",
+    "export-line",
 ];
 
 /// The folder the pictures go to, when they are made.
@@ -1344,6 +1355,8 @@ fn the_tutorial_builds_a_first_line() {
     }
     // Chapter 11: LiDAR points.
     lidar::chapter(&mut h, &dir);
+    // Chapter 12: drawings and exports.
+    drawings::chapter(&mut h, &dir);
     drop(h);
     std::fs::remove_dir_all(&dir).ok();
 }

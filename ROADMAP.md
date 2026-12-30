@@ -2859,7 +2859,7 @@ whole network. The program hands over the cable's values for such a study.
 ### Done and taken out of this list
 Built, in active development (not approved yet); the details are in the
 user guide, the theory and the [decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md).
-- **O1. Tutorial "Start from scratch"** (2026-10-25; LiDAR points 2026-12-30): twelve chapters in
+- **O1. Tutorial "Start from scratch"** (2026-10-25; LiDAR points, drawings and exports 2026-12-30): thirteen chapters in
   `docs/tutorial/`, Help › Start from scratch in both applications, each
   chapter's steps run by a test (`crates/ohl-app/src/tests/tutorial.rs`).
 - **O16. Background maps imported into the project** (2026-10-25): an
@@ -3049,8 +3049,8 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   ([review](docs/development/help-review-2026-12-06.md#the-audit-again-2026-12-08-batch-m1)).
   **Left:** the gaps M1-a (pictures of nine small windows), M1-b (a
   windows-by-title index), M1-c (general pages still mixing reference
-  and workflow), M1-d (tutorial chapters for drawings and
-  OHL-Structure; the one for the ground and its LiDAR points built 2026-12-30). *Done 2026-12-09 (questions 38–42, decided as
+  and workflow), M1-d (a tutorial chapter for OHL-Structure;
+  those for LiDAR points and for drawings built 2026-12-30). *Done 2026-12-09 (questions 38–42, decided as
   recommended; built, in active development, not approved yet):* the
   buckling factor's hover says the buckling lengths come from what braces
   the member when unticked (38); one name, *Insulator assemblies*, for the
