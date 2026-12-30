@@ -200,6 +200,16 @@ fn print_case(line: &ohl_line::Line, s: &FlexibleSolve) {
             change.map_or_else(|| "less than 1 N".to_owned(), |(_, t)| t)
         );
     }
+    for (section, r) in line.sections.iter().zip(&s.sections) {
+        if let Err(e) = r {
+            let e = e.to_string();
+            let why = e.strip_prefix("invalid line: ").unwrap_or(&e);
+            println!("    section {} not solved: {why}", section.id);
+        }
+    }
+    for n in ohl_loads::reference::lost_notes(line, &s.sections) {
+        println!("    note: {n}");
+    }
     // Per section: its largest change of tension and of sag.
     let mut by_section: BTreeMap<&str, Vec<&ohl_line::solve::flexible::SpanChange>> =
         BTreeMap::new();

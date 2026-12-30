@@ -1000,7 +1000,7 @@ pub fn solve_reference(
 
 /// The notes of a reference state whose solve lost some of the wire of a
 /// section ([`crate::implausible`]): the structures' deflection has its forces.
-fn lost_notes(
+pub fn lost_notes(
     line: &Line,
     sections: &[Result<ohl_line::solve::SectionShape, ohl_line::LineError>],
 ) -> Vec<String> {

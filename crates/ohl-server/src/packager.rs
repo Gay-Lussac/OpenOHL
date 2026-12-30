@@ -1085,7 +1085,7 @@ fn shape(
     }
     let solved = ohl_line::solve::solve_one(&sub, section, &libs.cables, case);
     // (One that is no real wire, or lost some of it, as not solved.)
-    let solved = ohl_implausible::real_section(&sub, section, &libs.cables, case, solved);
+    let solved = ohl_implausible::real_alone(&sub, section, &libs.cables, case, solved);
     let (spans, error) = match solved {
         Ok(shape) => (
             shape

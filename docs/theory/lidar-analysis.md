@@ -844,8 +844,10 @@ temperatures — with its stringing, creep condition and clamping as modelled
 — until the span's sag equals the fitted sag: regula falsi (Illinois
 variant) on \\( \text{sag}(T) - D_{fit} \\), increasing in \\( T \\),
 between −30 and 120 °C, to 0.01 °C or 0.1 mm of sag (about six solves; exit
-clause 60). Outside that range no temperature is given. The temperature is
-that of the model's sag–temperature relation: errors of the model (stringing
+clause 60). Outside that range no temperature is given, nor (since 2026-12-30) where the
+sag is larger than that of the hottest wire the solve keeps whole ([a section
+too slack](../user-guide/terrain.md#a-section-too-slack-for-its-suspension-clamps)).
+The temperature is that of the model's sag–temperature relation: errors of the model (stringing
 tension, creep) show up as temperature.
 
 *Tests:* a synthetic survey of the example line at 35 °C — points every

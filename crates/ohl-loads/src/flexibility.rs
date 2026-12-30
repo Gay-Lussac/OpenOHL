@@ -1135,7 +1135,9 @@ pub struct FlexibleRun {
 /// each case (pass 0 alone). Unfactored, weather cases, the structures'
 /// own wind and ice not in their deflection (the structure loads at
 /// levels 3 and 4: [`prepare_structure_loads_at`],
-/// [`crate::structure_loads_at`]).
+/// [`crate::structure_loads_at`]). A section that lost some of its wire counts
+/// as not solved ([`crate::implausible`]), with no change of its spans; the
+/// structures' moves have its forces ([`crate::reference::lost_notes`]).
 ///
 /// Expected cost: the setup, then per case 2–5 rigid line solves (level
 /// 4: then 2–5 more, each with one full solve per flexible structure;
@@ -1174,14 +1176,26 @@ pub fn solve_line_flexible(
     let cases = cases
         .iter()
         .map(|case| {
-            ohl_line::solve::flexible::solve_line_flexible(
+            let mut s = ohl_line::solve::flexible::solve_line_flexible(
                 line,
                 library,
                 case,
                 budget,
                 &structures,
                 &options,
-            )
+            )?;
+            let real = |solved: &mut Vec<_>| {
+                let all = std::mem::take(solved);
+                *solved = crate::implausible::as_solved(line, library, case, all);
+            };
+            real(&mut s.rigid);
+            real(&mut s.sections);
+            let lost: Vec<&str> = (line.sections.iter().zip(s.rigid.iter().zip(&s.sections)))
+                .filter(|(_, (a, b))| a.is_err() || b.is_err())
+                .map(|(of, _)| of.id.as_str())
+                .collect();
+            s.spans.retain(|c| !lost.contains(&c.section.as_str()));
+            Ok(s)
         })
         .collect();
     FlexibleRun {

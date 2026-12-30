@@ -152,6 +152,48 @@ fn its_field_its_shielding_and_its_ice_jump_are_not_checked() {
     }
 }
 
+/// The lines printed at calculation level 3 name it, with no change of its
+/// tension and sag (2026-12-30: those of too little wire were printed).
+#[test]
+fn it_has_no_tension_at_calculation_level_three() {
+    let dir = temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-slack-level-{}", std::process::id())),
+    );
+    let types = dir.join("Structures");
+    std::fs::create_dir_all(&types).unwrap();
+    for f in std::fs::read_dir(example("Structures")).unwrap() {
+        let f = f.unwrap();
+        if f.path().is_file() {
+            std::fs::copy(f.path(), types.join(f.file_name())).unwrap();
+        }
+    }
+    let mut line = ohl_line::Line::load(&example("synthetic-line-typed.ohl.json")).unwrap();
+    line.sections[0].stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+    let wind = "[[case]]\nname = \"wind\"\ntemperature = \"15 °C\"\nwind_pressure = \"600 Pa\"\n";
+    std::fs::write(dir.join("w.ohlwc"), wind).unwrap();
+    let args = "line l.ohl.json --weather w.ohlwc --calculation-level 3";
+    let args: Vec<&str> = args.split(' ').collect();
+    for blocks in [
+        ohl_line::InTheBlocks::Sheaves,
+        ohl_line::InTheBlocks::EqualH,
+    ] {
+        line.solver.blocks = blocks;
+        std::fs::write(dir.join("l.ohl.json"), line.to_json()).unwrap();
+        let said = text(&ohl_in(&dir, &args));
+        let (_, level) = said.split_once("largest H change").expect(&said);
+        let lost = blocks == ohl_line::InTheBlocks::Sheaves;
+        assert_ne!(
+            level.lines().any(|l| l.starts_with("    S1 ")),
+            lost,
+            "{said}"
+        );
+        let named = "    section S1 not solved: no usable solution";
+        assert_eq!(said.contains(named), lost, "{said}");
+        let note = "The structures' deflection with section S1 short of wire";
+        assert_eq!(said.contains(note), lost, "{said}");
+    }
+}
+
 /// `ohl project apply --solve` names it.
 #[test]
 fn an_edit_that_makes_it_so_says_it() {

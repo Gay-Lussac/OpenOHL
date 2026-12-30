@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (a section that lost some of its wire: sagging to the limits, the temperature at the survey, calculation level 3)
+
+Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-section-too-slack-for-its-suspension-clamps),
+[theory](../theory/sagtension.md#sag-to-limits-on-the-line). No file format changes. No tension found changes.
+
+- **Sagging to the limits** looks at every trial. One that lost wire says only that the tension is higher: the search goes on above it, so a search that
+  starts too slack still finds its tension. Where the rules allow only such tensions the section is not sagged and NOT CHECKED, with the reason.
+  Before, no wrong tension came out either (two sections of the example, limits from 1 to 7 kN): a wire that lost length pulls harder than the tension
+  typed, so the rule counted as broken. But the reason given was that of a much slacker trial further down, and nothing said NOT CHECKED.
+- **The temperature at the survey:** a sag larger than that of the hottest wire that keeps its length gives no temperature, with why. Before, it read as
+  outside the range asked for, and in a narrow band of sags as a wrong temperature: 113 °C on a section of the example strung with 3 240 N, which
+  keeps its wire up to some 40 °C only. `ohl` goes on with the other spans where one has none; before, the whole run ended there.
+- **`ohl line --calculation-level 3|4`** names such a section, without a change of its tension and sag, and says that the structures' deflection has its forces.
+- **A section solved alone** (one being edited, a wire tried, a version compared) is judged with the wire type it names, no longer with the one the line
+  has for it: a target typed together with another wire type could be refused though it was sound, or taken though wire was missing.
+- **What it costs:** sagging the example's sections to one rule in five weather cases, 45 trials: 933 ms, 931 before (best of 15). Where nothing
+  is found because the wire is too slack, 25 trials in the place of 12.
+
 ## 2026-12-30 (foundations: a pile through its pad)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#a-pile-through-the-pad).

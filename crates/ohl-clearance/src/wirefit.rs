@@ -465,8 +465,9 @@ impl WireCollector {
 
 /// The temperature at which the model's span `span` of `section` sags
 /// `sag` (m) in still air, °C, searched within `range`; `Ok(None)` when
-/// the sag is outside what the range gives. Exit clause: `budget`, one
-/// step per section solve (about 6 are usual).
+/// the sag is outside what the range gives; an error when it is larger than
+/// that of the hottest wire that keeps its length ([`crate::implausible`]).
+/// Exit clause: `budget`, one step per section solve (about 6 are usual).
 ///
 /// Cost: one section solve per step (finite elements: a few ms to tens of
 /// ms per section).
@@ -482,7 +483,11 @@ pub fn estimate_temperature(
     // Under the section's own routes' parameters, once for every step.
     let own = line.for_section_alone(section);
     let line = own.as_deref().unwrap_or(line);
+    let strung = crate::implausible::Strung::of(line);
     let mut run = budget.start();
+    // How much more it sags than `sag`. One that lost some of its wire hangs
+    // higher than it does: it only says that the temperature is lower, and
+    // nothing where even it does not reach the sag.
     let mut sag_at = |t: f64| -> Result<f64, String> {
         run.step()
             .map_err(|e| format!("temperature search stopped: {e}"))?;
@@ -495,11 +500,15 @@ pub fn estimate_temperature(
             &ohl_wirefe::default_fe_budget(),
         )
         .map_err(|e| e.to_string())?;
-        shape
-            .spans
-            .get(span)
+        let more = (shape.spans.get(span))
             .map(|s| s.sag - sag)
-            .ok_or_else(|| format!("section {} has no span {span}", section.id))
+            .ok_or_else(|| format!("section {} has no span {span}", section.id))?;
+        if more < 1e-4
+            && let Some(why) = strung.alone(section, cable, &case, &shape)
+        {
+            return Err(format!("at {t:.0} °C {why}"));
+        }
+        Ok(more)
     };
     let (mut a, mut b) = range;
     let (mut fa, mut fb) = (sag_at(a)?, sag_at(b)?);
@@ -681,5 +690,45 @@ mod tests {
         let cable = library.get(&section.cable).unwrap();
         let far = estimate_temperature(&line, section, cable, 0, 100.0, (-20.0, 100.0), &budget);
         assert_eq!(far, Ok(None));
+    }
+
+    /// S1 strung with 3 240 N keeps its wire up to some 40 °C and hangs no
+    /// lower when hotter, as solved: a larger sag surveyed gives no
+    /// temperature, with why (2026-12-30: it read 113 °C, or "outside the
+    /// range"); a smaller one its own, though the search starts at a
+    /// temperature that loses wire.
+    #[test]
+    fn no_temperature_from_a_wire_that_lost_some_of_it() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut line =
+            Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        line.sections[0].stringing = ohl_line::Stringing::tension(3240.0, 15.0);
+        let section = &line.sections[0];
+        let cable = library.get(&section.cable).unwrap();
+        let at = |t: f64| {
+            let case = WeatherCase::still("survey", Temperature::from_celsius(t));
+            let shape = ohl_line::solve::solve_one(&line, section, &library, &case).unwrap();
+            let lost = crate::implausible::Strung::of(&line).alone(section, cable, &case, &shape);
+            (shape.spans[1].sag, lost.is_some())
+        };
+        let ((warm, sound), (hot, lost)) = (at(20.0), at(100.0));
+        assert!(!sound && lost && hot > warm, "{warm} {hot}");
+        let budget = Budget::new().max_iterations(60);
+        let found =
+            |sag: f64| estimate_temperature(&line, section, cable, 1, sag, (-30.0, 120.0), &budget);
+        let t = found(warm).unwrap().expect("within the range");
+        assert!((t - 20.0).abs() < 0.5, "{t}");
+        for more in [0.0, 0.01, 0.5, 5.0] {
+            let e = found(hot + more).expect_err("no wire of its length");
+            assert!(e.contains(" m of wire are missing in it"), "{e}");
+        }
+        for k in 0..20 {
+            let sag = warm + (hot - warm) * f64::from(k) / 20.0;
+            if let Ok(t) = found(sag) {
+                let (own, lost) = at(t.expect("within the range"));
+                assert!(!lost && (own - sag).abs() < 1e-2, "{sag}: {t:?}, {own}");
+            }
+        }
     }
 }

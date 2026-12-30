@@ -1167,6 +1167,7 @@ pub(super) fn reach_target(
     let old = model.line.sections.iter().find(|s| s.id == form.id);
     let own = old.and_then(|s| model.line.for_section_alone(s));
     let line = own.as_deref().unwrap_or(&model.line);
+    let strung = ohl_loads::implausible::Strung::of(line);
     // One that is no solution because it lost some of its wire
     // ([`ohl_loads::implausible`]) is slacker than any that is: endlessly.
     let mut eval = |v: f64| -> Result<f64, String> {
@@ -1174,7 +1175,8 @@ pub(super) fn reach_target(
         let section = form.section(old)?;
         let shape = ohl_line::solve::solve_one(line, &section, &model.library, weather)
             .map_err(|e| e.to_string())?;
-        let lost = ohl_loads::implausible::section(line, &section, &model.library, weather, &shape);
+        let lost = (model.library.get(&section.cable))
+            .and_then(|cable| strung.alone(&section, cable, weather, &shape));
         Ok(match (measure, lost) {
             (Measure::Tension, Some(_)) => f64::NEG_INFINITY,
             (Measure::Sag, Some(_)) => f64::INFINITY,

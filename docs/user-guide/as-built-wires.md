@@ -128,7 +128,7 @@ without a filter); a row clicked selects the span.
 | **Model sag [m]** | m | the model's sag in the compared case |
 | **Δsag [m]** | m | fitted minus model: positive, the wire hangs lower than modelled |
 | **Δmid [m]** | m | the height difference at mid-span, fitted minus model |
-| **Temperature [°C]** | °C | the conductor temperature at the survey (empty: not estimated, or outside −30 to 120 °C) |
+| **Temperature [°C]** | °C | the conductor temperature at the survey (empty: not estimated, outside −30 to 120 °C, or, said in a note, the wire [too slack to be solved](terrain.md#a-section-too-slack-for-its-suspension-clamps) at the sag surveyed) |
 
 **Export CSV…** writes the rows (`as-built-table.csv`). The results are
 marked *out of date* when the line or the points change

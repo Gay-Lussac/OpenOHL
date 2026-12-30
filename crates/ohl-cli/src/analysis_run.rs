@@ -2037,7 +2037,12 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
                 f.sag,
                 (a.min_temperature, a.max_temperature),
                 &budget,
-            )?
+            )
+            .unwrap_or_else(|e| {
+                let wire = wire_name(w);
+                println!("  note: {wire}: no temperature at the survey: {e}");
+                None
+            })
         };
         temps.extend(temperature);
         println!(

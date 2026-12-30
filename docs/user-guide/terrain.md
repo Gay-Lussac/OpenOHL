@@ -880,6 +880,9 @@ Since 2026-12-30 (built, in active development, not approved yet) also:
 | Web viewer, a country server's tiles | not drawn; named with the reason |
 | Versions, a branch's **engineering impact** | no sag, tension or clearance on that side; the reason instead |
 | `ohl project apply --solve` | counted among those that fail to solve, and named |
+| [Sag to the limits](wire-tensions.md#sag-to-the-limits), `ohl tensions --sag-to-limits` | not sagged where only such a wire would keep the rules: **NOT CHECKED** with the reason |
+| As-built wires, the temperature at the survey | none where the sag surveyed is larger than that of the hottest wire that can be solved; a note gives the reason |
+| `ohl line --calculation-level 3` or `4` | named in each case, with no change of its tension and sag; a note says that the structures' deflection has its forces |
 
 **NOT ON THE SAFE SIDE: with a broken wire, wire lost in that case alone is
 not found.** *Left out:* where a load case breaks the whole phase in a span,
