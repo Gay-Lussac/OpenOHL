@@ -56,17 +56,63 @@ static RUNS: Mutex<BTreeMap<u8, LevelRun>> = Mutex::new(BTreeMap::new());
 
 /// Records `run` as the last at level `level` (2, 3 or 4).
 pub fn record(level: u8, run: LevelRun) {
+    #[cfg(test)]
+    tests_own::keep(level, run.clone());
     RUNS.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .insert(level, run);
 }
 
-/// The last run at level `level` on this computer.
-pub fn last(level: u8) -> Option<LevelRun> {
+/// The last run at level `level` on this computer, as the window shows it.
+#[cfg(not(test))]
+fn shown(level: u8) -> Option<LevelRun> {
     RUNS.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .get(&level)
         .cloned()
+}
+
+/// In a test: only what that test gives ([`tests_own`]). Another test's check
+/// that ends between a click's frames would write another text beside the
+/// choices and move them away from under the click (2026-12-30).
+#[cfg(test)]
+fn shown(level: u8) -> Option<LevelRun> {
+    tests_own::given(level)
+}
+
+/// The runs a test shows in the window, and what the checks it runs record.
+#[cfg(test)]
+pub(crate) mod tests_own {
+    use super::{BTreeMap, LevelRun, Mutex};
+    use std::cell::RefCell;
+
+    thread_local! {
+        static GIVEN: RefCell<BTreeMap<u8, LevelRun>> = const { RefCell::new(BTreeMap::new()) };
+    }
+
+    /// Every run recorded, in order.
+    static RECORDED: Mutex<Vec<(u8, LevelRun)>> = Mutex::new(Vec::new());
+
+    /// Shows `run` in this test's windows as the last at `level`.
+    pub(crate) fn give(level: u8, run: LevelRun) {
+        GIVEN.with_borrow_mut(|g| g.insert(level, run));
+    }
+
+    pub(super) fn given(level: u8) -> Option<LevelRun> {
+        GIVEN.with_borrow(|g| g.get(&level).cloned())
+    }
+
+    pub(super) fn keep(level: u8, run: LevelRun) {
+        RECORDED.lock().unwrap().push((level, run));
+    }
+
+    /// The last run at `level` of the check `what` (its words begin so): the
+    /// tests beside record theirs too.
+    pub(crate) fn recorded(level: u8, what: &str) -> Option<LevelRun> {
+        let all = RECORDED.lock().unwrap();
+        let of = |r: &&(u8, LevelRun)| r.0 == level && r.1.what.starts_with(what);
+        all.iter().rev().find(of).map(|r| r.1.clone())
+    }
 }
 
 /// The runs kept with the application.
@@ -142,14 +188,14 @@ pub fn beside(choice: ohl_line::StructuresInSolve) -> String {
     use ohl_line::StructuresInSolve as S;
     let passes = f64::from(ohl_line::solve::flexible::EXPECTED_PASSES);
     match choice {
-        S::Rigid => match last(2) {
+        S::Rigid => match shown(2) {
             Some(r) => format!(
                 "Last run here: {} in {:.1} s ({}).",
                 r.what, r.seconds, r.line
             ),
             None => "Time: one line solve per case (no run measured here yet).".to_owned(),
         },
-        S::Linear => match (last(3), last(2)) {
+        S::Linear => match (shown(3), shown(2)) {
             (Some(r), _) => {
                 let mut t = format!(
                     "Last run here: {} in {:.1} s ({}{}{}).",
@@ -186,7 +232,7 @@ pub fn beside(choice: ohl_line::StructuresInSolve) -> String {
                  effect is shown after a run."
             ),
         },
-        S::Full => match (last(4), last(3), last(2)) {
+        S::Full => match (shown(4), shown(3), shown(2)) {
             (Some(r), _, _) => {
                 let mut t = format!(
                     "Last run here: {} in {:.1} s ({}{}{}).",
@@ -273,7 +319,7 @@ pub fn help(line: &ohl_line::Line, types: &crate::type_index::TypeIndex) -> Stri
              ruling span stay rigid too",
         );
     }
-    if let Some(r) = last(3).filter(|r| !r.rigid.is_empty()) {
+    if let Some(r) = shown(3).filter(|r| !r.rigid.is_empty()) {
         t.push_str(&format!(
             ".\n\nTaken rigid by the last level-3 run here: {}",
             r.rigid.join("; ")

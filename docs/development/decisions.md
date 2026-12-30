@@ -27,6 +27,8 @@ changes. No result changes but for sections that lost wire.
 - **What it costs** (an invented line of 20 routes and 360 sections, best of seven): 0.7 ms beside a solve of 160 ms, or of 600 ms with a parameter set
   per route. Only a section that hangs by more than a tenth of its length costs more: 5 to 10 ms each, and 0.1 s for one that lost wire, whose sheaves
   are solved at the stringing condition again. The web viewer and an edit of the project pay it for those sections alone.
+- **A test that failed now and then** (`calculation_options_choose_the_linear_stiffness`): the time of the last run beside each choice was shared by all tests of the
+  program. A check ending in another test between two frames of a click put more text beside the choices, and the click missed. Each test now gives its own.
 
 ## 2026-12-30 (the headings of the notes in the other lists and on paper; no green where nothing was compared)
 

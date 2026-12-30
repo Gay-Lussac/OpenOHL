@@ -126,6 +126,47 @@ fn calculation_options_choose_the_linear_stiffness() {
     assert_eq!(r.model.revision(), before, "back as it was");
 }
 
+/// A check that ends between two frames of a click, as another test's beside
+/// this one, does not move the choices from under it (2026-12-30: the time of
+/// its run beside a choice took more lines, and the click missed).
+#[test]
+fn a_run_recorded_beside_leaves_the_choices_where_they_are() {
+    let model = typed_project("structures-in-solve-beside");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1600.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    let r = harness.state_mut().ready().unwrap();
+    r.solver_window = Some(r.model.line.solver);
+    const FULL: &str = "Full structures (calculation level 4)";
+    for _ in 0..8 {
+        harness.run();
+        harness.get_by_label(FULL).scroll_to_me();
+    }
+    harness.run();
+    let button = harness.get_by_label(FULL);
+    crate::calc_level::record(
+        3,
+        crate::calc_level::LevelRun {
+            what: "A test's run".into(),
+            effect: Some("the change of every span, in many words; ".repeat(30)),
+            ..Default::default()
+        },
+    );
+    button.click();
+    harness.run();
+    let chosen = harness.state_mut().ready().unwrap().solver_window.unwrap();
+    assert_eq!(chosen.structures, ohl_line::StructuresInSolve::Full);
+    // The window shows the last run of a level: here the one this test gives.
+    let run = crate::calc_level::LevelRun {
+        what: "This test's run".into(),
+        ..Default::default()
+    };
+    crate::calc_level::tests_own::give(4, run);
+    harness.run();
+    harness.get_by_label_contains("Last run here: This test's run");
+}
+
 /// Waits for a check window's job.
 pub(super) fn wait<T: Send + 'static>(job: &mut crate::job::Job<T>) -> Result<T, String> {
     let started = std::time::Instant::now();
@@ -199,8 +240,8 @@ fn wire_tensions_at_level_three_keep_the_larger_tension() {
     assert!(notes.contains("never less safe than rigid"), "{notes}");
     assert!(notes.contains("3 structure(s) flexible"), "{notes}");
     assert!(notes.contains("change against rigid"), "{notes}");
-    let last = crate::calc_level::last(3).expect("recorded");
-    assert!(last.what.starts_with("Wire tensions"), "{}", last.what);
+    let recorded = crate::calc_level::tests_own::recorded;
+    let last = recorded(3, "Wire tensions").expect("recorded");
     assert!(last.setup_seconds.is_some());
     // Said for the record: how many spans the level-3 solve governs.
     eprintln!(
@@ -226,8 +267,7 @@ fn wire_tensions_at_level_three_keep_the_larger_tension() {
     assert!(notes.contains("calculation level 4"), "{notes}");
     assert!(notes.contains("level-4 solve of its case"), "{notes}");
     assert!(!notes.contains("failed at calculation level 4"), "{notes}");
-    let last = crate::calc_level::last(4).expect("recorded");
-    assert!(last.what.starts_with("Wire tensions"), "{}", last.what);
+    let last = recorded(4, "Wire tensions").expect("recorded");
     eprintln!("level 4: {}", last.effect.unwrap_or_default());
 }
 
