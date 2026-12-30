@@ -35,13 +35,13 @@
 //!
 //! It is kept up to date by the commands applied in place (the structures
 //! changed placed again, the spans of the sections changed or through a
-//! structure changed measured; an alignment point moved: its alignments'
-//! geometry read again and the structures beside the segments that moved
-//! placed again); routes, alignments or their points added, deleted or
-//! tied otherwise, a change of the line's settings, a line made again
-//! whole, a unit of work put back or another project line worked on drop
-//! it, and it is made again when next needed (one pass over the
-//! structures and sections).
+//! structure changed measured; an alignment bent, added, deleted, put on
+//! another route or led through other points: its geometry read again, and
+//! the structures beside what differs placed again, those tied to its
+//! points among them, which lie on it); a change of the line's settings, a
+//! line made again whole, a unit of work put back or another project line
+//! worked on drop it, and it is made again when next needed (one pass over
+//! the structures and sections).
 //!
 //! It also notes **what the commands reached** ([`Reach`], 2026-12-28):
 //! whether objects came, went or were connected otherwise, whether a
@@ -83,12 +83,14 @@ fn cell_size() -> f64 {
 }
 
 /// An alignment in plan: its route, its points, their bounds (x0, y0, x1,
-/// y1; without a point: none, held as infinities).
+/// y1; without a point: none, held as infinities), and the ids of its
+/// points.
 #[derive(Debug, Clone, PartialEq)]
 struct Way {
     route: String,
     points: Vec<[f64; 2]>,
     bounds: [f64; 4],
+    through: Vec<String>,
 }
 
 /// Bounds of no point.
@@ -113,24 +115,53 @@ fn bounds_of<'a>(points: impl IntoIterator<Item = &'a [f64; 2]>) -> [f64; 4] {
 
 impl Way {
     fn of(line: &Line, index: &LineIndex, a: &ohl_line::Alignment) -> Self {
-        let points: Vec<[f64; 2]> = a
+        let through: Vec<&ohl_line::AlignmentPoint> = a
             .points
             .iter()
             .filter_map(|p| index.alignment_point(line, p))
+            .collect();
+        let points: Vec<[f64; 2]> = (through.iter())
             .map(|p| [p.position[0], p.position[1]])
             .collect();
         Self {
             route: a.route.clone(),
             bounds: bounds_of(&points),
             points,
+            through: through.iter().map(|p| p.id.clone()).collect(),
+        }
+    }
+
+    /// The points only one of it and `now` leads through: all of both on
+    /// another route.
+    fn led_otherwise<'a>(&'a self, now: &'a Way) -> Vec<&'a String> {
+        let (a, b): (BTreeSet<_>, BTreeSet<_>) =
+            (self.through.iter().collect(), now.through.iter().collect());
+        if self.route == now.route {
+            a.symmetric_difference(&b).copied().collect()
+        } else {
+            a.union(&b).copied().collect()
         }
     }
 
     /// The bounds of the segments that differ between it and `now` (before
-    /// and after).
+    /// and after): all of both on another route.
     fn moved_to(&self, now: &Way) -> Vec<[f64; 4]> {
-        if self.points.len() != now.points.len() {
+        if self.route != now.route {
             return vec![self.bounds, now.bounds];
+        }
+        let (a, b) = (&self.points, &now.points);
+        if a.len() != b.len() {
+            // Points put in or taken out: between those both begin with and
+            // those both end with, and one of these on each side.
+            let first = a.iter().zip(b).take_while(|(p, q)| p == q).count();
+            let last = (a.iter().rev().zip(b.iter().rev()))
+                .take(a.len().min(b.len()) - first)
+                .take_while(|(p, q)| p == q)
+                .count();
+            let part = |x: &[[f64; 2]]| {
+                bounds_of(&x[first.saturating_sub(1)..(x.len() - last + 1).min(x.len())])
+            };
+            return vec![part(a), part(b)];
         }
         (0..now.points.len())
             .filter(|&k| self.points[k] != now.points[k])
@@ -173,6 +204,7 @@ impl Ways {
             route,
             points,
             bounds: b,
+            ..
         } in self.0.values()
         {
             if p[0] < b[0] - REACH
@@ -230,6 +262,10 @@ pub struct Reach {
     pub(crate) moved: BTreeMap<String, [f64; 3]>,
     /// An alignment changed its course.
     pub(crate) bent: bool,
+    /// The alignment points that may be on other routes than before, named
+    /// by a command or not: an alignment came, went, is on another route or
+    /// leads through others.
+    pub(crate) points: BTreeSet<String>,
     /// The alignments whose bounds changed, and what they were.
     pub(crate) ways: BTreeMap<String, [f64; 4]>,
     /// The routes on which a station may differ.
@@ -479,8 +515,7 @@ impl PlaceIndex {
     /// routes of a structure as it is now, with the alignments given).
     /// `linked`: every line object of `changed` was there before and
     /// refers to what it did. `false`: the index cannot follow (the line's
-    /// settings changed; routes, alignments or their points came, went or
-    /// are connected otherwise) — drop it.
+    /// settings changed) — drop it.
     pub(crate) fn changed(
         &mut self,
         line: &Line,
@@ -490,20 +525,21 @@ impl PlaceIndex {
         routes: impl Fn(&Ways, &str) -> BTreeSet<String>,
     ) -> bool {
         self.reach.changed.extend(changed.iter().cloned());
-        let of_routes = |k: Kind| matches!(k, Kind::Route | Kind::Alignment | Kind::AlignmentPoint);
-        if changed
-            .iter()
-            .any(|(k, _)| *k == Kind::Meta || (!linked && of_routes(*k)))
-        {
+        if changed.iter().any(|(k, _)| *k == Kind::Meta) {
             return false;
         }
         if !linked {
             self.reach
                 .whole
                 .get_or_insert("objects added, deleted or connected otherwise");
+            // A route that came or went.
+            let routes = changed.iter().filter(|(k, _)| *k == Kind::Route);
+            (self.reach.routes).extend(routes.map(|(_, id)| id.clone()));
         }
-        // The alignments through the points that changed; the structures
-        // beside the segments that moved may be on other routes.
+        // The alignments changed and those through the points that changed;
+        // the structures beside the segments that differ may be on other
+        // routes. (Those tied to a point lie under it. A point that left an
+        // alignment, or is gone, leaves an alignment changed.)
         let mut bent: BTreeSet<&String> = BTreeSet::new();
         for (k, id) in changed {
             match k {
@@ -518,27 +554,34 @@ impl PlaceIndex {
         }
         let mut beside: BTreeSet<String> = BTreeSet::new();
         for a in bent {
-            let Some(k) = index.position(Of::Alignment, a) else {
-                return false;
-            };
-            let now = Way::of(line, index, &line.alignments[k]);
-            let Some(was) = self.ways.0.get(a) else {
-                return false;
-            };
-            self.reach.routes.insert(now.route.clone());
+            let now = (index.position(Of::Alignment, a))
+                .map(|k| Way::of(line, index, &line.alignments[k]));
+            let was = self.ways.0.get(a);
+            let both = was.into_iter().chain(&now);
+            (self.reach.routes).extend(both.map(|w| w.route.clone()));
             self.reach.bent = true;
-            if *was == now {
+            if was == now.as_ref() {
                 continue;
             }
-            for b in was.moved_to(&now) {
+            let (boxes, points) = match (was, &now) {
+                (Some(was), Some(now)) => (was.moved_to(now), was.led_otherwise(now)),
+                (Some(w), None) | (None, Some(w)) => (vec![w.bounds], w.through.iter().collect()),
+                (None, None) => unreachable!("the same, above"),
+            };
+            for b in boxes {
                 if b.iter().all(|x| x.is_finite()) {
                     beside.extend(self.structures_near(b, REACH + 1.0).into_iter().cloned());
                 }
             }
-            if was.bounds != now.bounds {
-                self.reach.ways.entry(a.clone()).or_insert(was.bounds);
+            self.reach.points.extend(points.into_iter().cloned());
+            let bounds = was.map_or(NOWHERE, |w| w.bounds);
+            if now.as_ref().map(|w| w.bounds) != Some(bounds) {
+                self.reach.ways.entry(a.clone()).or_insert(bounds);
             }
-            self.ways.0.insert(a.clone(), now);
+            match now {
+                Some(now) => self.ways.0.insert(a.clone(), now),
+                None => self.ways.0.remove(a),
+            };
         }
         let mut sections: BTreeSet<&String> = BTreeSet::new();
         for (k, id) in changed {

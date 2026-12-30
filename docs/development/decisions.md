@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (sections and alignments added are followed too)
+
+Built, in active development (not approved yet). No new message, no schema step. [Measured](performance.md#where-the-time-of-a-merge-goes-2026-12-29-2026-12-30): a branch
+with one section or ten added, or an alignment bent, is merged in about 0.35 s on a country of 12 000 structures, one with an alignment added in 0.6 s; before, the
+whole line was made again (2.6 to 3 s).
+
+- **The index by place follows** routes, alignments and their points that come, go or are connected otherwise, for edits and merges alike. A working set is worked out
+  again only where such a change reaches it.
+- **An alignment's points go with it**: after an alignment is put on another route, led through others, added or deleted, the routes of its points are renewed as well,
+  though the change names the alignment only.
+- **Left the whole way**: the line's settings changed, a branch brought in, rolled back, renamed or deleted, and more than one object in six changed.
+- **Checked** by kind of change against everything made again, on merges, reviews, reverts and each undone and done again; and in the project by random commands.
+
 ## 2026-12-30 (the tutorial: LiDAR points)
 
 Built, in active development (not approved yet). [Chapter 11](../tutorial/11-lidar.md). No calculation and no file format changes.

@@ -9,7 +9,7 @@
 //! date in place, or dropped and made again).
 
 use super::*;
-use crate::in_place_tests::{Rng, command, rich};
+use crate::in_place_tests::{Rng, command, rich, route_command};
 use crate::working_set::Pick;
 
 fn open(name: &str) -> Session {
@@ -137,13 +137,18 @@ fn extents_by_the_place_index_are_the_whole_scans() {
     assert!(s.places.is_some(), "made when first needed");
     let (mut applied, mut kept) = (0, 0);
     for step in 0..400 {
-        let c = command(&s, &mut rng);
+        let c = match rng.below(4) {
+            0 => route_command(&s, &mut rng),
+            _ => command(&s, &mut rng),
+        };
         let user = if rng.below(3) == 0 { "ben" } else { "ana" };
         if s.apply(user, c).is_err() {
             continue;
         }
         applied += 1;
         kept += usize::from(s.places.is_some());
+        s.check_kept()
+            .unwrap_or_else(|e| panic!("step {step}: {e}"));
         let picks = picks_of(&s, &mut rng);
         same(&mut s, &picks, &format!("step {step}"));
         // Dropped and made again: the same as kept up to date.
@@ -159,7 +164,7 @@ fn extents_by_the_place_index_are_the_whole_scans() {
 }
 
 #[test]
-fn the_index_follows_moves_and_names_and_drops_on_a_route_deleted() {
+fn the_index_follows_moves_names_and_an_alignment_deleted() {
     let mut s = open("follows");
     let all = Pick::Route {
         route: "main".into(),
@@ -206,7 +211,7 @@ fn the_index_follows_moves_and_names_and_drops_on_a_route_deleted() {
         &[area.to_vec(), vec![all.clone()]],
         "after the name",
     );
-    // Its alignment deleted: dropped, made again when next needed.
+    // Its alignment deleted: the structures beside it are on it no more.
     let a = (s.line().alignments.iter())
         .find(|a| a.route == "main")
         .unwrap()
@@ -221,6 +226,7 @@ fn the_index_follows_moves_and_names_and_drops_on_a_route_deleted() {
         },
     )
     .unwrap();
-    assert!(s.places.is_none(), "dropped with an alignment");
+    assert!(s.places.is_some(), "kept with an alignment deleted");
+    s.check_kept().unwrap();
     same(&mut s, &[area.to_vec(), vec![all]], "after the alignment");
 }

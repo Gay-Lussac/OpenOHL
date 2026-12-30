@@ -469,6 +469,74 @@ fn rows(path: &Path) -> Vec<String> {
     out
 }
 
+/// A random change of what gives the routes: an alignment added (first or
+/// last), put on another route, led through others of the points or the
+/// other way round, deleted alone; a route added with an alignment.
+pub(crate) fn route_command(s: &Session, rng: &mut Rng) -> Command {
+    let line = s.line();
+    let nothing = || Command::Batch { commands: vec![] };
+    if line.alignments.is_empty() || line.routes.is_empty() {
+        return nothing();
+    }
+    let mut a = line.alignments[rng.below(line.alignments.len())].clone();
+    let route = line.routes[rng.below(line.routes.len())].id.clone();
+    let value = |x: &ohl_line::Alignment| serde_json::to_value(x).unwrap();
+    let put_at = |a: &ohl_line::Alignment, ord: Option<i64>| Command::Put {
+        kind: Kind::Alignment,
+        id: a.id.clone(),
+        value: value(a),
+        ord,
+    };
+    // Some of the line's points, in their order.
+    let some = |rng: &mut Rng| -> Vec<String> {
+        (line.alignment_points.iter())
+            .filter(|_| rng.below(2) == 0)
+            .map(|p| p.id.clone())
+            .collect()
+    };
+    let n = rng.below(1000);
+    match rng.below(7) {
+        0 => {
+            a.id = format!("NA{n}");
+            a.route = route;
+            a.points = some(rng);
+            put_at(&a, (rng.below(2) == 0).then_some(-1))
+        }
+        1 => {
+            a.route = route;
+            put_at(&a, None)
+        }
+        2 => {
+            a.points = some(rng);
+            put_at(&a, None)
+        }
+        3 => {
+            a.points.reverse();
+            put_at(&a, None)
+        }
+        4 if a.points.len() > 1 => {
+            a.points.remove(rng.below(a.points.len()));
+            put_at(&a, None)
+        }
+        5 => Command::Delete {
+            kind: Kind::Alignment,
+            id: a.id,
+            confirm: true,
+        },
+        _ => {
+            let r = ohl_line::Route::new(&format!("NR{n}"), "added");
+            a.id = format!("NA{n}");
+            a.route = r.id.clone();
+            Command::Batch {
+                commands: vec![
+                    put_value(Kind::Route, &r.id, serde_json::to_value(&r).unwrap()),
+                    put_at(&a, None),
+                ],
+            }
+        }
+    }
+}
+
 /// A random change of the settings kept as objects (session schema 7,
 /// O17's C3): as a settings row (older clients, an undo of an older
 /// command) or as objects, valid or not.
@@ -927,8 +995,11 @@ fn a_unit_not_kept_is_put_back_as_the_project_read_again() {
         let mut rng = Rng(0x2545_F491_4F6C_DD1D ^ seed.wrapping_mul(0x9E37_79B9));
         for k in 0..150 {
             let at = format!("held seed {seed} step {k}");
-            let c = match rng.below(10) {
+            // (The index by place is brought back too.)
+            a.ensure_places();
+            let c = match rng.below(12) {
                 0 => settings_command(&a, &mut rng),
+                10 | 11 => route_command(&a, &mut rng),
                 1 => Command::Batch {
                     commands: vec![
                         put_value(

@@ -10,7 +10,7 @@
 //! route beside them.
 
 use super::*;
-use crate::in_place_tests::{Rng, command, settings_command};
+use crate::in_place_tests::{Rng, command, route_command, settings_command};
 use crate::shared::User;
 use crate::working_set::{Extent, Pick, RouteParts};
 
@@ -86,10 +86,10 @@ fn sets(s: &mut Session) -> Vec<Set> {
     out
 }
 
-/// A command: the in-place tests', the settings', or a structure moved a
-/// little (as a hand does) or far.
+/// A command: the in-place tests', the settings', one of the alignments and
+/// the routes, or a structure moved a little (as a hand does) or far.
 fn any(s: &Session, rng: &mut Rng) -> Command {
-    match rng.below(10) {
+    match rng.below(12) {
         0..=3 if !s.line().structures.is_empty() => {
             let line = s.line();
             let t = &line.structures[rng.below(line.structures.len())];
@@ -104,6 +104,7 @@ fn any(s: &Session, rng: &mut Rng) -> Command {
             }
         }
         4 => settings_command(s, rng),
+        10 | 11 => route_command(s, rng),
         _ => command(s, rng),
     }
 }
@@ -466,4 +467,185 @@ fn an_alignment_coming_near_is_read_with_a_route() {
     let c = at(1000.0, -200.0, "FAR-2");
     after(&mut s, &mut sets, &mut parts, c, "the alignment nearer");
     assert!(sets[4].extent.near.contains(&read), "within 500 m");
+}
+
+/// An alignment point `id` at (x, y), tied to `structure`.
+fn point(s: &Session, id: &str, x: f64, y: f64, structure: Option<&str>) -> Command {
+    let mut p = s.line().alignment_points[0].clone();
+    p.id = id.into();
+    (p.position[0], p.position[1]) = (x, y);
+    p.structure = structure.map(Into::into);
+    put(Kind::AlignmentPoint, id, &p)
+}
+
+/// Routes and alignments that come and go far from every structure, or
+/// beside a set only: each set follows, the one of a route there was not
+/// yet too.
+#[test]
+fn routes_and_alignments_come_and_go() {
+    let mut s = open("come-and-go");
+    let later = "a route made later";
+    let points = [
+        ("F1", 0.0, -2000.0),
+        ("F2", 1000.0, -2000.0),
+        ("G1", 0.0, -3000.0),
+        ("G2", 1000.0, -3000.0),
+        ("N1", 0.0, -200.0),
+        ("N2", 1000.0, -200.0),
+    ];
+    let commands = (points.iter())
+        .map(|(id, x, y)| point(&s, id, *x, *y, None))
+        .collect();
+    s.apply("ana", Command::Batch { commands }).unwrap();
+    let mut sets = sets(&mut s);
+    let mut parts = RouteParts::default();
+    s.reach_taken();
+    follow(
+        &mut s,
+        &mut sets,
+        &mut parts,
+        &BTreeSet::new(),
+        &mut BTreeMap::new(),
+        "at rest",
+    );
+    let alignment = |id: &str, route: &str, points: [&str; 2]| {
+        let points = points.map(Into::into).to_vec();
+        let a = ohl_line::Alignment::new(id, route, points);
+        put(Kind::Alignment, id, &a)
+    };
+    let gone = |kind: Kind, id: &str| Command::Delete {
+        kind,
+        id: id.into(),
+        confirm: true,
+    };
+    let n = sets.len();
+    let (main, near, made) = (0, 4, n - 3);
+    assert_eq!(sets[near].perimeter, 100.0);
+    let key = |k: Kind, id: &str| (k, id.to_owned());
+    let route = ohl_line::Route::new(later, later);
+    let mut go = |s: &mut Session, sets: &mut [Set], c: Command, at: &str| {
+        after(s, sets, &mut parts, c, at);
+        assert!(s.places.is_some(), "{at}: followed");
+        s.check_kept().unwrap();
+    };
+    go(
+        &mut s,
+        &mut sets,
+        put(Kind::Route, later, &route),
+        "a route",
+    );
+    let of = |sets: &[Set], k: usize, x: &(Kind, String)| sets[k].extent.wanted.contains(x);
+    assert!(of(&sets, made, &key(Kind::Route, later)));
+    let c = alignment("F", later, ["F1", "F2"]);
+    go(&mut s, &mut sets, c, "its alignment");
+    assert!(of(&sets, made, &key(Kind::AlignmentPoint, "F1")));
+    let c = alignment("G", "main", ["G1", "G2"]);
+    go(&mut s, &mut sets, c, "one more of main");
+    assert!(of(&sets, main, &key(Kind::Alignment, "G")));
+    let c = alignment("N", later, ["N1", "N2"]);
+    go(&mut s, &mut sets, c, "one near the branch");
+    let read = key(Kind::Alignment, "N");
+    assert!(sets[near].extent.near.contains(&read), "within 500 m");
+    let c = alignment("G", later, ["G1", "F2"]);
+    go(&mut s, &mut sets, c, "on another route");
+    assert!(!of(&sets, main, &key(Kind::Alignment, "G")));
+    for id in ["N", "G", "F"] {
+        go(&mut s, &mut sets, gone(Kind::Alignment, id), "deleted");
+    }
+    go(&mut s, &mut sets, gone(Kind::Route, later), "deleted");
+    assert!(sets[made].extent.wanted.is_empty());
+    assert!(!sets[near].extent.near.contains(&read));
+}
+
+/// A structure that names its routes itself: what uses it from outside
+/// shows the routes of an alignment point tied to it, which follow the
+/// alignment though neither the point nor the structure changes.
+#[test]
+fn a_points_routes_follow_its_alignment_in_a_towers_users() {
+    let mut s = open("point-users");
+    let mut t2 = s.line().structure("T2").unwrap().clone();
+    t2.routes = vec!["main".into()];
+    let at = t2.position;
+    let far = ohl_line::Route::new("far", "far");
+    let through = |route: &str| {
+        let points = vec!["TP".into(), "TQ".into()];
+        let a = ohl_line::Alignment::new("TA", route, points);
+        put(Kind::Alignment, "TA", &a)
+    };
+    let commands = vec![
+        put(Kind::Structure, "T2", &t2),
+        put(Kind::Route, "far", &far),
+        put(Kind::Route, "other", ohl_line::Route::new("other", "o")),
+        point(&s, "TP", at[0], at[1], Some("T2")),
+        point(&s, "TQ", at[0], -900.0, None),
+        through("far"),
+    ];
+    s.apply("ana", Command::Batch { commands }).unwrap();
+    let mut sets = sets(&mut s);
+    let mut parts = RouteParts::default();
+    s.reach_taken();
+    follow(
+        &mut s,
+        &mut sets,
+        &mut parts,
+        &BTreeSet::new(),
+        &mut BTreeMap::new(),
+        "at rest",
+    );
+    let shown = |sets: &[Set]| -> Vec<String> {
+        let users = sets[0].users.get("T2").into_iter().flatten();
+        (users.filter(|u| u.id == "TP"))
+            .flat_map(|u| u.routes.clone())
+            .collect()
+    };
+    assert_eq!(shown(&sets), ["far"]);
+    let c = through("other");
+    after(&mut s, &mut sets, &mut parts, c, "on another route");
+    assert_eq!(shown(&sets), ["other"]);
+    // Both ways a set may follow: the route's part without a perimeter is
+    // not left as it was, and the tower's users are asked about again.
+    let mut alone = RouteParts::default();
+    alone.missing(&["main".to_owned()].into(), &[0.0]);
+    let part = s.look().route_part("main", &[0.0], true).unwrap();
+    alone.keep("main".into(), part);
+    let a = s.apply("ana", through("far")).unwrap();
+    let changed: BTreeSet<(Kind, String)> = a.objects.into_iter().collect();
+    let reach = s.reach_taken();
+    let look = s.look();
+    alone.follow(look.touched(&reach, &changed).as_ref());
+    assert_eq!(alone.iter().count(), 0);
+    assert!(look.users_touched(&reach, &changed).contains("T2"));
+}
+
+/// A point put into an alignment far from both its neighbours: a structure
+/// of no route halfway to it from the one before (and away from the one
+/// after) is on the alignment's route from then on.
+#[test]
+fn a_structure_beside_a_new_segment_comes_onto_the_route() {
+    let mut s = open("new-segment");
+    let mut x = s.line().structure("T1").unwrap().clone();
+    x.id = "X".into();
+    // Between P1 (0, 0) and the point put in.
+    x.position = [150.0, -1500.0, 500.0];
+    s.apply("ana", put(Kind::Structure, "X", &x)).unwrap();
+    s.ensure_places();
+    let routes = |s: &mut Session| s.object_routes(&[(Kind::Structure, "X".into())]).remove(0);
+    assert!(routes(&mut s).is_empty());
+    let c = Command::InsertAlignmentPoint {
+        route: "main".into(),
+        index: 1,
+        position: [300.0, -3000.0, 500.0],
+        point: None,
+    };
+    s.apply("ana", c).unwrap();
+    assert!(s.places.is_some(), "followed");
+    s.check_kept().unwrap();
+    assert!(routes(&mut s).contains("main"));
+    let c = Command::RemoveAlignmentPoint {
+        route: "main".into(),
+        index: 1,
+    };
+    s.apply("ana", c).unwrap();
+    s.check_kept().unwrap();
+    assert!(routes(&mut s).is_empty());
 }

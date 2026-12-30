@@ -5223,6 +5223,10 @@ impl NetHost {
                 }
             }
         }
+        // The points of an alignment put on another route, led through
+        // others, new or gone (no command need name them).
+        let points = m.session.points_rerouted().into_iter();
+        list.extend(points.map(|id| (Kind::AlignmentPoint, id)));
         // A route lies where its alignments do.
         let ways: Vec<(Kind, String)> = (list.iter())
             .filter(|(k, _)| *k == Kind::Alignment)

@@ -1773,6 +1773,9 @@ impl Look<'_> {
                 _ => {}
             }
         }
+        // (A structure's users name the routes of a point tied to it.)
+        let points = reach.points.iter();
+        (t.keys).extend(points.map(|id| (Kind::AlignmentPoint, id.clone())));
         // On other routes with a structure: its sections, what is at
         // their structures and refers to them, and the structures of all.
         let mut queue: Vec<(Of, String)> = Vec::new();
@@ -1861,7 +1864,7 @@ impl Look<'_> {
 
     /// The structures whose users ([`Look::users_at`]) a change of
     /// `changed` (and of the commands of `reach`) may show otherwise,
-    /// where no route and no connection changed: those of the jumpers
+    /// where no structure's routes changed: those of the jumpers
     /// changed (their clamps) and, as a precaution, the structures
     /// changed, those of the sections changed, of what refers to a
     /// structure or an alignment point changed, and of what refers to
@@ -1886,6 +1889,8 @@ impl Look<'_> {
                 first.extend(referrers(of, id));
             }
         }
+        let points = reach.points.iter();
+        first.extend(points.map(|id| (Of::AlignmentPoint, id.clone())));
         let mut all = first.clone();
         for (of, id) in &first {
             if matches!(of, Of::Section | Of::Jumper) {
@@ -2175,6 +2180,18 @@ impl Session {
     ) -> Option<Vec<String>> {
         self.ensure_places();
         self.places.as_ref()?.rerouted(was)
+    }
+
+    /// The alignment points those commands may have put on other routes,
+    /// named by them or not: every point where that is not known.
+    pub fn points_rerouted(&mut self) -> Vec<String> {
+        self.ensure_places();
+        match self.places.as_ref().map(crate::places::PlaceIndex::reach) {
+            Some(r) if r.known() => r.points.iter().cloned().collect(),
+            _ => (self.line.alignment_points.iter())
+                .map(|p| p.id.clone())
+                .collect(),
+        }
     }
 
     /// Whether what the commands since [`Session::reach_taken`] changed is

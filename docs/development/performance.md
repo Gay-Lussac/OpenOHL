@@ -7198,12 +7198,26 @@ beside (load 5 to 13):
 revert are followed **as an edit is, by the objects changed**:
 
 - **The objects come from the change as it was logged**: one entry that names each object put or deleted, not from what the merge was planned to change.
-- **In doubt all of the line is made again**, as before: where the index by place does not follow the change (a section or an alignment added, an alignment
-  bent), where the change was not one entry of the log, for a branch brought in, rolled back, renamed or deleted, and where much changed (below). The server counts how often
-  and why (`at_large` of its statistics). There too only the rows that differ are written now: 2.6 s instead of 11 s.
+- **The index by place follows** also what comes, goes or is connected otherwise: sections, routes and alignments added or
+  deleted, an alignment bent, put on another route or led through other points. The structures beside what differs are placed again, and the points of such an
+  alignment. Before, a merge that added a section and moved a tower tied to an alignment made the whole line again.
+- **In doubt all of the line is made again**, as before: where the change could not be carried out in place (the line's settings), where it was not one entry
+  of the log, for a branch brought in, rolled back, renamed or deleted, and where much changed (below). The server counts how often
+  and why (`at_large` of its statistics). There too only the rows that differ are written now: 2.6 to 3 s instead of 11 s.
 - **Checked against the whole**: debug builds and tests make all indexes again after every change of the main branch and compare them, in memory and in the
   database.
 - **One transaction** as before: a merge stopped between its parts leaves nothing.
+
+**Added and bent.** The same country, nobody joined but who merges; the time everybody is held, median (range), ms, 7 merges each way; each kind goes the first
+way by itself. Measured on 2026-12-30, other builds beside at times (load 7 to 12):
+
+| On the branch | By the objects changed | All made again |
+|---|---|---|
+| One section added | 351 (329–372) | 2 705 (2 676–2 747) |
+| Ten sections added | 349 (342–356) | 2 746 (2 719–2 793) |
+| An alignment bent | 345 (340–360) | 2 715 (2 641–2 826) |
+| An alignment added along a route | 593 (569–610) | 3 035 (2 994–3 170) |
+| One structure moved, in the same run | 368 (363–378) | 2 751 (2 716–2 892) |
 
 **The border.** Structures side by side moved on a branch, both ways, nobody joined but who merges; the time everybody is held, median (range), ms, 7 merges of
 one structure, 3 of each other number:
@@ -7220,11 +7234,15 @@ one structure, 3 of each other number:
 At about 20 000 of the 109 395 objects both take as long. So all is made again where **more than one object in six** changed (and more than 500). Of a large merge
 most of the time is the change itself applied and logged (4 000 structures: 4.7 s of the 8 s), which is the same both ways.
 
-- **When a server starts**, it compares the routes and references kept in the database with those of each line, and writes what differs: about 1 s more for this country.
+- **When a server starts**, it compares the routes and references kept in the database with those of each line, and writes what differs. Timed on its own,
+  nothing to write: 1.05 s (1.04–1.06, 7 times) for this country, 0.31 s of it to work out the line's side, the rest to read the rows and compare them. The
+  whole start takes 4.6 s with it.
 - **Read with care:** Apple M1 Max, PostgreSQL on the same computer.
 
 ```bash
 cargo test --profile bench-fast -p ohl-server --features network --lib -- --ignored --nocapture what_a_merge_costs
+# without the many structures moved (6 minutes):
+OHL_MERGES=added cargo test --profile bench-fast -p ohl-server --features network --lib -- --ignored --nocapture what_a_merge_costs
 ```
 
 ## Jumpers of routes with parameters of their own (2026-12-29)
