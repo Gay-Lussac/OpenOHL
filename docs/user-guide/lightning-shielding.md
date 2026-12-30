@@ -148,9 +148,10 @@ structure (0 or the span's length: at a structure). The **margin**:
 ### 7. The results, the cross-section and the 3D view
 
 The **Results** tab shows the verdict first — red with the phases ×
-spans exposed, the metres in all and the longest (on the example: "✖ 6
-phase × spans exposed, 124 m in all — the longest S2 span 2: 25 m of
-330 m …"), green when every phase is
+spans exposed, the metres in all and the longest (on the example line
+with the terrain of `examples/synthetic-line`, as in
+[the picture](#the-results): "✖ 7 phase × spans exposed, 128 m in all —
+the longest S1 span 1: 26 m of 310 m …"), green when every phase is
 covered — then the notes, then the table, one row per phase, span, rule
 and case, the exposed first. A row clicked (or the verdict) selects its
 span, draws it in the row's weather case and draws its **cross-section
