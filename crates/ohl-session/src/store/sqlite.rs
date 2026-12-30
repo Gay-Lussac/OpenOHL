@@ -115,6 +115,13 @@ impl std::ops::Deref for SqliteStore {
     }
 }
 
+/// Whether the points of `conn`'s clouds are in it: not in a copy without
+/// them ([`SqliteStore::copy_in_memory`]).
+pub(crate) fn holds_points(conn: &Connection) -> Result<bool, SessionError> {
+    let table = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pointcloud_block'";
+    Ok(conn.prepare(table)?.exists([])?)
+}
+
 fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, SessionError> {
     Ok(conn
         .prepare("SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2")?
@@ -248,15 +255,60 @@ impl SqliteStore {
 
     /// A copy in memory of the project file at `path` (read as
     /// [`SqliteStore::open_read_only`] reads it), to upgrade without
-    /// touching the file.
+    /// touching the file: of everything but its LiDAR points
+    /// ([`ohl_pointcloud::POINT_TABLES`]; 2026-12-30: before, of those too,
+    /// as much memory as the file is large). The clouds are listed in it; to
+    /// read their points from it is refused ([`crate::points`]). They are read
+    /// from the file.
+    ///
+    /// Expected cost: one reading of the tables copied.
     pub fn copy_in_memory(path: &Path) -> Result<Self, SessionError> {
-        let from = Self::open_read_only(path)?;
-        let mut copy = Connection::open_in_memory()?;
-        rusqlite::backup::Backup::new(&from.conn, &mut copy)?.run_to_completion(
-            1024,
-            std::time::Duration::ZERO,
-            None,
-        )?;
+        use rusqlite::OpenFlags;
+        // Looked at first, on a connection of its own: a file of tables only.
+        let (from, immutable) =
+            ohl_project_file::open_as_it_is(path).map_err(SessionError::Store)?;
+        let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
+            | OpenFlags::SQLITE_OPEN_CREATE
+            | OpenFlags::SQLITE_OPEN_URI
+            | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let copy = Connection::open_in_memory_with_flags(flags)?;
+        ohl_project_file::settings(&copy)?;
+        let uri = ohl_project_file::read_only_uri(path, immutable);
+        copy.execute("ATTACH ?1 AS file", [uri])?;
+        // (The rows come in the tables' order, not in that of who refers to
+        // whom.)
+        copy.execute_batch("PRAGMA foreign_keys = OFF; BEGIN;")?;
+        let made: Vec<(String, String, String)> = copy
+            .prepare(
+                "SELECT name, tbl_name, sql FROM file.sqlite_master
+                 WHERE type IN ('table', 'index') AND sql IS NOT NULL
+                   AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
+                 ORDER BY type = 'index', rowid",
+            )?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<_, _>>()?;
+        for (name, of, sql) in &made {
+            if ohl_pointcloud::POINT_TABLES.contains(&of.as_str()) {
+                continue;
+            }
+            // (One statement, as SQLite keeps it: "CREATE TABLE …".)
+            copy.execute(sql, [])?;
+            if name == of {
+                let name = name.replace('"', "\"\"");
+                // (The revisions and their changes are read in the order
+                // they came: that of the rows.)
+                let order = if sql.to_uppercase().contains("WITHOUT ROWID") {
+                    ""
+                } else {
+                    " ORDER BY rowid"
+                };
+                copy.execute(
+                    &format!("INSERT INTO main.\"{name}\" SELECT * FROM file.\"{name}\"{order}"),
+                    [],
+                )?;
+            }
+        }
+        copy.execute_batch("COMMIT; DETACH file; PRAGMA foreign_keys = ON;")?;
         drop(from);
         let conn = ohl_project_file::take(copy).map_err(SessionError::Store)?;
         Ok(Self::of(conn))

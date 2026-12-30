@@ -570,6 +570,16 @@ pub type Move<'a> = &'a dyn Fn(&mut [[f64; 3]]) -> Result<(), String>;
 /// A block's columns as stored: xyz, intensities, returns.
 type BlockColumns = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>);
 
+/// The tables that hold the points themselves, whatever build made the file:
+/// nearly all of a project with LiDAR. What a copy without its points leaves
+/// out; the clouds' names, sources and notes are in others.
+pub const POINT_TABLES: [&str; 4] = [
+    "pointcloud_block",
+    "pointcloud_lod",
+    "pointcloud_digest",
+    "pointcloud_withheld",
+];
+
 /// The tables a point cloud is kept in, by name with their columns.
 const TABLES: [(&str, &str); 4] = [
     (

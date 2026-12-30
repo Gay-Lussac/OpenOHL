@@ -2261,7 +2261,9 @@ impl Session {
     /// open elsewhere is read through its write-ahead log, as a reader
     /// beside the program writing it. A file that needs something written
     /// to be read (an older build's, upgraded on opening) is copied into
-    /// memory and upgraded there, the file untouched. A missing file is
+    /// memory, all but its LiDAR points, and upgraded there, the file
+    /// untouched ([`SqliteStore::copy_in_memory`]: points are read from the
+    /// file, [`ohl_pointcloud::Store::open_read_only`]). A missing file is
     /// refused (never created). A command that writes fails on such a
     /// session ("attempt to write a readonly database"), or changes only
     /// the copy in memory.
@@ -2275,7 +2277,7 @@ impl Session {
         match Self::open_store(Box::new(SqliteStore::open_read_only(path)?), path, false) {
             Err(SessionError::Store(m)) if m.contains("readonly database") => {
                 // Something to write before it can be read (an upgrade):
-                // done on a copy in memory.
+                // done on a copy in memory, without its points.
                 Self::open_store(Box::new(SqliteStore::copy_in_memory(path)?), path, true)
             }
             other => other,

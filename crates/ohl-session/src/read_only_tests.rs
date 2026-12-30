@@ -114,6 +114,118 @@ fn a_file_to_upgrade_is_read_through_a_copy_in_memory() {
     assert_eq!(head, "branch:main");
 }
 
+/// A file of an earlier build with LiDAR: everything but its points is copied
+/// into memory to be brought up to date (2026-12-30; before, all of it). Its
+/// clouds are known, and what needs their points says why it cannot have them,
+/// never that there are none.
+#[test]
+fn a_file_to_upgrade_is_copied_without_its_points() {
+    let path = closed_project("points");
+    let at = |k: u32| ohl_lidar::LidarPoint {
+        x: f64::from(k % 400),
+        y: f64::from(k / 400),
+        z: 500.0,
+        class: 2,
+        intensity: 0,
+        return_number: 1,
+        number_of_returns: 1,
+    };
+    {
+        let mut store = ohl_pointcloud::Store::open(&path).unwrap();
+        let points = (0..200_000).map(at);
+        let budget = ohl_core::budget::Budget::new();
+        (store.import_points("scan", "", None, 64.0, 0.001, points, &budget)).unwrap();
+        let cloud = store.cloud(None).unwrap();
+        store.add_notes(&cloud, &["seen".into()]).unwrap();
+    }
+    {
+        let mut s = Session::open(&path).unwrap();
+        s.commit("ana", "all").unwrap();
+    }
+    // Two of its indexes and every table, row by row.
+    let rows = |c: &Connection, name: &str| -> Vec<String> {
+        let mut stmt = c.prepare(&format!("SELECT * FROM \"{name}\"")).unwrap();
+        let n = stmt.column_count();
+        let row = |r: &rusqlite::Row<'_>| -> rusqlite::Result<String> {
+            (0..n)
+                .map(|k| Ok(format!("{:?}|", r.get_ref(k)?)))
+                .collect()
+        };
+        (stmt.query_map([], row).unwrap())
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let names = |c: &Connection| -> Vec<String> {
+        let all = "SELECT name FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name";
+        let mut stmt = c.prepare(all).unwrap();
+        let of = stmt.query_map([], |r| r.get(0)).unwrap();
+        of.collect::<Result<_, _>>().unwrap()
+    };
+    let file = Connection::open(&path).unwrap();
+    let copy = SqliteStore::copy_in_memory(&path).unwrap();
+    let copied = names(&copy);
+    let left: Vec<String> = (names(&file).into_iter())
+        .filter(|n| !copied.contains(n))
+        .collect();
+    assert!(left.contains(&"pointcloud_block".to_owned()), "{left:?}");
+    assert!(
+        left.iter().all(|n| n.starts_with("pointcloud_")),
+        "{left:?}"
+    );
+    for name in ["pointcloud", "pointcloud_source", "pointcloud_note"] {
+        assert!(copied.contains(&name.to_owned()), "{copied:?}");
+    }
+    let tables = |n: &&String| {
+        let is = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1";
+        file.prepare(is).unwrap().exists([n]).unwrap()
+    };
+    for name in copied.iter().filter(tables) {
+        assert_eq!(rows(&copy, name), rows(&file, name), "{name}");
+    }
+    let size = |c: &Connection| -> i64 {
+        let of = |what: &str| c.query_row(what, [], |r| r.get::<_, i64>(0)).unwrap();
+        of("PRAGMA page_count") * of("PRAGMA page_size")
+    };
+    assert!(
+        size(&copy) * 2 < size(&file),
+        "{} of {}",
+        size(&copy),
+        size(&file)
+    );
+    drop((copy, file));
+
+    // As an older build left it.
+    let c = Connection::open(&path).unwrap();
+    c.execute("DELETE FROM ols_meta WHERE key = 'vc_head'", [])
+        .unwrap();
+    c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").unwrap();
+    drop(c);
+    let bytes = std::fs::read(&path).unwrap();
+    let mut s = Session::open_read_only(&path).unwrap();
+    assert_eq!(s.export(), example());
+    assert!(
+        s.points_state().contains("scan:200000"),
+        "{}",
+        s.points_state()
+    );
+    let point = ohl_pointcloud::edit::StoredPoint {
+        xyz: [1000, 0, 500_000],
+        class: 2,
+        intensity: 0,
+        returns: 0x11,
+        withheld: false,
+    };
+    let withhold = Command::ChangePoints {
+        cloud: "scan".into(),
+        points: vec![crate::points::PointChange::withhold(&point, None)],
+    };
+    let e = s.apply("ana", withhold).unwrap_err();
+    assert!(e.to_string().contains("of an earlier build"), "{e}");
+    drop(s);
+    assert!(std::fs::read(&path).unwrap() == bytes);
+    assert!(sidecars(&path).is_empty(), "{:?}", sidecars(&path));
+}
+
 #[test]
 fn a_file_open_elsewhere_is_read_beside_its_writer() {
     let path = closed_project("beside");

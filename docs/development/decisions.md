@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (an older project read without a copy of its LiDAR points)
+
+Built, in active development (not approved yet). [Data model](data-model.md).
+
+- **A file of an earlier build opened to read it only** is brought up to date in memory. The copy made for it held the whole file: with a survey's points
+  as much memory as the file is large. Now everything is copied but the points. The same for a project joined or brought into a network.
+- **Never taken for a project without points:** its clouds are listed, and what needs their points in the copy is refused, with what to do: open the file
+  once in OHL-Design. The checks read the points from the file itself and are not affected.
+
 ## 2026-12-30 (`ohl line` reads the project's points without writing the file)
 
 Built, in active development (not approved yet). [Data model](data-model.md), [guide](../user-guide/project.md).

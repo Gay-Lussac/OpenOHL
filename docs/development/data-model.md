@@ -4877,8 +4877,13 @@ bytes and modification time stay as they were. A file no program has open
 seen); one open elsewhere is read through its write-ahead log, as a reader
 beside the program writing it. A file that needs something written before
 it can be read (an older build's: any step above that writes) is copied
-into memory (SQLite's backup) and opened there with every step, the file
-untouched. A command that writes fails on a read-only session (SQLite's
+into memory and opened there with every step, the file untouched: table by
+table, all but the LiDAR points (`ohl_pointcloud::POINT_TABLES`:
+`pointcloud_block`, `pointcloud_lod`, `pointcloud_digest`,
+`pointcloud_withheld`; since 2026-12-30, before the whole file with SQLite's
+backup). The clouds are listed in the copy (`pointcloud`); to change points in
+it, or to ask whether they are there, is refused with the way out. The points
+themselves are read from the file. A command that writes fails on a read-only session (SQLite's
 "attempt to write a readonly database"); the commands that write
 (`import`, `apply`, `undo`, `redo`, `user`, the version-control commands
 that change it, `ohl surface import`, `rename`, `delete`, writing tensions
@@ -5888,7 +5893,8 @@ project…, `ohl project join`; the [decision log](decisions.md#2026-11-25-one-m
 **No format change**: no table, column, `ols_meta` key or object field is
 added; the project file's schema and the line file's version stay.
 
-- The other file is read with `SqliteStore::copy_in_memory` and a session
+- The other file is read with `SqliteStore::copy_in_memory` (without its
+  LiDAR points, which a join does not take) and a session
   on it (its main project line); renames are applied there with the
   session's `rename` and `rename_system` commands (circuits and structure
   groups on its exported line), then its objects are appended to the open

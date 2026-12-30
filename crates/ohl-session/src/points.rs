@@ -215,6 +215,20 @@ pub(crate) fn check(cloud: &str, points: &[PointChange]) -> Result<(), SessionEr
     Ok(())
 }
 
+/// Refused where `conn` holds the project without its points: a copy in
+/// memory of a file of an earlier build
+/// ([`crate::store::sqlite::SqliteStore::copy_in_memory`]).
+fn at_hand(conn: &Connection) -> Result<(), SessionError> {
+    if crate::store::sqlite::holds_points(conn)? {
+        return Ok(());
+    }
+    Err(refused(
+        "the LiDAR points of this project are not at hand: its file is of an earlier build and \
+         was opened to read it only, all but its points. Open it once in OHL-Design, which \
+         brings it up to date, then try again",
+    ))
+}
+
 /// Applies the changes in `conn` (the session's transaction): returns
 /// them as applied (with the points' places in their blocks) and their
 /// inverse.
@@ -226,6 +240,7 @@ pub(crate) fn apply(
 ) -> Result<(Vec<PointChange>, Vec<PointChange>), SessionError> {
     let store = |e: ohl_pointcloud::StoreError| refused(e.0);
     let info = ohl_pointcloud::edit::cloud_named(conn, cloud).map_err(store)?;
+    at_hand(conn)?;
     let changes: Vec<StoreChange> = points.iter().map(PointChange::store).collect();
     let applied =
         ohl_pointcloud::edit::change_points(conn, &info, &changes, watch).map_err(store)?;
@@ -248,6 +263,7 @@ pub(crate) fn still_there(
     let Ok(info) = ohl_pointcloud::edit::cloud_named(conn, cloud) else {
         return Ok(false);
     };
+    at_hand(conn)?;
     let to: Vec<StoredPoint> = points.iter().map(|c| c.to.stored()).collect();
     ohl_pointcloud::edit::points_present(conn, &info, &to).map_err(store)
 }
