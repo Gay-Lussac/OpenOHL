@@ -331,8 +331,7 @@ line's loads with its line, case and what governs (red above 100 %).
 What is said:
 
 - A tower whose type has nothing to check against (no type, no
-  capacity, no model) is **not checked**, as on this line's own loads
-  (not red).
+  capacity, no model) is **NOT CHECKED**, in red.
 - **A broken wire in every span**: each line's sections are solved with
   it, each break its own load; the finite-element and pole checks take
   every combination of one break per line (the worst kept), the

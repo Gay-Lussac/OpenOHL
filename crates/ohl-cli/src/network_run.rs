@@ -8,11 +8,14 @@
 //! measured (`serve`, `bench`); the rights for admins (`rights …`).
 
 use std::path::PathBuf;
+use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::Subcommand;
 use ohl_store_pg::Network;
 use ohl_store_pg::import::{ImportOptions, TWIN_TOLERANCE, import};
+
+use crate::verdict::{self, Verdict};
 
 /// The environment variable giving the database when `--database` is
 /// not given (keeps a password out of the command line).
@@ -175,7 +178,9 @@ pub enum NetworkCommand {
     },
     /// A check on an offline working set with the neighbours its export
     /// holds (phase 12): the network's server's report, or NOT ALL CHECKED
-    /// where the file cannot give it. No database; prints JSON.
+    /// where the file cannot give it. No database; prints JSON. Ends with 0
+    /// when everything was checked and kept, 1 with something not kept, 3
+    /// with nothing of that found but not everything checked, 2 for an error.
     CheckOffline {
         /// The offline working set.
         file: PathBuf,
@@ -744,7 +749,56 @@ pub(crate) fn database(given: Option<String>) -> Result<String, String> {
     ))
 }
 
-pub fn run(command: NetworkCommand) -> Result<(), String> {
+/// Runs a command: 1 where it failed; the check ends as the other commands
+/// that check something ([`crate::verdict`]; 0 whatever it found before
+/// 2026-12-30).
+pub fn run(command: NetworkCommand) -> ExitCode {
+    if let NetworkCommand::CheckOffline { .. } = command {
+        return verdict::exit(check_offline(command));
+    }
+    match work(command) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// [`NetworkCommand::CheckOffline`]: its report, printed.
+fn check_offline(command: NetworkCommand) -> Result<Verdict, String> {
+    let NetworkCommand::CheckOffline {
+        file,
+        check,
+        case,
+        rules,
+        structures,
+        distance,
+        amps,
+        limit_ut,
+        limit_kv_m,
+    } = command
+    else {
+        return Err("not a check".into());
+    };
+    let c = crate::network_offline_run::scoped_check(
+        &check,
+        case,
+        rules,
+        structures,
+        distance,
+        amps,
+        (limit_ut, limit_kv_m),
+    )?;
+    let r = ohl_server::offline_checks::check_offline(&file, &c)?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?
+    );
+    Ok(Verdict::of(r.violations, usize::from(!r.all_checked())))
+}
+
+fn work(command: NetworkCommand) -> Result<(), String> {
     match command {
         NetworkCommand::Rights { command } => crate::network_rights_run::run(command),
         NetworkCommand::Background { command } => crate::network_background_run::run(command),
@@ -914,33 +968,8 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
             );
             Ok(())
         }
-        NetworkCommand::CheckOffline {
-            file,
-            check,
-            case,
-            rules,
-            structures,
-            distance,
-            amps,
-            limit_ut,
-            limit_kv_m,
-        } => {
-            let c = crate::network_offline_run::scoped_check(
-                &check,
-                case,
-                rules,
-                structures,
-                distance,
-                amps,
-                (limit_ut, limit_kv_m),
-            )?;
-            let r = ohl_server::offline_checks::check_offline(&file, &c)?;
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?
-            );
-            Ok(())
-        }
+        // (With its own exit status: [`run`].)
+        c @ NetworkCommand::CheckOffline { .. } => check_offline(c).map(|_| ()),
         NetworkCommand::BenchOffline {
             database: db,
             user,

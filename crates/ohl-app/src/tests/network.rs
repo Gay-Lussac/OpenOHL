@@ -914,8 +914,11 @@ fn offline_working_set_window_on_a_local_network() {
     };
     assert!(notes.iter().any(|n| n.contains(mark)), "{notes:?}");
     assert!(offline.query_by_label_contains(heading).is_some());
-    let but = offline.query_by_label_contains("but for what stands under Not checked");
-    assert_eq!(but.is_some(), !pictures);
+    assert_eq!(checked.all_checked(), pictures);
+    assert_eq!(
+        offline.query_by_label("NOT ALL CHECKED").is_some(),
+        !pictures
+    );
     let text = crate::network_offline::report_text(&checked);
     assert!(!text.contains(mark), "{text}");
     shot(&mut offline, "offline-working-set-check");

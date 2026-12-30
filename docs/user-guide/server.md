@@ -779,7 +779,9 @@ the work back:
    it holds — the same report as the server's, or **NOT ALL CHECKED**
    where the file cannot give it (neighbours you may not see were left
    out; the check reaches beyond what was exported, for example after
-   you moved the working set far).
+   you moved the working set far) or a note says NOT CHECKED (the usage
+   of a shared tower without a type). It ends with the [exit status of a
+   check](getting-started.md#what-a-checks-exit-status-says).
 3. **Make the bundle** — `ohl network offline-bundle ws.ohl --out
    work.bundle` holds only your revisions since the export and what they
    changed (uncommitted changes refuse it: commit first).

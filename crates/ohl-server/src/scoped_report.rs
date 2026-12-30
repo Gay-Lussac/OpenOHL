@@ -401,6 +401,10 @@ pub(crate) fn report(
             }
         }
     }
+    // A note that says NOT CHECKED takes "every part checked" away as in the
+    // check windows, one about what the reader may not see too: looked for
+    // before its words are replaced.
+    let all_checked = not_all.is_empty() && !notes.iter().any(|n| ohl_document::is_open(n));
     // Texts naming what the reader may not see: replaced.
     let not_all: Vec<String> = not_all
         .into_iter()
@@ -449,10 +453,9 @@ pub(crate) fn report(
         check: name.to_owned(),
         model: ws.model.clone(),
         reach: raw.reach().describe(),
-        status: if not_all.is_empty() {
-            "every part checked".into()
-        } else {
-            "NOT ALL CHECKED".into()
+        status: match all_checked {
+            true => ScopedReport::EVERY_PART.into(),
+            false => ohl_document::NOT_ALL_CHECKED.into(),
         },
         findings,
         results,

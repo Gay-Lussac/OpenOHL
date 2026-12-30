@@ -100,12 +100,13 @@ press the button.
 - **2**: the check's status first — *every part checked* in green only
   when nothing is below what is required; in red with how many results
   are below it; **NOT ALL CHECKED** in red with each reason (neighbours
-  left out, a check reaching beyond what was exported) — then the notes
+  left out, a check reaching beyond what was exported) and with every note
+  that says NOT CHECKED (the usage of a shared tower without a structure
+  type) — then the notes
   under their headings, which
   [open to a short line each](desktop-app.md#the-notes-of-a-result), and
   below them the results in one line and each finding (the first 200,
-  then how many more). Where a note says NOT CHECKED (the usage of a
-  shared tower without a structure type) the status is not green. A whole
+  then how many more). A whole
   route's clearances take seconds (17 s for a route of the synthetic
   country of 300 pylons on the test computer); the window stays usable
   meanwhile.

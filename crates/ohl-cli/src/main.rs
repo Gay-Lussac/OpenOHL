@@ -1617,13 +1617,7 @@ fn command() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Some(Command::Network { command }) => match network_run::run(command) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("error: {error}");
-                ExitCode::FAILURE
-            }
-        },
+        Some(Command::Network { command }) => network_run::run(command),
         Some(Command::Synth { command }) => match synth_run::run(command) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {

@@ -334,7 +334,14 @@ fn offline_working_sets_go_out_and_come_back() {
     {
         let on_server = check(&dora, &mut log, 10 + k as u64, &spec, c);
         let offline = crate::offline_checks::check_offline(&path, c).unwrap();
-        assert_eq!(on_server.status, "every part checked", "{on_server:?}");
+        // (The towers have no type: their usage is NOT CHECKED, said in a note
+        // alone, and that takes "every part checked" away.)
+        let note = |n: &String| n.contains("NOT CHECKED: its usage on every line's loads");
+        assert!(on_server.not_all_checked.is_empty(), "{on_server:?}");
+        assert_eq!(on_server.notes.iter().any(note), k == 1, "{on_server:?}");
+        let status = [ScopedReport::EVERY_PART, "NOT ALL CHECKED"][k];
+        assert_eq!(on_server.status, status, "{on_server:?}");
+        assert_eq!(on_server.all_checked(), k == 0);
         same_report(&on_server, &offline);
     }
     // Each check offline worked in its own folder, removed with its

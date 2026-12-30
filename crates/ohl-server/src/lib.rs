@@ -1789,7 +1789,9 @@ pub struct ScopedReport {
     pub model: String,
     /// Its reach, in words.
     pub reach: String,
-    /// Every part checked, or "NOT ALL CHECKED".
+    /// [`ScopedReport::EVERY_PART`], or "NOT ALL CHECKED": with a reason in
+    /// `not_all_checked`, and since 2026-12-30 with a note that says NOT
+    /// CHECKED (a shared tower without a type: its usage).
     pub status: String,
     /// What it found (each violation, and per rule or profile the
     /// lowest or highest).
@@ -1802,7 +1804,8 @@ pub struct ScopedReport {
     pub pulled: PulledReport,
     /// What it could not do (each makes it not all checked).
     pub not_all_checked: Vec<String>,
-    /// What it assumed (NOT ON THE SAFE SIDE where it is not).
+    /// What it assumed (NOT ON THE SAFE SIDE where it is not), and what of
+    /// an object was NOT CHECKED (not all checked then either).
     pub notes: Vec<String>,
     /// Seconds on the server.
     pub seconds: f64,
@@ -1815,6 +1818,14 @@ pub struct ScopedReport {
 }
 
 impl ScopedReport {
+    /// The status of a check that left nothing out.
+    pub const EVERY_PART: &str = "every part checked";
+
+    /// Whether it left nothing out.
+    pub fn all_checked(&self) -> bool {
+        self.status == Self::EVERY_PART
+    }
+
     /// What a clearance result of a program before 2026-12-17 (an older
     /// server's) left out, NOT ON THE SAFE SIDE; none of a newer one or of
     /// a check that takes no jumper's clearance.

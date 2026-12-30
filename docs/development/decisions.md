@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (the check of a network: NOT CHECKED is not "every part checked", and an exit status)
+
+Built, in active development (not approved yet). [Guide](../user-guide/getting-started.md#what-a-checks-exit-status-says).
+No computed number, no message of the server and no file format changes.
+
+- **The status of a check of a working set** (on the server, `ohl network check-offline`, the window *Offline working set*) is
+  NOT ALL CHECKED as soon as one of its notes says NOT CHECKED, as in all other checks. It was *every part checked* with
+  a shared tower whose usage nobody checked. A note about a neighbour the reader may not see counts too, though its words are replaced.
+- **`ohl network check-offline` ends as the other checks do:** 0 everything checked and kept, 1 a result below what is required, 3 not
+  everything checked, 2 an error. It ended with 0 whatever it found.
+- **Scripts see another status:** the field `status` of the report, and the exit status of the command.
+
 ## 2026-12-30 (OHL-Foundations: "not checked" for what was "to settle")
 
 Built, in active development (not approved yet). [Guide](../user-guide/foundations-of-a-line.md#what-is-open). No computed number, no

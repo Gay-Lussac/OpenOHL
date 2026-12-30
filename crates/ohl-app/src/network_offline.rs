@@ -1330,7 +1330,7 @@ fn check_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) {
             ui.separator();
             // Green only when every part was checked and nothing is
             // below what is required.
-            if !report.not_all_checked.is_empty() {
+            if !report.all_checked() {
                 crate::menu::error_label(ui, egui::RichText::new(&report.status).strong());
             } else if report.violations > 0 {
                 crate::menu::error_label(
@@ -1338,16 +1338,6 @@ fn check_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) {
                     egui::RichText::new(format!(
                         "{}: {} result(s) below what is required",
                         report.status, report.violations
-                    ))
-                    .strong(),
-                );
-            } else if report.notes.iter().any(|n| ohl_document::is_open(n)) {
-                // (A shared tower without a type: its usage.)
-                crate::menu::error_label(
-                    ui,
-                    egui::RichText::new(format!(
-                        "{}, but for what stands under Not checked",
-                        report.status
                     ))
                     .strong(),
                 );

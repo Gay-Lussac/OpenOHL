@@ -593,7 +593,7 @@ pub fn check_offline(path: &Path, check: &ScopedCheck) -> Result<ScopedReport, S
     );
     report.not_all_checked.extend(gaps.reasons());
     if !report.not_all_checked.is_empty() {
-        report.status = "NOT ALL CHECKED".into();
+        report.status = ohl_document::NOT_ALL_CHECKED.into();
     }
     Ok(report)
 }
