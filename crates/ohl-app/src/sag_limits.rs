@@ -498,17 +498,12 @@ fn results_ui(ui: &mut egui::Ui, line: &ohl_line::Line, found: &Found) {
                         ui.end_row();
                         for n in &s.notes {
                             ui.label("");
-                            ui.colored_label(crate::check_help::note_colour(ui, n), n);
+                            crate::check_help::told_here(ui, (&s.section, n), n);
                             ui.end_row();
                         }
                     }
                 });
         });
-    for n in &found.notes {
-        crate::menu::message(
-            ui,
-            egui::RichText::new(n).small(),
-            Some(crate::check_help::note_colour(ui, n)),
-        );
-    }
+    let warning = crate::check_help::Tone::Warning;
+    crate::check_help::told(ui, "sag-limits-notes", 160.0, &found.notes, warning);
 }

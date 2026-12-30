@@ -4365,14 +4365,13 @@ impl Drawings {
                             ))
                             .small(),
                         );
-                        egui::ScrollArea::vertical()
-                            .id_salt("sheet-preview-warnings")
-                            .max_height(70.0)
-                            .show(ui, |ui| {
-                                for x in &img.warnings {
-                                    ui.label(egui::RichText::new(format!("⚠ {x}")).small());
-                                }
-                            });
+                        crate::check_help::told(
+                            ui,
+                            "sheet-preview-warnings",
+                            90.0,
+                            &img.warnings,
+                            crate::check_help::Tone::Warning,
+                        );
                         let avail = ui.available_width().max(200.0);
                         let k = avail / img.size[0] as f32;
                         egui::ScrollArea::both()

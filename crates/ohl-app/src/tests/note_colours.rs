@@ -44,6 +44,19 @@ pub(crate) fn assert_red(h: &Harness<'_, App>, what: &str) {
     assert!(other.is_empty(), "{what}:\n{}", other.join("\n"));
 }
 
+/// Opens every note and heading in sight that is closed ("⏵ …"), as clicks
+/// would, until all is open.
+pub(crate) fn open_every_note(h: &mut Harness<'_, App>) {
+    for _ in 0..50 {
+        let Some(closed) = h.query_all_by_label_contains("⏵ ").next() else {
+            return;
+        };
+        closed.click_accesskit();
+        h.run_steps(2);
+    }
+    panic!("notes still closed after 50 clicks");
+}
+
 /// The notes not red on the page in sight and on `pages` below it.
 fn pages(h: &mut Harness<'_, App>, title: &str, pages: usize, found: &mut Vec<String>) {
     let window = check_shots::window_rect(h, title);

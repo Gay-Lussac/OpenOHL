@@ -401,7 +401,7 @@ runs: the step, which floor is being solved, a bar, the time left;
 
 ## The results, column by column
 
-![The Results tab after a run of the 2D profiles page: the list of the profiles with their largest field and Show plot, the header with the weather case and the method, the charges per wire folded, the notes](../images/fields/electric-field-results.png)
+![The Results tab after a run of the 2D profiles page: the list of the profiles with their largest field and Show plot, the header with the weather case and the method, the charges per wire folded, the notes under their closed headings, a profile plotted](../images/fields/electric-field-results.png)
 
 - **The list** of everything computed: **3D** (a tick, for what can be
   drawn in the 3D view: drawn or not), **Kind** (*Profile*, *Cut*,
@@ -582,7 +582,8 @@ tested). How it is computed:
    voltage, else the nominal (said NOT ON THE SAFE SIDE with the
    circuits: the nominal is the lower, and the field falls with it; give
    the systems' highest operating voltage in their lines).
-3. **Run**. The results' notes start with the export, the lines solved
+3. **Run**. The results' notes, under [their
+   headings](desktop-app.md#the-notes-of-a-result) since 2026-12-29, say the export, the lines solved
    together (their sections), the method (exact or a bound) and the
    seconds it took, that they **may be stale** (orange; red when the
    export was stale already) and anything NOT ALL CHECKED (red). It
@@ -615,11 +616,11 @@ development, not approved yet*):
 Before (the same window without the export's lines, as on a working
 set's replica): NOT ALL CHECKED, the lines near not pulled in.
 
-![Before: the same Electric field window without the export's lines — the red NOT ALL CHECKED line saying the lines within 500 m are not pulled in](../images/user-guide/offline-neighbours-electric-before.png)
+![Before: the same Electric field window without the export's lines — the red heading Not checked (1): in it, that the lines within 500 m are not pulled in](../images/user-guide/offline-neighbours-electric-before.png)
 
 After:
 
-![The Electric field window's Results on an offline working set's file: the profiles table, then the notes — the line naming the export and the two other lines solved together within 500 m of the spans computed, an upper bound over their unknown phase angles (three parts), the orange line saying they may be stale, the voltages used, and NOT ON THE SAFE SIDE (red) for the nominal voltages and the wires beyond 500 m](../images/user-guide/offline-neighbours-electric.png)
+![The Electric field window's Results on an offline working set's file: the profiles table, then the notes under their closed headings — red Not on the safe side (8), orange Warnings (1), which says that the other lines may be stale, and Notes (9), which name the export and the two other lines — and no Not checked any more](../images/user-guide/offline-neighbours-electric.png)
 
 **Conservative**: the worst over the lines' unknown phase angles (a
 bound for three or more parts); the larger of this line alone and the

@@ -1434,10 +1434,10 @@ pub(super) fn model_panel(
         let timed = crate::perf::span("model: strings");
         left_out_ui(ui, r.model.library.skipped());
         // Of every weather case: the strings taken as zero.
-        for n in r.model.panel_facts().strings_without_values(&r.model.line) {
-            let colour = crate::check_help::note_colour(ui, n);
-            ui.colored_label(colour, egui::RichText::new(n).small());
-        }
+        let facts = r.model.panel_facts();
+        let strings = facts.strings_without_values(&r.model.line);
+        let warning = crate::check_help::Tone::Warning;
+        crate::check_help::told(ui, "model-strings", 160.0, strings, warning);
         drop(timed);
         let _timed = crate::perf::span("model: loaded");
         ui.separator();

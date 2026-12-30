@@ -649,13 +649,8 @@ impl WireFitWindow {
                             return;
                         };
                         crate::run_on::line_over_results(ui, &self.covers);
-                        for n in notes {
-                            crate::menu::message(
-                                ui,
-                                egui::RichText::new(n).small(),
-                                Some(crate::check_help::note_colour(ui, n)),
-                            );
-                        }
+                        let warning = crate::check_help::Tone::Warning;
+                        crate::check_help::told(ui, "wirefit-notes", 160.0, notes, warning);
                         if let Some(n) = &self.reference_note {
                             ui.label(egui::RichText::new(n).small());
                         }

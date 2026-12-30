@@ -266,7 +266,7 @@ Plans & sheets › **Bill of materials › Parts…** opens the window **Bill
 of materials: parts**: the bill of the line as it is (no solve: it is
 made in milliseconds), the line not changed.
 
-![The window Bill of materials: parts on the example line: the parts library (the project's file), Parts library…, Bill of: the whole line, Totals CSV…, Exchange file (JSON)…, Options; the table of parts with quantity, unit, mass, structures and keys; under it the mass and the notes saying the types type-04 to type-06 are not in the parts library](../images/structures/bom-parts.png)
+![The window Bill of materials: parts on the example line: the parts library (the project's file), Parts library…, Bill of: the whole line, Totals CSV…, Exchange file (JSON)…, Options; the table of parts with quantity, unit, mass, structures and keys; under it the mass and the closed heading Warnings (3): the types type-04 to type-06 are not in the parts library](../images/structures/bom-parts.png)
 
 *The example line with the example's parts file: types 04 to 06 are left
 out of the library on purpose, and said.*
@@ -409,7 +409,7 @@ stale; neither line is solved (milliseconds). Each line takes its own
 structure types, insulators and parts library where it keeps them, else
 the line worked on's (said under the table).
 
-![The window compared with the main line: Compared with: branch main, Show: every status, Statuses CSV…; the table by action — order, dismantle, re-use, keep — with each part's quantity, mass and structures; under it 1 new, 5 existing, 1 moved, 1 type changed, 1 removed, the mass per action and the notes](../images/structures/bom-parts-compared.png)
+![The window compared with the main line: Compared with: branch main, Show: every status, Statuses CSV…; the table by action — order, dismantle, re-use, keep — with each part's quantity, mass and structures; under it 1 new, 5 existing, 1 moved, 1 type changed, 1 removed, the mass per action and the closed heading of the notes](../images/structures/bom-parts-compared.png)
 
 *The example as a project: the main line as built (with an old structure
 T9), the line `planned` worked on — T2 moved 12 m, T4 of type 01 instead of

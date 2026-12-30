@@ -59,12 +59,15 @@ fn the_parts_window_makes_the_bill_from_the_project_s_library() {
         assert_eq!(bill.scope, "line");
         assert_eq!(bill.notes.len(), 3, "{:?}", bill.notes);
     }
-    // Shown: the totals, the mass and the notes.
+    // Shown: the totals, the mass and the notes, these whole once opened.
     assert!(h.query_by_label("EX-BODY-02").is_some());
     assert!(h.query_by_label_contains("Mass: ").is_some());
+    note_colours::open_every_note(&mut h);
     assert!(
-        h.query_by_label_contains("T7: structure type type-06 not in the parts library")
-            .is_some()
+        h.query_by_label(
+            "T7: structure type type-06 not in the parts library: its body not counted"
+        )
+        .is_some()
     );
     // A route's bill: its structures only.
     {

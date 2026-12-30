@@ -371,7 +371,7 @@ export's warnings for it. Nothing is written.
 | the pages list (in place of **Sheet n of N** when the set has [title, notes or appendix pages](#title-notes-and-appendix-pages)) | Every page of the set in order, *Page 0: title page and drawing list*, *Page 0.1: notes*, *Sheet 1 of N* …, *Page A1: appendix*; choosing one shows it as the export draws it. The annotation tools act on the plan and profile sheets only. |
 | *updating…* | Shown while the sheet is being drawn: in the background, the windows usable meanwhile; a new route or sheet at once, other settings once they have stayed unchanged for half a second (typing a value draws once, not at every key). |
 | the size line | The sheet's paper in mm, as the export draws it. |
-| the warnings (⚠) | The export's warnings for this route (a sheet running on, a span longer than the sheet, a stepped datum, structure tops cut, elevations overlapping), in a box that scrolls. |
+| the warnings | The export's warnings for this route, under [headings that open](desktop-app.md#the-notes-of-a-result) (since 2026-12-29) (a sheet running on, a span longer than the sheet, a stepped datum, structure tops cut, elevations overlapping), in a box that scrolls. |
 | **Annotate** (?) and its tools | Lines, arrows, clouds, dimensions and texts drawn by hand on the sheet: [Annotations on a sheet](#annotations-on-a-sheet); tables placed on it (**Table**): [Tables on a sheet](#tables-on-a-sheet); windows of the true plan at a larger scale (**Detail**): [Plan detail insets](#plan-detail-insets). |
 | the sheet | The page at the window's width; scroll to see the rest. The annotation tools act on it. |
 

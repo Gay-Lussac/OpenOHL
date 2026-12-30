@@ -1110,10 +1110,8 @@ impl SpotWindow {
                     .small()
                     .weak(),
                 );
-                for n in &rp.notes {
-                    let colour = crate::check_help::red_or(ui, n, ui.visuals().weak_text_color());
-                    ui.label(egui::RichText::new(n).small().color(colour));
-                }
+                let plain = crate::check_help::Tone::Plain;
+                crate::check_help::told(ui, "spot-notes", 160.0, &rp.notes, plain);
             }
         }
     }

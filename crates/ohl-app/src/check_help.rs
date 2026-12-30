@@ -33,7 +33,7 @@
 use eframe::egui;
 use ohl_clearance::rules::{WindSides, WindSteps};
 pub use ohl_ui::notes::{
-    LIST_HEIGHT, Tone, list, list_height, list_rows, short_notes as notes, toned,
+    LIST_HEIGHT, Tone, list, list_height, list_rows, opening, short_notes as notes, toned,
 };
 
 /// How a note is written: red where it says that something is not on the
@@ -52,6 +52,30 @@ pub fn tone(note: &str) -> Tone {
 /// warning colour.
 pub fn note_colour(ui: &egui::Ui, note: &str) -> egui::Color32 {
     red_or(ui, note, ui.visuals().warn_fg_color)
+}
+
+/// `texts` under their headings in the box `id`, at most `height` px high at
+/// first ([`notes`]): red as [`tone`] says, the others in the tone `other`.
+pub fn told<S: AsRef<str>>(
+    ui: &mut egui::Ui,
+    id: &str,
+    height: f32,
+    texts: impl IntoIterator<Item = S>,
+    other: Tone,
+) {
+    let tone = |n: &str| match tone(n) {
+        Tone::Red => Tone::Red,
+        _ => other,
+    };
+    notes(ui, id, height, &toned(texts, tone));
+}
+
+/// One `note` where it stands, in its short line; a click opens the whole text
+/// ([`opening`]). In the colour [`note_colour`].
+pub fn told_here(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, note: &str) {
+    let colour = note_colour(ui, note);
+    let short = ohl_document::notes::short(note);
+    opening(ui, id, &short, &[note.to_owned()], colour);
 }
 
 /// The same of a text that is else in the colour `other`.

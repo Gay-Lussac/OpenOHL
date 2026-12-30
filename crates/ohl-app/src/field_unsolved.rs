@@ -10,12 +10,10 @@ pub(crate) use ohl_electrical::unsolved::{Taken, is, note, places};
 
 /// The notes of `notes` that are, drawn before anything else of a result.
 pub(crate) fn first(ui: &mut egui::Ui, notes: &[String]) {
-    for n in notes.iter().filter(|n| is(n)) {
-        // (Wrapped to the window: the results scroll both ways.)
-        ui.add(
-            egui::Label::new(egui::RichText::new(n).color(ui.visuals().error_fg_color))
-                .wrap_mode(egui::TextWrapMode::Wrap),
-        );
+    for (k, n) in notes.iter().filter(|n| is(n)).enumerate() {
+        // (Its short line in sight, wrapped to the window: the results scroll
+        // both ways; a click opens the places.)
+        crate::check_help::told_here(ui, ("field-unsolved", k), n);
     }
 }
 

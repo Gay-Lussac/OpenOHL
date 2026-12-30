@@ -305,16 +305,17 @@ pub fn is_ground_line(note: &str) -> bool {
         || ohl_pointcloud::importing::is_note(note)
 }
 
-/// Shows the lines of `notes` that name the ground, small; the NOT ON THE
-/// SAFE SIDE note in red, as every such note (2026-12-27).
+/// Shows the lines of `notes` that name the ground, small; a NOT ON THE
+/// SAFE SIDE note as its short line, in red (2026-12-29).
 pub fn show(ui: &mut eframe::egui::Ui, notes: &[String]) {
     use eframe::egui;
-    for n in notes.iter().filter(|n| is_ground_line(n)) {
-        let text = egui::RichText::new(n.as_str()).small();
-        ui.label(match ohl_document::is_warning(n) {
-            true => text.color(ui.visuals().error_fg_color),
-            false => text,
-        });
+    for (k, n) in notes.iter().filter(|n| is_ground_line(n)).enumerate() {
+        match ohl_document::is_warning(n) {
+            true => crate::check_help::told_here(ui, ("ground", k), n),
+            false => {
+                ui.label(egui::RichText::new(n.as_str()).small());
+            }
+        }
     }
 }
 

@@ -291,7 +291,7 @@ table's bar (**Sag to the limits…**, for the sections selected) opens
 the window **Sag to the limits**: what `ohl tensions --sag-to-limits`
 does (below), for those sections, shown before anything changes.
 
-![Sag to the limits for section S1 of the example line after Run: the rule, the weather case, the switch Use local conditions, the stringing now and the one found, the rule, case and span that govern at 100 %, the trials, and the notes under them](../images/analyses/sag-to-limits.png)
+![Sag to the limits for section S1 of the example line after Run: the rule, the weather case, the switch Use local conditions, the stringing now and the one found, the rule, case and span that govern at 100 %, the trials, and the closed headings of the notes under them](../images/analyses/sag-to-limits.png)
 
 | Setting | What it is — and what it changes |
 |---|---|

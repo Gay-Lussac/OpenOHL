@@ -1724,9 +1724,8 @@ impl MagneticFieldWindow {
                 .small(),
             );
         }
-        for n in m.notes.iter().filter(|n| !crate::field_unsolved::is(n)) {
-            crate::field_common::note_label(ui, n);
-        }
+        let notes = m.notes.iter().filter(|n| !crate::field_unsolved::is(n));
+        crate::field_common::notes_ui(ui, "magnetic-field-notes", notes);
         self.views_results_ui(ui, m, &answer.meshes);
         if !m.profiles.is_empty() {
             ui.separator();
@@ -1834,13 +1833,14 @@ impl MagneticFieldWindow {
                         });
                 },
             );
-            for w in &m.profiles[self.common.shown].warnings {
-                ui.label(
-                    egui::RichText::new(w)
-                        .small()
-                        .color(help::note_colour(ui, w)),
-                );
-            }
+            let warnings = &m.profiles[self.common.shown].warnings;
+            help::told(
+                ui,
+                "magnetic-field-profile-notes",
+                120.0,
+                warnings,
+                help::Tone::Warning,
+            );
         }
         if !m.points.is_empty() {
             ui.separator();

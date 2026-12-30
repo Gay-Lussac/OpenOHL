@@ -296,12 +296,17 @@ fn a_wire_without_a_solution_is_said_first() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     h.run_steps(5);
+    // Its short line in sight; the whole on a click.
     let mark = h
-        .get_by_label_contains("NOT ON THE SAFE SIDE: wires are missing from the field")
+        .get_by_label_contains("⏵ Wires are missing from the field")
         .rect();
     note_colours::assert_red(&h, "Magnetic field");
     let outputs = h.get_by_label("Show plot").rect();
     assert!(mark.top() < outputs.top(), "{mark:?} {outputs:?}");
+    note_colours::open_every_note(&mut h);
+    let whole = "NOT ON THE SAFE SIDE: wires are missing from the field";
+    assert!(h.query_by_label_contains(whole).is_some());
+    note_colours::assert_red(&h, "Magnetic field, opened");
 }
 
 /// Beside Run stands how many sections are ticked on routes not worked on,

@@ -1688,9 +1688,8 @@ impl ElectricFieldWindow {
                     );
                 });
         }
-        for n in m.notes.iter().filter(|n| !crate::field_unsolved::is(n)) {
-            crate::field_common::note_label(ui, n);
-        }
+        let notes = m.notes.iter().filter(|n| !crate::field_unsolved::is(n));
+        crate::field_common::notes_ui(ui, "electric-field-notes", notes);
         ui.label(
             egui::RichText::new(
                 "Not yet: isolines from above (the plan); places of sensitive use as objects of \

@@ -409,7 +409,7 @@ ends the run.
 
 ## The results, column by column
 
-![The Results tab after a run of the 2D profiles page: the list of the profiles with their largest field and Show plot, the currents used, the notes, the profile plotted with the limit dashed](../images/fields/magnetic-field-results-plot.png)
+![The Results tab after a run of the 2D profiles page: the list of the profiles with their largest field and Show plot, the currents used, the notes under their closed headings, the profile plotted with the limit dashed](../images/fields/magnetic-field-results-plot.png)
 
 - **The list** of everything computed: **3D** (a tick, for what can be
   drawn in the 3D view: drawn or not), **Kind** (*Profile*, *Cut*,
@@ -487,18 +487,19 @@ file (step 2 of the Offline working set window; tested).
    around your working set reach beyond what the export holds — said
    **NOT ALL CHECKED**; tick your working set's spans for a complete
    result.
-3. **Run**. The results' notes start with the export, the lines added
+3. **Run**. The results' notes, under [their
+   headings](desktop-app.md#the-notes-of-a-result) since 2026-12-29, say the export, the lines added
    (their sections), that they **may be stale** (orange; red when the
    export was stale already) and anything NOT ALL CHECKED (red).
 
 Before (the same window without the export's lines, as on a working
 set's replica): NOT ALL CHECKED, the lines near not pulled in.
 
-![Before: the same Magnetic field window without the export's lines — the red NOT ALL CHECKED line saying the lines within 500 m are not pulled in](../images/user-guide/offline-neighbours-magnetic-before.png)
+![Before: the same Magnetic field window without the export's lines — the red heading Not checked (1): in it, that the lines within 500 m are not pulled in](../images/user-guide/offline-neighbours-magnetic-before.png)
 
 After:
 
-![The Magnetic field window's Results on an offline working set's file: the profiles table, then the notes — the circuits at 600 A, the line naming the export and the two other lines added within 500 m of the spans computed, the orange line saying they may be stale, the note that their fields are added by size, and NOT ON THE SAFE SIDE for the wires beyond 500 m](../images/user-guide/offline-neighbours-magnetic.png)
+![The Magnetic field window's Results on an offline working set's file: the profiles table, the circuits at 600 A, then the notes under their closed headings — red Not on the safe side (5), orange Warnings (1), which says that the other lines may be stale, and Notes (6), which name the export and the two other lines — and no Not checked any more](../images/user-guide/offline-neighbours-magnetic.png)
 
 **Conservative**: the other lines' fields are added by size (their phase
 angles to this line's are not known). **Not on the safe side** (said,
@@ -532,7 +533,7 @@ unsafe and what makes it safe:
   Every wire that has a solution is in the field, whatever routes are
   [worked on](working-on.md#the-calculations).
 
-  ![The Magnetic field window's results with route main worked on: above the outputs, in red, NOT ON THE SAFE SIDE: wires are missing from the field, 1 section, U-S1 of route twin, 14 m in plan from the places computed, its wire type not in the libraries; what is left out, why it can be unsafe and what makes it safe](../images/user-guide/field-missing-wire.png)
+  ![The Magnetic field window's results with route main worked on: above the outputs, small and in red, the line Wires are missing from the field, which a click opens to the whole text: which sections, how far they are from the places computed and why they have no solution, what is left out, why it can be unsafe and what makes it safe](../images/user-guide/field-missing-wire.png)
 
 - **Routes with parameters of their own**: the field is computed again
   under each set of the routes and the largest kept per span, cut and

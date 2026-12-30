@@ -69,6 +69,9 @@ place**: `ohl_document::notes`, beside `is_warning`.
 - The short line is what the note says up to its first full stop, colon or dash that makes sense by itself, without
   brackets, at most 110 characters (`SHORT`): one row of a check window as it opens. It is never cut in the middle.
 - Notes that differ only in a name are one entry that names them. Notes that differ in a number stay apart.
+- **Printed** (2026-12-29): `ohl_document::list` puts a list in which something warns under the same headings and types,
+  with `FEW` from the same place, every text whole; `Document::noted` takes notes whose category is known.
+- **One text with no room for all of it** (a cell of a table): `ohl_ui::notes::opening`, a short line that opens to the whole.
 - **A new note**: write it as before (what is left out first, then why it can be unsafe, then what makes it safe).
   `tests/notes_of_the_programs.rs` reads the texts in the sources of `crates/` and `apps/` and fails at one without a type
   or without a fitting short line; then give it a row in `KNOWN` or begin it with other words.

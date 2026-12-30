@@ -587,7 +587,11 @@ fn the_model_page_says_curves_exceeded_and_strings_without_values() {
         std::thread::sleep(std::time::Duration::from_millis(20));
         h.step();
     }
-    // (The assemblies give the weights; none gives a wind area.)
+    // (The assemblies give the weights; none gives a wind area.) Its short line
+    // in sight, the whole on a click.
+    let short = "strings without a wind area: ";
+    assert!(h.query_by_label_contains(short).is_some(), "{short}");
+    note_colours::open_every_note(&mut h);
     let said = ohl_clearance::solve_notes::NO_WIND_AREA_PREFIX;
     assert!(h.query_by_label_contains(said).is_some(), "{said}");
     let not = ohl_clearance::solve_notes::NO_WEIGHT_PREFIX;

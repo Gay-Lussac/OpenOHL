@@ -255,9 +255,8 @@ fn table_ui(ui: &mut egui::Ui, t: &SaggingTable, id: &str) {
         .small()
         .weak(),
     );
-    for w in &t.warnings {
-        ui.colored_label(ui.visuals().warn_fg_color, format!("Warning: {w}"));
-    }
+    use crate::check_help::Tone::Warning;
+    crate::check_help::told(ui, "sagging-warnings", 120.0, &t.warnings, Warning);
 }
 
 #[cfg(test)]

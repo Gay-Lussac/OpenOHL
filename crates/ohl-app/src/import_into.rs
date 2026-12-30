@@ -471,14 +471,14 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
                     });
             }
             // What is not on the safe side: in sight, not folded away.
-            for n in (plan.notes.iter()).filter(|n| ohl_document::is_warning(n)) {
-                crate::field_common::note_label(ui, n);
-            }
-            if !plan.renamed.is_empty() || !plan.notes.is_empty() {
+            let (red, notes): (Vec<&String>, Vec<&String>) =
+                (plan.notes.iter()).partition(|n| ohl_document::is_warning(n));
+            crate::field_common::notes_ui(ui, "import-into-red", red.into_iter());
+            if !plan.renamed.is_empty() || !notes.is_empty() {
                 egui::CollapsingHeader::new(format!(
                     "Ids given to imported objects ({}) and notes ({})",
                     plan.renamed.len(),
-                    plan.notes.len()
+                    notes.len()
                 ))
                 .id_salt("import-into-notes")
                 .show(ui, |ui| {
@@ -491,7 +491,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
                                     egui::RichText::new(format!("{k} {from} is now {to}")).small(),
                                 );
                             }
-                            for n in &plan.notes {
+                            for n in notes {
                                 ui.label(egui::RichText::new(n).small());
                             }
                         });

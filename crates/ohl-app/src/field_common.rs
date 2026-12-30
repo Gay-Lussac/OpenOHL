@@ -1357,17 +1357,35 @@ pub fn steps_planned(kinds: &[(usize, usize)], unsolved: bool, more: usize) -> u
             .sum::<usize>()
 }
 
-/// A note of a field run: what was not computed, not checked or is not on
-/// the safe side and a stale export in the error colour (2026-12-27: not on
-/// the safe side was in the warning colour), an export's "may be stale" in
-/// the warning colour (all in full, never faint), the others small and faint
-/// (decided 2026-11-14: a cut that failed is said, not lost among the notes).
-pub fn note_label(ui: &mut egui::Ui, n: &str) {
+/// How a note of a field run or of an offline working set is written: what was
+/// not computed, not checked or is not on the safe side and a stale export red,
+/// an export's "may be stale" in the warning colour, the others plain.
+fn note_tone(n: &str) -> crate::check_help::Tone {
+    use crate::check_help::Tone;
     if n.starts_with("NOT COMPUTED") || ohl_document::is_warning(n) || n.contains("STALE") {
-        ui.colored_label(ui.visuals().error_fg_color, n);
+        Tone::Red
     } else if n.starts_with("They may be stale") {
-        ui.colored_label(ui.visuals().warn_fg_color, n);
+        Tone::Warning
     } else {
-        ui.label(egui::RichText::new(n).small().weak());
+        Tone::Plain
     }
+}
+
+/// The notes of a field run under their headings (2026-12-29; before, each
+/// whole under the other): what is red says so in the heading in sight, a
+/// click gives the short lines, another the whole text.
+pub fn notes_ui<'a>(ui: &mut egui::Ui, id: &str, notes: impl Iterator<Item = &'a String>) {
+    let notes = crate::check_help::toned(notes, note_tone);
+    crate::check_help::notes(ui, id, 200.0, &notes);
+}
+
+/// What is said of the other lines near an offline working set: what must be
+/// seen under its headings, the rest (which lines are included) in sight.
+pub fn neighbours_ui(ui: &mut egui::Ui, id: &str, lines: &[String]) {
+    use crate::check_help::Tone;
+    let plain = |l: &&String| note_tone(l) == Tone::Plain;
+    for l in lines.iter().filter(plain) {
+        ui.label(egui::RichText::new(l).small());
+    }
+    notes_ui(ui, id, lines.iter().filter(|l| !plain(l)));
 }

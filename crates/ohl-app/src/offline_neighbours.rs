@@ -1083,7 +1083,6 @@ pub fn banner(ui: &mut eframe::egui::Ui, n: &Result<Neighbours, String>, lines: 
         );
         crate::help::guide_button(ui, BANNER_TITLE, GUIDE);
     });
-    let warn = ui.visuals().warn_fg_color;
     match n {
         Err(e) => {
             ui.colored_label(
@@ -1092,15 +1091,7 @@ pub fn banner(ui: &mut eframe::egui::Ui, n: &Result<Neighbours, String>, lines: 
             );
         }
         Ok(_) => {
-            for l in lines {
-                if ohl_document::is_warning(l) || l.contains("STALE") {
-                    ui.colored_label(ui.visuals().error_fg_color, egui::RichText::new(l).small());
-                } else if l.starts_with("They may be stale") {
-                    ui.colored_label(warn, egui::RichText::new(l).small());
-                } else {
-                    ui.label(egui::RichText::new(l).small());
-                }
-            }
+            crate::field_common::neighbours_ui(ui, "offline-neighbours", lines);
         }
     }
 }

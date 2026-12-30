@@ -249,7 +249,7 @@ not cover end to end, no priced type, no dead-end type among the candidates
 and no chain of spans that keeps every limit (try a smaller step, longer
 spans, taller extensions or more types).
 
-![The Spot structures window after a run on the example line: five structures along the route with their stations, types, line angles, spans and smallest clearances, the total cost with its parts, uplift checked in every condition with the smallest weight span 262.0 m at structure 3 in still air at 80 °C, and the notes: not on the safe side for every span, the design condition still air at 80 °C, the bare wire, the clearance kept in this one condition only, and uplift checked](../images/structures/spot-structures-results.png)
+![The Spot structures window after a run on the example line: five structures along the route with their stations, types, line angles, spans and smallest clearances, the total cost with its parts, uplift checked in every condition with the smallest weight span 262.0 m at structure 3 in still air at 80 °C; the notes follow below, under their headings](../images/structures/spot-structures-results.png)
 
 *A proposal on the example line (invented prices).*
 

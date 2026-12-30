@@ -816,9 +816,9 @@ fn difference_ui(
             if !note.is_empty() {
                 ui.label(egui::RichText::new(note).small().weak());
             }
-            for n in &d.notes {
-                ui.colored_label(crate::check_help::note_colour(ui, &n.text), &n.text);
-            }
+            let notes = d.notes.iter().map(|n| &n.text);
+            let warning = crate::check_help::Tone::Warning;
+            crate::check_help::told(ui, "parts-of-notes", 160.0, notes, warning);
         });
     clicked
 }
@@ -845,12 +845,10 @@ fn under(ui: &mut egui::Ui, bill: &PartsBill, missing: &[String], below: f32) {
                 ));
             }
             ui.strong(mass);
-            for n in &bill.notes {
-                ui.colored_label(crate::check_help::note_colour(ui, &n.text), &n.text);
-            }
-            for m in missing {
-                ui.colored_label(ui.visuals().warn_fg_color, format!("Parts library: {m}"));
-            }
+            let missing = missing.iter().map(|m| format!("Parts library: {m}"));
+            let notes = bill.notes.iter().map(|n| n.text.clone()).chain(missing);
+            let warning = crate::check_help::Tone::Warning;
+            crate::check_help::told(ui, "parts-notes", 160.0, notes, warning);
         });
 }
 
