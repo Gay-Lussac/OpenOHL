@@ -1368,7 +1368,7 @@ fn work_sites(
     }
     if let Some(path) = &a.kml {
         let what = format!(
-            "Vegetation and danger trees: {} findings in {} work sites, {} questionable trees",
+            "Vegetation and danger trees: {} findings in {} work sites, {} points of questionable trees",
             findings.len(),
             sites.sites.len(),
             questionable.len()

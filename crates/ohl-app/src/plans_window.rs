@@ -921,7 +921,7 @@ mod tests {
             ww.formats = vec![ohl_drawing::export::Format::Pdf];
             let input = Input::for_plans(&model, 0, &ww, dir.clone(), &req).unwrap();
             let done = run_plans(&input, &req, &|_, _| {}).unwrap();
-            assert!(done.contains("files written"), "{done}");
+            assert!(done.contains(" written to "), "{done}");
         }
         let names: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()
@@ -1053,7 +1053,7 @@ mod tests {
         assert_eq!(req.groups.len(), 1);
         let input = Input::for_plans(&model, 0, &w, dir.clone(), &req).unwrap();
         let done = run_plans(&input, &req, &|_, _| {}).unwrap();
-        assert!(done.contains("files written"), "{done}");
+        assert!(done.contains(" written to "), "{done}");
         let names: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())

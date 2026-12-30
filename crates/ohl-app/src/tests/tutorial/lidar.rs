@@ -46,7 +46,7 @@ pub(super) fn chapter(h: &mut Harness<'_, App>, dir: &std::path::Path) {
         (job.title.clone(), job.done.clone().unwrap().unwrap())
     };
     assert!(
-        said.contains(&format!("{POINTS_IN_FILE} points from 1 files imported")),
+        said.contains(&format!("{POINTS_IN_FILE} points from 1 file imported")),
         "{said}"
     );
     shot_of(h, "import-lidar-done", &title);
@@ -70,13 +70,7 @@ pub(super) fn chapter(h: &mut Harness<'_, App>, dir: &std::path::Path) {
     });
     // The ground stays the survey's; the checks take the new one (the
     // round button under "checks" in its row).
-    let row = h.get_by_label("LiDAR ground").rect().center().y;
-    let round = h
-        .query_all_by_role(egui::accesskit::Role::RadioButton)
-        .filter(|n| (n.rect().center().y - row).abs() < 6.0)
-        .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
-        .unwrap();
-    round.click();
+    h.get_by_label("LiDAR ground: for the checks").click();
     h.step();
     wait(h, "the checks' ground", |a| {
         let m = &a.ready().unwrap().model;

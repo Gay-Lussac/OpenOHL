@@ -28,7 +28,7 @@ project's folder.
    lidar](../images/tutorial/tutorial-import-lidar.png)
 
 3. Click **Import**. A second later the window says *25902 points from
-   1 files imported into "lidar"*. The line with ⚠ says that the file names
+   1 file imported into "lidar"*. The line with ⚠ says that the file names
    no coordinate system, so the project's is taken. Here that is right.
 4. Click **Close**.
 
@@ -85,8 +85,8 @@ that: it asks how high each tree is, and so where the ground is under it.
      under the wires. The nearest is 3.75 m from a wire at the maximum
      temperature, 1.25 m less than the 5 m.
    - **S1 span 2** has *Fall-in*: trees of the wood could reach the wire if
-     they fell. The 99 are points, not trunks: each point of a crown high
-     enough to reach the wire counts as the top of a tree.
+     they fell. The 99 points belong to a few trees: each point of a crown
+     high enough to reach the wire counts as the top of a tree.
 6. Click the pin at the top right of the window (**Dock as a panel**). The
    window becomes a page on the right and leaves the views free.
 7. Click the row **S1 span 2**. The views go there: orange are the trees
@@ -107,8 +107,8 @@ and the young trees between T3 and T4, which stand near two of the wires.
 Under the banner stands one red line, *Not on the safe side (5)*: what the
 check leaves out. Click it to read them, as in chapter 8.
 
-> **If the banner names questionable trees:** the checks still use the
-> survey's ground. It has no point within 5 m of most trees, so nobody can
+> **If the banner names points of questionable trees:** the checks still use
+> the survey's ground. It has no point within 5 m of most trees, so nobody can
 > say how high they are. Choose *LiDAR ground* under **checks**, as above,
 > and click **Run** again.
 

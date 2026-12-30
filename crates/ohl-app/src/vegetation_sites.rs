@@ -251,8 +251,8 @@ impl SitesView {
                     format!("{} ({}: {}). ", e.words(), e.why, names.join(", "))
                 });
                 let words = format!(
-                    "{head}Vegetation and danger trees: {} findings in {} work sites, {} questionable \
-                     trees; weather cases: {}",
+                    "{head}Vegetation and danger trees: {} findings in {} work sites, {} points of \
+                     questionable trees; weather cases: {}",
                     findings.count(),
                     sites.sites.len(),
                     report.questionable_points,
@@ -421,7 +421,7 @@ impl SitesView {
                     Col::num("Points")
                         .tip("Vegetation points found; one found at several spans counts once"),
                     Col::num("Grow-in [points]"),
-                    Col::num("Fall-in [trees]"),
+                    Col::num("Fall-in [points]").tip(crate::vegetation::FALL_IN_POINTS),
                     Col::num("Worst grow-in [m]").tip(
                         "The smallest grow-in margin: how far its point is inside the required \
                          distance, growth and buffer included",

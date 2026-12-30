@@ -2281,8 +2281,9 @@ fn run_plans_kept(
     }
     report("done".into(), 1.0);
     let mut text = format!(
-        "{}: {files} files written to {} in {:.1?}",
+        "{}: {} written to {} in {:.1?}",
         req.kind.title(),
+        crate::check_ui::count(files, "file"),
         input.out.display(),
         started.elapsed()
     );
@@ -2532,7 +2533,8 @@ fn run_kept(
     }
     report("done".into(), 1.0);
     let mut text = format!(
-        "{files} files written to {} in {:.1?}",
+        "{} written to {} in {:.1?}",
+        crate::check_ui::count(files, "file"),
         input.out.display(),
         started.elapsed()
     );

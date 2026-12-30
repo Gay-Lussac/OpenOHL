@@ -944,7 +944,7 @@ fn drawings_take_a_sheet_template_its_fields_and_versions() {
     let input = Input::new(&m, 0, &w).unwrap();
     assert_eq!(input.versions.len(), 1);
     let report = crate::drawings::run(&input, &|_, _| {}).unwrap();
-    assert!(report.contains("files written"), "{report}");
+    assert!(report.contains(" written to "), "{report}");
     let svg = std::fs::read_to_string(dir.join("main-sheet-01.svg")).unwrap();
     assert!(svg.contains("P-42-main-001") && svg.contains("first issue"));
     assert!(
@@ -1739,7 +1739,7 @@ fn the_dxf_version_is_chosen_in_the_window() {
     let input = Input::new(&m, 0, &w).unwrap();
     assert_eq!(input.export.dxf, Some(DxfVersion::R2010));
     let report = crate::drawings::run(&input, &|_, _| {}).unwrap();
-    assert!(report.contains("files written"), "{report}");
+    assert!(report.contains(" written to "), "{report}");
     let dxf = std::fs::read_to_string(dir.join("main-sheet-01.dxf")).unwrap();
     assert!(dxf.contains("$ACADVER\n  1\nAC1024"));
     let _ = std::fs::remove_dir_all(&dir);

@@ -131,7 +131,7 @@ a span, is **questionable**.
 
 The **Results** tab opens by itself after a run. It starts with the
 verdict: red, *✖ N spans with vegetation: grow-in … points, fall-in …
-trees — nearest … m to c: …*, or green, *✔ No vegetation within reach*;
+points — nearest … m to c: …*, or green, *✔ No vegetation within reach*;
 never green while there are questionable trees, when the run [ended
 early](#a-run-ended-early), or over a note that says something was not
 checked, such as where the scan ends (since 2026-12-29; before, green with
@@ -145,7 +145,7 @@ near vegetation):
 | Span | the span (a click goes to it) |
 | c [m] | the clearance required at the span's voltage |
 | Grow-in [points] | how many points grow in (each once, whatever its positions) |
-| Fall-in [trees] | how many danger trees |
+| Fall-in [points] | how many points belong to danger trees: a point high enough that a tree with its top there would reach a wire when it falls; a tree has many of them |
 | Nearest [m] | the nearest vegetation point to a wire's surface |
 | Across × up [m], Nearest [m] | by a rectangle, in place of the two: the horizontal × vertical distance required, and those of the point deepest in the rectangle (hover: its margin) |
 | Case, position | the case and position it is nearest in (`case`, `left`, `right`, `arc`, a step, `ice …`); of several points equally near, the first by x, y, z is named |
@@ -187,7 +187,7 @@ on:
 | Column | Meaning |
 |---|---|
 | Points | the vegetation points found; one found at several spans counts once |
-| Grow-in, Fall-in | how many of them grow in, how many are danger trees |
+| Grow-in, Fall-in | how many of them grow in, how many belong to danger trees |
 | Worst grow-in, Worst fall-in [m] | the smallest margin of each kind (negative: too close by that much) |
 | Size, Area | the length between its two points farthest apart × the width square to it, and the area inside the outline of its points; the crowns beyond them and the room to work are not counted |
 | Middle x, y | the mean of its points, in the line's coordinates |
@@ -227,7 +227,7 @@ open, in the two colours of *5 Colours in the views*; the isoclearance
 lines too, when asked for. The questionable trees listed are drawn with
 them, each as a **violet cross**: neither found nor cleared. At the
 bottom left of each view a word in its colour says what each mark is,
-and how many questionable trees there are when not all are drawn.
+and how many points of questionable trees there are when not all are drawn.
 
 ![Plan and profile with the grow-in points, the danger trees' trunks and the questionable trees as violet crosses, each with its word at the bottom left](../images/analyses/vegetation-questionable.png)
 
@@ -460,8 +460,10 @@ Not on the safe side, and said in the results each time it applies:
   vegetation points …*, the verdict is red, and they are listed (at most
   10 000, the nearest first; the number is of all) and drawn as violet
   crosses. Look at them on site
-  or in the point cloud, or give the ground there and run again. Their
-  grow-in is checked as every point's.
+  or in the point cloud, or give the ground there and run again (where the
+  point cloud has ground points, the note says so: **Build from LiDAR** under
+  Project › Terrain › Terrain surfaces, that surface then chosen under
+  **checks**). Their grow-in is checked as every point's.
 - **A run ended early**, by Stop or its time limit: the sections not
   finished are NOT CHECKED, said by name
   ([what is kept](#a-run-ended-early)).

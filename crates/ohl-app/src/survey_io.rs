@@ -553,7 +553,10 @@ impl ImportDialog {
                         self.overlap,
                     );
                     job = Some(Job::start(
-                        format!("Importing {} files into \"{name}\"", files.len()),
+                        format!(
+                            "Importing {} into \"{name}\"",
+                            crate::check_ui::count(files.len(), "file")
+                        ),
                         true,
                         ctx,
                         move |report| {
@@ -670,9 +673,9 @@ pub(crate) fn import_converting(
         )
         .map_err(|e| e.to_string())?;
     let mut done = format!(
-        "{} points from {} files imported into \"{}\" in {:.0?}; it now has {} points",
+        "{} points from {} imported into \"{}\" in {:.0?}; it now has {} points",
         stats.points_read,
-        stats.read,
+        crate::check_ui::count(stats.read, "file"),
         cloud.name,
         started.elapsed(),
         cloud.points

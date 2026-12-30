@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (vegetation: points are called points; round buttons have names)
+
+Built, in active development (not approved yet). [Guide](../user-guide/vegetation.md). No calculation and no file format changes.
+
+- **The numbers under Fall-in and of questionable trees count points**, not trees: one crown has many. The table, the banner, the count line, the heading of the
+  list and the description in the KML files now say points. The names of columns, layers and values in CSV, KML, shapefile and GeoJSON files stay as they were.
+- **The note on questionable trees names Build from LiDAR** where the point cloud has ground points and the checks do not use a ground built from them.
+- **"1 file"** where one file was imported or written, not "1 files".
+- **The round buttons and ticks in the table of terrain surfaces** have a name for a screen reader: the surface and the column.
+
 ## 2026-12-30 (an older project read without a copy of its LiDAR points)
 
 Built, in active development (not approved yet). [Data model](data-model.md).

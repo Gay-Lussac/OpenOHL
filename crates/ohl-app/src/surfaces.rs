@@ -763,8 +763,9 @@ impl SurfacesWindow {
                         for s in &self.list {
                             let active = model.surface_settings.active.as_deref()
                                 == Some(s.name.as_str());
-                            if ui
-                                .radio(active, "")
+                            // (Each button's row and column: for a screen reader.)
+                            let round = egui::WidgetType::RadioButton;
+                            if named(ui.radio(active, ""), round, active, &s.name, "the ground")
                                 .on_hover_text("The ground: drawn and used by the checks")
                                 .clicked()
                                 && !active
@@ -775,19 +776,23 @@ impl SurfacesWindow {
                             ui.horizontal(|ui| {
                                 if active {
                                     // The ground: shown or hidden.
-                                    if ui
-                                        .checkbox(ground_shown, "")
+                                    let r = ui.checkbox(ground_shown, "");
+                                    let tick = egui::WidgetType::Checkbox;
+                                    if named(r, tick, *ground_shown, &s.name, "shown")
                                         .on_hover_text("The ground: shown or hidden")
                                         .changed()
                                     {
                                         changed = true;
                                     }
-                                } else if ui
-                                    .checkbox(&mut shown, "")
-                                    .on_hover_text("Show it too, in its colour")
-                                    .changed()
-                                {
-                                    action = Some(Action::Show(s.name.clone(), shown));
+                                } else {
+                                    let r = ui.checkbox(&mut shown, "");
+                                    let tick = egui::WidgetType::Checkbox;
+                                    if named(r, tick, shown, &s.name, "shown")
+                                        .on_hover_text("Show it too, in its colour")
+                                        .changed()
+                                    {
+                                        action = Some(Action::Show(s.name.clone(), shown));
+                                    }
                                 }
                                 if let Some(c) = model.surface_settings.shown.get(&s.name) {
                                     // Applied on OK only: each change redraws the
@@ -798,8 +803,9 @@ impl SurfacesWindow {
                                 }
                             });
                             let checks = model.check_surface.as_deref() == Some(s.name.as_str());
-                            if ui
-                                .add_enabled(editable.is_ok(), egui::RadioButton::new(checks, ""))
+                            let r = ui
+                                .add_enabled(editable.is_ok(), egui::RadioButton::new(checks, ""));
+                            if named(r, round, checks, &s.name, "for the checks")
                                 .on_hover_text(
                                     "The surface the checks (clearances) use, for everyone; a \
                                      second click: each user's ground",
@@ -1331,6 +1337,20 @@ impl SurfacesWindow {
             }
         }
     }
+}
+
+/// A round button or tick of the table of surfaces with its name for a
+/// screen reader: the surface of its row and `what` its column is.
+fn named(
+    r: egui::Response,
+    kind: egui::WidgetType,
+    on: bool,
+    surface: &str,
+    what: &str,
+) -> egui::Response {
+    let enabled = r.enabled();
+    r.widget_info(|| egui::WidgetInfo::selected(kind, enabled, on, format!("{surface}: {what}")));
+    r
 }
 
 /// What a job stopped says.

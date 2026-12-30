@@ -1231,6 +1231,11 @@ const SAVE_WORDS: SaveWords = SaveWords {
     nameless: "give the run a name",
 };
 
+/// Added to the note on questionable trees where the point cloud has
+/// ground points and the checks' ground is not built from them.
+const BUILD_GROUND: &str = ". The point cloud has ground points: build the ground from them \
+    (Project › Terrain › Terrain surfaces, Build from LiDAR) and choose it for the checks";
+
 /// The ground the checks use, in words (a saved run says whether it
 /// changed since).
 fn ground_key(model: &Model) -> String {
@@ -1350,6 +1355,16 @@ impl VegetationWindow {
         let mut ground_notes: Vec<String> =
             crate::check_ground::unread(model).into_iter().collect();
         ground_notes.extend(crate::check_ground::missing_notes(model, [None], true));
+        // Questionable trees where the cloud has the ground they lack.
+        let build_ground = if crate::check_ground::of_checks(model).lidar_cell.is_none()
+            && crate::surfaces::lidar_classes(model)
+                .iter()
+                .any(|(_, _, n, ground)| *ground && *n > 0)
+        {
+            BUILD_GROUND
+        } else {
+            ""
+        };
         let settings = self.settings.clone();
         let mut params = settings.params();
         params.structures = line.solver.structures;
@@ -1576,7 +1591,7 @@ impl VegetationWindow {
                 questionable.len(),
                 check.fall_reach(),
             ) {
-                notes.push(n);
+                notes.push(n + build_ground);
             }
             let (results, found) = check.finish_found();
             let mut report =
@@ -2796,9 +2811,9 @@ fn report_ui(
     let questionable = report.questionable_points;
     let text = if found.is_empty() && questionable > 0 {
         format!(
-            "✖ No vegetation found within reach, but {questionable} questionable tree{} not \
-             checked (no tree base; listed below): {} vegetation points, {} spans checked",
-            if questionable == 1 { "" } else { "s" },
+            "✖ No vegetation found within reach, but {} of questionable trees not checked (no \
+             tree base; listed below): {} vegetation points, {} spans checked",
+            check_ui::count(questionable as usize, "point"),
             report.points,
             report.spans.len()
         )
@@ -2822,9 +2837,10 @@ fn report_ui(
             })
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let mut t = format!(
-            "✖ {} span{} with vegetation: grow-in {enc} points, fall-in {fall} trees",
-            found.len(),
-            if found.len() == 1 { "" } else { "s" }
+            "✖ {} with vegetation: grow-in {}, fall-in {}",
+            check_ui::count(found.len(), "span"),
+            check_ui::count(enc as usize, "point"),
+            check_ui::count(fall as usize, "point")
         );
         if let Some((m, r)) = worst {
             let d = ohl_clearance::written::decimals(m, 0.0, 2);
@@ -2844,8 +2860,8 @@ fn report_ui(
         }
         if questionable > 0 {
             t.push_str(&format!(
-                "; {questionable} questionable tree{} not checked (listed below)",
-                if questionable == 1 { "" } else { "s" }
+                "; {} of questionable trees not checked (listed below)",
+                check_ui::count(questionable as usize, "point")
             ));
         }
         t
@@ -2881,8 +2897,8 @@ fn report_ui(
         }
         ui.label(
             egui::RichText::new(format!(
-                "{} vegetation points along the sections checked, {} positions; {} grow-in points, {} danger trees and {} \
-                 questionable trees drawn",
+                "{} vegetation points along the sections checked, {} positions; drawn: {} grow-in points, {} points of \
+                 danger trees and {} of questionable trees",
                 report.points,
                 report.positions,
                 report.grow.len(),
@@ -2937,6 +2953,10 @@ fn report_ui(
     go
 }
 
+/// What the column of the falling trees counts.
+pub(crate) const FALL_IN_POINTS: &str = "Points high enough that a tree with its top there would reach a wire when it falls: a tree has \
+     many of them";
+
 /// The table of the spans; the span clicked.
 fn span_table(
     ui: &mut egui::Ui,
@@ -2957,7 +2977,7 @@ fn span_table(
                 Col::num("c [m]").tip("The clearance required at the span's voltage")
             },
             Col::num("Grow-in [points]"),
-            Col::num("Fall-in [trees]"),
+            Col::num("Fall-in [points]").tip(FALL_IN_POINTS),
             Col::num("Nearest [m]").tip(if rectangle {
                 "The point deepest in the rectangle (or nearest to it): its horizontal × its \
                  vertical distance to the wire's surface; sorted by how deep"
@@ -3036,9 +3056,12 @@ fn worst_points_ui(ui: &mut egui::Ui, report: &Report) {
 pub fn questionable_title(report: &Report) -> String {
     let (n, listed) = (report.questionable_points, report.questionable.len());
     if listed as u64 >= n {
-        format!("Questionable trees ({n}): fall-in not checked")
+        format!(
+            "Questionable trees ({}): fall-in not checked",
+            check_ui::count(n as usize, "point")
+        )
     } else {
-        format!("Questionable trees ({n}, the {listed} nearest listed): fall-in not checked")
+        format!("Questionable trees ({n} points, the {listed} nearest listed): fall-in not checked")
     }
 }
 
