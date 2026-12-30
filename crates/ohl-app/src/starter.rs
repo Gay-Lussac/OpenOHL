@@ -5,9 +5,9 @@
 //! The **starter template** (File › New project…, Starter): a new project
 //! with a small set of example libraries for learning, all values
 //! invented or typical, clearly marked — cables, structure types, pylon
-//! templates, insulators, weather cases, load cases, clearance rules and a
-//! survey of invented ground — but no route, alignment, structure or wire:
-//! you add those (the tutorial, Help › Start from scratch, docs/tutorial). The
+//! templates, insulators, weather cases, load cases, clearance rules, a
+//! survey of invented ground and LiDAR points on it — but no route,
+//! alignment, structure or wire: you add those (the tutorial, Help › Start from scratch, docs/tutorial). The
 //! files are `examples/starter/` of the source tree (its README lists
 //! them).
 
@@ -27,6 +27,11 @@ pub const PYLON_TEMPLATES: &str = "structure-templates";
 /// The survey points of the invented ground (copied beside the project,
 /// to import with Project › Terrain › Terrain surfaces).
 pub const SURVEY: &str = "starter-survey.csv";
+
+/// The LiDAR points on that ground, along the line the tutorial builds
+/// (copied beside the project, to import with File › Import; made by
+/// `ohl_synth::starter`).
+pub const LIDAR: &str = "starter-lidar.laz";
 
 /// The library files of the starter: (project library kind, file name,
 /// text), from its folders named as the kinds (`cables`, `structures`,
@@ -53,8 +58,8 @@ pub fn library_files(dir: &Path) -> Result<Vec<(String, String, String)>, String
 /// The starter's files kept in the project `session` (one log entry, by
 /// `user`) — with `defaults`, its weather and load case files with
 /// OpenOHL's default cases they lack added ([`crate::default_cases`]) —,
-/// its pylon templates and its survey copied beside the project file
-/// `project` (files there already are kept). Returns what was put where,
+/// its pylon templates, its survey and its LiDAR points copied beside the
+/// project file `project` (files there already are kept). Returns what was put where,
 /// in words.
 pub fn fill(
     session: &mut ohl_session::Session,
@@ -92,11 +97,13 @@ pub fn fill(
         }
         notes.push(format!("structure templates in {}", templates.display()));
     }
-    let survey = dir.join(SURVEY);
-    let to = beside.join(SURVEY);
-    if survey.is_file() && !to.exists() {
-        std::fs::copy(&survey, &to).map_err(|e| format!("{}: {e}", to.display()))?;
-        notes.push(format!("survey points: {}", to.display()));
+    for (what, name) in [("survey points", SURVEY), ("LiDAR points", LIDAR)] {
+        let from = dir.join(name);
+        let to = beside.join(name);
+        if from.is_file() && !to.exists() {
+            std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+            notes.push(format!("{what}: {}", to.display()));
+        }
     }
     Ok(notes)
 }
@@ -145,6 +152,39 @@ mod tests {
             }
             assert_eq!(std::fs::read_to_string(&file).unwrap(), text, "{id}");
         }
+    }
+
+    /// The starter's LiDAR file holds the points made on its survey
+    /// (`ohl_synth::starter`; `OHL_WRITE_STARTER=1` writes it again), is
+    /// small, and its ground is the survey's.
+    #[test]
+    fn starter_lidar_points_are_made_on_its_survey() {
+        let survey = std::fs::read_to_string(starter().join(SURVEY)).unwrap();
+        let made = ohl_synth::starter::starter_lidar(&survey).unwrap();
+        let file = starter().join(LIDAR);
+        let budget = ohl_core::budget::Budget::new();
+        if ohl_core::env::var_os("OHL_WRITE_STARTER").is_some() {
+            ohl_lidar::classify::write_las(&file, &made, &budget).unwrap();
+        }
+        let mut read = Vec::new();
+        ohl_lidar::for_each_record(std::slice::from_ref(&file), None, &budget, |p| {
+            read.push(*p);
+        })
+        .unwrap();
+        assert_eq!(read.len(), made.len());
+        for (a, b) in read.iter().zip(&made) {
+            let near = |a: f64, b: f64| (a - b).abs() < 0.0011;
+            assert!(near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z));
+            assert_eq!(
+                (a.class, a.intensity, a.return_number, a.number_of_returns),
+                (b.class, b.intensity, b.return_number, b.number_of_returns)
+            );
+        }
+        let size = std::fs::metadata(&file).unwrap().len();
+        assert!(size < 400_000, "{size} bytes");
+        let of = |class: u8| made.iter().filter(|p| p.class == class).count();
+        assert!(of(2) > 15_000 && of(5) > 1_000 && of(3) > 300);
+        assert_eq!(of(2) + of(3) + of(5), made.len());
     }
 
     /// Every library file of the starter reads (as the project would read

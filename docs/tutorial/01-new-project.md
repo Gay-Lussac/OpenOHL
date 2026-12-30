@@ -47,7 +47,8 @@ between about 494 and 512 m.
 <summary>Why it works this way</summary>
 
 The project file keeps the line and copies of the starter's libraries;
-the survey and the structure templates are copied beside it. This
+the survey, the structure templates and the LiDAR points of
+[chapter 11](11-lidar.md) are copied beside it. This
 tutorial uses the starter's five weather cases; the default cases are
 for checking design codes (**Add the default cases…** in Project › Criteria
 › Weather cases adds them later). The survey points became a terrain

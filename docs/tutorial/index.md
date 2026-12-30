@@ -32,6 +32,7 @@ structure T4](../images/tutorial/tutorial-finished.png)
 | [8. Checks](08-checks.md) | clearances, tensions, strings; a failing check |
 | [9. Loads for the structures](09-ohl-structure.md) | load cases per group; OHL-Structure |
 | [10. Saving and versions](10-saving.md) | saving, branches, the operation log |
+| [11. LiDAR points](11-lidar.md) | a scan imported, a ground made from it, trees near the wires |
 
 ## Part 3: your own structure and its foundation
 

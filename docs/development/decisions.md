@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (the tutorial: LiDAR points)
+
+Built, in active development (not approved yet). [Chapter 11](../tutorial/11-lidar.md). No calculation and no file format changes.
+
+- **The starter template has a LiDAR file**, `starter-lidar.laz`: 25 902 invented points, 129 kB, copied beside a new project with the
+  survey. Its ground is that of `starter-survey.csv`, so the points and the ground of chapter 1 agree; it reaches 64 m beside the
+  tutorial's line, as far as the vegetation check looks. `ohl_synth::starter` makes it and a test compares the file with what it makes.
+- **The checks take a ground built from the points** in the chapter, the drawings keep the survey's: with a point only every 20 m
+  the survey gives nearly no tree a base within 5 m, and the check rightly calls them questionable.
+
 ## 2026-12-30 (foundations: anchor bolts off the leg's axis are turned by a force across)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#a-base-plate-on-anchor-bolts).

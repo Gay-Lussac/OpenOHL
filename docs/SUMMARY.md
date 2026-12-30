@@ -24,6 +24,7 @@
 - [8. Checks](tutorial/08-checks.md)
 - [9. Loads for the structures](tutorial/09-ohl-structure.md)
 - [10. Saving and versions](tutorial/10-saving.md)
+- [11. LiDAR points](tutorial/11-lidar.md)
 
 # Tutorial, part 3: your own structure and foundation
 

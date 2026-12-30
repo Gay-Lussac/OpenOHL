@@ -26,10 +26,13 @@ no geographic reference); units are SI.
 | `rules/starter-clearance-rules.ohlr` | clearance rules | ground and phase-to-phase distances — invented |
 | `structure-templates/*.ohlpt` | copied beside the project, into `Structure templates/` | `delta-1c` and `barrel-2c` (as shipped in `libraries/structure-templates`) |
 | `starter-survey.csv` | copied beside the project | survey points of invented ground (x about −100 to 1100 m, local coordinates; the ground of `examples/synthetic-line`), to import with Terrain › Terrain surfaces (TIN) |
+| `starter-lidar.laz` | copied beside the project | 25 902 invented LiDAR points (LAZ, 129 kB) on that ground, within 64 m of the line the tutorial builds: ground (class 2), a wood and single trees (class 5), shrubs (class 3), to import with File › Import › LiDAR points |
 
 The two structure types are what the structure builder makes from
 `structure-templates/delta-1c.ohlpt` with its defaults; a test
 (`starter_structure_types_are_built_from_its_templates` in
 `crates/ohl-app/src/starter.rs`) keeps them so, and
 `OHL_WRITE_STARTER=1 cargo test -p ohl-app starter_` writes them again
-after a template changes.
+after a template changes. The same command writes the LiDAR points again
+after the survey or `crates/ohl-synth/src/starter.rs`, which makes them,
+changes (`starter_lidar_points_are_made_on_its_survey` compares them).

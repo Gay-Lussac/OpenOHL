@@ -8,8 +8,9 @@
 //! route and the alignment, six structures, the set numbers their types
 //! bring, six sections strung, the result looked at, the jumpers at the
 //! angle structure, the results in detail, the checks, the load cases per
-//! group, the project saved and opened again. Each step names its
-//! chapter: a UI change that breaks the tutorial fails here.
+//! group, the project saved and opened again, LiDAR points ([`lidar`]).
+//! Each step names its chapter: a UI change that breaks the tutorial fails
+//! here.
 //!
 //! The tutorial's pictures: with `OHL_RENDER_PNG` set to a folder (and a
 //! GPU) each moment in [`IMAGES`] is saved there as
@@ -30,6 +31,8 @@ use super::*;
 
 use crate::editors::Form;
 use crate::tools::Tool;
+
+mod lidar;
 
 /// The alignment points of the tutorial (chapter 2): E, N in metres, on
 /// the starter's invented ground (each on a survey point); an angle at
@@ -112,6 +115,14 @@ pub(crate) const IMAGES: &[&str] = &[
     // chapter 10
     "project-lines",
     "operation-log",
+    // chapter 11
+    "import-lidar",
+    "import-lidar-done",
+    "lidar-3d",
+    "vegetation-setup",
+    "vegetation",
+    "danger-trees",
+    "lidar-surface",
 ];
 
 /// The folder the pictures go to, when they are made.
@@ -413,7 +424,7 @@ fn the_tutorial_builds_a_first_line() {
     std::fs::create_dir_all(&dir).unwrap();
     let user = crate::files::user();
     let template = Sources {
-        point_budget: 1000,
+        point_budget: 100_000,
         corridor: 60.0,
         user: Some(user.clone()),
         ..Sources::default()
@@ -1331,6 +1342,8 @@ fn the_tutorial_builds_a_first_line() {
         assert_eq!(line.jumpers.len(), 3);
         assert!(r.model.ground.is_some());
     }
+    // Chapter 11: LiDAR points.
+    lidar::chapter(&mut h, &dir);
     drop(h);
     std::fs::remove_dir_all(&dir).ok();
 }

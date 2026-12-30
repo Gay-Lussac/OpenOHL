@@ -869,6 +869,7 @@ pub fn lidar_tile(seed: u64, corner: [f64; 2], density: f64) -> Vec<ohl_lidar::L
 }
 
 pub mod project;
+pub mod starter;
 
 #[cfg(test)]
 mod solve_tests;
