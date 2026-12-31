@@ -9,7 +9,8 @@ ends and the angle (T1, T4, T6), **suspension** structures between.
 
 1. Press **6** to hold **Add structure** (or click **Next: Hold Add
    structure** on the Next steps page).
-2. Click alignment point **P1** (E 0, N 0) in the 3D view or the plan.
+2. Click alignment point **P1** (E 0, N 0) in the **3D** view. (In the
+   plan a click only selects: the tools work in 3D.)
    The window **Add structure** opens for *T1*.
 3. Click the **type** button (it shows *starter-suspension*). The
    structure picker opens.

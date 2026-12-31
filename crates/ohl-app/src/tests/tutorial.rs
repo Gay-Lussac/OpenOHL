@@ -641,6 +641,8 @@ fn the_tutorial_builds_a_first_line() {
     // Enter: its route (the only one), Make the alignment.
     press(&mut h, egui::Key::Enter, egui::Modifiers::NONE);
     h.get_by_label("New alignment: its route");
+    // (Once the note of the last point taken is gone.)
+    h.run_steps(60);
     shot_of(&mut h, "alignment-route", "New alignment: its route");
     click(&mut h, "Make the alignment");
     let points: Vec<(String, [f64; 3])> = {
@@ -858,6 +860,17 @@ fn the_tutorial_builds_a_first_line() {
                     shot_view(&mut h, "string-wire-clicking");
                     let bar = around(&h, &["editing as", "String wire: 2 points"], 4.0);
                     save(&mut h, "string-wire-status", Some(bar));
+                    // G goes to the next structure; what was clicked stays.
+                    let camera = h.state_mut().ready().unwrap().view3d.camera;
+                    press(&mut h, egui::Key::G, egui::Modifiers::NONE);
+                    h.input_mut().events.push(egui::Event::Text("T3".into()));
+                    h.run();
+                    press(&mut h, egui::Key::Enter, egui::Modifiers::NONE);
+                    let r = h.state_mut().ready().unwrap();
+                    assert!(r.goto.is_none());
+                    assert_eq!(r.selection, Selection::Structure("T3".into()));
+                    assert_eq!((r.chain.len(), r.hotbar.tool()), (2, Tool::StringWire));
+                    r.view3d.camera = camera;
                 }
             }
             assert_eq!(h.state_mut().ready().unwrap().chain.len(), structures.len());
@@ -1189,15 +1202,39 @@ fn the_tutorial_builds_a_first_line() {
     // S1 at 10 kN (Edit on a span of S1, its horizontal tension typed —
     // the field set —, Apply): too low at the maximum temperature; Run
     // again. Undo (⌘Z) brings the 20 kN back.
-    use_tool(
-        &mut h,
-        Tool::Edit,
-        Selection::Span {
-            section: "S1".into(),
-            span: 0,
-        },
-        None,
-    );
+    let span = Selection::Span {
+        section: "S1".into(),
+        span: 0,
+    };
+    if gpu {
+        // As a reader does: the window dragged to the right, off T1 and
+        // T2, then a click on the wire between them.
+        let camera = h.state_mut().ready().unwrap().view3d.camera;
+        click(&mut h, "View");
+        click_entry(&mut h, "Fit views");
+        let from = egui::pos2(200.0, 30.0);
+        drag(&mut h, from, from + egui::vec2(900.0, 0.0));
+        let middle = {
+            let r = h.state_mut().ready().unwrap();
+            crate::selection::candidates(
+                &r.model,
+                r.case,
+                &crate::selection::Snaps(crate::selection::Snap::ALL.into_iter().collect()),
+            )
+            .into_iter()
+            .filter(|(s, _, _)| *s == span)
+            .map(|(_, p, _)| p)
+            .collect::<Vec<_>>()
+        };
+        let at = crate::handle_tests::on_screen(&mut h, middle[middle.len() / 2]);
+        let window = crate::tests::tool_shots::window_rect(&h, "Vertical clearances").unwrap();
+        assert!(!window.contains(at), "{window:?} over the wire at {at:?}");
+        press(&mut h, egui::Key::Num5, egui::Modifiers::NONE);
+        click_at(&mut h, at, egui::PointerButton::Primary);
+        h.state_mut().ready().unwrap().view3d.camera = camera;
+    } else {
+        use_tool(&mut h, Tool::Edit, span, None);
+    }
     {
         let r = h.state_mut().ready().unwrap();
         let Some(Form::Section(f)) = &mut r.editor else {

@@ -19,9 +19,10 @@ wire — those you make.
 4 the 3D view, 5 hotbar, 6 profile, 7 Next steps, 8 Properties, 9 status
 bar](../images/tutorial/tutorial-main-window.png)
 
-1. **Menus**. **Line** holds the line's data: Terrain, Structures,
+1. **Menus**. **Project** holds the line's data: Terrain, Structures,
    Sections, Criteria.
-2. **Quick bar**: Undo, Redo, Save all, Fit views, Check wire clearances.
+2. **Quick bar**: Undo, Redo, Save all, Fit views, Check wire clearances. The gear
+   (**⚙**) beside them changes which buttons are here.
 3. **Pages**, like browser tabs: **3D** and **Plan** share this place.
    A closed page comes back from **View**.
 4. **The 3D view**: drag to turn, scroll to zoom.

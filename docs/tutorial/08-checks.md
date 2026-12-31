@@ -43,8 +43,11 @@ starter's invented values, not those of any regulation.
 
    ![The Results: every span clear](../images/tutorial/tutorial-vertical-clearances-clear.png)
 
-4. Now make it fail. Hold **Edit** (**5**), click a span of S1, set its
-   **horizontal tension** to **10** kN and click **Apply**. The wire
+4. Now make it fail. The window lies over the line: drag it by its title
+   to the right until T1 and T2 come out on its left. Hold **Edit**
+   (**5**) and click the wire of **W-L1** between them. In the window
+   **Section S1** (if it names another one: **Cancel**, the next wire) set
+   its **horizontal tension** to **10** kN and click **Apply**. The wire
    sags more.
 5. Click **Run** again. The banner is red: *S1 span 3* is about 6.3 m
    above the ground at the maximum temperature, below the 7 m rule.

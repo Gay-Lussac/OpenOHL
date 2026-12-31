@@ -7,11 +7,14 @@ and T4 to T6 — and a first look at the result.
 
 ## Steps
 
-1. Press **8** to hold **String wire**.
+1. Go back to the start of the line: press **G**, type `T1`, press
+   **Enter**, and scroll until T1's set labels can be read. Then press
+   **8** to hold **String wire**.
 2. Click, in this order: T1's string of **set 41**, T2's **set 1**,
    T3's **set 1**, T4's **set 21** (see the [drawing in chapter
-   4](04-strings.md)). A yellow line joins them; the status bar counts
-   them.
+   4](04-strings.md)). Between two clicks go to the next structure the
+   same way (**G**, its number, **Enter**): what you clicked stays. A
+   yellow line joins the strings; the status bar counts them.
 
    ![Mid-way: T1 set 41 and T2 set 1 clicked, joined by a yellow
    line](../images/tutorial/tutorial-string-wire-clicking.png)
@@ -62,7 +65,8 @@ and T4 to T6 — and a first look at the result.
    ![The profile: the wires everyday and, lower, at the maximum
    temperature](../images/tutorial/tutorial-two-cases-profile.png)
 
-3. Click the wire between T2 and T3. **Properties** gives, per weather
+3. Choose **View › Fit views** to see the whole line again. Click the
+   wire between T2 and T3. **Properties** gives, per weather
    case, its tensions (H, Max T), its **sag** and its lowest point. If
    the Sag column is cut off, drag the page's left edge to widen it.
 
