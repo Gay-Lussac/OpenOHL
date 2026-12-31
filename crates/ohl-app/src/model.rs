@@ -4589,7 +4589,8 @@ impl Model {
     /// The libraries of project line `name` where its library files
     /// differ from the line worked on's: its wire library, its structure
     /// types and insulators (written to a working folder of its own and
-    /// read), and which kinds differ.
+    /// read), and which kinds differ. With its routes' versions of an entry,
+    /// which its line names (2026-12-31; before, reading it stopped at them).
     ///
     /// Expected cost: comparing the files' texts; reading the libraries
     /// that differ (milliseconds to a second for many structure types).
@@ -4597,9 +4598,9 @@ impl Model {
         let session = self.session().ok_or("open a project to show its lines")?;
         let differ = |kind: &str| -> Result<Option<Vec<(String, String)>>, String> {
             let theirs = session
-                .line_library_files(name, kind)
+                .line_engine_library_files(name, kind)
                 .map_err(|e| e.to_string())?;
-            let ours = session.library_files(kind).map_err(|e| e.to_string())?;
+            let ours = (session.engine_library_files(kind)).map_err(|e| e.to_string())?;
             Ok((theirs != ours).then_some(theirs))
         };
         let folder: String = name

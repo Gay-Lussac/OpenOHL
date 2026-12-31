@@ -164,7 +164,9 @@ pub struct Compared {
 /// The branch or tag `target` of the project open: its line as it
 /// is (a branch's working state, a tag's revision), resolved with
 /// its own structure types and insulators where it keeps them (else the
-/// line worked on's), and its own parts library (else `planned`, said).
+/// line worked on's), and its own parts library (else `planned`, said). A
+/// revision keeps no route's library release: those the routes hold now are
+/// taken, as for the line worked on (2026-12-31).
 ///
 /// Expected cost: a branch in memory; a tag's revision read (one
 /// blob per object, about 10 µs each); resolving the structures.
@@ -193,11 +195,19 @@ pub fn compared_line(
             .resolve_revision(target)
             .map_err(|e| format!("{target}: {e}"))?;
         let state = session.revision_state(&id).map_err(|e| e.to_string())?;
+        let entries = session.route_library_entries();
+        if ohl_session::libraries::releases_said(&entries) {
+            said.push(ohl_session::libraries::RELEASES_NOW.into());
+        }
         let own_types = !state.library_files("structures").is_empty();
         let line = if own_types {
-            ohl_session::versions::resolved_line(&state)?
+            ohl_session::versions::resolved_line_with(&state, &entries)?
         } else {
-            let stored = state.line().map_err(|e| e.to_string())?;
+            let mut stored = state.line().map_err(|e| e.to_string())?;
+            if !entries.is_empty() {
+                stored.route_libraries =
+                    std::sync::Arc::new(ohl_session::route_libraries_from(&entries));
+            }
             match &model.types {
                 Some((s, i)) if ohl_session::libraries::needed(&stored) => {
                     if stored.structures.iter().any(|x| x.structure_type.is_some()) {

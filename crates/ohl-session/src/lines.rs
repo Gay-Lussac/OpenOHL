@@ -1083,6 +1083,28 @@ impl Session {
         Ok(out)
     }
 
+    /// The files of `kind` the engine reads line `name` with
+    /// ([`Session::engine_library_files`] of any line): its own
+    /// ([`Self::line_library_files`]) and its routes' versions of an entry,
+    /// each under its qualified id.
+    pub fn line_engine_library_files(
+        &self,
+        name: &str,
+        kind: &str,
+    ) -> Result<Vec<(String, String)>, SessionError> {
+        if name == self.current {
+            return self.engine_library_files(kind);
+        }
+        let mut out = self.line_library_files(name, kind)?;
+        for e in crate::route_entries_of(&self.other(name)?.objects) {
+            if e.kind == kind {
+                out.push(e.engine_file().map_err(crate::refused)?);
+            }
+        }
+        out.sort();
+        Ok(out)
+    }
+
     /// Makes `name` the line the commands act on (nothing is changed:
     /// any user may look at any line).
     pub fn select_line(&mut self, name: &str) -> Result<(), SessionError> {

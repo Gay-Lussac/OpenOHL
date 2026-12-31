@@ -1967,7 +1967,8 @@ prefixed with its name, and the matching's); `only_statuses`,
 (`STRUCTURES_HEADER`), `rows_csv` (`ROWS_HEADER` + keys), `totals_csv`
 (`TOTALS_HEADER` + keys), `text`, `exchange`. Read where: `ohl parts
 --against` (a project line — `Session::line_named`,
-`line_library_files` —, a tag or revision — `revision_state` —, or a
+`line_engine_library_files` —, a tag or revision — `revision_state` and
+the routes' releases held now, `route_library_entries` —, or a
 line or project file), the window's *Compared with*
 (`ohl_app::parts_bill::compared_line`: project lines and tags).
 
@@ -5989,7 +5990,8 @@ place; on a real project 401 such rows, 1.6 kB, where whole copies took
   revision's line **and library files** (decided 2026-10-23; they started
   without the library files before). A line's library files are read by
   `Session::line_library_files` (the current line's by
-  `Session::library_files`); the app reads and solves a project line
+  `Session::library_files`), with its routes' versions of an entry by
+  `Session::line_engine_library_files`; the app reads and solves a project line
   shown with its own where they differ (`Model::line_libraries`).
 - **Memory**: an object's JSON is held once (`Arc`) by the lines that
   hold it alike (a line started shares its source's; lines read from the

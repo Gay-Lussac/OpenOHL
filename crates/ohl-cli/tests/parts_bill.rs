@@ -180,6 +180,122 @@ fn ohl_parts_from_the_library_next_to_the_line_and_in_a_project() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `ohl parts --against` a tag of a project whose route holds a release of its
+/// own of a structure type (2026-12-31; before, the tag's line took the
+/// model's): nothing to order, nothing to take down.
+#[test]
+fn ohl_parts_against_a_tag_with_a_routes_own_types() {
+    use ohl_session::{Command as Do, Kind, Session};
+    let ex = root().join("examples/synthetic-line");
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-parts-tag-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let project = dir.join("p.ohl");
+    let line = ohl_line::Line::load(&ex.join("synthetic-line-typed.ohl.json")).unwrap();
+    let mut s = Session::open(&project).unwrap();
+    s.import(&line, "tester").unwrap();
+    let mut files = vec![("parts", ex.join("parts.ohlparts"))];
+    for e in std::fs::read_dir(ex.join("Structures")).unwrap() {
+        let e = e.unwrap().path();
+        if e.extension().is_some_and(|x| x == "ohls") {
+            files.push(("structures", e));
+        }
+    }
+    for (kind, file) in files {
+        let name = file.file_name().unwrap().to_str().unwrap();
+        let id = format!("{kind}/{name}");
+        let value = serde_json::json!({
+            "id": id, "kind": kind, "name": name,
+            "text": std::fs::read_to_string(&file).unwrap(),
+        });
+        let put = Do::Put {
+            kind: Kind::Library,
+            id,
+            value,
+            ord: None,
+        };
+        s.apply("tester", put).unwrap();
+    }
+    let text = std::fs::read_to_string(ex.join("Structures/type-05.ohls")).unwrap();
+    let at = text.find("[[string]]").unwrap();
+    let end = at + text[at..].find("\n\n").unwrap();
+    let second = text[at..end].replace("\"S1\"", "\"S2\"");
+    let entry = ohl_session::country::RouteEntry {
+        kind: "structures".into(),
+        file: "type-05.ohls".into(),
+        entry: "type-05".into(),
+        version: "0123456789abcdef".into(),
+        // (A second string beside the first one: INVENTED.)
+        text: format!("{}\n\n{second}{}", &text[..end], &text[end..]),
+        routes: vec!["branch".into()],
+    };
+    let entries = [(entry.id(), Some(entry.clone()))];
+    s.library_pins_update_with("tester", &[], &entries, &Default::default(), "pinned")
+        .unwrap()
+        .unwrap();
+    s.commit("tester", "as tagged").unwrap();
+    s.tag("tester", "issued", None, "").unwrap();
+    // A branch with a file of its own, its route on another release: one
+    // string there.
+    s.create_line("tester", "variant", "main").unwrap();
+    s.select_line("variant").unwrap();
+    let other = ohl_session::country::RouteEntry {
+        version: "fedcba9876543210".into(),
+        text: text.clone(),
+        ..entry.clone()
+    };
+    let entries = [(entry.id(), None), (other.id(), Some(other))];
+    s.library_pins_update_with("tester", &[], &entries, &Default::default(), "pinned")
+        .unwrap()
+        .unwrap();
+    let files = s.library_files("structures").unwrap();
+    let (name, file) = files.iter().find(|(n, _)| n != "type-05.ohls").unwrap();
+    let file = format!("{file}\n# the variant's\n");
+    s.put_library_file("tester", "structures", name, &file)
+        .unwrap();
+    s.select_line("main").unwrap();
+    drop(s);
+    let (ok, text) = ohl(&[
+        "parts".as_ref(),
+        project.as_os_str(),
+        "--against".as_ref(),
+        "issued".as_ref(),
+        "--per-structure".as_ref(),
+    ]);
+    assert!(ok, "{text}");
+    assert!(
+        text.contains("insulator string suspension 3.500 m × 2"),
+        "{text}"
+    );
+    assert!(
+        text.contains("0 new, 7 existing, 0 moved, 0 type changed, 0 removed"),
+        "{text}"
+    );
+    for word in ["order", "dismantle"] {
+        let line = text.lines().find(|l| l.trim_start().starts_with(word));
+        assert!(line.is_none(), "{line:?}\n{text}");
+    }
+    assert!(
+        text.contains("a release changed since is not compared"),
+        "{text}"
+    );
+    // With the branch: the string more is to order, and nothing else.
+    let (ok, text) = ohl(&[
+        "parts".as_ref(),
+        project.as_os_str(),
+        "--against".as_ref(),
+        "variant".as_ref(),
+    ]);
+    assert!(ok, "{text}");
+    let changed = text.split("keep:").next().unwrap();
+    assert!(changed.contains("order:") && !changed.contains("dismantle:"));
+    assert!(
+        changed.contains("EX-SHACKLE-120                1  pcs"),
+        "{text}"
+    );
+}
+
 /// `ohl parts --against` a line file: T3's type changed in the plan, T4
 /// numbered T4-old as built (matched by place, said); the statuses, a
 /// status kept, the CSVs and the exchange file with the comparison.

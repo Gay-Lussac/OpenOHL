@@ -25,6 +25,16 @@ pub fn needed(line: &Line) -> bool {
     })
 }
 
+/// What a comparison with a revision takes of the routes' library releases.
+pub const RELEASES_NOW: &str = "does not keep the library release each route held: those held \
+                                now are taken, a release changed since is not compared";
+
+/// Whether [`RELEASES_NOW`] is to be said: a route holds a structure type or an
+/// insulator of a release of its own.
+pub fn releases_said(entries: &[crate::country::RouteEntry]) -> bool {
+    (entries.iter()).any(|e| e.kind == "structures" || e.kind == "insulators")
+}
+
 /// The libraries `line` takes: the structure types of the folder
 /// `structures` (read only when a structure has one) and the insulator
 /// assemblies of `insulators`.

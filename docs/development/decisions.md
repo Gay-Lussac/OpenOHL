@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (the bill of parts compared with a tag or a branch: the routes' own library releases)
+
+Built, in active development (not approved yet). [Guide](../user-guide/bom-and-cost.md#compared-with-another-line-what-to-order-dismantle-and-re-use).
+Only projects with routes on a library release of their own of a structure type or an insulator.
+
+- **What was wrong with a tag:** its line was read with the model's structure types and insulators, the line worked on with its routes' releases. Material was
+  to be ordered or dismantled where nothing had changed, in the window and with `ohl parts --against`.
+- **What was wrong with a branch:** with library files of its own or on other releases it was not read at all ("type … not in the structure library"), with
+  `ohl parts --against` never, nor could it be shown beside the line worked on.
+- **Now** a branch is read with the releases its own routes hold (`Session::line_engine_library_files`), a tag with those the routes hold now, as a revision does
+  not keep them. A release changed since the tag is therefore not compared, which is said with the comparison.
+
 ## 2026-12-31 (the reports and the plan backgrounds only read the project; the temperature limits of `ohl thermal` along each section)
 
 Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/project.md). No calculation and no file format changes.

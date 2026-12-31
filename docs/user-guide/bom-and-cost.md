@@ -461,6 +461,11 @@ with took from the line worked on, and the notes. A line or tag that cannot
 be read (deleted, its structure types not read) is said in the error colour
 (*Not compared: …*) and no difference is shown.
 
+**Routes on a library release of their own:** a branch is read with the releases
+its own routes hold. A tag does not keep them: its routes are read with the
+releases they hold now, and the window and `ohl parts` say so. A route that changed its
+release since the tag was made shows no difference for it; compare with a branch then.
+
 **Time**, measured (optimised build, synthetic data): the example (7 and 8
 structures) in 1 ms in the window and 3 ms by `ohl parts --against` (each
 with reading and resolving the line compared with); 800 and 810

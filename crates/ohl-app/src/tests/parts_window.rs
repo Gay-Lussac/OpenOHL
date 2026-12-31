@@ -298,6 +298,93 @@ fn the_parts_window_compares_with_another_project_line() {
     );
 }
 
+/// Compared with a tag, a route on a release of its own of a structure type
+/// (2026-12-31; before, the tag's line took the model's: material to order and
+/// to take down where nothing changed): the line as tagged, every structure
+/// existing and no part to do anything with.
+#[test]
+fn the_parts_window_compares_with_a_tag_as_its_routes_read_it() {
+    use ohl_bom::parts_status::{Action, Status};
+    let m = project_with_parts("parts-tag-route-types");
+    let sources = m.sources.clone();
+    drop(m);
+    let mut s = ohl_session::Session::open(&sources.file).unwrap();
+    let file = "type-05.ohls";
+    let text =
+        std::fs::read_to_string(root().join("examples/synthetic-line/Structures").join(file))
+            .unwrap();
+    // (A second string beside the first one: INVENTED.)
+    let string = "[[string]]\nlabel = \"S1\"\ntop = \"A1\"\nwire = \"W1\"\n\
+                  length = \"3.500 m\"\nweight = \"900.0 N\"\n";
+    assert!(text.contains(string), "{text}");
+    let two = format!("{string}\n{}", string.replace("S1", "S2"));
+    let entry = ohl_session::country::RouteEntry {
+        kind: "structures".into(),
+        file: file.into(),
+        entry: "type-05".into(),
+        version: "0123456789abcdef".into(),
+        text: text.replace(string, &two),
+        routes: vec!["branch".into()],
+    };
+    let entries = [(entry.id(), Some(entry.clone()))];
+    s.library_pins_update_with("tester", &[], &entries, &Default::default(), "pinned")
+        .unwrap()
+        .unwrap();
+    s.commit("tester", "as tagged").unwrap();
+    s.tag("tester", "issued", None, "").unwrap();
+    // A branch with a file of its own, its route on another release: one
+    // string there.
+    s.create_line("tester", "variant", "main").unwrap();
+    s.select_line("variant").unwrap();
+    let other = ohl_session::country::RouteEntry {
+        version: "fedcba9876543210".into(),
+        text: text.clone(),
+        ..entry.clone()
+    };
+    let entries = [(entry.id(), None), (other.id(), Some(other))];
+    s.library_pins_update_with("tester", &[], &entries, &Default::default(), "pinned")
+        .unwrap()
+        .unwrap();
+    let files = s.library_files("structures").unwrap();
+    let (name, file) = files.iter().find(|(n, _)| n != "type-05.ohls").unwrap();
+    let file = format!("{file}\n# the variant's\n");
+    s.put_library_file("tester", "structures", name, &file)
+        .unwrap();
+    s.select_line("main").unwrap();
+    drop(s);
+    let m = solved_all(model::load(sources, &|_| {}).unwrap());
+    assert_eq!(m.line.structure("T6").unwrap().strings.len(), 2);
+    let mut h = app(m);
+    let r = h.state_mut().ready().unwrap();
+    r.parts.against = Some("issued".into());
+    r.parts.open(&r.model);
+    let d = r.parts.shown_difference().expect("compared");
+    assert!(d.structures.iter().all(|s| s.status == Status::Existing));
+    let changed: Vec<_> = (d.totals.iter())
+        .filter(|t| matches!(t.action, Action::Order | Action::Dismantle))
+        .collect();
+    assert!(changed.is_empty(), "{changed:?}");
+    let note = &r.parts.compared_note;
+    assert!(
+        note.contains("a release changed since is not compared"),
+        "{note}"
+    );
+    // With the branch: the string more is to order (its four parts), and
+    // nothing else.
+    r.parts.against = Some("variant".into());
+    r.parts.open(&r.model);
+    let d = r.parts.shown_difference().expect("compared");
+    let changed: Vec<_> = (d.totals.iter())
+        .filter(|t| matches!(t.action, Action::Order | Action::Dismantle))
+        .map(|t| (t.action, t.quantity))
+        .collect();
+    assert_eq!(changed, [(Action::Order, 1.0); 4], "{d:?}");
+    // Shown beside the line, it is read the same way.
+    r.model.show_line("variant").unwrap();
+    let shown = &r.model.other_lines[0].line;
+    assert_eq!(shown.structure("T6").unwrap().strings.len(), 1);
+}
+
 /// The material per structure in the Reports window: the bill of the
 /// parts window, structure by structure; out of date when the parts library
 /// is written again; its picture for the guide.

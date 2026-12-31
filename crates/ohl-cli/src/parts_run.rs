@@ -330,6 +330,7 @@ fn compared_line(
     planned: &PartsLibrary,
 ) -> Result<Compared, String> {
     let as_file = Path::new(target);
+    let mut said = Vec::new();
     let (line, files, name) = if as_file.is_file() {
         let line = crate::project::load_line(as_file)?;
         (line, None, as_file.display().to_string())
@@ -337,8 +338,12 @@ fn compared_line(
         let s = crate::project::open_read_only(&args.file)?;
         if s.is_line(target) {
             let own = |kind: &str| {
-                s.line_library_files(target, kind)
-                    .map_err(|e| e.to_string())
+                // (None of its own: the planned line's files.)
+                let own = s.line_library_files(target, kind);
+                if own.as_ref().is_ok_and(Vec::is_empty) {
+                    return Ok(Vec::new());
+                }
+                (s.line_engine_library_files(target, kind)).map_err(|e| e.to_string())
             };
             let files = OwnFiles {
                 structures: own("structures")?,
@@ -352,19 +357,34 @@ fn compared_line(
                 .resolve_revision(target)
                 .map_err(|e| format!("--against {target}: {e}"))?;
             let state = s.revision_state(&id).map_err(|e| e.to_string())?;
-            let own = |kind: &str| -> Vec<(String, String)> {
-                state
-                    .library_files(kind)
-                    .into_iter()
+            // A revision keeps no route's library release: those the routes
+            // hold now, as for the line planned (2026-12-31).
+            let entries = s.route_library_entries();
+            if ohl_session::libraries::releases_said(&entries) {
+                said.push(ohl_session::libraries::RELEASES_NOW.into());
+            }
+            let own = |kind: &str| -> Result<Vec<(String, String)>, String> {
+                let mut own: Vec<(String, String)> = (state.library_files(kind).into_iter())
                     .map(|(n, t)| (n.to_owned(), t.to_owned()))
-                    .collect()
+                    .collect();
+                // (None of its own: the planned line's files, which hold them.)
+                if !own.is_empty() {
+                    for e in entries.iter().filter(|e| e.kind == kind) {
+                        own.push(e.engine_file()?);
+                    }
+                }
+                Ok(own)
             };
             let files = OwnFiles {
-                structures: own("structures"),
-                insulators: own("insulators"),
-                parts: own(ohl_bom::parts::KIND),
+                structures: own("structures")?,
+                insulators: own("insulators")?,
+                parts: own(ohl_bom::parts::KIND)?,
             };
-            let line = state.line().map_err(|e| e.to_string())?;
+            let mut line = state.line().map_err(|e| e.to_string())?;
+            if !entries.is_empty() {
+                line.route_libraries =
+                    std::sync::Arc::new(ohl_session::route_libraries_from(&entries));
+            }
             let name = format!("{target} ({})", ohl_session::versions::short(&id));
             (line, Some(files), name)
         }
@@ -374,7 +394,6 @@ fn compared_line(
              project file)"
         ));
     };
-    let mut said = Vec::new();
     let line = resolve_compared(line, files.as_ref(), libs, &mut said)?;
     let library = match files.as_ref().map(|f| &f.parts) {
         Some(p) if !p.is_empty() => PartsLibrary::from_texts(p)?,
