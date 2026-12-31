@@ -329,6 +329,9 @@ fn the_photos_of_a_server_are_kept_and_drawn_as_it_allows() {
         sharp(&kept(&folder)) < sharp(&all_kept)
     });
     until(&mut h, "all asked", |h| tiles(h).at_rest());
+    // (Answered is not yet deleted: the disk's thread does that, a square
+    // after the other, while the test looks at the file.)
+    until(&mut h, "all deleted", |h| tiles(h).disk_at_rest());
     let near = |k: &Key, p: [f64; 2]| {
         let (lo, hi) = set.tile_bounds(*k);
         let mid = [0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])];

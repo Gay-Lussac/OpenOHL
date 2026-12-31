@@ -529,6 +529,75 @@ fn the_export_writes_every_weather_case_with_its_wires() {
     }
 }
 
+/// What the status bar says once an export of the line to `file` has ended,
+/// its window closed before that when `closed`; the first section said not to
+/// have solved when `unsolved`.
+fn said_of_an_export(name: &str, file: &Path, closed: bool, unsolved: bool) -> (String, bool) {
+    let mut m = synthetic_project(name);
+    assert!(m.cases.iter().all(|c| c.ready));
+    if unsolved {
+        let id = m.line.sections[0].id.clone();
+        m.cases[0].unsolved.push((id, "did not converge".into()));
+    }
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(m, None));
+    h.run_steps(2);
+    h.state_mut().plugins.want_formats();
+    h.state_mut().ready().unwrap().plugin_request = Some(crate::app::PluginRequest::Export);
+    let t = std::time::Instant::now();
+    let waits = |h: &mut Harness<'_, App>, what: &str, done: &dyn Fn(&mut App) -> bool| {
+        while !done(h.state_mut()) {
+            assert!(t.elapsed().as_secs() < 60, "{what}: not in 60 s ({name})");
+            h.step();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    waits(&mut h, "the formats", &|a| {
+        a.plugins.window.is_some() && a.plugins.formats.is_some()
+    });
+    {
+        let a = h.state_mut();
+        let mut plugins = std::mem::take(&mut a.plugins);
+        let mut w = plugins.window.take().unwrap();
+        w.format = "wires-csv".into();
+        let r = a.ready().unwrap();
+        r.status = None;
+        plugins.run(&mut w, &r.model, file.to_owned());
+        assert!(w.busy, "{:?}", w.error);
+        plugins.window = (!closed).then_some(w);
+        a.plugins = plugins;
+    }
+    waits(&mut h, "said", &|a| a.ready().unwrap().status.is_some());
+    assert!(h.state().plugins.window.is_none());
+    h.state_mut().ready().unwrap().status.clone().unwrap()
+}
+
+/// File › Export › The line… says in the status bar what it wrote: in red
+/// when sections are without their wires, naming them; and why nothing was
+/// written when its window was closed before that was known.
+#[test]
+fn the_status_bar_says_what_an_export_wrote_or_why_not() {
+    let dir = crate::tests::place("export-said");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("wires.csv");
+    let (said, red) = said_of_an_export("export-said-all", &file, false, false);
+    assert!(said.starts_with("exported ") && !red, "{said}");
+    assert!(file.exists() && !said.contains("without"), "{said}");
+    // One section without its wires.
+    let (said, red) = said_of_an_export("export-said-unsolved", &file, false, true);
+    assert!(red, "{said}");
+    assert!(
+        said.contains("; without their wires (not solved): weather case \""),
+        "{said}"
+    );
+    // A folder that is not there, the window closed meanwhile.
+    let nowhere = dir.join("not there").join("wires.csv");
+    let (said, red) = said_of_an_export("export-said-failed", &nowhere, true, false);
+    assert!(red && said.starts_with("not exported: "), "{said}");
+    assert!(said.contains("not there"), "{said}");
+}
+
 /// The export's message names the sections a solved weather case holds
 /// no wires for (decided 2026-12-09, the help review's fix round 6,
 /// question 4): none on the example line, every section solving; a

@@ -460,6 +460,9 @@ struct Work {
     said: Option<Said>,
     /// Places the server has none at: nothing below one is written.
     none: HashSet<Spot>,
+    /// The disk's thread waits, with nothing left to try again.
+    #[cfg(test)]
+    idle: bool,
 }
 
 impl Work {
@@ -527,6 +530,10 @@ enum Next {
 fn next(sh: &Shared, room: &mut bool, again: Option<Instant>) -> Option<Next> {
     let mut w = sh.lock();
     loop {
+        #[cfg(test)]
+        {
+            w.idle = false;
+        }
         if w.quit {
             return None;
         }
@@ -546,6 +553,10 @@ fn next(sh: &Shared, room: &mut bool, again: Option<Instant>) -> Option<Next> {
         }
         if std::mem::take(room) {
             return Some(Next::Room);
+        }
+        #[cfg(test)]
+        {
+            w.idle = wait.is_none();
         }
         w = match wait {
             None => sh
@@ -1689,6 +1700,16 @@ impl ServerTiles {
                 .tiles
                 .values()
                 .any(|t| matches!(t.state, State::Looking | State::Making) && t.used + 2 > me.clock)
+    }
+
+    /// Whether the disk's thread has done all it was asked: what is to be
+    /// deleted is deleted.
+    #[cfg(test)]
+    pub(crate) fn disk_at_rest(&self) -> bool {
+        self.lock().threads.as_ref().is_none_or(|t| {
+            let w = t.shared.lock();
+            w.idle && !w.look && w.disk.is_empty() && w.keep.is_empty()
+        })
     }
 
     /// Holds `bytes` at most from now on; what is over goes, the least used
