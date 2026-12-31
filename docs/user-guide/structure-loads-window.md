@@ -192,7 +192,7 @@ name, or the case's own list).
 
 *The example line's loads in the everyday case.*
 
-![The Results, Usage, governing over every case: the run's notes, the red one first; below Usage, in red, what the load cases say of the clamps whose jumper loads are only estimated, with their cases; every structure of the example line not checked (grey), its reason in governs (no structure type), with its governing angle, wind span and weight span; the line saying the structure types give no capacity to check against](../images/loads/structure-loads-usage.png)
+![The Results, Usage, governing over every case: the run's notes under their short lines, the red one first; below Usage, in red, the short line of the clamps whose jumper loads are only estimated (a click opens what the load cases say of them); every structure of the example line not checked (grey), its reason in governs (no structure type), with its governing angle, wind span and weight span; the line saying the structure types give no capacity to check against](../images/loads/structure-loads-usage.png)
 
 *The usage on the example line: its structures have no type with a
 capacity, so none is checked — said, never shown as passing. A case
