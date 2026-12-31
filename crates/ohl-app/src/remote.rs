@@ -1349,14 +1349,15 @@ pub fn people_ui(ui: &mut egui::Ui, model: &mut Model) -> Option<PeopleAction> {
     ui.horizontal(|ui| {
         ui.label("Invitation")
             .on_hover_text("For people the project does not know: they join as newcomers");
+        // (Before the text: it stays in sight on a narrow page.)
+        if ui.button("Copy").clicked() {
+            ui.ctx().copy_text(invitation.clone());
+        }
         ui.add(
             egui::TextEdit::singleline(&mut invitation.as_str())
                 .desired_width(420.0)
                 .font(egui::TextStyle::Monospace),
         );
-        if ui.button("Copy").clicked() {
-            ui.ctx().copy_text(invitation.clone());
-        }
     });
     let (web, secret) = (r.web.clone(), r.secret.clone());
     let web_link = |user: Option<&str>| {
@@ -1372,14 +1373,14 @@ pub fn people_ui(ui: &mut egui::Ui, model: &mut Model) -> Option<PeopleAction> {
                 "The link for browsers (people the project does not know). Their browser \
                  warns about the certificate once: its fingerprint is the invitation's",
             );
+            if ui.button("Copy").clicked() {
+                ui.ctx().copy_text(link.clone());
+            }
             ui.add(
                 egui::TextEdit::singleline(&mut link.as_str())
                     .desired_width(420.0)
                     .font(egui::TextStyle::Monospace),
             );
-            if ui.button("Copy").clicked() {
-                ui.ctx().copy_text(link.clone());
-            }
         });
     }
     if let Some(secret) = r.secret.clone() {

@@ -19,7 +19,7 @@ wires, and above it from the top. A long line takes several sheets.
    1:200, PDF ticked](../images/tutorial/tutorial-profile-sheets.png)
 
 2. Near the bottom of the window tick **Preview sheet**. A second window
-   shows the first sheet as it will be drawn.
+   opens on its left and shows the first sheet as it will be drawn.
 3. In the preview click **▶**, for sheet 2 of 2. The wires leave the drawing
    at the top, and an orange line says so: *Structure tops cut at the top of
    the profile*.
@@ -28,11 +28,11 @@ wires, and above it from the top. A long line takes several sheets.
    profile](../images/tutorial/tutorial-sheet-preview.png)
 
 4. Heights are drawn ten times larger than lengths here, too large for this
-   hill. In the **Profile sheets** window, in the row **Scale**, click the
-   200 after *vertical 1:*, type **500** and press Enter. (Drag the preview
-   aside by its title if it covers the row.)
-5. The preview draws the sheet again. Everything fits, and the orange line
-   is gone.
+   hill. Under the orange line click **Use 1:500**, the first usual scale at
+   which everything fits. In the **Profile sheets** window the row **Scale**
+   now says *vertical 1: 500*; you can type any other scale there.
+5. The preview draws the sheet again. The structures stand whole, and the
+   orange line is gone.
 
    ![The same sheet at 1:500: the structures and all the wires fit
    in](../images/tutorial/tutorial-sheet-preview-500.png)
@@ -45,9 +45,8 @@ wires, and above it from the top. A long line takes several sheets.
    ![The Profile sheets window with the folder chosen and the vertical scale
    at 1:500](../images/tutorial/tutorial-profile-sheets-export.png)
 
-8. Click **Export**, below the folder (scroll down if you do not see it). A
-   small window says *1 file written to* your folder.
-   Click **Close**, and close the **Profile sheets** window.
+8. Click **Export**, at the bottom. A small window says *1 file written to*
+   your folder. Click **Close**, and close the **Profile sheets** window.
 
    ![The export's result: one file
    written](../images/tutorial/tutorial-drawings-done.png)

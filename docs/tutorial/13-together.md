@@ -28,8 +28,8 @@ database, no server to install, no internet.
    ![The People page of the hosting window: the invitation, one user
    connected](../images/tutorial/tutorial-people-hosting.png)
 
-5. Beside **Invitation** click **Copy**. (Make the page wider if you do not
-   see the button.) The invitation is a line that begins with `ohl://`.
+5. Beside **Invitation** click **Copy**. The invitation is a line that begins
+   with `ohl://`.
 
 ## Join it from a second window
 

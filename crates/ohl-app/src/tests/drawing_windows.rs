@@ -34,6 +34,49 @@ fn each_drawing_page_exists() {
     }
 }
 
+/// **Export** and the window's edges stay in sight on a small screen, also
+/// with a folder whose path is very long.
+#[test]
+fn export_stays_in_sight_with_a_long_folder() {
+    let folder =
+        PathBuf::from("/Users/tester/Documents").join("a folder with a long name/".repeat(12));
+    for size in [[1500.0, 950.0], [1280.0, 700.0]] {
+        for (kind, title) in [
+            (None, "Profile sheets"),
+            (Some(PlanKind::Route), "Route plan"),
+            (Some(PlanKind::Phase), "Phase plan"),
+        ] {
+            let model = synthetic_project(&format!("long-folder-{}-{kind:?}", size[1]));
+            let mut h = Harness::builder()
+                .with_size(egui::Vec2::from(size))
+                .build_eframe(|_| App::with_model(model, None));
+            h.run();
+            let r = h.state_mut().ready().unwrap();
+            let out = match kind {
+                None => {
+                    r.drawings.open();
+                    &mut r.drawings.window.as_mut().unwrap().out
+                }
+                Some(k) => {
+                    let w = r.plans.of(k);
+                    w.show();
+                    &mut w.out
+                }
+            };
+            *out = Some(folder.clone());
+            h.run_steps(4);
+            let window = crate::export_form::place(&h.ctx, title).unwrap();
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size.into());
+            assert!(screen.contains_rect(window), "{title}: {window:?} {size:?}");
+            let export = h
+                .query_all_by_label("Export")
+                .map(|n| n.rect())
+                .find(|r| window.contains_rect(*r));
+            assert!(export.is_some(), "{title}: no Export in {window:?}");
+        }
+    }
+}
+
 /// The plan windows' **How it works: user guide ↗** opens the window's own
 /// page (the situation and phase plans theirs since 2026-12-06).
 #[test]

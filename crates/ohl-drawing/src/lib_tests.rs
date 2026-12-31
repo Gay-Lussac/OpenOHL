@@ -1663,6 +1663,33 @@ fn the_ground_is_seen_on_every_sheet() {
     assert!(!s[0].svg().contains("datum step"));
 }
 
+/// The vertical scale at which every sheet has its whole profile: the first
+/// usual one after the scale set, whether tops are cut or the datum is
+/// stepped; none where none is needed any more or none is flat enough.
+#[test]
+fn the_vertical_scale_at_which_everything_fits() {
+    let page = page_format("A3").unwrap();
+    let at = |v: f64| Options {
+        clearance: Some(7.0),
+        vertical_scale: v,
+        ..Options::default()
+    };
+    let d = main_route(&at(200.0));
+    let high = |v: f64| sheet_layout(&d, &at(v), &page).iter().any(|s| s.too_high);
+    let first = |v: f64| vertical_scale_that_fits(&at(v), |o| sheet_layout(&d, o, &page));
+    assert!(high(50.0) && high(200.0));
+    let fits = first(200.0).unwrap();
+    assert!([250.0, 500.0].contains(&fits), "{fits}");
+    assert!(!high(fits));
+    if fits > 250.0 {
+        assert!(high(250.0), "a larger drawing fitted already");
+    }
+    // The next usual one from any scale below, not one of the odd ones.
+    assert_eq!((first(50.0), first(233.0)), (Some(fits), Some(fits)));
+    assert_eq!(first(10_000.0), None);
+    assert_eq!(vertical_scale_that_fits(&at(200.0), |_| Vec::new()), None);
+}
+
 /// Regression (D7, D8, D9, D10): the panels and what they hold end at
 /// the match lines; a structure at a sheet's end is drawn whole on
 /// both sheets; the elevations are drawn over the match lines; a

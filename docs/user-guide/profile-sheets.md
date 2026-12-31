@@ -345,7 +345,7 @@ Each key: [Sheet templates](sheet-templates.md).
 |---|---|---|
 | **Name** | empty: *the route's name* | The name of the files in place of the route's. Several routes at once: each route's id follows the name. **×** clears it. Kept in the project. |
 | **Folder** | none | **Choose…** the folder written into. The plan windows write here too when they have none of their own. |
-| **Export** | — | Writes the files in the background with a progress window; the window stays open for the next export. What went wrong is written above it. 30 minutes per route at most (exit clause). |
+| **Export** | — | At the bottom of the window, always in sight: the settings above it scroll (since 2026-12-31). Writes the files in the background with a progress window; the window stays open for the next export. What went wrong is written above it. 30 minutes per route at most (exit clause). |
 
 ## The Sheet preview window
 
@@ -361,7 +361,9 @@ list open.*
 
 **Preview sheet** (in the ticks above) opens it: **one sheet drawn by
 the export itself** with the window's settings, as a picture, with the
-export's warnings for it. Nothing is written.
+export's warnings for it. Nothing is written. It opens beside the Profile
+sheets window; where the screen has too little room for both, over the edge
+of it.
 
 | Control | What it does |
 |---|---|
@@ -372,6 +374,7 @@ export's warnings for it. Nothing is written.
 | *updating…* | Shown while the sheet is being drawn: in the background, the windows usable meanwhile; a new route or sheet at once, other settings once they have stayed unchanged for half a second (typing a value draws once, not at every key). |
 | the size line | The sheet's paper in mm, as the export draws it. |
 | the warnings | The export's warnings for this route, under [headings that open](desktop-app.md#the-notes-of-a-result) (since 2026-12-29) (a sheet running on, a span longer than the sheet, a stepped datum, structure tops cut, elevations overlapping), in a box that scrolls. |
+| **Use 1:N** (since 2026-12-31) | Under the warnings when the sheet's profile does not fit its panel in height (structure tops cut, the datum stepped): sets **Scale › vertical 1:** to N, the first of the usual scales (1:50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10 000) after the one set at which **every sheet of this route** has its whole profile. A click changes the window's scale and nothing else: the template stays as it is. Not shown where none of them fits. |
 | **Annotate** (?) and its tools | Lines, arrows, clouds, dimensions and texts drawn by hand on the sheet: [Annotations on a sheet](#annotations-on-a-sheet); tables placed on it (**Table**): [Tables on a sheet](#tables-on-a-sheet); windows of the true plan at a larger scale (**Detail**): [Plan detail insets](#plan-detail-insets). |
 | the sheet | The page at the window's width; scroll to see the rest. The annotation tools act on it. |
 
@@ -1138,7 +1141,7 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
   appendix.
 - A sheet that runs on, a span longer than the sheet, a stepped datum or
   structure tops cut are drawn anyway and warned: change the scales or the
-  paper.
+  paper (for the last two the preview offers the scale, **Use 1:N**).
 
 Nothing on the sheets is a check: they draw the line as solved, with the
 clearance line and the markers of the checks you ran. There is nothing on

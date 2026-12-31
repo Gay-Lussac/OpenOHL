@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (drawings: the vertical scale at which everything fits, offered; small places in the way of a beginner)
+
+Built, in active development (not approved yet). [Guide](../user-guide/profile-sheets.md#the-sheet-preview-window).
+
+- **Use 1:N** in the Sheet preview, where a sheet's profile is higher than its panel: the first usual vertical scale after the one set at which every sheet of the route has its whole profile. It is offered and never set by itself, and the default (1:200) and the templates stay as they were. No drawing changes until it is clicked.
+- **The Sheet preview opens beside the Profile sheets window**, not on top of it.
+- **Export stays in sight** at the bottom of the Profile sheets, Route plan, Situation plans, Phase plan and Plan set windows; the settings above it scroll.
+- **Copy stands before the invitation** on the People page, where a narrow page does not hide it.
+
 ## 2026-12-31 (the string check under every set a section's routes give)
 
 Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). Only lines with sections on routes of

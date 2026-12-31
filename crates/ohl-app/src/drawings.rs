@@ -594,6 +594,9 @@ pub struct SheetImage {
     pub routes: Vec<String>,
     /// The sheet's warnings.
     pub warnings: Vec<String>,
+    /// Its profile is cut or stepped: the vertical scale (1 to so much) at
+    /// which every sheet of the route has its whole profile.
+    pub fits_at: Option<f64>,
     /// Where its plan and profile are (the annotations placed by it).
     pub place: Option<ohl_drawing::annotation::SheetPlace>,
     /// The set's pages besides its sheets.
@@ -2664,6 +2667,8 @@ struct SheetPixels {
     routes: Vec<String>,
     /// The sheet's warnings.
     warnings: Vec<String>,
+    /// [`SheetImage::fits_at`].
+    fits_at: Option<f64>,
     /// Where its plan and profile are.
     place: Option<ohl_drawing::annotation::SheetPlace>,
     /// The set's pages besides its sheets.
@@ -2688,6 +2693,7 @@ impl SheetPixels {
             route: self.route,
             routes: self.routes,
             warnings: self.warnings,
+            fits_at: self.fits_at,
             place: self.place,
             pages: self.pages,
             page: self.page,
@@ -2767,6 +2773,20 @@ fn sheet_pixels(
     };
     let pages = (listed(&set.front), listed(&set.back));
     let number = n.clamp(1, count.max(1));
+    // Too high for its panel: the scale at which the route's sheets fit.
+    let fits_at = (page.is_none() && layout.get(number - 1).is_some_and(|s| s.too_high))
+        .then(|| {
+            ohl_drawing::vertical_scale_that_fits(&options, |o| {
+                match (&export.optimise, &export.page) {
+                    (Some(opt), _) => {
+                        ohl_drawing::paper::best(&d, o, opt).map_or_else(Vec::new, |c| c.layout)
+                    }
+                    (None, Some(page)) => ohl_drawing::sheet_layout(&d, o, page),
+                    (None, None) => Vec::new(),
+                }
+            })
+        })
+        .flatten();
     let other = page.and_then(|l| set.front.iter().chain(&set.back).find(|p| p.label == l));
     let (drawing, size, warnings, place, shown) = match other {
         Some(p) => (
@@ -2796,12 +2816,37 @@ fn sheet_pixels(
         route: route.id.clone(),
         routes,
         warnings,
+        fits_at,
         place,
         pages,
         page: shown,
         px: [wpx as usize, hpx as usize],
         rgba,
     })
+}
+
+/// Where the Sheet preview opens first, and how large: beside the Profile
+/// sheets window, on the side with more room. Where there is too little (a
+/// small screen) over the edge of that window, its values and Export clear.
+fn preview_beside(ctx: &egui::Context) -> (egui::Pos2, egui::Vec2) {
+    const GAP: f32 = 8.0;
+    let screen = ctx.content_rect();
+    let edge = egui::Rect::from_min_max(screen.right_top(), screen.right_top());
+    let settings = crate::export_form::place(ctx, "Profile sheets").unwrap_or(edge);
+    let (left, right) = (
+        settings.left() - screen.left(),
+        screen.right() - settings.right(),
+    );
+    // (Its margins and frame are not in a window's size.)
+    let width = (left.max(right) - 2.0 * GAP - 16.0).clamp(440.0, 900.0);
+    let x = if left >= right {
+        screen.left() + GAP
+    } else {
+        (settings.right() + GAP).min(screen.right() - width - GAP - 16.0)
+    };
+    let y = settings.top().max(screen.top() + GAP);
+    let height = (screen.bottom() - y - 60.0).clamp(300.0, 680.0);
+    (egui::pos2(x, y), egui::vec2(width, height))
 }
 
 /// The **Plan** row of the settings grid: as the template says (none),
@@ -2940,545 +2985,551 @@ impl DrawingsWindow {
         let template =
             crate::sheet_ui::resolve_kept(model, &self.sheet.template, &self.plugin_templates);
         crate::export_form::window(ctx, "Profile sheets", open, |ui| {
-            if let Some(e) = crate::export_form::intro(
-                ui,
-                "The routes' profile sheets and profile exports. The route plan, \
+            crate::export_form::body(ui, "Profile sheets", |ui| {
+                if let Some(e) = crate::export_form::intro(
+                    ui,
+                    "The routes' profile sheets and profile exports. The route plan, \
                  situation plans and phase plan take this window's weather cases, each \
                  with its own template and route.",
-                (SHEETS_GUIDE, ""),
-            ) {
-                self.error = Some(e);
-            }
-            crate::export_form::grid(ui, "drawings-grid", |ui| {
-                ui.label("Template");
-                ui.vertical(|ui| {
-                    if let Some(a) = crate::sheet_ui::template_ui(
-                        ui,
-                        "drawings",
-                        &mut self.sheet.template,
-                        &offers,
-                    ) {
-                        *action = Some(a);
-                    }
-                    if let Err(e) = &template {
-                        crate::menu::error_label(ui, e);
-                    }
-                });
-                ui.end_row();
-
-                ui.label("Route");
-                let name = |k: Option<usize>| match k.and_then(|k| routes.get(k)) {
-                    Some(r) => format!("{} {}", r.id, r.name),
-                    None => "every route".into(),
-                };
-                let at = self.route.and_then(|k| routes.get(k)).map(|r| r.id.clone());
-                let (picked, _) =
-                    route_combo(ui, "drawings-route", model, name(self.route), at.as_deref());
-                if let Some(id) = picked {
-                    self.route = routes.iter().position(|r| r.id == id);
+                    (SHEETS_GUIDE, ""),
+                ) {
+                    self.error = Some(e);
                 }
-                ui.end_row();
-
-                ui.label("Paper");
-                let template_page = template
-                    .as_ref()
-                    .ok()
-                    .and_then(|t| t.page())
-                    .map(|p| format!("the template's: {}", p.name));
-                ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        let fixed = |p: &str| format!("{p}, split at structures");
-                        egui::ComboBox::from_id_salt("drawings-page")
-                            .selected_text(match self.page.as_str() {
-                                "" => "one continuous drawing".to_owned(),
-                                "template" => template_page
-                                    .clone()
-                                    .unwrap_or("the template's (none: choose one)".into()),
-                                "optimised" => "optimised from the ticked sizes".to_owned(),
-                                p => p.to_owned(),
-                            })
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(
-                                    &mut self.page,
-                                    String::new(),
-                                    "one continuous drawing",
-                                );
-                                if let Some(t) = &template_page {
-                                    ui.selectable_value(
-                                        &mut self.page,
-                                        "template".into(),
-                                        fixed(t),
-                                    );
-                                }
-                                ui.selectable_value(
-                                    &mut self.page,
-                                    "optimised".into(),
-                                    "optimised: size and orientation from the ticked sizes",
-                                );
-                                for p in self.paper_sizes.clone() {
-                                    ui.selectable_value(&mut self.page, p.clone(), fixed(&p));
-                                }
-                            });
-                        if self.page != "optimised" {
-                            ui.add_enabled(
-                                !self.page.is_empty(),
-                                egui::Checkbox::new(&mut self.sheet.portrait, "portrait"),
-                            );
+                crate::export_form::grid(ui, "drawings-grid", |ui| {
+                    ui.label("Template");
+                    ui.vertical(|ui| {
+                        if let Some(a) = crate::sheet_ui::template_ui(
+                            ui,
+                            "drawings",
+                            &mut self.sheet.template,
+                            &offers,
+                        ) {
+                            *action = Some(a);
+                        }
+                        if let Err(e) = &template {
+                            crate::menu::error_label(ui, e);
                         }
                     });
-                    if self.page == "optimised" {
+                    ui.end_row();
+
+                    ui.label("Route");
+                    let name = |k: Option<usize>| match k.and_then(|k| routes.get(k)) {
+                        Some(r) => format!("{} {}", r.id, r.name),
+                        None => "every route".into(),
+                    };
+                    let at = self.route.and_then(|k| routes.get(k)).map(|r| r.id.clone());
+                    let (picked, _) =
+                        route_combo(ui, "drawings-route", model, name(self.route), at.as_deref());
+                    if let Some(id) = picked {
+                        self.route = routes.iter().position(|r| r.id == id);
+                    }
+                    ui.end_row();
+
+                    ui.label("Paper");
+                    let template_page = template
+                        .as_ref()
+                        .ok()
+                        .and_then(|t| t.page())
+                        .map(|p| format!("the template's: {}", p.name));
+                    ui.vertical(|ui| {
                         ui.horizontal(|ui| {
-                            egui::ComboBox::from_id_salt("drawings-orientation")
-                                .selected_text(
-                                    ORIENTATIONS
-                                        .iter()
-                                        .find(|(k, _)| *k == self.paper_orientation)
-                                        .map_or("landscape or portrait", |(_, t)| *t),
-                                )
+                            let fixed = |p: &str| format!("{p}, split at structures");
+                            egui::ComboBox::from_id_salt("drawings-page")
+                                .selected_text(match self.page.as_str() {
+                                    "" => "one continuous drawing".to_owned(),
+                                    "template" => template_page
+                                        .clone()
+                                        .unwrap_or("the template's (none: choose one)".into()),
+                                    "optimised" => "optimised from the ticked sizes".to_owned(),
+                                    p => p.to_owned(),
+                                })
                                 .show_ui(ui, |ui| {
-                                    for (k, t) in ORIENTATIONS {
+                                    ui.selectable_value(
+                                        &mut self.page,
+                                        String::new(),
+                                        "one continuous drawing",
+                                    );
+                                    if let Some(t) = &template_page {
                                         ui.selectable_value(
-                                            &mut self.paper_orientation,
-                                            k.to_owned(),
-                                            t,
+                                            &mut self.page,
+                                            "template".into(),
+                                            fixed(t),
                                         );
                                     }
+                                    ui.selectable_value(
+                                        &mut self.page,
+                                        "optimised".into(),
+                                        "optimised: size and orientation from the ticked sizes",
+                                    );
+                                    for p in self.paper_sizes.clone() {
+                                        ui.selectable_value(&mut self.page, p.clone(), fixed(&p));
+                                    }
                                 });
-                            ui.checkbox(&mut self.mixed_sizes, "different sizes allowed")
-                                .on_hover_text(
-                                    "A route's sheets may take different sizes of one \
-                                             standard (e.g. A3 and A4), to use less paper",
+                            if self.page != "optimised" {
+                                ui.add_enabled(
+                                    !self.page.is_empty(),
+                                    egui::Checkbox::new(&mut self.sheet.portrait, "portrait"),
                                 );
-                            ui.add_enabled(
-                                self.route.is_none() && routes.len() > 1,
-                                egui::Checkbox::new(
-                                    &mut self.same_paper,
-                                    "same paper on every route",
-                                ),
-                            );
+                            }
                         });
-                        ui.label(
-                            egui::RichText::new(
-                                "Chosen per route: the fewest warnings, then the least \
+                        if self.page == "optimised" {
+                            ui.horizontal(|ui| {
+                                egui::ComboBox::from_id_salt("drawings-orientation")
+                                    .selected_text(
+                                        ORIENTATIONS
+                                            .iter()
+                                            .find(|(k, _)| *k == self.paper_orientation)
+                                            .map_or("landscape or portrait", |(_, t)| *t),
+                                    )
+                                    .show_ui(ui, |ui| {
+                                        for (k, t) in ORIENTATIONS {
+                                            ui.selectable_value(
+                                                &mut self.paper_orientation,
+                                                k.to_owned(),
+                                                t,
+                                            );
+                                        }
+                                    });
+                                ui.checkbox(&mut self.mixed_sizes, "different sizes allowed")
+                                    .on_hover_text(
+                                        "A route's sheets may take different sizes of one \
+                                             standard (e.g. A3 and A4), to use less paper",
+                                    );
+                                ui.add_enabled(
+                                    self.route.is_none() && routes.len() > 1,
+                                    egui::Checkbox::new(
+                                        &mut self.same_paper,
+                                        "same paper on every route",
+                                    ),
+                                );
+                            });
+                            ui.label(
+                                egui::RichText::new(
+                                    "Chosen per route: the fewest warnings, then the least \
                                          empty paper in the panels, then the least paper, \
                                          then the fewest sheets (then the smallest largest \
                                          sheet). The scales stay as set.",
-                            )
-                            .small()
-                            .weak(),
-                        );
-                        ui.horizontal(|ui| {
-                            if ui
-                                .button("Compare sizes")
-                                .on_hover_text(
-                                    "Every candidate for the first route drawn, best first",
                                 )
-                                .clicked()
-                            {
-                                self.paper_report = Some(self.compare_papers(model, case));
-                            }
-                            if self.paper_report.is_some() && ui.button("Hide").clicked() {
-                                self.paper_report = None;
-                            }
-                        });
-                        match &self.paper_report {
-                            Some(Ok(lines)) => {
-                                egui::ScrollArea::vertical()
-                                    .id_salt("drawings-paper-report")
-                                    .max_height(120.0)
-                                    .show(ui, |ui| {
-                                        for l in lines {
-                                            ui.label(egui::RichText::new(l).small());
-                                        }
-                                    });
-                            }
-                            Some(Err(e)) => {
-                                crate::menu::error_label(ui, e);
-                            }
-                            None => {}
-                        }
-                    }
-                    egui::CollapsingHeader::new(format!(
-                        "Paper sizes ({} ticked)",
-                        self.paper_sizes.len()
-                    ))
-                    .id_salt("drawings-paper-sizes")
-                    .show(ui, |ui| {
-                        paper_sizes_ui(ui, &mut self.paper_sizes);
-                    });
-                });
-                ui.end_row();
-
-                ui.label("Scale");
-                ui.horizontal(|ui| {
-                    ui.label("horizontal 1:");
-                    crate::style::field(
-                        ui,
-                        egui::DragValue::new(&mut self.hscale)
-                            .range(10.0..=100_000.0)
-                            .speed(10.0),
-                    );
-                    ui.label("vertical 1:");
-                    crate::style::field(
-                        ui,
-                        egui::DragValue::new(&mut self.vscale)
-                            .range(10.0..=100_000.0)
-                            .speed(10.0),
-                    );
-                });
-                ui.end_row();
-
-                ui.label("Line width");
-                ui.horizontal(|ui| {
-                    ui.label("±");
-                    crate::style::field(
-                        ui,
-                        egui::DragValue::new(&mut self.line_width)
-                            .range(LINE_WIDTHS)
-                            .suffix(" m")
-                            .speed(1.0),
-                    )
-                    .on_hover_text(LINE_WIDTH_HELP);
-                });
-                ui.end_row();
-
-                ui.label("Sheet breaks");
-                ui.horizontal(|ui| {
-                    crate::style::field(
-                        ui,
-                        egui::DragValue::new(&mut self.break_clearance)
-                            .range(0.0..=ohl_drawing::MAX_BREAK_CLEARANCE_MM)
-                            .suffix(" mm")
-                            .speed(0.1)
-                            .max_decimals(1),
-                    )
-                    .on_hover_text(
-                        "Clearance on paper between a sheet break and what is drawn \
-                                 of every other structure (0 to 20 mm)",
-                    );
-                    ui.label("on paper clear of other structures");
-                });
-                ui.end_row();
-
-                ui.label("Stations").on_hover_text(
-                    "As shown along the alignment: with its start station and station \
-                     equations (Alignments table)",
-                );
-                ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        ui.checkbox(&mut self.range, "from");
-                        ui.add_enabled(
-                            self.range,
-                            egui::DragValue::new(&mut self.from).suffix(" m").speed(5.0),
-                        );
-                        ui.label("to");
-                        ui.add_enabled(
-                            self.range,
-                            egui::DragValue::new(&mut self.to).suffix(" m").speed(5.0),
-                        );
-                        if self.range
-                            && ui
-                                .small_button("+ a range")
-                                .on_hover_text(
-                                    "Another station range: its own series of sheets in the \
-                                     same set, numbered on after the one before (in station \
-                                     order)",
-                                )
-                                .clicked()
-                        {
-                            let end = self
-                                .more_ranges
-                                .iter()
-                                .map(|r| r[1])
-                                .fold(self.from.max(self.to), f64::max);
-                            self.more_ranges.push([end, end + 1000.0]);
-                        }
-                    });
-                    let mut gone = None;
-                    for (k, r) in self.more_ranges.iter_mut().enumerate() {
-                        ui.horizontal(|ui| {
-                            ui.add_enabled_ui(self.range, |ui| {
-                                ui.label(format!("range {}: from", k + 2));
-                                ui.add(egui::DragValue::new(&mut r[0]).suffix(" m").speed(5.0));
-                                ui.label("to");
-                                ui.add(egui::DragValue::new(&mut r[1]).suffix(" m").speed(5.0));
+                                .small()
+                                .weak(),
+                            );
+                            ui.horizontal(|ui| {
                                 if ui
-                                    .small_button("×")
-                                    .on_hover_text("Remove this range")
+                                    .button("Compare sizes")
+                                    .on_hover_text(
+                                        "Every candidate for the first route drawn, best first",
+                                    )
                                     .clicked()
                                 {
+                                    self.paper_report = Some(self.compare_papers(model, case));
+                                }
+                                if self.paper_report.is_some() && ui.button("Hide").clicked() {
+                                    self.paper_report = None;
+                                }
+                            });
+                            match &self.paper_report {
+                                Some(Ok(lines)) => {
+                                    egui::ScrollArea::vertical()
+                                        .id_salt("drawings-paper-report")
+                                        .max_height(120.0)
+                                        .show(ui, |ui| {
+                                            for l in lines {
+                                                ui.label(egui::RichText::new(l).small());
+                                            }
+                                        });
+                                }
+                                Some(Err(e)) => {
+                                    crate::menu::error_label(ui, e);
+                                }
+                                None => {}
+                            }
+                        }
+                        egui::CollapsingHeader::new(format!(
+                            "Paper sizes ({} ticked)",
+                            self.paper_sizes.len()
+                        ))
+                        .id_salt("drawings-paper-sizes")
+                        .show(ui, |ui| {
+                            paper_sizes_ui(ui, &mut self.paper_sizes);
+                        });
+                    });
+                    ui.end_row();
+
+                    ui.label("Scale");
+                    ui.horizontal(|ui| {
+                        ui.label("horizontal 1:");
+                        crate::style::field(
+                            ui,
+                            egui::DragValue::new(&mut self.hscale)
+                                .range(10.0..=100_000.0)
+                                .speed(10.0),
+                        );
+                        ui.label("vertical 1:");
+                        crate::style::field(
+                            ui,
+                            egui::DragValue::new(&mut self.vscale)
+                                .range(10.0..=100_000.0)
+                                .speed(10.0),
+                        );
+                    });
+                    ui.end_row();
+
+                    ui.label("Line width");
+                    ui.horizontal(|ui| {
+                        ui.label("±");
+                        crate::style::field(
+                            ui,
+                            egui::DragValue::new(&mut self.line_width)
+                                .range(LINE_WIDTHS)
+                                .suffix(" m")
+                                .speed(1.0),
+                        )
+                        .on_hover_text(LINE_WIDTH_HELP);
+                    });
+                    ui.end_row();
+
+                    ui.label("Sheet breaks");
+                    ui.horizontal(|ui| {
+                        crate::style::field(
+                            ui,
+                            egui::DragValue::new(&mut self.break_clearance)
+                                .range(0.0..=ohl_drawing::MAX_BREAK_CLEARANCE_MM)
+                                .suffix(" mm")
+                                .speed(0.1)
+                                .max_decimals(1),
+                        )
+                        .on_hover_text(
+                            "Clearance on paper between a sheet break and what is drawn \
+                                 of every other structure (0 to 20 mm)",
+                        );
+                        ui.label("on paper clear of other structures");
+                    });
+                    ui.end_row();
+
+                    ui.label("Stations").on_hover_text(
+                        "As shown along the alignment: with its start station and station \
+                     equations (Alignments table)",
+                    );
+                    ui.vertical(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut self.range, "from");
+                            ui.add_enabled(
+                                self.range,
+                                egui::DragValue::new(&mut self.from).suffix(" m").speed(5.0),
+                            );
+                            ui.label("to");
+                            ui.add_enabled(
+                                self.range,
+                                egui::DragValue::new(&mut self.to).suffix(" m").speed(5.0),
+                            );
+                            if self.range
+                                && ui
+                                    .small_button("+ a range")
+                                    .on_hover_text(
+                                        "Another station range: its own series of sheets in the \
+                                     same set, numbered on after the one before (in station \
+                                     order)",
+                                    )
+                                    .clicked()
+                            {
+                                let end = self
+                                    .more_ranges
+                                    .iter()
+                                    .map(|r| r[1])
+                                    .fold(self.from.max(self.to), f64::max);
+                                self.more_ranges.push([end, end + 1000.0]);
+                            }
+                        });
+                        let mut gone = None;
+                        for (k, r) in self.more_ranges.iter_mut().enumerate() {
+                            ui.horizontal(|ui| {
+                                ui.add_enabled_ui(self.range, |ui| {
+                                    ui.label(format!("range {}: from", k + 2));
+                                    ui.add(egui::DragValue::new(&mut r[0]).suffix(" m").speed(5.0));
+                                    ui.label("to");
+                                    ui.add(egui::DragValue::new(&mut r[1]).suffix(" m").speed(5.0));
+                                    if ui
+                                        .small_button("×")
+                                        .on_hover_text("Remove this range")
+                                        .clicked()
+                                    {
+                                        gone = Some(k);
+                                    }
+                                });
+                            });
+                        }
+                        if let Some(k) = gone {
+                            self.more_ranges.remove(k);
+                        }
+                        if self.range
+                            && !self.more_ranges.is_empty()
+                            && let Err(why) = ohl_drawing::check_station_ranges(
+                                &std::iter::once([self.from, self.to])
+                                    .chain(self.more_ranges.iter().copied())
+                                    .collect::<Vec<_>>(),
+                            )
+                        {
+                            ui.colored_label(ui.visuals().warn_fg_color, format!("⚠ {why}"));
+                        }
+                    });
+                    ui.end_row();
+
+                    ui.label("Clearance line");
+                    ui.horizontal(|ui| {
+                        let mut on = self.clearance.is_some();
+                        let chosen =
+                            chosen_ground_rules(&self.ground_rules, self.ground_rule.as_deref());
+                        let rule = ground_rule_clearance(&chosen, &model.line_voltages());
+                        let from_rule = self.clearance_rule && rule.is_some();
+                        ui.add_enabled(!from_rule, egui::Checkbox::new(&mut on, "ground +"));
+                        let mut c = self.clearance.unwrap_or(7.0);
+                        ui.add_enabled(
+                            on && !from_rule,
+                            egui::DragValue::new(&mut c)
+                                .range(0.0..=100.0)
+                                .suffix(" m")
+                                .speed(0.1),
+                        );
+                        self.clearance = on.then_some(c);
+                        // Which ground rule (decided 2026-10-24): the
+                        // largest for each circuit, or one by name.
+                        let names: Vec<String> =
+                            self.ground_rules.iter().map(|r| r.name.clone()).collect();
+                        if !names.is_empty() {
+                            let shown = self
+                                .ground_rule
+                                .clone()
+                                .filter(|n| names.contains(n))
+                                .unwrap_or_else(|| "the largest for each circuit".into());
+                            egui::ComboBox::from_id_salt("drawings-ground-rule")
+                                .selected_text(shown)
+                                .show_ui(ui, |ui| {
+                                    ui.selectable_value(
+                                        &mut self.ground_rule,
+                                        None,
+                                        "the largest for each circuit",
+                                    );
+                                    for n in &names {
+                                        ui.selectable_value(
+                                            &mut self.ground_rule,
+                                            Some(n.clone()),
+                                            n,
+                                        );
+                                    }
+                                })
+                                .response
+                                .on_hover_text(
+                                    "The ground rule the clearance line and the lines below \
+                                         the lowest conductor take: one of the project's, or for \
+                                         each circuit the largest of its voltage",
+                                );
+                        }
+                        if let Some((d, name)) = rule {
+                            ui.checkbox(
+                                &mut self.clearance_rule,
+                                format!("from the ground rule \"{name}\" ({d} m)"),
+                            )
+                            .on_hover_text(
+                                "The project's clearance rule for the ground (Checks › \
+                                     Ground clearances, else the rule file chosen): its largest \
+                                     vertical distance over the line's voltages",
+                            );
+                        }
+                    });
+                    ui.end_row();
+
+                    ui.label("Side profiles");
+                    ui.horizontal_wrapped(|ui| {
+                        let mut gone = None;
+                        for (k, o) in self.side_offsets.iter_mut().enumerate() {
+                            crate::style::field(
+                                ui,
+                                egui::DragValue::new(o)
+                                    .range(-2000.0..=2000.0)
+                                    .suffix(" m")
+                                    .speed(0.5),
+                            )
+                            .on_hover_text("Offset from the axis, right positive");
+                            if ui.small_button("×").on_hover_text("Leave it out").clicked() {
+                                gone = Some(k);
+                            }
+                        }
+                        if let Some(k) = gone {
+                            self.side_offsets.remove(k);
+                        }
+                        if ui
+                            .small_button("+")
+                            .on_hover_text("A ground profile beside the axis (dashed)")
+                            .clicked()
+                        {
+                            let next = self.side_offsets.last().map_or(10.0, |o| -o);
+                            self.side_offsets.push(next);
+                        }
+                    });
+                    ui.end_row();
+
+                    plan_view_row(ui, &mut self.plan_view, template.as_deref().ok());
+
+                    ui.label("Plan across");
+                    ui.horizontal(|ui| {
+                        let mut on = self.plan_scale.is_some();
+                        ui.checkbox(&mut on, "own scale 1:").on_hover_text(
+                            "The plan across the line at its own scale (along it the \
+                                     horizontal scale, to line up with the profile)",
+                        );
+                        let mut k = self.plan_scale.unwrap_or(self.hscale / 2.0);
+                        ui.add_enabled(
+                            on,
+                            egui::DragValue::new(&mut k)
+                                .range(10.0..=100_000.0)
+                                .speed(10.0),
+                        );
+                        self.plan_scale = on.then_some(k);
+                    });
+                    ui.end_row();
+
+                    ui.label("Logos");
+                    ui.vertical(|ui| {
+                        let mut gone = None;
+                        for (k, (file, width)) in self.logos.iter_mut().enumerate() {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    file.file_name().map_or(String::new(), |n| {
+                                        n.to_string_lossy().into_owned()
+                                    }),
+                                )
+                                .on_hover_text(file.display().to_string());
+                                crate::style::field(
+                                    ui,
+                                    egui::DragValue::new(width)
+                                        .range(1.0..=500.0)
+                                        .suffix(" mm")
+                                        .speed(0.5),
+                                );
+                                if ui.small_button("×").clicked() {
                                     gone = Some(k);
                                 }
                             });
-                        });
-                    }
-                    if let Some(k) = gone {
-                        self.more_ranges.remove(k);
-                    }
-                    if self.range
-                        && !self.more_ranges.is_empty()
-                        && let Err(why) = ohl_drawing::check_station_ranges(
-                            &std::iter::once([self.from, self.to])
-                                .chain(self.more_ranges.iter().copied())
-                                .collect::<Vec<_>>(),
-                        )
-                    {
-                        ui.colored_label(ui.visuals().warn_fg_color, format!("⚠ {why}"));
-                    }
-                });
-                ui.end_row();
+                        }
+                        if let Some(k) = gone {
+                            self.logos.remove(k);
+                        }
+                        if ui
+                            .button("Add a logo…")
+                            .on_hover_text("SVG, PNG or JPEG, in the title block")
+                            .clicked()
+                            && let Some(file) = rfd::FileDialog::new()
+                                .add_filter("Images", &["svg", "png", "jpg", "jpeg"])
+                                .pick_file()
+                        {
+                            crate::named_files::give_logo(&file);
+                            self.logos.push((file, 30.0));
+                        }
+                    });
+                    ui.end_row();
 
-                ui.label("Clearance line");
-                ui.horizontal(|ui| {
-                    let mut on = self.clearance.is_some();
-                    let chosen =
-                        chosen_ground_rules(&self.ground_rules, self.ground_rule.as_deref());
-                    let rule = ground_rule_clearance(&chosen, &model.line_voltages());
-                    let from_rule = self.clearance_rule && rule.is_some();
-                    ui.add_enabled(!from_rule, egui::Checkbox::new(&mut on, "ground +"));
-                    let mut c = self.clearance.unwrap_or(7.0);
-                    ui.add_enabled(
-                        on && !from_rule,
-                        egui::DragValue::new(&mut c)
-                            .range(0.0..=100.0)
-                            .suffix(" m")
-                            .speed(0.1),
-                    );
-                    self.clearance = on.then_some(c);
-                    // Which ground rule (decided 2026-10-24): the
-                    // largest for each circuit, or one by name.
-                    let names: Vec<String> =
-                        self.ground_rules.iter().map(|r| r.name.clone()).collect();
-                    if !names.is_empty() {
-                        let shown = self
-                            .ground_rule
-                            .clone()
-                            .filter(|n| names.contains(n))
-                            .unwrap_or_else(|| "the largest for each circuit".into());
-                        egui::ComboBox::from_id_salt("drawings-ground-rule")
-                            .selected_text(shown)
+                    ui.label("Elevations");
+                    ui.horizontal(|ui| {
+                        let e = &mut self.elevations;
+                        egui::ComboBox::from_id_salt("drawings-elevations")
+                            .selected_text(e.place.key())
                             .show_ui(ui, |ui| {
-                                ui.selectable_value(
-                                    &mut self.ground_rule,
-                                    None,
-                                    "the largest for each circuit",
-                                );
-                                for n in &names {
-                                    ui.selectable_value(&mut self.ground_rule, Some(n.clone()), n);
+                                for p in ohl_drawing::ElevationPlace::ALL {
+                                    ui.selectable_value(&mut e.place, p, p.key());
                                 }
                             })
                             .response
                             .on_hover_text(
-                                "The ground rule the clearance line and the lines below \
-                                         the lowest conductor take: one of the project's, or for \
-                                         each circuit the largest of its voltage",
-                            );
-                    }
-                    if let Some((d, name)) = rule {
-                        ui.checkbox(
-                            &mut self.clearance_rule,
-                            format!("from the ground rule \"{name}\" ({d} m)"),
-                        )
-                        .on_hover_text(
-                            "The project's clearance rule for the ground (Checks › \
-                                     Ground clearances, else the rule file chosen): its largest \
-                                     vertical distance over the line's voltages",
-                        );
-                    }
-                });
-                ui.end_row();
-
-                ui.label("Side profiles");
-                ui.horizontal_wrapped(|ui| {
-                    let mut gone = None;
-                    for (k, o) in self.side_offsets.iter_mut().enumerate() {
-                        crate::style::field(
-                            ui,
-                            egui::DragValue::new(o)
-                                .range(-2000.0..=2000.0)
-                                .suffix(" m")
-                                .speed(0.5),
-                        )
-                        .on_hover_text("Offset from the axis, right positive");
-                        if ui.small_button("×").on_hover_text("Leave it out").clicked() {
-                            gone = Some(k);
-                        }
-                    }
-                    if let Some(k) = gone {
-                        self.side_offsets.remove(k);
-                    }
-                    if ui
-                        .small_button("+")
-                        .on_hover_text("A ground profile beside the axis (dashed)")
-                        .clicked()
-                    {
-                        let next = self.side_offsets.last().map_or(10.0, |o| -o);
-                        self.side_offsets.push(next);
-                    }
-                });
-                ui.end_row();
-
-                plan_view_row(ui, &mut self.plan_view, template.as_deref().ok());
-
-                ui.label("Plan across");
-                ui.horizontal(|ui| {
-                    let mut on = self.plan_scale.is_some();
-                    ui.checkbox(&mut on, "own scale 1:").on_hover_text(
-                        "The plan across the line at its own scale (along it the \
-                                     horizontal scale, to line up with the profile)",
-                    );
-                    let mut k = self.plan_scale.unwrap_or(self.hscale / 2.0);
-                    ui.add_enabled(
-                        on,
-                        egui::DragValue::new(&mut k)
-                            .range(10.0..=100_000.0)
-                            .speed(10.0),
-                    );
-                    self.plan_scale = on.then_some(k);
-                });
-                ui.end_row();
-
-                ui.label("Logos");
-                ui.vertical(|ui| {
-                    let mut gone = None;
-                    for (k, (file, width)) in self.logos.iter_mut().enumerate() {
-                        ui.horizontal(|ui| {
-                            ui.label(
-                                file.file_name()
-                                    .map_or(String::new(), |n| n.to_string_lossy().into_owned()),
-                            )
-                            .on_hover_text(file.display().to_string());
-                            crate::style::field(
-                                ui,
-                                egui::DragValue::new(width)
-                                    .range(1.0..=500.0)
-                                    .suffix(" mm")
-                                    .speed(0.5),
-                            );
-                            if ui.small_button("×").clicked() {
-                                gone = Some(k);
-                            }
-                        });
-                    }
-                    if let Some(k) = gone {
-                        self.logos.remove(k);
-                    }
-                    if ui
-                        .button("Add a logo…")
-                        .on_hover_text("SVG, PNG or JPEG, in the title block")
-                        .clicked()
-                        && let Some(file) = rfd::FileDialog::new()
-                            .add_filter("Images", &["svg", "png", "jpg", "jpeg"])
-                            .pick_file()
-                    {
-                        crate::named_files::give_logo(&file);
-                        self.logos.push((file, 30.0));
-                    }
-                });
-                ui.end_row();
-
-                ui.label("Elevations");
-                ui.horizontal(|ui| {
-                    let e = &mut self.elevations;
-                    egui::ComboBox::from_id_salt("drawings-elevations")
-                        .selected_text(e.place.key())
-                        .show_ui(ui, |ui| {
-                            for p in ohl_drawing::ElevationPlace::ALL {
-                                ui.selectable_value(&mut e.place, p, p.key());
-                            }
-                        })
-                        .response
-                        .on_hover_text(
-                            "Each structure seen along the line on the plan, at the \
+                                "Each structure seen along the line on the plan, at the \
                                      horizontal scale, a leader from where it stands \
                                      (layer OHL_ELEVATIONS)",
-                        );
-                    let on = e.place != ohl_drawing::ElevationPlace::Off;
-                    ui.label("base");
-                    ui.add_enabled(
-                        on,
-                        egui::DragValue::new(&mut e.offset_mm)
-                            .range(ELEVATION_OFFSETS)
-                            .suffix(" mm")
-                            .speed(0.5),
-                    )
-                    .on_hover_text("From the line to the elevation's base, on paper");
-                    ui.label("at");
-                    ui.add_enabled(
-                        on,
-                        egui::DragValue::new(&mut e.rotation_deg)
-                            .range(-180.0..=180.0)
-                            .suffix("°")
-                            .speed(1.0),
-                    )
-                    .on_hover_text(
-                        "Angle between the line and the elevation's height \
+                            );
+                        let on = e.place != ohl_drawing::ElevationPlace::Off;
+                        ui.label("base");
+                        ui.add_enabled(
+                            on,
+                            egui::DragValue::new(&mut e.offset_mm)
+                                .range(ELEVATION_OFFSETS)
+                                .suffix(" mm")
+                                .speed(0.5),
+                        )
+                        .on_hover_text("From the line to the elevation's base, on paper");
+                        ui.label("at");
+                        ui.add_enabled(
+                            on,
+                            egui::DragValue::new(&mut e.rotation_deg)
+                                .range(-180.0..=180.0)
+                                .suffix("°")
+                                .speed(1.0),
+                        )
+                        .on_hover_text(
+                            "Angle between the line and the elevation's height \
                                  (90°: standing perpendicular to the line)",
+                        );
+                    });
+                    ui.end_row();
+
+                    ui.label("PNG");
+                    crate::style::field(
+                        ui,
+                        egui::DragValue::new(&mut self.dpi)
+                            .range(30.0..=600.0)
+                            .suffix(" dpi"),
                     );
+                    ui.end_row();
+
+                    crate::export_form::formats_row(ui, &Format::ALL, &mut self.formats);
+                    if self.formats.contains(&Format::Dxf) {
+                        dxf_version_row(ui, &mut self.dxf_version, template.as_deref().ok());
+                    }
                 });
-                ui.end_row();
-
-                ui.label("PNG");
-                crate::style::field(
-                    ui,
-                    egui::DragValue::new(&mut self.dpi)
-                        .range(30.0..=600.0)
-                        .suffix(" dpi"),
-                );
-                ui.end_row();
-
-                crate::export_form::formats_row(ui, &Format::ALL, &mut self.formats);
-                if self.formats.contains(&Format::Dxf) {
-                    dxf_version_row(ui, &mut self.dxf_version, template.as_deref().ok());
+                if let Ok(t) = &template {
+                    sheet_sections(ui, &mut self.sheet, t, model);
                 }
-            });
-            if let Ok(t) = &template {
-                sheet_sections(ui, &mut self.sheet, t, model);
-            }
-            ui.horizontal(|ui| {
-                let mut on = self.sheet_preview.is_some();
-                ui.checkbox(&mut on, "Preview sheet").on_hover_text(
-                    "One sheet as the export draws it, in a window of its own (its \
+                ui.horizontal(|ui| {
+                    let mut on = self.sheet_preview.is_some();
+                    ui.checkbox(&mut on, "Preview sheet").on_hover_text(
+                        "One sheet as the export draws it, in a window of its own (its \
                              route and sheet chosen there too)",
-                );
-                let mut n = self.sheet_preview.unwrap_or(self.preview_sheet).max(1);
-                crate::style::field(
-                    ui,
-                    egui::DragValue::new(&mut n).range(1..=999).prefix("sheet "),
-                );
-                if n != self.preview_sheet {
-                    // A sheet chosen here: the sheet, not a title page,
-                    // notes or appendix page chosen in the preview.
-                    self.preview_page = None;
+                    );
+                    let mut n = self.sheet_preview.unwrap_or(self.preview_sheet).max(1);
+                    crate::style::field(
+                        ui,
+                        egui::DragValue::new(&mut n).range(1..=999).prefix("sheet "),
+                    );
+                    if n != self.preview_sheet {
+                        // A sheet chosen here: the sheet, not a title page,
+                        // notes or appendix page chosen in the preview.
+                        self.preview_page = None;
+                    }
+                    self.preview_sheet = n;
+                    self.sheet_preview = on.then_some(n);
+                });
+                ui.checkbox(&mut self.profile_only, "the profile alone (no plan)");
+                ui.checkbox(&mut self.all_cases, "the other weather cases too (dashed)");
+                if !self.markers.is_empty() {
+                    ui.checkbox(
+                        &mut self.markers_on,
+                        format!(
+                            "the violations of the last clearance check ({}) as markers",
+                            self.markers.len()
+                        ),
+                    );
                 }
-                self.preview_sheet = n;
-                self.sheet_preview = on.then_some(n);
-            });
-            ui.checkbox(&mut self.profile_only, "the profile alone (no plan)");
-            ui.checkbox(&mut self.all_cases, "the other weather cases too (dashed)");
-            if !self.markers.is_empty() {
-                ui.checkbox(
-                    &mut self.markers_on,
-                    format!(
-                        "the violations of the last clearance check ({}) as markers",
-                        self.markers.len()
-                    ),
-                );
-            }
-            ui.checkbox(preview_on, PREVIEW_TICK)
-                .on_hover_text(PREVIEW_HELP);
-            ui.label(
-                egui::RichText::new(
-                    "DXF: sheets in mm (R12 or R2010), plus the plan in project coordinates \
+                ui.checkbox(preview_on, PREVIEW_TICK)
+                    .on_hover_text(PREVIEW_HELP);
+                ui.label(
+                    egui::RichText::new(
+                        "DXF: sheets in mm (R12 or R2010), plus the plan in project coordinates \
                          and the profile (station × exaggerated height) in metres. PDF: a page \
                          per sheet. CSV/XML: the profile's numbers.",
-                )
-                .small()
-                .weak(),
-            );
-            if let Some(lines) = &self.isoclearance {
-                let mut keep = true;
-                ui.horizontal(|ui| {
+                    )
+                    .small()
+                    .weak(),
+                );
+                if let Some(lines) = &self.isoclearance {
+                    let mut keep = true;
+                    ui.horizontal(|ui| {
                         ui.label(format!(
                             "Isoclearance lines of Checks › Vegetation: {} on the plan (OHL_ISOCLEARANCE)",
                             lines.0.len()
@@ -3487,23 +3538,24 @@ impl DrawingsWindow {
                             keep = false;
                         }
                     });
-                if !keep {
-                    self.isoclearance = None;
+                    if !keep {
+                        self.isoclearance = None;
+                    }
                 }
-            }
-            // Last: what the files are called and where they go (decided
-            // 2026-11-11).
-            ui.separator();
-            crate::export_form::grid(ui, "drawings-grid-out", |ui| {
-                crate::export_form::name_row(
-                    ui,
-                    "drawings",
-                    &mut self.sheet.name,
-                    "the route's name",
-                );
-                crate::export_form::folder_row(ui, &mut self.out, None);
+                // Last: what the files are called and where they go (decided
+                // 2026-11-11).
+                ui.separator();
+                crate::export_form::grid(ui, "drawings-grid-out", |ui| {
+                    crate::export_form::name_row(
+                        ui,
+                        "drawings",
+                        &mut self.sheet.name,
+                        "the route's name",
+                    );
+                    crate::export_form::folder_row(ui, &mut self.out, None);
+                });
             });
-            if crate::export_form::footer(ui, self.error.as_deref(), false) {
+            if crate::export_form::footer(ui, "Profile sheets", self.error.as_deref(), false) {
                 match Input::new(model, case, self) {
                     Ok(input) => {
                         self.error = None;
@@ -4257,9 +4309,14 @@ impl Drawings {
                 .and_then(|s| s.now().ok())
                 .unwrap_or_default()
         };
+        // First opened beside the settings, as wide as there is room.
+        let (at, size) = preview_beside(ctx);
+        let vscale = w.vscale;
+        let mut fitting = None;
         egui::Window::new("Sheet preview")
             .open(&mut open)
-            .default_size([900.0, 680.0])
+            .default_pos(at)
+            .default_size(size)
             .show(ctx, |ui| {
                 crate::help::guide_button(ui, "Sheet preview", SHEET_WINDOW_HELP);
                 annotate.toolbar(ui);
@@ -4374,6 +4431,18 @@ impl Drawings {
                             &img.warnings,
                             crate::check_help::Tone::Warning,
                         );
+                        if let Some(v) = img.fits_at.filter(|v| *v > vscale)
+                            && ui
+                                .button(format!("Use 1:{v:.0}"))
+                                .on_hover_text(format!(
+                                    "Sets Scale › vertical 1: to {v:.0} (now {vscale:.0}): the \
+                                     first usual scale at which every sheet of this route has \
+                                     its whole profile in its panel. The template stays as it is."
+                                ))
+                                .clicked()
+                        {
+                            fitting = Some(v);
+                        }
                         let avail = ui.available_width().max(200.0);
                         let k = avail / img.size[0] as f32;
                         egui::ScrollArea::both()
@@ -4406,6 +4475,9 @@ impl Drawings {
                     None => {}
                 }
             });
+        if let Some(v) = fitting {
+            w.vscale = v;
+        }
         if !open {
             w.sheet_preview = None;
         } else if number != n || route != w.preview_route || other_page != w.preview_page {

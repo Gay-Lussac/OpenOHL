@@ -565,235 +565,237 @@ impl PlansWindow {
         let title = self.title();
         let guide = self.guide();
         crate::export_form::window(ctx, title, &mut open, |ui| {
-            let opened = crate::export_form::intro(
-                ui,
-                if self.set_mode {
-                    "Several drawings in one go, as a plugin's plan set lists them: each with \
+            crate::export_form::body(ui, title, |ui| {
+                let opened = crate::export_form::intro(
+                    ui,
+                    if self.set_mode {
+                        "Several drawings in one go, as a plugin's plan set lists them: each with \
                      its plan's own template (the profile sheets with Profile sheets'), the set's \
                      when it names one. A set is the full submission: its route and situation \
                      plans always draw the project's drawings, the orthophotos and the corridor \
                      (the plan windows' Under it ticks are not read)."
-                } else {
-                    match self.kind {
-                        PlanKind::Route => {
-                            "The whole route north up at a small scale, over the project's \
+                    } else {
+                        match self.kind {
+                            PlanKind::Route => {
+                                "The whole route north up at a small scale, over the project's \
                              drawings (e.g. municipal boundaries) and orthophotos: the axis, \
                              the wires, the structures numbered, the corridor, a north arrow, \
                              a scale bar and a legend."
-                        }
-                        PlanKind::Situation => {
-                            "The route in parts north up at a large scale, the sheets \
+                            }
+                            PlanKind::Situation => {
+                                "The route in parts north up at a large scale, the sheets \
                              overlapping, over the project's drawings (the cadastral survey: \
                              parcels and their numbers) and orthophotos."
-                        }
-                        PlanKind::Phase => {
-                            "A schematic of the line's wires: each wire a track along the page \
+                            }
+                            PlanKind::Phase => {
+                                "A schematic of the line's wires: each wire a track along the page \
                              at its place across the line, in its circuit's colour; a column per \
                              run of structures with the same arrangement, the tracks crossing \
                              where the phases change places; at the ends each track's phase, \
                              circuit and conductors, and the circuits' table under it."
+                            }
                         }
-                    }
-                },
-                guide,
-            );
-            if let Some(e) = opened {
-                self.error = Some(e);
-            }
-            ui.add_space(4.0);
-            crate::export_form::grid(ui, title, |ui| {
-                ui.label("Template");
-                if self.set_mode {
-                    ui.label("each drawing its plan's own");
-                } else {
-                    ui.vertical(|ui| {
-                        if let Some(a) = crate::sheet_ui::template_ui(
-                            ui,
-                            title,
-                            &mut self.sheet.template,
-                            &offers,
-                        ) {
-                            self.action = Some(a);
-                        }
-                        if let Some(Err(e)) = &template {
-                            crate::menu::error_label(ui, e);
-                        }
-                    });
+                    },
+                    guide,
+                );
+                if let Some(e) = opened {
+                    self.error = Some(e);
                 }
-                ui.end_row();
-                // Its own route (decided 2026-11-13: no link to the sheets
-                // window; the plan set takes the Profile sheets window's).
-                if !self.set_mode {
-                    ui.label("Route");
-                    let at = self.route.and_then(|k| routes.get(k)).map(|r| r.id.clone());
-                    let (picked, r) = crate::drawings::route_combo(
-                        ui,
-                        (title, "route"),
-                        model,
-                        route_text(self.route),
-                        at.as_deref(),
-                    );
-                    if let Some(id) = picked {
-                        self.route = routes.iter().position(|r| r.id == id);
-                    }
-                    r.on_hover_text("Each route drawn is a plan of its own, in its own files");
-                    ui.end_row();
-                }
-                if self.set_mode {
-                    ui.label("Plan set");
-                    let shown = self
-                        .sets
-                        .get(self.set)
-                        .map_or("—".to_owned(), |(p, n, _)| format!("{p} / {n}"));
-                    egui::ComboBox::from_id_salt((title, "set"))
-                        .selected_text(shown)
-                        .show_ui(ui, |ui| {
-                            for (k, (p, n, _)) in self.sets.iter().enumerate() {
-                                ui.selectable_value(&mut self.set, k, format!("{p} / {n}"));
+                ui.add_space(4.0);
+                crate::export_form::grid(ui, title, |ui| {
+                    ui.label("Template");
+                    if self.set_mode {
+                        ui.label("each drawing its plan's own");
+                    } else {
+                        ui.vertical(|ui| {
+                            if let Some(a) = crate::sheet_ui::template_ui(
+                                ui,
+                                title,
+                                &mut self.sheet.template,
+                                &offers,
+                            ) {
+                                self.action = Some(a);
+                            }
+                            if let Some(Err(e)) = &template {
+                                crate::menu::error_label(ui, e);
                             }
                         });
+                    }
                     ui.end_row();
-                } else {
-                    ui.label("Paper");
-                    let paper = egui::ComboBox::from_id_salt((title, "paper"))
-                        .selected_text(paper_text(&self.page))
-                        .show_ui(ui, |ui| {
-                            if self.kind == PlanKind::Route {
-                                ui.selectable_value(
-                                    &mut self.page,
-                                    crate::drawings::AUTOMATIC_PAPER.to_owned(),
-                                    "Automatic",
-                                );
-                            }
-                            for p in PAPERS {
-                                ui.selectable_value(&mut self.page, p.to_owned(), p);
-                            }
-                        })
-                        .response;
-                    if self.kind == PlanKind::Route {
-                        paper.on_hover_text(
+                    // Its own route (decided 2026-11-13: no link to the sheets
+                    // window; the plan set takes the Profile sheets window's).
+                    if !self.set_mode {
+                        ui.label("Route");
+                        let at = self.route.and_then(|k| routes.get(k)).map(|r| r.id.clone());
+                        let (picked, r) = crate::drawings::route_combo(
+                            ui,
+                            (title, "route"),
+                            model,
+                            route_text(self.route),
+                            at.as_deref(),
+                        );
+                        if let Some(id) = picked {
+                            self.route = routes.iter().position(|r| r.id == id);
+                        }
+                        r.on_hover_text("Each route drawn is a plan of its own, in its own files");
+                        ui.end_row();
+                    }
+                    if self.set_mode {
+                        ui.label("Plan set");
+                        let shown = self
+                            .sets
+                            .get(self.set)
+                            .map_or("—".to_owned(), |(p, n, _)| format!("{p} / {n}"));
+                        egui::ComboBox::from_id_salt((title, "set"))
+                            .selected_text(shown)
+                            .show_ui(ui, |ui| {
+                                for (k, (p, n, _)) in self.sets.iter().enumerate() {
+                                    ui.selectable_value(&mut self.set, k, format!("{p} / {n}"));
+                                }
+                            });
+                        ui.end_row();
+                    } else {
+                        ui.label("Paper");
+                        let paper = egui::ComboBox::from_id_salt((title, "paper"))
+                            .selected_text(paper_text(&self.page))
+                            .show_ui(ui, |ui| {
+                                if self.kind == PlanKind::Route {
+                                    ui.selectable_value(
+                                        &mut self.page,
+                                        crate::drawings::AUTOMATIC_PAPER.to_owned(),
+                                        "Automatic",
+                                    );
+                                }
+                                for p in PAPERS {
+                                    ui.selectable_value(&mut self.page, p.to_owned(), p);
+                                }
+                            })
+                            .response;
+                        if self.kind == PlanKind::Route {
+                            paper.on_hover_text(
                             "Automatic: for each route the smallest paper, A4 to A0, landscape or \
                              portrait, that holds the whole route on one sheet at the scale; when \
                              not even A0 does, A0 the way that needs the fewest sheets. The result \
                              says which paper each route took. Choosing it takes no time worth \
                              measuring (the sheets are counted, not drawn)",
                         );
+                        }
+                        ui.end_row();
                     }
-                    ui.end_row();
-                }
-                if !self.set_mode && self.kind != PlanKind::Phase {
-                    ui.label("Scale");
-                    ui.horizontal(|ui| {
-                        ui.label("1:");
-                        let range = if self.kind == PlanKind::Route {
-                            5000.0..=25_000.0
-                        } else {
-                            500.0..=2000.0
-                        };
-                        crate::style::field(
-                            ui,
-                            egui::DragValue::new(&mut self.scale)
-                                .range(range)
-                                .speed(50.0),
-                        );
-                    });
-                    ui.end_row();
-                    ui.label("Under it");
-                    ui.horizontal_wrapped(|ui| {
-                        ui.checkbox(&mut self.drawings, "the project's drawings");
-                        ui.checkbox(&mut self.photo, "orthophotos");
-                        ui.checkbox(&mut self.corridor, "the corridor");
-                    });
-                    ui.end_row();
-                }
-                crate::export_form::formats_row(ui, &FORMATS, &mut self.formats);
-                if self.set_mode {
-                    ui.label("");
-                    ui.checkbox(&mut self.one_pdf, "also as one PDF")
-                        .on_hover_text(
-                            "Every sheet of the set's drawings, in the set's order, in one PDF \
+                    if !self.set_mode && self.kind != PlanKind::Phase {
+                        ui.label("Scale");
+                        ui.horizontal(|ui| {
+                            ui.label("1:");
+                            let range = if self.kind == PlanKind::Route {
+                                5000.0..=25_000.0
+                            } else {
+                                500.0..=2000.0
+                            };
+                            crate::style::field(
+                                ui,
+                                egui::DragValue::new(&mut self.scale)
+                                    .range(range)
+                                    .speed(50.0),
+                            );
+                        });
+                        ui.end_row();
+                        ui.label("Under it");
+                        ui.horizontal_wrapped(|ui| {
+                            ui.checkbox(&mut self.drawings, "the project's drawings");
+                            ui.checkbox(&mut self.photo, "orthophotos");
+                            ui.checkbox(&mut self.corridor, "the corridor");
+                        });
+                        ui.end_row();
+                    }
+                    crate::export_form::formats_row(ui, &FORMATS, &mut self.formats);
+                    if self.set_mode {
+                        ui.label("");
+                        ui.checkbox(&mut self.one_pdf, "also as one PDF")
+                            .on_hover_text(
+                                "Every sheet of the set's drawings, in the set's order, in one PDF \
                              named after the set, besides the files of the formats ticked (a \
                              drawing without paper is not in it)",
-                        );
-                    ui.end_row();
-                }
-            });
-            // The window's own sections, below the settings.
-            if self.set_mode {
-                if self.sets.is_empty() {
-                    ui.label("No plugin in use gives a plan set.");
-                }
-                match self.sets.get(self.set).map(|x| &x.2) {
-                    Some(Ok(set)) => {
-                        ui.label(egui::RichText::new(&set.description).small());
-                        for d in &set.drawings {
-                            ui.label(
-                                egui::RichText::new(format!(
-                                    "• {}{}{}{}",
-                                    d.kind.as_str(),
-                                    d.template
-                                        .as_ref()
-                                        .map_or(String::new(), |t| format!(", template {t}")),
-                                    d.page.as_ref().map_or(String::new(), |p| format!(", {p}")),
-                                    d.scale.map_or(String::new(), |s| format!(", 1:{s}"))
-                                ))
-                                .small(),
                             );
+                        ui.end_row();
+                    }
+                });
+                // The window's own sections, below the settings.
+                if self.set_mode {
+                    if self.sets.is_empty() {
+                        ui.label("No plugin in use gives a plan set.");
+                    }
+                    match self.sets.get(self.set).map(|x| &x.2) {
+                        Some(Ok(set)) => {
+                            ui.label(egui::RichText::new(&set.description).small());
+                            for d in &set.drawings {
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "• {}{}{}{}",
+                                        d.kind.as_str(),
+                                        d.template
+                                            .as_ref()
+                                            .map_or(String::new(), |t| format!(", template {t}")),
+                                        d.page.as_ref().map_or(String::new(), |p| format!(", {p}")),
+                                        d.scale.map_or(String::new(), |s| format!(", 1:{s}"))
+                                    ))
+                                    .small(),
+                                );
+                            }
+                        }
+                        Some(Err(e)) => {
+                            crate::menu::error_label(ui, e);
+                        }
+                        None => {}
+                    }
+                } else {
+                    if let Some(Ok(t)) = &template {
+                        egui::CollapsingHeader::new("Values of the template (title block)")
+                            .id_salt((title, "values"))
+                            .show(ui, |ui| {
+                                crate::sheet_ui::fields_ui(ui, t, &mut self.sheet.fields)
+                            });
+                        if t.revisions.place != "off" {
+                            egui::CollapsingHeader::new(format!(
+                                "Revisions ({})",
+                                self.sheet.fields.revisions.len()
+                            ))
+                            .id_salt((title, "revisions"))
+                            .show(ui, |ui| {
+                                crate::sheet_ui::revisions_ui(
+                                    ui,
+                                    &mut self.sheet.fields,
+                                    crate::sheet_ui::last_commit(model),
+                                )
+                            });
                         }
                     }
-                    Some(Err(e)) => {
-                        crate::menu::error_label(ui, e);
-                    }
-                    None => {}
-                }
-            } else {
-                if let Some(Ok(t)) = &template {
-                    egui::CollapsingHeader::new("Values of the template (title block)")
-                        .id_salt((title, "values"))
-                        .show(ui, |ui| {
-                            crate::sheet_ui::fields_ui(ui, t, &mut self.sheet.fields)
-                        });
-                    if t.revisions.place != "off" {
-                        egui::CollapsingHeader::new(format!(
-                            "Revisions ({})",
-                            self.sheet.fields.revisions.len()
-                        ))
-                        .id_salt((title, "revisions"))
-                        .show(ui, |ui| {
-                            crate::sheet_ui::revisions_ui(
-                                ui,
-                                &mut self.sheet.fields,
-                                crate::sheet_ui::last_commit(model),
-                            )
-                        });
+                    if self.kind == PlanKind::Phase {
+                        ui.separator();
+                        self.groups_ui(ui, model);
                     }
                 }
-                if self.kind == PlanKind::Phase {
-                    ui.separator();
-                    self.groups_ui(ui, model);
-                }
-            }
-            // Last: what the files are called and where they go (decided
-            // 2026-11-11).
-            ui.separator();
-            crate::export_form::grid(ui, &format!("{title}-out"), |ui| {
-                let own = if self.set_mode {
-                    "each drawing's own, the one PDF after the set"
-                } else {
-                    match self.kind {
-                        PlanKind::Route => "route-plan, after the route",
-                        PlanKind::Situation => "situation-plan, after the route",
-                        PlanKind::Phase => "phase-plan, after the route or the plan",
-                    }
-                };
-                crate::export_form::name_row(ui, title, &mut self.sheet.name, own);
-                crate::export_form::folder_row(
-                    ui,
-                    &mut self.out,
-                    drawings.out.as_ref().map(|p| (p, "Profile sheets'")),
-                );
+                // Last: what the files are called and where they go (decided
+                // 2026-11-11).
+                ui.separator();
+                crate::export_form::grid(ui, &format!("{title}-out"), |ui| {
+                    let own = if self.set_mode {
+                        "each drawing's own, the one PDF after the set"
+                    } else {
+                        match self.kind {
+                            PlanKind::Route => "route-plan, after the route",
+                            PlanKind::Situation => "situation-plan, after the route",
+                            PlanKind::Phase => "phase-plan, after the route or the plan",
+                        }
+                    };
+                    crate::export_form::name_row(ui, title, &mut self.sheet.name, own);
+                    crate::export_form::folder_row(
+                        ui,
+                        &mut self.out,
+                        drawings.out.as_ref().map(|p| (p, "Profile sheets'")),
+                    );
+                });
             });
-            start = crate::export_form::footer(ui, self.error.as_deref(), self.exporting());
+            start = crate::export_form::footer(ui, title, self.error.as_deref(), self.exporting());
         });
         // Its weather cases solved first ([`Self::wanted`]): the export
         // starts once they are.

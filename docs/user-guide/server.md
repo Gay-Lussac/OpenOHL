@@ -183,7 +183,7 @@ also when it merely might hold something (no note).
 
 ## The People page
 
-![The People page of a project hosted on this computer: its user guide button, "hosting on 127.0.0.1:… as tester (admin)", the general Invitation (its Copy button past the narrow page's edge), Personal invitation for carla with Copy it, then the table of the users connected — tester (you), admin; bob, viewer, with a role list — and their selection and what they edit; then Plugin set with its user guide button, "The project requires no plugin: nothing it holds names one.", Propose from the project and Refresh](../images/user-guide/people-page.png)
+![The People page of a project hosted on this computer: its user guide button, "hosting on 127.0.0.1:… as tester (admin)", the general Invitation (Copy, then its text), Personal invitation for carla with Copy it, then the table of the users connected — tester (you), admin; bob, viewer, with a role list — and their selection and what they edit; then Plugin set with its user guide button, "The project requires no plugin: nothing it holds names one.", Propose from the project and Refresh](../images/user-guide/people-page.png)
 
 **What it does**: who is connected to the project's server, with their
 role, their selection and what they hold; the invitations to hand out;
@@ -198,8 +198,8 @@ approved yet).
 |---|---|
 | **People: user guide ↗** | Opens this section. |
 | *hosting on ADDRESS as YOU (role)* / *joined ADDRESS as YOU (role)* | How you are connected, and your role. In red: *disconnected: WHY (read-only)* — the project is read-only until you join again. |
-| **Invitation** and **Copy** | The **general** invitation: for people the project does not know (they join as newcomers, with the newcomers' role). **Copy** puts it on the clipboard. |
-| **Web client** and **Copy** | Only when hosting with **Web client** ticked: the browsers' link for newcomers ([Web client](#web-client)). |
+| **Invitation** with **Copy** | The **general** invitation: for people the project does not know (they join as newcomers, with the newcomers' role). **Copy** puts it on the clipboard. |
+| **Web client** with **Copy** | Only when hosting with **Web client** ticked: the browsers' link for newcomers ([Web client](#web-client)). |
 | **Personal invitation for** (a name), **Copy it**, **Copy web link** | Only on the hosting computer (it holds the server's key): type a user's name, **Copy it** copies that user's personal invitation — the only one they may join with once they are a user of the project — and **Copy web link** (only with the web client) the browsers' link for them. Both greyed while the name is empty. Hand them out like passwords: whoever holds one joins as that user. |
 | **user** | Each user connected; yours marked *(you)*. |
 | **role** | Their role. **An admin** sees a list beside every other user — *viewer*, *designer*, *admin*: choosing one changes that user's role at once, as an edit through the server (in the operation log, sent to everyone; the user's rights change at once). Nobody changes their own role here. |

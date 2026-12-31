@@ -3269,9 +3269,36 @@ pub struct SheetLayout {
     /// Its station range's index (0-based) in [`Options::station_ranges`]
     /// (0 with one range or none).
     pub range: usize,
+    /// The profile is higher than its panel at the vertical scale: something
+    /// is cut or the datum stepped (said in `warnings`).
+    pub too_high: bool,
     /// The profile's parts, each with its height range (more than one
     /// where the datum is stepped).
     parts: Vec<Part>,
+}
+
+/// The usual vertical scales, 1 to so much.
+const USUAL_VERTICAL_SCALES: [f64; 10] = [
+    50.0, 100.0, 200.0, 250.0, 500.0, 1000.0, 2000.0, 2500.0, 5000.0, 10_000.0,
+];
+
+/// The first usual vertical scale after `o`'s (1 to 250, to 500 …) at which
+/// every sheet `lay` makes has its whole profile in its panel, if there is
+/// one. Expected cost: a layout per scale tried, no drawing.
+pub fn vertical_scale_that_fits(
+    o: &Options,
+    lay: impl Fn(&Options) -> Vec<SheetLayout>,
+) -> Option<f64> {
+    let mut o = o.clone();
+    let now = o.vertical_scale;
+    USUAL_VERTICAL_SCALES
+        .into_iter()
+        .filter(|v| *v > now + 1e-9)
+        .find(|v| {
+            o.vertical_scale = *v;
+            let sheets = lay(&o);
+            !sheets.is_empty() && !sheets.iter().any(|s| s.too_high)
+        })
 }
 
 /// The paper geometry of sheets of `page` with options `o` and their
@@ -3722,6 +3749,7 @@ pub(crate) fn sheet_at(
         ));
     }
     let (parts, fitted) = fit(d, o, s0, s1, paper.available);
+    let too_high = !fitted.is_empty();
     warnings.extend(fitted);
     // Elevations overlapping each other or the profile; what the true
     // plan cuts.
@@ -3738,6 +3766,7 @@ pub(crate) fn sheet_at(
         page: page.clone(),
         empty: paper.empty(o, s1 - s0, profile_mm(o, heights(d, o, s0, s1))),
         range: 0,
+        too_high,
         parts,
     }
 }
@@ -4518,6 +4547,7 @@ pub(crate) fn framed_page(
         page: page.clone(),
         empty: 0.0,
         range: 0,
+        too_high: false,
         parts: Vec::new(),
     };
     let mut values = sheet_values(d, o, page, &sl, n);
@@ -4600,6 +4630,7 @@ pub(crate) fn set_page(
         page: page.clone(),
         empty: 0.0,
         range: 0,
+        too_high: false,
         parts: Vec::new(),
     };
     let mut values = sheet_values(d, o, page, &sl, sheets.len());

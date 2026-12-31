@@ -47,6 +47,13 @@ pub(super) fn chapter(h: &mut Harness<'_, App>, dir: &std::path::Path) {
     };
     wait(h, "the first sheet", drawn);
     h.get_by_label("Sheet 1 of 2");
+    // It opened beside the settings, not over them.
+    let settings = crate::export_form::place(&h.ctx, "Profile sheets").unwrap();
+    let preview = crate::tests::tool_shots::window_rect(h, "Sheet preview").unwrap();
+    assert!(
+        preview.width() > 440.0 && !preview.intersects(settings),
+        "{preview:?} {settings:?}"
+    );
     click_in(h, "Sheet preview", "▶");
     wait(h, "the second sheet", drawn);
     h.get_by_label("Sheet 2 of 2");
@@ -60,15 +67,16 @@ pub(super) fn chapter(h: &mut Harness<'_, App>, dir: &std::path::Path) {
         "{said:?}"
     );
     shot_of(h, "sheet-preview", "Sheet preview");
-    // Vertical 1:500 (the field set): the sheet drawn again, nothing cut.
+    // Use 1:500: the sheet drawn again, nothing cut, the button gone.
+    click_in(h, "Sheet preview", "Use 1:500");
     {
         let r = h.state_mut().ready().unwrap();
-        r.drawings.window.as_mut().unwrap().vscale = 500.0;
+        assert_eq!(r.drawings.window.as_ref().unwrap().vscale, 500.0);
     }
-    h.step();
     h.step();
     wait(h, "the sheet drawn again", drawn);
     assert_eq!(warnings(h), Vec::<String>::new());
+    assert!(h.query_by_label_contains("Use 1:").is_none());
     shot_of(h, "sheet-preview-500", "Sheet preview");
     click_in(h, "Sheet preview", "Close window");
     {

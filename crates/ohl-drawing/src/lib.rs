@@ -91,7 +91,7 @@ mod true_plan_tests;
 pub use curves::ConductorClearance;
 pub use layout::{
     ElevationDrawing, Sheet, SheetLayout, elevations, plan_model, profile_model, sheet,
-    sheet_layout, sheets,
+    sheet_layout, sheets, vertical_scale_that_fits,
 };
 pub use side_lines::{ProfileLines, SideLine};
 pub use table::{profile_csv, profile_xml};

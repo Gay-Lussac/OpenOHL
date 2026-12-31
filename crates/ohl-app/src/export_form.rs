@@ -17,8 +17,8 @@ use ohl_drawing::export::Format;
 
 /// The windows' frame: titled, not collapsible, all as wide and first
 /// opened at the same place (top right, decided 2026-11-08: "have the
-/// window be similar in size and content"), its content scrolled when
-/// taller than 85 % of the window.
+/// window be similar in size and content"). `content` draws a [`body`] and
+/// the [`footer`] under it.
 pub fn window<R>(
     ctx: &egui::Context,
     title: &str,
@@ -26,8 +26,7 @@ pub fn window<R>(
     content: impl FnOnce(&mut egui::Ui) -> R,
 ) -> Option<R> {
     let screen = ctx.content_rect();
-    let max_height = (screen.height() * 0.85).max(300.0);
-    egui::Window::new(title)
+    let shown = egui::Window::new(title)
         .open(open)
         .collapsible(false)
         .resizable(false)
@@ -37,16 +36,42 @@ pub fn window<R>(
         .show(ctx, |ui| {
             ui.set_min_width(WIDTH);
             ui.set_max_width(WIDTH);
-            egui::ScrollArea::vertical()
-                .id_salt((title, "scroll"))
-                .max_height(max_height)
-                // Taller content: as tall as allowed, not the default
-                // minimum.
-                .min_scrolled_height(max_height)
-                .show(ui, content)
-                .inner
-        })
-        .and_then(|r| r.inner)
+            content(ui)
+        })?;
+    let place = shown.response.rect;
+    ctx.data_mut(|d| d.insert_temp(place_key(title), place));
+    shown.inner
+}
+
+/// Where the [`window`] titled `title` was drawn last.
+pub fn place(ctx: &egui::Context, title: &str) -> Option<egui::Rect> {
+    ctx.data(|d| d.get_temp(place_key(title)))
+}
+
+fn place_key(title: &str) -> egui::Id {
+    egui::Id::new(("export-window-place", title))
+}
+
+/// The settings of the window titled `title`, scrolled when they and the
+/// [`footer`] are taller than 85 % of the application's window: **Export**
+/// always stays in sight.
+pub fn body<R>(ui: &mut egui::Ui, title: &str, rows: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let footer = ui
+        .data(|d| d.get_temp::<f32>(footer_key(title)))
+        .unwrap_or(40.0);
+    let max_height = (ui.ctx().content_rect().height() * 0.85).max(300.0) - footer;
+    egui::ScrollArea::vertical()
+        .id_salt((title, "scroll"))
+        .max_height(max_height)
+        // Taller content: as tall as allowed, not the default minimum.
+        .min_scrolled_height(max_height)
+        .show(ui, rows)
+        .inner
+}
+
+/// Where the height of a window's footer is remembered.
+fn footer_key(title: &str) -> egui::Id {
+    egui::Id::new(("export-footer", title))
 }
 
 /// The windows' width, points.
@@ -153,14 +178,29 @@ pub fn folder_row(
     ui.end_row();
 }
 
-/// The footer: what went wrong, then **Export** (greyed while `busy`).
-/// Whether Export was clicked.
-pub fn footer(ui: &mut egui::Ui, error: Option<&str>, busy: bool) -> bool {
+/// The footer of the window titled `title`, under its [`body`]: what went
+/// wrong, then **Export** (greyed while `busy`). Whether Export was clicked.
+pub fn footer(ui: &mut egui::Ui, title: &str, error: Option<&str>, busy: bool) -> bool {
+    let top = ui.cursor().top();
     ui.separator();
     if let Some(e) = error {
         crate::menu::error_label(ui, e);
     }
-    ui.add_enabled(!busy, egui::Button::new("Export"))
+    let clicked = ui
+        .add_enabled(!busy, egui::Button::new("Export"))
         .on_disabled_hover_text("An export is under way")
-        .clicked()
+        .clicked();
+    let height = ui.cursor().top() - top;
+    let key = footer_key(title);
+    let was = ui.data_mut(|d| {
+        let was = d.get_temp::<f32>(key);
+        d.insert_temp(key, height);
+        was
+    });
+    // (Drawn again before it is shown: the settings make room for it.)
+    if was.is_some_and(|h| (h - height).abs() > 0.5) {
+        ui.ctx()
+            .request_discard("the height of a plan window's footer");
+    }
+    clicked
 }
