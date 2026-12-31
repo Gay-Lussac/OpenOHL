@@ -177,7 +177,9 @@ impl Unwritable {
     }
 
     /// Runs `ohl` with `args` (`P`: the project, `C`: its cloud, `R`: the
-    /// rules, `W`: the weather cases); what it said.
+    /// rules, `W`: the weather cases, `E/…`: a file of the invented line,
+    /// `OUT`: the file `out`, looked for afterwards where one is named); what
+    /// it said.
     fn run(&self, args: &str, out: &str) -> String {
         use std::os::unix::fs::PermissionsExt;
         let mode = |p: &Path, mode: u32| {
@@ -191,7 +193,8 @@ impl Unwritable {
                 "R" => self.at("r.ohlr"),
                 "W" => example("weather-cases.ohlwc").display().to_string(),
                 "OUT" => self.at(out),
-                a => a.to_owned(),
+                a => (a.strip_prefix("E/"))
+                    .map_or_else(|| a.to_owned(), |e| example(e).display().to_string()),
             })
             .collect();
         let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
@@ -266,6 +269,78 @@ fn the_temperature_limits_the_zones_and_the_reports_only_read_the_project() {
             &format!("{kind}.html"),
         );
     }
+}
+
+/// What looks at the points or writes them elsewhere (2026-12-31; before, it
+/// opened the project to write it).
+#[cfg(unix)]
+#[test]
+fn a_look_at_the_points_and_their_export_only_read_the_project() {
+    let p = Unwritable::new("look");
+    let said = p.run("project tiles P", "");
+    assert!(said.contains("  scan: "), "{said}");
+    let said = p.run("pointcloud info P", "");
+    assert!(said.contains("\"scan\": 9600 points"), "{said}");
+    assert!(said.contains("levels of detail: missing"), "{said}");
+    for out in ["all.las", "all.laz", "all.copc.laz"] {
+        let said = p.run("pointcloud export P --out OUT", out);
+        assert!(said.contains("9600 points of \"scan\""), "{said}");
+    }
+}
+
+/// A project without points: `ohl project tiles` made it tables for them.
+#[cfg(unix)]
+#[test]
+fn the_tiles_of_a_project_without_points_leave_it_without() {
+    let mut p = Unwritable::new("no-points");
+    std::fs::remove_file(&p.project).unwrap();
+    let project = p.project.display().to_string();
+    let line = example("synthetic-line.ohl.json").display().to_string();
+    let import = [
+        "project", "import", &line, "--into", &project, "--user", "ana",
+    ];
+    let (ok, said, err) = ohl(&import.map(OsStr::new));
+    assert!(ok, "{said}\n{err}");
+    p.before = p.now();
+    let said = p.run("project tiles P", "");
+    assert!(!said.contains("  points"), "{said}");
+    assert_eq!(p.run("pointcloud info P", ""), "");
+    // (Nor is a file made that is not there.)
+    let none = p.at("none.ohl");
+    let (ok, said, err) = ohl(&["pointcloud", "info", &none].map(OsStr::new));
+    assert!(!ok && err.contains("error"), "{said}\n{err}");
+    assert!(!Path::new(&none).exists());
+}
+
+/// The fields over the ground of the project's own points, the spotting and
+/// the analyses of the points (2026-12-31).
+#[cfg(unix)]
+#[test]
+fn the_fields_the_spotting_and_the_analyses_of_points_only_read_the_project() {
+    let p = Unwritable::new("analyses");
+    let said = p.run(
+        "electrical electric P --plane --profile T1:T2 --width 20 --step 5 --lidar-ground --csv OUT",
+        "e.csv",
+    );
+    assert!(said.contains("LiDAR ground cells of 1 m"), "{said}");
+    let said = p.run(
+        "spot P --route main --terrain E/synthetic-survey.csv --types E/Structures \
+         --cost E/unit-costs.ohlcost --wire-type acsr-drake-26-7 --tension 20 --clearance 7 \
+         --step 20 --max-span 450 --rules R --pointcloud C --report OUT",
+        "s.csv",
+    );
+    assert!(said.contains("Trees"), "{said}");
+    let said = p.run(
+        "lidar vegetation P --weather W --case everyday --pointcloud C --classes 5 --csv OUT",
+        "v.csv",
+    );
+    assert!(said.contains("1920 vegetation points"), "{said}");
+    p.run("lidar classify C --out OUT", "c.las");
+    let said = p.run(
+        "lidar fit-wires P --pointcloud C --role vegetation --vertical 9 --no-temperature --csv OUT",
+        "f.csv",
+    );
+    assert!(said.contains("fitted "), "{said}");
 }
 
 /// A plan's drawings and orthophotos from a project that cannot be written

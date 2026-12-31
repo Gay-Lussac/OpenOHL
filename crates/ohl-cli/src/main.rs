@@ -2034,7 +2034,8 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                 area,
             } => {
                 let started = std::time::Instant::now();
-                let store = ohl_pointcloud::Store::open(&file).map_err(|e| e.to_string())?;
+                let store =
+                    ohl_pointcloud::Store::open_read_only(&file).map_err(|e| e.to_string())?;
                 let cloud = store.cloud(name.as_deref()).map_err(|e| e.to_string())?;
                 // (A part of the points would be written without a word.)
                 let missing = store.unfinished(&cloud).map_err(|e| e.to_string())?;
@@ -2058,6 +2059,11 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                         .map_err(|e| e.to_string())?
                         .points_visited
                 };
+                store.unchanged().map_err(|e| {
+                    // (As a file that was not finished.)
+                    std::fs::remove_file(&out).ok();
+                    e.to_string()
+                })?;
                 if let Some(text) = &cloud.class_scheme {
                     let ohlc = out.with_extension(ohl_lidar::classes::CLASS_FILE_EXTENSION);
                     std::fs::write(&ohlc, text).map_err(|e| format!("{}: {e}", ohlc.display()))?;
@@ -2108,7 +2114,8 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                 }
             }
             PointcloudCommand::Info { file } => {
-                let store = ohl_pointcloud::Store::open(&file).map_err(|e| e.to_string())?;
+                let store =
+                    ohl_pointcloud::Store::open_read_only(&file).map_err(|e| e.to_string())?;
                 for cloud in store.clouds().map_err(|e| e.to_string())? {
                     let scheme = match &cloud.class_scheme {
                         Some(text) => ohl_lidar::ClassScheme::parse(text)?,
@@ -2170,6 +2177,7 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                         }
                     }
                 }
+                store.unchanged().map_err(|e| e.to_string())?;
             }
             PointcloudCommand::Dedup {
                 file,

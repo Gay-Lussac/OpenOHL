@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (a look at the points and their export only read the project)
+
+Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/project.md). No calculation and no file format changes.
+
+- **`ohl project tiles`, `ohl pointcloud info` and `ohl pointcloud export`** open the project to read it only, as the guide said of `tiles` already. Before,
+  they opened it to write, and made the tables of the points in a project that had none.
+- **A file that does not exist** is an error of `ohl pointcloud info`; before, an empty project was made there.
+- **The project changed by another program meanwhile:** the run ends with an error, and the file it was exporting to is removed, as one not finished.
+
 ## 2026-12-31 (Delete selected: parts of one object together)
 
 Built, in active development (not approved yet). [Guide](../user-guide/desktop-app.md). No file format changes.

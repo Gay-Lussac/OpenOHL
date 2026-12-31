@@ -1510,7 +1510,7 @@ fn tiles(path: &Path, level: i8) -> Result<(), String> {
         }
     }
     // Stored point clouds in the same file.
-    let store = ohl_pointcloud::Store::open(path).map_err(|e| e.to_string())?;
+    let store = ohl_pointcloud::Store::open_read_only(path).map_err(|e| e.to_string())?;
     let clouds = store.clouds().map_err(|e| e.to_string())?;
     for c in &clouds {
         let counts = store.tiles(c, &grid, level).map_err(|e| e.to_string())?;
@@ -1526,6 +1526,7 @@ fn tiles(path: &Path, level: i8) -> Result<(), String> {
             rows.entry(t).or_default().1.push((c.name.clone(), n));
         }
     }
+    store.unchanged().map_err(|e| e.to_string())?;
     let kinds = [Kind::Structure, Kind::Section, Kind::Jumper, Kind::Route];
     print!("  {:<20} {:>16} {:>16}", "tile", "x min", "y min");
     for k in kinds {
