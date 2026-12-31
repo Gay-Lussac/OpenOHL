@@ -182,8 +182,10 @@ fn shot(h: &mut Harness<'_, App>, name: &str) {
 
 /// The window titled `title` alone as `name`: a step's window.
 fn shot_of(h: &mut Harness<'_, App>, name: &str, title: &str) {
+    // Drawn again with or without a picture: a text set for it may move the
+    // buttons, and the next click goes where they were last drawn.
+    h.run();
     let rect = rendering().map(|_| {
-        h.run();
         super::tool_shots::window_rect(h, title)
             .unwrap_or_else(|| panic!("{name}: no window titled {title}"))
     });
