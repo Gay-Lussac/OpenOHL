@@ -1104,7 +1104,7 @@ ohl drawing examples/synthetic-line/synthetic-line.ohl.json \
 | Elevations | `--elevations`, `--elevation-offset`, `--elevation-rotation`, `--elevation-scale`, `--elevation-labels`, `--elevation-stick` |
 | PNG | `--dpi` |
 | Formats | `--format` (default `svg`) |
-| Versions of the line, roles | `--version LINE=ROLE[:LABEL]`, `--role` |
+| Versions of the line, roles | `--version LINE=ROLE[:LABEL]`, `--role`. A branch with library files or route releases other than those of the branch worked on is drawn with its own (said) |
 | More of the template | `--corridor-width`, `--profile-lines`, `--profile-distance`, `--profile-circuits`, `--sheet-lidar-classes`, `--plan-drawings`, `--plan-orthophoto`, `--no-plan-backgrounds`, `--key-map-drawings`, `--key-map-orthophoto`, `--conductor-clearance`, `--no-bands` |
 | the profile alone | `--profile-only` |
 | Folder | `--out` |

@@ -294,6 +294,29 @@ fn ohl_parts_against_a_tag_with_a_routes_own_types() {
         changed.contains("EX-SHACKLE-120                1  pcs"),
         "{text}"
     );
+    // Drawn beside the line (2026-12-31; before, "type not in the structure
+    // library").
+    let out = dir.join("sheets");
+    // (The line itself does not solve at T6: its two invented strings are one
+    // on the other.)
+    let (_, text) = ohl(&[
+        "drawing".as_ref(),
+        project.as_os_str(),
+        "--route".as_ref(),
+        "branch".as_ref(),
+        "--format".as_ref(),
+        "svg".as_ref(),
+        "--version".as_ref(),
+        "variant=existing".as_ref(),
+        "--out".as_ref(),
+        out.as_os_str(),
+    ]);
+    for said in [
+        "version variant: its own library files: structure types",
+        "version variant (existing): 7 structures",
+    ] {
+        assert!(text.contains(said), "{text}");
+    }
 }
 
 /// `ohl parts --against` a line file: T3's type changed in the plan, T4

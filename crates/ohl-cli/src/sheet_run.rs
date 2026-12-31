@@ -297,20 +297,57 @@ pub fn parse_version(text: &str) -> Result<(String, String, String), String> {
 
 /// The line `name` names for `--version`: a project line of `project`
 /// (when it is a project file holding one so named), else a line file;
-/// its typed structures resolved from `structures` and `insulators`.
+/// its typed structures resolved from `structures` and `insulators`. A branch
+/// whose library files, or whose routes' releases, are others than the line
+/// worked on's takes its own (2026-12-31; before, this line's), said; with its
+/// wires then (none: this line's).
 pub fn version_line(
     project: &Path,
     name: &str,
     structures: &Path,
     insulators: &Path,
-) -> Result<ohl_line::Line, String> {
+) -> Result<(ohl_line::Line, Option<ohl_cables::Library>), String> {
     if crate::project::is_project(project) {
         let session = crate::project::open_read_only(project)?;
         if let Ok(line) = session.line_named(name) {
-            let (types, assemblies) = ohl_session::libraries::read(line, structures, insulators)?;
-            return line
+            let mut kinds = Vec::new();
+            let mut own = |kind: &str, words| -> Result<Vec<(String, String)>, String> {
+                let err = |e: ohl_session::SessionError| e.to_string();
+                let theirs = session.line_engine_library_files(name, kind).map_err(err)?;
+                if theirs == session.engine_library_files(kind).map_err(err)?
+                    || session
+                        .line_library_files(name, kind)
+                        .map_err(err)?
+                        .is_empty()
+                {
+                    return Ok(Vec::new());
+                }
+                kinds.push(words);
+                Ok(theirs)
+            };
+            let wires = own("cables", "wires")?;
+            let (types, assemblies) = crate::parts_run::libraries_of(
+                &own("structures", "structure types")?,
+                &own("insulators", "insulators")?,
+                structures,
+                insulators,
+            )?;
+            if !kinds.is_empty() {
+                println!(
+                    "version {name}: its own library files: {}",
+                    kinds.join(", ")
+                );
+            }
+            let line = line
                 .resolve(&types, &assemblies)
-                .map_err(|e| format!("branch {name}: {e}"));
+                .map_err(|e| format!("branch {name}: {e}"))?;
+            let mut library = ohl_cables::Library::default();
+            for (file, text) in &wires {
+                library
+                    .add_toml(Path::new(file), text)
+                    .map_err(|e| format!("branch {name}, {file}: {e}"))?;
+            }
+            return Ok((line, (!wires.is_empty()).then_some(library)));
         }
     }
     let path = Path::new(name);
@@ -326,7 +363,7 @@ pub fn version_line(
     } else {
         structures.to_path_buf()
     };
-    crate::project::load_resolved(path, &dir, insulators).map(|(l, _)| l)
+    crate::project::load_resolved(path, &dir, insulators).map(|(l, _)| (l, None))
 }
 
 /// `--profile-lines` and `--profile-distance` over `template`'s

@@ -69,11 +69,14 @@ only.
 
 ### Engineering impact
 
+A route pinned to library releases of its own is solved with them: a branch
+with those its routes are pinned to, a tag or an older revision, which does not keep them, with
+those of the branch worked on. A route pinned to another release is not itself in the list of
+differences: only what else changed is, and the sections it touches.
+
 `ohl project diff … --impact` solves every section the change touches —
 changed sections, sections through changed structures, every section when a
-library file changed — on both sides, each with its own libraries (a route
-pinned to releases of its own: with those it is pinned to now, on both sides,
-as a revision does not keep them), and
+library file changed — on both sides, each with its own libraries, and
 lists per section the largest sag, the largest tension and the smallest
 vertical clearance to the ground, for example:
 

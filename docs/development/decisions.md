@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (another branch read with its own libraries wherever it is)
+
+Built, in active development (not approved yet). The other readers of a branch's or a revision's line, looked through after the bill of parts (below).
+
+- **The profile sheets** drew another branch with the wires and structure types of the branch worked on, and its structures without their
+  types where it was not shown beside the line. Now with its own, in OHL-Design and with `ohl drawing --version`, which stopped at a route's own release.
+- **The engineering impact** solved a branch with the releases the routes of the branch worked on hold: now with its own, each side of a
+  comparison too (`ImpactOptions::route_entries`, one list per side).
+- **A merge** is checked with the merged library files; where the line could not be read before the merge either, the check is left out. A structure type that only a
+  route's release has did that, and a merge could leave a structure without a type. The check now reads the releases.
+- **Open:** a route pinned to another release is not listed as a difference between two branches or revisions, as no revision keeps the releases.
+
 ## 2026-12-31 (the bill of parts compared with a tag or a branch: the routes' own library releases)
 
 Built, in active development (not approved yet). [Guide](../user-guide/bom-and-cost.md#compared-with-another-line-what-to-order-dismantle-and-re-use).

@@ -589,3 +589,54 @@ fn the_same_change_on_two_branches_makes_two_route_revisions() {
         assert!(check.problems.is_empty(), "{case}: {:?}", check.problems);
     }
 }
+
+/// The impact of a branch whose route is on a wire release of its own, asked
+/// for from another branch (2026-12-31; before, with the releases of the line
+/// worked on): as from the branch itself.
+#[test]
+fn a_branchs_impact_takes_its_own_releases() {
+    let mut s = open("impact-releases");
+    s.create_route_branch("ana", "w", &routes(&["branch"]), MAIN, "")
+        .unwrap();
+    let wires = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables");
+    let text = std::fs::read_to_string(wires.join("acsr-examples.ohlw")).unwrap();
+    s.checkout("ana", "w").unwrap();
+    // (25 % heavier: INVENTED.)
+    let entry = crate::country::RouteEntry {
+        kind: "cables".into(),
+        file: "acsr-examples.ohlw".into(),
+        entry: "acsr-drake-26-7".into(),
+        version: "0123456789abcdef".into(),
+        text: text.replace("\"1.094 lbm/ft\"", "\"1.3675 lbm/ft\""),
+        routes: vec!["branch".into()],
+    };
+    let entries = [(entry.id(), Some(entry))];
+    s.library_pins_update_with("ana", &[], &entries, &Default::default(), "pinned")
+        .unwrap()
+        .unwrap();
+    let at = s.line().structure("T6").unwrap().position;
+    let command = Command::MoveStructure {
+        id: "T6".into(),
+        position: [at[0] + 2.0, at[1], at[2]],
+    };
+    s.apply("ana", command).unwrap();
+    let cables = ohl_cables::Library::load(&wires).unwrap();
+    let still = ohl_core::units::Temperature::from_celsius(15.0);
+    let case = ohl_weather::WeatherCase::still("15 °C", still);
+    let opts = crate::impact::ImpactOptions {
+        case: &case,
+        cases: std::slice::from_ref(&case),
+        fallback_cables: Some(&cables),
+        route_entries: [&[]; 2],
+        ground: None,
+        max_sections: 50,
+        time_limit: std::time::Duration::from_secs(30),
+    };
+    let there = s.branch_impact("w", &opts).unwrap();
+    assert!(
+        there.sections.iter().any(|x| x.after.is_some()),
+        "{there:?}"
+    );
+    s.checkout("ana", MAIN).unwrap();
+    assert_eq!(s.branch_impact("w", &opts).unwrap(), there);
+}

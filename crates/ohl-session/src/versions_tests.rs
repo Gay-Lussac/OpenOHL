@@ -559,7 +559,7 @@ fn engineering_impact_solves_both_sides() {
         case: &case,
         cases: std::slice::from_ref(&case),
         fallback_cables: Some(&cables),
-        route_entries: &[],
+        route_entries: [&[]; 2],
         ground: Some(&flat),
         max_sections: 50,
         time_limit: std::time::Duration::from_secs(30),
@@ -619,7 +619,7 @@ fn engineering_impact_takes_a_routes_own_wire_type() {
             case: &case,
             cases: std::slice::from_ref(&case),
             fallback_cables: Some(&cables),
-            route_entries: entries,
+            route_entries: [entries; 2],
             ground: None,
             max_sections: 50,
             time_limit: std::time::Duration::from_secs(30),
@@ -672,7 +672,7 @@ fn engineering_impact_has_no_figures_of_too_little_wire() {
         case: &case,
         cases: std::slice::from_ref(&case),
         fallback_cables: Some(&cables),
-        route_entries: &[],
+        route_entries: [&[]; 2],
         ground: None,
         max_sections: 50,
         time_limit: std::time::Duration::from_secs(30),
@@ -955,9 +955,24 @@ fn a_panic_inside_a_unit_is_rolled_back() {
 /// solve afterwards.
 #[test]
 fn a_merge_is_checked_with_its_libraries() {
+    merge_without_a_type("typed", None);
+}
+
+/// The same with a route on a release of its own whose type the model does not
+/// have (2026-12-31; before, the line was read without the routes' releases:
+/// not readable merged nor before, so that the check was left out and the
+/// merge accepted).
+#[test]
+fn a_merge_is_checked_with_its_routes_own_libraries() {
+    merge_without_a_type("typed-routes", Some("type-09"));
+}
+
+/// Type-05 dropped on one line, taken by T7 on the other; `own`: T6 on this
+/// type, which only the release of its route has.
+fn merge_without_a_type(name: &str, own: Option<&str>) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line");
     let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-versions-{}-typed", std::process::id())),
+        std::env::temp_dir().join(format!("ohl-versions-{}-{name}", std::process::id())),
     );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
@@ -981,10 +996,21 @@ fn a_merge_is_checked_with_its_libraries() {
             }
         }
     }
-    s.commit("ana", "as imported, with its libraries").unwrap();
-    s.create_branch("ana", "alt", None).unwrap();
-    let state = s.working_state().unwrap();
-    assert!(crate::versions::resolved_line(&state).is_ok());
+    if let Some(own) = own {
+        let text = std::fs::read_to_string(root.join("Structures/type-05.ohls")).unwrap();
+        let entry = crate::country::RouteEntry {
+            kind: "structures".into(),
+            file: format!("{own}.ohls"),
+            entry: own.to_owned(),
+            version: "0123456789abcdef".into(),
+            text: text.replace("id = \"type-05\"", &format!("id = \"{own}\"")),
+            routes: vec!["branch".into()],
+        };
+        let entries = [(entry.id(), Some(entry))];
+        s.library_pins_update_with("ana", &[], &entries, &Default::default(), "pinned")
+            .unwrap()
+            .unwrap();
+    }
     let retype = |s: &mut Session, id: &str, to: &str| {
         let mut st = s.line().structure(id).unwrap().clone();
         st.structure_type = Some(to.to_owned());
@@ -999,13 +1025,23 @@ fn a_merge_is_checked_with_its_libraries() {
         )
         .unwrap();
     };
+    if let Some(own) = own {
+        retype(&mut s, "T6", own);
+    }
+    s.commit("ana", "as imported, with its libraries").unwrap();
+    s.create_branch("ana", "alt", None).unwrap();
+    let state = s.working_state().unwrap();
+    let held = s.route_library_entries();
+    assert!(crate::versions::resolved_line_with(&state, &held).is_ok());
     // The other line: T7 on type-05.
     s.checkout("ana", "alt").unwrap();
     retype(&mut s, "T7", "type-05");
     s.commit("ana", "T7 on type-05").unwrap();
     // This line: nothing on type-05 any more, its file deleted.
     s.checkout("ana", "main").unwrap();
-    retype(&mut s, "T6", "type-06");
+    if own.is_none() {
+        retype(&mut s, "T6", "type-06");
+    }
     s.delete_library_file("ana", "structures", "type-05.ohls")
         .unwrap();
     s.commit("ana", "type-05 dropped").unwrap();

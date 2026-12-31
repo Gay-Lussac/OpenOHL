@@ -923,7 +923,8 @@ impl VersionsWindow {
                 .on_hover_text("Solve the sections touched on both sides in the weather case shown")
                 .clicked()
             {
-                self.impact = impact_between(r, a, b, d);
+                let of = [&self.from, &self.to].map(|n| Some(n.trim()).filter(|n| !n.is_empty()));
+                self.impact = impact_between(r, [a, b], of, d);
             }
             if let Some(c) = &case {
                 weak(ui, format!("in \"{}\"", c.name));
@@ -1400,8 +1401,15 @@ fn compare(
 
 /// The engineering impact of going from state `a` to state `b` (their
 /// differences `d`) in the weather case shown: the sections touched solved
-/// on both sides (at most 200, 10 s). `None`: no weather case is shown.
-pub(crate) fn impact_between(r: &Ready, a: &State, b: &State, d: &Diff) -> Option<Impact> {
+/// on both sides (at most 200, 10 s). `None`: no weather case is shown. `of`: the
+/// branch, tag or revision each is, whose routes' library releases it is read
+/// with (`None`: the line worked on).
+pub(crate) fn impact_between(
+    r: &Ready,
+    [a, b]: [&State; 2],
+    of: [Option<&str>; 2],
+    d: &Diff,
+) -> Option<Impact> {
     let model = &r.model;
     // (Its buttons are grey meanwhile.)
     if model.ground_waits().is_some() {
@@ -1419,7 +1427,12 @@ pub(crate) fn impact_between(r: &Ready, a: &State, b: &State, d: &Diff) -> Optio
     // shown, the reason said.)
     let watch = crate::job::GroundWatch::begin();
     // (The routes' own library releases: a revision does not keep them.)
-    let entries = session(model).map_or_else(Vec::new, |s| s.route_library_entries());
+    let held = of.map(|of| {
+        session(model).map_or_else(Vec::new, |s| match of {
+            Some(name) => s.route_library_entries_of(name),
+            None => s.route_library_entries(),
+        })
+    });
     let mut impact = ohl_session::impact::engineering_impact(
         a,
         b,
@@ -1428,7 +1441,7 @@ pub(crate) fn impact_between(r: &Ready, a: &State, b: &State, d: &Diff) -> Optio
             case,
             cases: &cases,
             fallback_cables: Some(&model.library),
-            route_entries: &entries,
+            route_entries: [&held[0], &held[1]],
             ground: g,
             max_sections: 200,
             time_limit: std::time::Duration::from_secs(10),

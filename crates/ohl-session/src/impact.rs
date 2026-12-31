@@ -42,10 +42,10 @@ pub struct ImpactOptions<'a> {
     pub cases: &'a [WeatherCase],
     /// Wires when a state has no wire library of its own.
     pub fallback_cables: Option<&'a ohl_cables::Library>,
-    /// What the routes hold in library releases of their own
-    /// ([`crate::Session::route_library_entries`]). The states do not keep
-    /// them: both sides are solved with those held now.
-    pub route_entries: &'a [crate::country::RouteEntry],
+    /// What the routes hold in library releases of their own, before and
+    /// after ([`crate::Session::route_library_entries_of`]: the states do not
+    /// keep them).
+    pub route_entries: [&'a [crate::country::RouteEntry]; 2],
     /// The ground, for clearances.
     pub ground: Option<Ground<'a>>,
     /// Sections solved at most.
@@ -151,14 +151,15 @@ pub fn engineering_impact(
     diff: &Diff,
     opts: &ImpactOptions<'_>,
 ) -> Impact {
-    let prepare = |s: &State| {
-        resolved_line_with(s, opts.route_entries).map(|mut l| {
+    let [held_before, held_after] = opts.route_entries;
+    let prepare = |s: &State, held: &[crate::country::RouteEntry]| {
+        resolved_line_with(s, held).map(|mut l| {
             l.set_weather_cases(opts.cases);
             // (Its sections are solved one by one with the type they name.)
             l.reading_wires().into_owned()
         })
     };
-    let (la, lb) = (prepare(before), prepare(after));
+    let (la, lb) = (prepare(before, held_before), prepare(after, held_after));
     let changed: Vec<(Kind, String)> = diff.keys();
     let solved_with = |l: &crate::versions::LibraryChange| {
         !crate::country::FOUNDATION_KINDS.contains(&l.kind.as_str())
@@ -183,9 +184,9 @@ pub fn engineering_impact(
             .collect(),
     };
     touched.dedup();
-    let library = |s: &State| {
+    let library = |s: &State, held: &[crate::country::RouteEntry]| {
         let mut lib = wire_library(s, opts.fallback_cables);
-        for e in opts.route_entries.iter().filter(|e| e.kind == "cables") {
+        for e in held.iter().filter(|e| e.kind == "cables") {
             // (One that does not read is left out, as there. The fallback
             // may hold it already.)
             if lib.get(&e.qualified()).is_none()
@@ -196,7 +197,7 @@ pub fn engineering_impact(
         }
         lib
     };
-    let (liba, libb) = (library(before), library(after));
+    let (liba, libb) = (library(before, held_before), library(after, held_after));
     let budget = Budget::new()
         .max_iterations(opts.max_sections as u64)
         .time_limit(opts.time_limit);

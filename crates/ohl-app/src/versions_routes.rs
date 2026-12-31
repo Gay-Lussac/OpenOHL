@@ -1638,7 +1638,10 @@ impl RoutesPage {
                     {
                         let out = s
                             .branch_before_after(&name)
-                            .map(|(a, b, d)| crate::versions::impact_between(r, &a, &b, &d))
+                            .map(|(a, b, d)| {
+                                let of = [Some(&name[..]); 2];
+                                crate::versions::impact_between(r, [&a, &b], of, &d)
+                            })
                             .map_err(|e| e.to_string());
                         self.page_impact = Some((key, name.clone(), out));
                     }

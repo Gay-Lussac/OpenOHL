@@ -913,7 +913,7 @@ fn branch_summary(
     let impact = match impact {
         Some(args) => {
             let (a, b, d) = s.branch_before_after(name).map_err(err)?;
-            Some(impact_text(&s, &a, &b, &d, args)?)
+            Some(impact_text(&s, [&a, &b], [Some(name); 2], &d, args)?)
         }
         None => None,
     };
@@ -1358,21 +1358,17 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
             let d = diff(&a, &b);
             print_diff(&d, brief);
             if impact && !d.is_empty() {
-                print_impact(
-                    &s,
-                    &a,
-                    &b,
-                    &d,
-                    ImpactArgs {
-                        weather,
-                        case,
-                        temperature,
-                        library,
-                        surface,
-                        max_sections,
-                        time_limit,
-                    },
-                )?;
+                let args = ImpactArgs {
+                    weather,
+                    case,
+                    temperature,
+                    library,
+                    surface,
+                    max_sections,
+                    time_limit,
+                };
+                let of = [Some(&from[..]), to.as_deref()];
+                print!("{}", impact_text(&s, [&a, &b], of, &d, args)?);
             }
         }
         VersionCommand::Merge {
@@ -1918,10 +1914,12 @@ struct ImpactArgs {
     time_limit: f64,
 }
 
+/// `of`: the branch, tag or revision each state is (none: the line worked on),
+/// whose routes' library releases it is read with.
 fn impact_text(
     s: &Session,
-    a: &State,
-    b: &State,
+    [a, b]: [&State; 2],
+    of: [Option<&str>; 2],
     d: &Diff,
     args: ImpactArgs,
 ) -> Result<String, String> {
@@ -1964,6 +1962,10 @@ fn impact_text(
         Some(_) => Some(&ground),
         None => None,
     };
+    let held = of.map(|of| match of {
+        Some(name) => s.route_library_entries_of(name),
+        None => s.route_library_entries(),
+    });
     let started = std::time::Instant::now();
     let impact = ohl_session::impact::engineering_impact(
         a,
@@ -1973,7 +1975,7 @@ fn impact_text(
             case: &cases.1,
             cases: &cases.0,
             fallback_cables: Some(&library),
-            route_entries: &s.route_library_entries(),
+            route_entries: [&held[0], &held[1]],
             ground: ground_ref,
             max_sections: args.max_sections,
             time_limit: Duration::from_secs_f64(args.time_limit.max(0.0)),
@@ -2029,15 +2031,4 @@ fn impact_text(
         );
     }
     Ok(out)
-}
-
-fn print_impact(
-    s: &Session,
-    a: &State,
-    b: &State,
-    d: &Diff,
-    args: ImpactArgs,
-) -> Result<(), String> {
-    print!("{}", impact_text(s, a, b, d, args)?);
-    Ok(())
 }

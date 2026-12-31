@@ -1516,6 +1516,22 @@ fn a_project_line_shown_uses_its_own_library_files() {
     let o = &m.other_lines[0];
     let full = model::Solved::new(&o.line, &own, m.cases[0].case.clone());
     assert_eq!(o.cases[0].shapes, full.shapes);
+    // On a sheet too, shown or not, in the case solved and in another
+    // (2026-12-31; before, with the wires of the line worked on).
+    let drawn = |m: &model::Model, k: usize| {
+        let c = &m.cases[k].case;
+        let v = crate::sheet_ui::VersionChoice {
+            line: "phase 1".into(),
+            ..Default::default()
+        };
+        let cases = [(c.name.clone(), Vec::new(), Vec::new())];
+        let v = crate::drawings::version_of(m, &v, &cases, &mut Vec::new()).unwrap();
+        let full = model::Solved::new(&v.line, &own, c.clone());
+        v.solved[0].1 == full.shapes
+    };
+    let shown = [drawn(&m, 0), drawn(&m, 1)];
+    m.other_lines.clear();
+    assert_eq!((shown, drawn(&m, 0)), ([true; 2], true));
 }
 
 /// What differs between two versions of a line, as the sections to solve

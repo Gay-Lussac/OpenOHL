@@ -379,6 +379,20 @@ fn the_parts_window_compares_with_a_tag_as_its_routes_read_it() {
         .map(|t| (t.action, t.quantity))
         .collect();
     assert_eq!(changed, [(Action::Order, 1.0); 4], "{d:?}");
+    // On a sheet, not shown beside the line (2026-12-31; before, with this
+    // line's library files, its structures without their types).
+    let model = &r.model;
+    let c = &model.cases[0];
+    let cases = [(c.case.name.clone(), c.shapes.clone(), c.jumpers.clone())];
+    let choice = crate::sheet_ui::VersionChoice {
+        line: "variant".into(),
+        ..Default::default()
+    };
+    let drawn = |model: &model::Model| {
+        crate::drawings::version_of(model, &choice, &cases, &mut Vec::new()).unwrap()
+    };
+    let sheet = drawn(model);
+    assert_eq!(sheet.line.structure("T6").unwrap().strings.len(), 1);
     // Shown beside the line, it is read the same way.
     r.model.show_line("variant").unwrap();
     let shown = &r.model.other_lines[0].line;

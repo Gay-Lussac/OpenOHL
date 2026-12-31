@@ -1083,6 +1083,17 @@ impl Session {
         Ok(out)
     }
 
+    /// The entries of the routes' library releases a line is read with
+    /// ([`Session::route_library_entries`]): of branch `name` its own; of
+    /// anything else (a tag, a revision), which keeps none, those the line
+    /// worked on holds now.
+    pub fn route_library_entries_of(&self, name: &str) -> Vec<crate::country::RouteEntry> {
+        match self.line_objects_named(name) {
+            Ok(objects) => crate::route_entries_of(objects),
+            Err(_) => self.route_library_entries(),
+        }
+    }
+
     /// The files of `kind` the engine reads line `name` with
     /// ([`Session::engine_library_files`] of any line): its own
     /// ([`Self::line_library_files`]) and its routes' versions of an entry,
@@ -1096,7 +1107,7 @@ impl Session {
             return self.engine_library_files(kind);
         }
         let mut out = self.line_library_files(name, kind)?;
-        for e in crate::route_entries_of(&self.other(name)?.objects) {
+        for e in self.route_library_entries_of(name) {
             if e.kind == kind {
                 out.push(e.engine_file().map_err(crate::refused)?);
             }
@@ -1539,7 +1550,8 @@ impl Session {
         );
         let settled = conflicts.iter().all(|c| c.chosen.is_some());
         let problem = if settled {
-            crate::versions::settle_merged(&mut merged, &ours, &mut Vec::new())
+            let held = self.route_library_entries();
+            crate::versions::settle_merged(&mut merged, &ours, &held, &mut Vec::new())
         } else {
             None
         };

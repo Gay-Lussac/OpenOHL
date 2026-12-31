@@ -180,12 +180,7 @@ pub fn compared_line(
         .ok_or("compare with a branch: open a project")?;
     let mut said = Vec::new();
     let (line, parts, name) = if session.is_line(target) {
-        let stored = session.line_named(target).map_err(|e| e.to_string())?;
-        let own = model.line_libraries(target)?;
-        let line = match own.types.as_ref().or(model.types.as_ref()) {
-            Some((s, i)) => stored.resolve(s, i).map_err(|e| e.to_string())?,
-            None => stored.clone(),
-        };
+        let (line, _) = model.branch_line(target)?;
         let parts = session
             .line_library_files(target, ohl_bom::parts::KIND)
             .map_err(|e| e.to_string())?;

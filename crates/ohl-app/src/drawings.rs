@@ -1273,6 +1273,71 @@ pub fn sheet_tables(
     )
 }
 
+/// The branch `v` drawn beside the line worked on, solved in the cases drawn
+/// (`cases`, by name): as shown next to the line when it is, else read here. What
+/// did not solve is added to `not_drawn`.
+///
+/// Expected cost: none solved again of a branch shown in those cases; else its
+/// structures resolved and the whole line solved once per case.
+pub(crate) fn version_of(
+    model: &Model,
+    v: &crate::sheet_ui::VersionChoice,
+    cases: &[(String, Vec<SectionShape>, Vec<JumperShape>)],
+    not_drawn: &mut Vec<(String, String)>,
+) -> Result<Version, String> {
+    let shown = model.other_lines.iter().find(|o| o.name == v.line);
+    let (line, own) = match shown {
+        Some(o) => (Line::clone(&o.line), o.library.clone()),
+        // Its own libraries (2026-12-31: this line's, before).
+        None => {
+            let (mut line, own) = model.branch_line(&v.line)?;
+            let weather: Vec<ohl_weather::WeatherCase> =
+                model.cases.iter().map(|c| c.case.clone()).collect();
+            line.set_weather_cases(&weather);
+            (line, own.cables)
+        }
+    };
+    let library = own.as_ref().unwrap_or(&model.library);
+    let mut solved = Vec::new();
+    for (name, _, _) in cases {
+        let Some(k) = model.cases.iter().position(|c| &c.case.name == name) else {
+            continue;
+        };
+        let case = || model.cases[k].case.clone();
+        let here;
+        let s: &crate::model::Solved = match shown {
+            // As the main line and the views draw it: as it is given
+            // (2026-12-15).
+            Some(o) => match o.cases.get(k) {
+                Some(c) if c.solved_as_shown() => c,
+                // Not solved in that case yet (shown in others).
+                Some(_) => {
+                    here = crate::model::Solved::as_shown(&line, library, case());
+                    &here
+                }
+                None => continue,
+            },
+            None => {
+                here = crate::model::Solved::new(&line, library, case());
+                &here
+            }
+        };
+        not_drawn.extend(ohl_drawing::not_drawn(&v.line, name, &s.not_solved()));
+        solved.push((name.clone(), s.shapes.clone(), s.jumpers.clone()));
+    }
+    Ok(Version {
+        name: v.line.clone(),
+        role: v.role.clone(),
+        label: if v.label.is_empty() {
+            "{name}".into()
+        } else {
+            v.label.clone()
+        },
+        line,
+        solved,
+    })
+}
+
 impl Input {
     /// The export the window asks for, from `model` showing case `case`.
     pub fn new(model: &Model, case: usize, w: &DrawingsWindow) -> Result<Self, String> {
@@ -1535,84 +1600,7 @@ impl Input {
         // shown next to the line already solved).
         let mut versions = Vec::new();
         for v in &s.versions {
-            let solved: Vec<(String, Vec<SectionShape>, Vec<JumperShape>)> = match model
-                .other_lines
-                .iter()
-                .find(|o| o.name == v.line)
-            {
-                Some(o) => cases
-                    .iter()
-                    .filter_map(|(name, _, _)| {
-                        let k = model.cases.iter().position(|c| &c.case.name == name)?;
-                        let c = o.cases.get(k)?;
-                        // As the main line and the views draw it: as it is
-                        // given (2026-12-15).
-                        let mut sides = |s: &crate::model::Solved| {
-                            not_drawn.extend(ohl_drawing::not_drawn(
-                                &v.line,
-                                name,
-                                &s.not_solved(),
-                            ));
-                            (name.clone(), s.shapes.clone(), s.jumpers.clone())
-                        };
-                        if c.solved_as_shown() {
-                            Some(sides(c))
-                        } else {
-                            // Not solved in that case yet (shown in
-                            // others): solved here.
-                            let s = crate::model::Solved::as_shown(
-                                &o.line,
-                                &model.library,
-                                model.cases[k].case.clone(),
-                            );
-                            Some(sides(&s))
-                        }
-                    })
-                    .collect(),
-                None => {
-                    let session = model.session().ok_or("open a project to draw its lines")?;
-                    let stored = session.line_named(&v.line).map_err(|e| e.to_string())?;
-                    let mut line = match &model.types {
-                        Some((st, ins)) => stored.resolve(st, ins).map_err(|e| e.to_string())?,
-                        None => stored.clone(),
-                    };
-                    let weather: Vec<ohl_weather::WeatherCase> =
-                        model.cases.iter().map(|c| c.case.clone()).collect();
-                    line.set_weather_cases(&weather);
-                    cases
-                        .iter()
-                        .filter_map(|(name, _, _)| {
-                            let c = model.cases.iter().find(|c| &c.case.name == name)?;
-                            let solved =
-                                crate::model::Solved::new(&line, &model.library, c.case.clone());
-                            not_drawn.extend(ohl_drawing::not_drawn(
-                                &v.line,
-                                name,
-                                &solved.not_solved(),
-                            ));
-                            Some((name.clone(), solved.shapes, solved.jumpers))
-                        })
-                        .collect()
-                }
-            };
-            let line = model
-                .other_lines
-                .iter()
-                .find(|o| o.name == v.line)
-                .map(|o| ohl_line::Line::clone(&o.line))
-                .or_else(|| model.session()?.line_named(&v.line).ok().cloned())
-                .ok_or_else(|| format!("no branch \"{}\"", v.line))?;
-            versions.push(Version {
-                name: v.line.clone(),
-                role: v.role.clone(),
-                label: if v.label.is_empty() {
-                    "{name}".into()
-                } else {
-                    v.label.clone()
-                },
-                line,
-                solved,
-            });
+            versions.push(version_of(model, v, &cases, &mut not_drawn)?);
         }
         title.extend(not_drawn.iter().map(|n| n.0.clone()));
         // The annotations drawn by hand and the tables they place, made

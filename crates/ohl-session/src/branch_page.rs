@@ -1892,8 +1892,9 @@ impl Session {
         opts: &crate::impact::ImpactOptions<'_>,
     ) -> Result<crate::impact::Impact, SessionError> {
         let (before, after, d) = self.branch_before_after(name)?;
+        let held = self.route_library_entries_of(name);
         let opts = crate::impact::ImpactOptions {
-            route_entries: &self.route_library_entries(),
+            route_entries: [&held; 2],
             ..*opts
         };
         Ok(crate::impact::engineering_impact(

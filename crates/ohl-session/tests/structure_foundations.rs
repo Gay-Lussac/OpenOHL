@@ -188,7 +188,7 @@ fn their_files_have_no_impact_on_the_line() {
         case: &case,
         cases: std::slice::from_ref(&case),
         fallback_cables: Some(&cables),
-        route_entries: &[],
+        route_entries: [&[]; 2],
         ground: None,
         max_sections: 50,
         time_limit: std::time::Duration::from_secs(30),

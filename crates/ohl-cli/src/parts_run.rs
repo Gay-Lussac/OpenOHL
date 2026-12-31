@@ -418,44 +418,59 @@ fn resolve_compared(
     libs: &crate::project::Libraries,
     said: &mut Vec<String>,
 ) -> Result<ohl_line::Line, String> {
-    use ohl_structures::LibraryItem;
     if !ohl_session::libraries::needed(&line) {
         return Ok(line);
     }
     let typed = line.structures.iter().any(|s| s.structure_type.is_some());
-    let structures = match files.map(|f| &f.structures) {
-        Some(own) if !own.is_empty() => {
-            let mut lib = ohl_structures::StructureLibrary::default();
-            for (name, text) in own {
-                let path = Path::new(name);
-                let item =
-                    ohl_structures::StructureType::parse(path, text).map_err(|e| e.to_string())?;
-                lib.insert(path, item).map_err(|e| e.to_string())?;
-            }
-            lib
-        }
-        _ => {
-            if typed && files.is_some() {
-                said.push("keeps no structure types of its own: the planned line's used".into());
-            }
-            ohl_structures::StructureLibrary::load_dir(&libs.structures)
-                .map_err(|e| e.to_string())?
-        }
-    };
-    let insulators = match files.map(|f| &f.insulators) {
-        Some(own) if !own.is_empty() => {
-            let mut lib = ohl_structures::InsulatorLibrary::default();
-            for (name, text) in own {
-                let path = Path::new(name);
-                let item = ohl_structures::InsulatorAssembly::parse(path, text)
-                    .map_err(|e| e.to_string())?;
-                lib.insert(path, item).map_err(|e| e.to_string())?;
-            }
-            lib
-        }
-        _ => ohl_structures::InsulatorLibrary::load_dir(&libs.insulators)
-            .map_err(|e| e.to_string())?,
-    };
+    if typed && files.is_some_and(|f| f.structures.is_empty()) {
+        said.push("keeps no structure types of its own: the planned line's used".into());
+    }
+    let none = Vec::new();
+    let (own_types, own_insulators) =
+        files.map_or((&none, &none), |f| (&f.structures, &f.insulators));
+    let (structures, insulators) = libraries_of(
+        own_types,
+        own_insulators,
+        &libs.structures,
+        &libs.insulators,
+    )?;
     line.resolve(&structures, &insulators)
         .map_err(|e| e.to_string())
+}
+
+/// The structure types and insulators of the files (name, text) given, a kind
+/// without any read from its folder.
+pub fn libraries_of(
+    structures: &[(String, String)],
+    insulators: &[(String, String)],
+    structures_dir: &Path,
+    insulators_dir: &Path,
+) -> Result<
+    (
+        ohl_structures::StructureLibrary,
+        ohl_structures::InsulatorLibrary,
+    ),
+    String,
+> {
+    use ohl_structures::{InsulatorLibrary, LibraryItem, StructureLibrary};
+    let mut types = StructureLibrary::default();
+    if structures.is_empty() {
+        types = StructureLibrary::load_dir(structures_dir).map_err(|e| e.to_string())?;
+    }
+    for (name, text) in structures {
+        let path = Path::new(name);
+        let item = ohl_structures::StructureType::parse(path, text).map_err(|e| e.to_string())?;
+        types.insert(path, item).map_err(|e| e.to_string())?;
+    }
+    let mut assemblies = InsulatorLibrary::default();
+    if insulators.is_empty() {
+        assemblies = InsulatorLibrary::load_dir(insulators_dir).map_err(|e| e.to_string())?;
+    }
+    for (name, text) in insulators {
+        let path = Path::new(name);
+        let item =
+            ohl_structures::InsulatorAssembly::parse(path, text).map_err(|e| e.to_string())?;
+        assemblies.insert(path, item).map_err(|e| e.to_string())?;
+    }
+    Ok((types, assemblies))
 }

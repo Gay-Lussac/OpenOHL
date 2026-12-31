@@ -653,7 +653,8 @@ fn impact_row(ui: &mut egui::Ui, r: &Ready, plan: &Plan, impact: &mut Option<Imp
                 None => r.model.session().and_then(|s| s.working_state().ok()),
             };
             if let Some(before) = before {
-                *impact = crate::versions::impact_between(r, &before, merged, d);
+                let of = [Some(&plan.names.into[..]); 2];
+                *impact = crate::versions::impact_between(r, [&before, merged], of, d);
             }
         }
         if let Some(c) = &case {

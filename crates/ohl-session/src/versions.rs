@@ -1344,10 +1344,12 @@ pub(crate) fn one_side(choice: Option<&Side>) -> Option<Side> {
 ///   later); a string's insulator assembly the same way, also without a
 ///   typed structure. A problem with the libraries that `ours` has already is not
 ///   the merge's (a project keeping its types in a folder, not in the
-///   file): not reported.
+///   file): not reported. The routes on the library releases of their own that
+///   `entries` hold, which a merge leaves as they are on this line.
 pub(crate) fn settle_merged(
     merged: &mut State,
     ours: &State,
+    entries: &[crate::country::RouteEntry],
     notes: &mut Vec<String>,
 ) -> Option<String> {
     let line = match merged.line() {
@@ -1375,7 +1377,8 @@ pub(crate) fn settle_merged(
         return None;
     }
     let resolved = |s: &State| {
-        resolved_line(s).and_then(|l| l.validate().map(drop).map_err(|e| e.to_string()))
+        resolved_line_with(s, entries)
+            .and_then(|l| l.validate().map(drop).map_err(|e| e.to_string()))
     };
     match resolved(merged) {
         Ok(()) => None,
@@ -2842,7 +2845,10 @@ impl Session {
         if plan.unresolved().is_empty() {
             plan.problem = match &plan.local {
                 Some(keys) => settle_local(&mut plan.merged, keys, &mut plan.notes),
-                None => settle_merged(&mut plan.merged, &working, &mut plan.notes),
+                None => {
+                    let held = self.route_library_entries();
+                    settle_merged(&mut plan.merged, &working, &held, &mut plan.notes)
+                }
             };
             if plan.local.is_none() {
                 (plan.notes).extend(crate::placed_files::without_structure(

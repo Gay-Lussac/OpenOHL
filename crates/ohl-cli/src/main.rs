@@ -4372,7 +4372,8 @@ fn other_versions(
     let mut not_drawn = Vec::new();
     for v in versions {
         let (given, role, label) = sheet_run::parse_version(v)?;
-        let mut vline = sheet_run::version_line(file, &given, structure_dir, insulator_dir)?;
+        let (mut vline, own) = sheet_run::version_line(file, &given, structure_dir, insulator_dir)?;
+        let library = own.as_ref().unwrap_or(library);
         // A line file is called by its line's name.
         let name = if std::path::Path::new(&given).is_file() && !vline.name.is_empty() {
             vline.name.clone()

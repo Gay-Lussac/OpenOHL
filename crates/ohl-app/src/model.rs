@@ -4661,6 +4661,25 @@ impl Model {
         Ok(out)
     }
 
+    /// The branch `name` as it is, read with its own library files and its
+    /// routes' releases, and those of its libraries that differ from the line
+    /// worked on's ([`Model::line_libraries`]).
+    pub fn branch_line(&self, name: &str) -> Result<(Line, LineLibraries), String> {
+        let session = self.session().ok_or("open a project to show its lines")?;
+        let stored = session.line_named(name).map_err(|e| e.to_string())?.clone();
+        let own = self.line_libraries(name)?;
+        // (The structures that are those of the line worked on taken as
+        // merged with their types before.)
+        let line = match (&own.types, &self.types) {
+            (Some((s, i)), _) => stored.resolve(s, i).map_err(|e| e.to_string())?,
+            (None, Some((s, i))) => stored
+                .resolve_with(s, i, Some(&self.resolve_cache))
+                .map_err(|e| e.to_string())?,
+            (None, None) => stored,
+        };
+        Ok((line, own))
+    }
+
     /// Shows project line `name` next to the line worked on (solved in
     /// every weather case).
     pub fn show_line(&mut self, name: &str) -> Result<String, String> {
@@ -4668,20 +4687,9 @@ impl Model {
             return Ok(String::new());
         }
         let started = Instant::now();
-        let session = self.session().ok_or("open a project to show its lines")?;
-        let stored = session.line_named(name).map_err(|e| e.to_string())?.clone();
         // Its own libraries where its library files differ (tracked with
         // it like its objects).
-        let own = self.line_libraries(name)?;
-        // (The structures that are those of the line worked on taken as
-        // merged with their types before.)
-        let mut line = match (&own.types, &self.types) {
-            (Some((s, i)), _) => stored.resolve(s, i).map_err(|e| e.to_string())?,
-            (None, Some((s, i))) => stored
-                .resolve_with(s, i, Some(&self.resolve_cache))
-                .map_err(|e| e.to_string())?,
-            (None, None) => stored,
-        };
+        let (mut line, own) = self.branch_line(name)?;
         let weather: Vec<WeatherCase> = self.cases.iter().map(|c| c.case.clone()).collect();
         line.set_weather_cases(&weather);
         // Solved case by case when wanted, in the background
