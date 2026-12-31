@@ -23,6 +23,7 @@ Built, in active development (not approved yet). [Guide](../user-guide/tools-ali
   status bar says what each click of the alignment tools took. Looking for them made every piece of a country's ground; now it makes none, and looks through
   the points near once when the view rests, not at a click or a move of the pointer.
 - **Type coordinates…** in the line under the hotbar: a point from a list, without a click.
+- **Go to structure (G)** has the keyboard in its search field also after a click in the 3D view; before, what one typed went to the view and the hotbar.
 
 ## 2026-12-31 (another branch read with its own libraries wherever it is)
 

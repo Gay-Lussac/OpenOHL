@@ -285,8 +285,9 @@ pub(super) fn goto_window(ctx: &egui::Context, r: &mut Ready) {
                 })
                 .desired_width(f32::INFINITY),
         );
-        // The keyboard is in the search while nothing else has it (the
-        // window just opened).
+        // The keyboard is in the search when the window opens, and while
+        // nothing else has it.
+        ohl_ui::tool_window::first_field(ui, &field);
         if ctx.memory(|m| m.focused().is_none()) {
             field.request_focus();
         }

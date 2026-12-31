@@ -268,6 +268,21 @@ fn g_works_after_clicking_the_3d_view() {
     harness.run();
     press(&mut harness, egui::Key::G, egui::Modifiers::NONE);
     assert!(harness.state_mut().ready().unwrap().goto.is_some());
+    // The keyboard is in its search (2026-12-31: it stayed in the view, and
+    // 5 took slot 5, E opened the inventory).
+    let held = harness.state_mut().ready().unwrap().hotbar.active;
+    for (key, text) in [
+        (egui::Key::E, "e"),
+        (egui::Key::Num5, "5"),
+        (egui::Key::M, "m"),
+    ] {
+        let events = &mut harness.input_mut().events;
+        events.push(egui::Event::Text(text.into()));
+        press(&mut harness, key, egui::Modifiers::NONE);
+    }
+    let r = harness.state_mut().ready().unwrap();
+    assert_eq!(r.goto_search, "e5m");
+    assert_eq!((r.hotbar.active, r.inventory), (held, false));
 }
 
 /// M holds the Move tool; a structure clicked with it opens the Move
