@@ -154,7 +154,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     let mut open = true;
     let mut pressed = None;
     let w = &mut r.join_routes;
-    egui::Window::new("Join routes from another project")
+    crate::menu::window("Join routes from another project")
         .id(egui::Id::new("join-routes-window"))
         .open(&mut open)
         .collapsible(false)

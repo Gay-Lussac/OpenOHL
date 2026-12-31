@@ -1778,7 +1778,7 @@ impl Measuring {
         let mut delete = None;
         let mut keep = None;
         let mut unkeep = None;
-        let window = egui::Window::new("Measurements").default_width(380.0);
+        let window = crate::menu::window("Measurements").default_width(380.0);
         let shown = crate::dockable::show(
             ctx,
             crate::dockable::Panel::Measurements,

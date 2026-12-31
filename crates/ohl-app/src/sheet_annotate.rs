@@ -784,7 +784,7 @@ impl Annotate {
         let structures = &self.structures;
         let mut pressed = None;
         let mut delete = false;
-        egui::Window::new(title)
+        crate::menu::window(title)
             .id(egui::Id::new("sheet-annotation-window"))
             .collapsible(false)
             .resizable(false)

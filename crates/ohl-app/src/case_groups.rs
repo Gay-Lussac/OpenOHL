@@ -204,7 +204,7 @@ impl GroupsWindow {
         let mut save = false;
         let mut remove = None;
         let said = &mut self.said;
-        egui::Window::new("Weather case groups")
+        crate::menu::window("Weather case groups")
             .open(&mut open)
             .default_width(460.0)
             .show(ctx, |ui| {

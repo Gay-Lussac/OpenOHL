@@ -36,7 +36,7 @@ pub(super) fn angles_window(ctx: &egui::Context, r: &mut Ready) {
     };
     let (mut apply, mut close) = (false, false);
     let mut open = true;
-    egui::Window::new("Angles around structures")
+    crate::menu::window("Angles around structures")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)

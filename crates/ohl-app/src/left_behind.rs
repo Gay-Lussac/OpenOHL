@@ -127,7 +127,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     };
     let held: Vec<bool> = r.left_behind.files.iter().map(|(l, _)| held(l)).collect();
     let (mut pressed, mut leave, mut open) = (None, false, true);
-    egui::Window::new("Saved after the project was closed")
+    crate::menu::window("Saved after the project was closed")
         .open(&mut open)
         .collapsible(false)
         .default_width(560.0)

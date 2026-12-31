@@ -219,7 +219,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     let mut ops: Vec<(String, Op)> = Vec::new();
     if w.open {
         let mut open = true;
-        egui::Window::new(TITLE)
+        crate::menu::window(TITLE)
             .id(egui::Id::new("versions-window"))
             .open(&mut open)
             .default_width(820.0)
@@ -325,7 +325,7 @@ fn settle_window(
         _ => "Merge a review",
     };
     let (mut open, mut close) = (true, false);
-    egui::Window::new(title)
+    crate::menu::window(title)
         .id(egui::Id::new("versions-settle-window"))
         .open(&mut open)
         .collapsible(false)

@@ -218,7 +218,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     let mut go = false;
     // Back from a refusal to the name (another one may do).
     let mut back = false;
-    egui::Window::new("Import bundle")
+    crate::menu::window("Import bundle")
         .id(egui::Id::new("bundle-import-window"))
         .open(&mut open)
         .collapsible(false)

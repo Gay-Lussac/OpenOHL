@@ -441,7 +441,7 @@ impl ImportProjectWindow {
         busy: bool,
     ) -> Option<crate::plugins::ProjectImport> {
         let mut job = None;
-        egui::Window::new("New project from another program")
+        crate::menu::window("New project from another program")
             .open(open)
             .collapsible(false)
             .resizable(false)
@@ -693,7 +693,7 @@ impl NewProject {
     /// The window; `Some(path)` once the project file is created there.
     pub fn ui(&mut self, ctx: &egui::Context, open: &mut bool) -> Option<PathBuf> {
         let mut created = None;
-        egui::Window::new("New project")
+        crate::menu::window("New project")
             .open(open)
             .collapsible(false)
             .resizable(false)

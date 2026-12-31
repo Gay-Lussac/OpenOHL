@@ -1086,7 +1086,7 @@ impl Plugins {
         let mut drop_folder: Option<usize> = None;
         let mut edit_presets = None;
         let mut allow = None;
-        egui::Window::new("Plugin manager")
+        crate::menu::window("Plugin manager")
             .open(&mut open)
             .default_width(900.0)
             .show(ctx, |ui| {
@@ -1384,7 +1384,7 @@ impl Plugins {
         self.allow_ui(ctx);
         if let Some(dir) = self.confirm_remove.clone() {
             let mut answer = None;
-            egui::Window::new("Remove the plugin?")
+            crate::menu::window("Remove the plugin?")
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
@@ -1419,7 +1419,7 @@ impl Plugins {
             return;
         };
         let mut answer = None;
-        egui::Window::new(format!("Allow {name}?"))
+        crate::menu::window(format!("Allow {name}?"))
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
@@ -1553,7 +1553,7 @@ impl Plugins {
         {
             w.format = f.id.clone();
         }
-        egui::Window::new(title)
+        crate::menu::window(title)
             .open(&mut open)
             .collapsible(false)
             .default_width(520.0)

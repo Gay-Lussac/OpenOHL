@@ -774,8 +774,8 @@ impl PlansWindow {
                         self.groups_ui(ui, model);
                     }
                 }
-                // Last: what the files are called and where they go (decided
-                // 2026-11-11).
+                // Last: what the files are called; where they go is under it
+                // (decided 2026-11-11).
                 ui.separator();
                 crate::export_form::grid(ui, &format!("{title}-out"), |ui| {
                     let own = if self.set_mode {
@@ -788,14 +788,12 @@ impl PlansWindow {
                         }
                     };
                     crate::export_form::name_row(ui, title, &mut self.sheet.name, own);
-                    crate::export_form::folder_row(
-                        ui,
-                        &mut self.out,
-                        drawings.out.as_ref().map(|p| (p, "Profile sheets'")),
-                    );
                 });
             });
-            start = crate::export_form::footer(ui, title, self.error.as_deref(), self.exporting());
+            let busy = self.exporting();
+            let sheets = drawings.out.as_ref().map(|p| (p, "Profile sheets'"));
+            let (folder, error) = ((&mut self.out, sheets), self.error.as_deref());
+            start = crate::export_form::footer(ui, title, folder, error, busy);
         });
         // Its weather cases solved first ([`Self::wanted`]): the export
         // starts once they are.

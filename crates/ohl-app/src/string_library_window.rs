@@ -65,7 +65,7 @@ fn values_words(v: &Values) -> String {
 pub fn show(ctx: &egui::Context, w: &mut Window) -> Option<Asked> {
     let mut asked = None;
     let mut open = true;
-    egui::Window::new(TITLE)
+    crate::menu::window(TITLE)
         .open(&mut open)
         .resizable(true)
         .default_width(720.0)

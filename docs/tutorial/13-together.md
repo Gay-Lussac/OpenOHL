@@ -25,8 +25,9 @@ database, no server to install, no internet.
 3. Click **Start hosting**. The project closes and opens again: from now on
    it goes through the server, which runs inside this window. If the system
    asks whether OHL-Design may accept connections, allow it.
-4. Choose **View › People**. The page on the right says *hosting on … as* you
-   *(admin)*, and lists who is here: only you.
+4. Choose **View › People**. The menu stays open, so that you can tick several
+   pages: click beside it to close it. The page on the right says *hosting on …
+   as* you *(admin)*, and lists who is here: only you.
 
    ![The People page of the hosting window: the invitation, one user
    connected](../images/tutorial/tutorial-people-hosting.png)

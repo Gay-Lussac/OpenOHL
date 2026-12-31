@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (windows under the menus, the operation log inside the screen)
+
+Built, in active development (not approved yet). [Tool pages](tool-pages.md). Found by walking through the tutorial. No calculation and no file format changes.
+
+- **A window opens under the menus and stays there.** One without a place of its own opened at the top left of the screen, over the *File* menu, which could then not be opened:
+  the import and export windows, *Host this project*, *Stop hosting*, *Connect to…*, 69 in all. One place decides it now (`menu::window`); the tool windows, which open beside the
+  click, are as before. A check's window opens no higher than the room there, else it was pushed up a moment later, and *Run* with it.
+- **The operation log** breaks a long entry into lines and opens as wide as its columns. It was as wide as its longest entry, wider than the screen, and *Back to here* was cut off.
+- **The folder of an export** (Profile sheets, the plans) stands above **Export**, not at the end of the settings, where one had to scroll to find what Export asks for.
+- **Point coordinates:** after an Enter that was refused the keyboard is in the field that is missing. It was in none.
+- **The View menu stays open after a tick, on purpose**, so that several can be ticked; the tutorial says so now.
+
 ## 2026-12-31 (a structure's base and the ground under it)
 
 Built, in active development (not approved yet). [Guide](../user-guide/project-windows.md#properties). No calculation and no file format changes.

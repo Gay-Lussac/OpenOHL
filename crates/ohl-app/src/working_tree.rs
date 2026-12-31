@@ -337,7 +337,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     let mut new_line_from: Option<(String, String)> = None;
     let mut describe: Option<(String, String)> = None;
     let w = &mut r.working_tree;
-    egui::Window::new("Working tree")
+    crate::menu::window("Working tree")
         .open(&mut open)
         .default_size([900.0, 420.0])
         .resizable(true)

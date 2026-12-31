@@ -719,7 +719,7 @@ pub fn mapping_window(ctx: &egui::Context, m: &mut Mapping, model: &Model) -> St
         m.id,
         m.structure.structure_type.as_deref().unwrap_or("no type")
     );
-    let window = egui::Window::new(title.clone())
+    let window = crate::menu::window(title.clone())
         .id(egui::Id::new(("replace-structure", m.id.clone())))
         .collapsible(false)
         .resizable(false)

@@ -439,7 +439,7 @@ pub fn window(ctx: &egui::Context, st: &mut State, model: &Model) -> bool {
     let mut open = true;
     let mut run = false;
     let crs = model.line.crs.clone();
-    egui::Window::new("Import a height model")
+    crate::menu::window("Import a height model")
         .open(&mut open)
         .default_width(560.0)
         .show(ctx, |ui| {
@@ -845,7 +845,7 @@ pub fn remove_window(ctx: &egui::Context, r: &mut crate::app::Ready) {
     }
     let mut open = true;
     let mut go = false;
-    egui::Window::new("Remove the height model")
+    crate::menu::window("Remove the height model")
         .open(&mut open)
         .collapsible(false)
         .show(ctx, |ui| {

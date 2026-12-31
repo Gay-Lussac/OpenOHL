@@ -13,6 +13,38 @@ use crate::library::LibraryKind;
 use crate::tools::Tool;
 use ohl_ui::menus::shortened;
 
+thread_local! {
+    /// What the bar of the menus leaves free of the application's window
+    /// ([`under_the_bar`]).
+    static FREE: std::cell::Cell<Option<egui::Rect>> = const { std::cell::Cell::new(None) };
+}
+
+/// The bar of the menus was drawn in `bar`: the windows open under it.
+pub fn bar_drawn(ctx: &egui::Context, bar: egui::Rect) {
+    let screen = ctx.content_rect();
+    let top = bar.max.y.clamp(screen.min.y, screen.max.y);
+    FREE.set(Some(egui::Rect::from_min_max(
+        egui::pos2(screen.min.x, top),
+        screen.max,
+    )));
+}
+
+/// The application's window without the bar of the menus.
+pub fn under_the_bar(ctx: &egui::Context) -> egui::Rect {
+    FREE.get().unwrap_or_else(|| ctx.content_rect())
+}
+
+/// A window of the application: it opens under the menus and stays there
+/// (2026-12-31: egui opens a window at the top left of the screen, over the
+/// File menu, which could then not be opened).
+pub fn window<'a>(title: impl Into<egui::WidgetText>) -> egui::Window<'a> {
+    let w = egui::Window::new(title);
+    match FREE.get() {
+        Some(r) => w.constrain_to(r),
+        None => w,
+    }
+}
+
 /// A menu (or a submenu) of options to tick, e.g. display options: ticking
 /// a box never closes it — several are often ticked in a row — only a
 /// click outside it or a command (which closes it itself) does. Every menu

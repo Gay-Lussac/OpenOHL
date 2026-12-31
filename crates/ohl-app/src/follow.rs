@@ -709,7 +709,7 @@ impl Follow {
         let mut classes = self.classes(model);
         let mut radius = self.radius();
         let mut clear = false;
-        let window = egui::Window::new(TITLE)
+        let window = crate::menu::window(TITLE)
             .id(window_id())
             .default_width(260.0);
         let shown = crate::dockable::show(

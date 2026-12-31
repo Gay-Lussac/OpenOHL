@@ -1214,7 +1214,8 @@ fn the_tutorial_builds_a_first_line() {
         let camera = h.state_mut().ready().unwrap().view3d.camera;
         click(&mut h, "View");
         click_entry(&mut h, "Fit views");
-        let from = egui::pos2(200.0, 30.0);
+        let window = crate::tests::tool_shots::window_rect(&h, "Vertical clearances").unwrap();
+        let from = window.min + egui::vec2(184.0, 14.0);
         drag(&mut h, from, from + egui::vec2(900.0, 0.0));
         let middle = {
             let r = h.state_mut().ready().unwrap();

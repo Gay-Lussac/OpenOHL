@@ -58,7 +58,7 @@ impl ClassWindow {
     ) -> Option<ClassAction> {
         let mut action = None;
         let file = model.sources.class_scheme.clone();
-        egui::Window::new("Class colours")
+        crate::menu::window("Class colours")
             .open(open)
             .default_width(720.0)
             .show(ctx, |ui| {

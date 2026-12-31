@@ -644,7 +644,7 @@ impl JoinNetworkWindow {
             }
         }
         let mut open_spec: Option<WorkingSetSpec> = None;
-        egui::Window::new("Pick a working set")
+        crate::menu::window("Pick a working set")
             .open(open)
             .collapsible(false)
             .resizable(true)
@@ -1098,7 +1098,7 @@ pub fn working_set_window(ctx: &egui::Context, remote: &mut Remote) -> Option<(S
     }
     let mut open = true;
     let mut send: Option<ClientMsg> = None;
-    egui::Window::new("Working set")
+    crate::menu::window("Working set")
         .open(&mut open)
         .default_width(460.0)
         .show(ctx, |ui| {

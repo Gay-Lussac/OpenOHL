@@ -1453,7 +1453,7 @@ impl App {
         }
         if let Some((file, notes)) = &self.import_notes {
             let mut open = true;
-            egui::Window::new("Project created")
+            crate::menu::window("Project created")
                 .open(&mut open)
                 .default_width(640.0)
                 .show(ctx, |ui| {
@@ -1525,7 +1525,7 @@ impl App {
                     });
                 }
                 None => {
-                    egui::Window::new("Starting the server")
+                    crate::menu::window("Starting the server")
                         .collapsible(false)
                         .show(ctx, |ui| {
                             ui.horizontal(|ui| {
@@ -2901,7 +2901,7 @@ impl App {
     fn bare_menu(&mut self, ui: &mut egui::Ui) {
         if !matches!(self.state, State::Ready(_)) {
             // Only the File menu without a model.
-            egui::Panel::top("top").show(ui, |ui| {
+            let bar = egui::Panel::top("top").show(ui, |ui| {
                 egui::MenuBar::new().ui(ui, |ui| {
                     crate::files::file_menu(
                         ui,
@@ -2928,6 +2928,7 @@ impl App {
                     }
                 });
             });
+            crate::menu::bar_drawn(ui.ctx(), bar.response.rect);
         }
     }
 
@@ -3024,7 +3025,7 @@ impl App {
             .observe_with(&said, ctx.input(|i| i.time), crate::notices::plain);
         self.notices.ui(ctx, crate::notices::TICK);
         let mut commands: Vec<crate::menu::Command> = Vec::new();
-        egui::Panel::top("top").show(ui, |ui| {
+        let bar = egui::Panel::top("top").show(ui, |ui| {
             egui::MenuBar::new().ui(ui, |ui| {
                 let path = ready.model.sources.file.clone();
                 let shared = match (&ready.model.remote, &self.hosting) {
@@ -3072,6 +3073,7 @@ impl App {
                 ui.label(ready.selection.describe());
             });
         });
+        crate::menu::bar_drawn(ctx, bar.response.rect);
         drop(bars);
         commands
     }
@@ -3628,7 +3630,7 @@ impl App {
         }
         if self.customize {
             let mut open = true;
-            egui::Window::new("Customize the quick bar")
+            crate::menu::window("Customize the quick bar")
                 .open(&mut open)
                 .collapsible(false)
                 .show(ui.ctx(), |ui| {
@@ -3706,7 +3708,7 @@ impl App {
     fn app_windows(&mut self, ctx: &egui::Context) {
         if self.about {
             let mut open = true;
-            egui::Window::new(format!("About {}", crate::APP_NAME))
+            crate::menu::window(format!("About {}", crate::APP_NAME))
                 .open(&mut open)
                 .collapsible(false)
                 .resizable(false)
@@ -3748,7 +3750,7 @@ impl App {
         if let Some(action) = self.confirm_discard.clone() {
             let lost = self.unsaved();
             let mut choice = None;
-            egui::Window::new("Unsaved changes")
+            crate::menu::window("Unsaved changes")
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {

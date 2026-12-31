@@ -459,7 +459,7 @@ impl Picker {
         self.refresh(model);
         let mut open = true;
         let mut outcome = None;
-        egui::Window::new(self.title.clone())
+        crate::menu::window(self.title.clone())
             .id(id)
             .open(&mut open)
             .collapsible(false)

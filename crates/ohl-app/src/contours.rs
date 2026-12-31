@@ -340,7 +340,7 @@ impl ContoursWindow {
     ) -> Option<Asked> {
         let mut asked = None;
         let mut close = false;
-        egui::Window::new("Contour lines")
+        crate::menu::window("Contour lines")
             .open(open)
             .default_width(460.0)
             .show(ctx, |ui| {

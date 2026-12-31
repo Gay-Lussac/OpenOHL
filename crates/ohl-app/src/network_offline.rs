@@ -1042,7 +1042,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     let mut close = false;
     let mut go = false;
     let mut show = None;
-    egui::Window::new("Offline working set")
+    crate::menu::window("Offline working set")
         .id(egui::Id::new("network-offline-window"))
         .open(&mut open)
         .collapsible(false)

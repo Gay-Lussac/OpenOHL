@@ -413,7 +413,7 @@ impl PylonBuilder {
             ctx,
             crate::dockable::Panel::PylonBuilder,
             "New structure from a template",
-            egui::Window::new("New structure from a template").default_width(820.0),
+            crate::menu::window("New structure from a template").default_width(820.0),
             Some(open),
             |ui| {
                 out = self.content(ui, model);

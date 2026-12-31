@@ -236,7 +236,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     let mut said = None;
     let line = r.model.stored_line().unwrap_or(&r.model.line).clone();
     let own = line.parameters();
-    egui::Window::new("Parameters per route")
+    crate::menu::window("Parameters per route")
         .open(&mut open)
         .collapsible(false)
         .default_width(620.0)

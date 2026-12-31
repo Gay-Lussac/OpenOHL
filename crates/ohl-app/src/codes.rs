@@ -453,7 +453,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
     let w = &mut r.design_code;
     let mut open = true;
     let mut said = None;
-    egui::Window::new("Design code")
+    crate::menu::window("Design code")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)

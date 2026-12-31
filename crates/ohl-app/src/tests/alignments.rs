@@ -1350,22 +1350,23 @@ fn the_height_offered_follows_e_and_n() {
         h.get_by_label_contains("The ground does not reach this E and N");
         press(&mut h, egui::Key::Enter, egui::Modifiers::NONE);
         assert!(h.state_mut().ready().unwrap().coord_dialog.is_some());
+        // Refused: the keyboard is in the field that is missing.
+        types(&mut h, "7");
+        assert_eq!(texts(&mut h), ["600", "3000", "7"]);
         // Back on it, then a height typed: kept whatever E and N become.
-        h.state_mut()
-            .ready()
-            .unwrap()
-            .coord_dialog
-            .as_mut()
-            .unwrap()
-            .text[1] = "40".into();
+        let d = &mut h.state_mut().ready().unwrap().coord_dialog;
+        let d = d.as_mut().unwrap();
+        d.text[1] = "40".into();
+        d.text[2] = String::new();
         h.run();
         assert_eq!(texts(&mut h)[2], z(600.0, 40.0));
-        // (Enter took the keyboard from N.)
-        h.get_all_by_role(egui::accesskit::Role::TextInput)
-            .find(|n| n.value().as_deref() == Some(z(600.0, 40.0).as_str()))
-            .expect("the height")
-            .focus();
-        h.run();
+        for value in ["600".to_owned(), z(600.0, 40.0)] {
+            h.get_all_by_role(egui::accesskit::Role::TextInput)
+                .find(|n| n.value().as_deref() == Some(value.as_str()))
+                .expect("the field")
+                .focus();
+            h.run();
+        }
         types(&mut h, "512.5");
         h.state_mut()
             .ready()

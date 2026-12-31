@@ -518,7 +518,7 @@ impl Windows {
         if let Some(d) = &mut self.define {
             let mut open = true;
             let (mut ok, mut cancel) = (false, false);
-            egui::Window::new("Coordinate system: define")
+            crate::menu::window("Coordinate system: define")
                 .open(&mut open)
                 .default_width(560.0)
                 .show(ctx, |ui| {
@@ -620,7 +620,7 @@ impl Windows {
         }
         if let Some(c) = &mut self.calculator {
             let mut open = true;
-            egui::Window::new("Coordinate system calculator")
+            crate::menu::window("Coordinate system calculator")
                 .open(&mut open)
                 .default_width(760.0)
                 .show(ctx, |ui| {
@@ -698,7 +698,7 @@ impl Windows {
             let mut open = true;
             let mut start = None;
             let mut cancel = false;
-            egui::Window::new("Reproject project")
+            crate::menu::window("Reproject project")
                 .open(&mut open)
                 .default_width(560.0)
                 .show(ctx, |ui| {

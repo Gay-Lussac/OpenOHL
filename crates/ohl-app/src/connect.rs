@@ -237,7 +237,7 @@ impl ConnectWindow {
         }
         self.ask(ctx);
         let mut pressed = None;
-        egui::Window::new(TITLE)
+        crate::menu::window(TITLE)
             .open(open)
             .collapsible(false)
             .resizable(false)

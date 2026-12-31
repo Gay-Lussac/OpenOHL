@@ -142,7 +142,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
     let editable = r.model.can_edit();
     let mut open = true;
     let mut go = false;
-    egui::Window::new("Import another project into this one")
+    crate::menu::window("Import another project into this one")
         .id(egui::Id::new("import-into-project"))
         .open(&mut open)
         .default_width(760.0)

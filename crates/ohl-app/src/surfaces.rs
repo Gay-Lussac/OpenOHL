@@ -807,7 +807,7 @@ impl SurfacesWindow {
         let is_project = ohl_core::files::is_project_file(&project);
         let mut open = self.open;
         let mut action: Option<Action> = None;
-        egui::Window::new("Terrain surfaces (TIN)")
+        crate::menu::window("Terrain surfaces (TIN)")
             .open(&mut open)
             .default_width(880.0)
             .show(ctx, |ui| {
@@ -1192,7 +1192,7 @@ impl SurfacesWindow {
         self.open = open;
         if let Some(name) = self.confirm_delete.clone() {
             let mut answer = None;
-            egui::Window::new("Delete the surface?")
+            crate::menu::window("Delete the surface?")
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {

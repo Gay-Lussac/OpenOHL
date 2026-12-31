@@ -1105,7 +1105,7 @@ impl HostWindow {
     /// The window; true when Start was clicked.
     pub fn ui(&mut self, ctx: &egui::Context, open: &mut bool) -> bool {
         let mut start = false;
-        egui::Window::new("Host this project")
+        crate::menu::window("Host this project")
             .open(open)
             .collapsible(false)
             .resizable(false)
@@ -1706,6 +1706,12 @@ pub fn reverse_other_line_hover(line: &str) -> String {
     )
 }
 
+/// How wide the operation log writes what an entry changed, points.
+const LOG_NOTE_WIDTH: f32 = 340.0;
+/// How wide it writes an entry's branch, points (a longer name whole on
+/// hover).
+const LOG_BRANCH_WIDTH: f32 = 120.0;
+
 /// Versions › History: the operation log, newest first, each entry's
 /// branch in its own column; admins roll back (Reverse greyed out
 /// on another line's entries, saying why: help review 2026-12-06, D7-2).
@@ -1737,7 +1743,7 @@ pub fn history_ui(ui: &mut egui::Ui, model: &Model) -> Option<(String, Op)> {
         .small()
         .weak(),
     );
-    crate::check_help::list(ui, "history", 480.0, egui::ScrollArea::vertical(), |ui| {
+    crate::check_help::list(ui, "history", 480.0, egui::ScrollArea::both(), |ui| {
         egui::Grid::new("history")
             .striped(true)
             .spacing(crate::check_help::GRID_SPACING)
@@ -1751,7 +1757,10 @@ pub fn history_ui(ui: &mut egui::Ui, model: &Model) -> Option<(String, Op)> {
                     ui.label(e.seq.to_string());
                     ui.label(e.time.get(..19).unwrap_or(&e.time));
                     ui.label(&e.user);
-                    ui.label(&e.line);
+                    ui.scope(|ui| {
+                        ui.set_max_width(LOG_BRANCH_WIDTH);
+                        ui.add(egui::Label::new(&e.line).truncate());
+                    });
                     ui.label(&e.kind);
                     let what = e.note.clone().unwrap_or_else(|| {
                         format!(
@@ -1766,7 +1775,13 @@ pub fn history_ui(ui: &mut egui::Ui, model: &Model) -> Option<(String, Op)> {
                         )
                     });
                     let undone = e.undone_by.map(|b| format!(" (reversed by #{b})"));
-                    ui.label(format!("{what}{}", undone.unwrap_or_default()));
+                    // (Broken into lines: one long note pushed the buttons
+                    // out of the screen, 2026-12-31.)
+                    ui.scope(|ui| {
+                        ui.set_max_width(LOG_NOTE_WIDTH);
+                        let text = format!("{what}{}", undone.unwrap_or_default());
+                        ui.add(egui::Label::new(text).wrap());
+                    });
                     ui.horizontal(|ui| {
                         ui.add_enabled_ui(admin, |ui| {
                             // (Another line's entry: greyed out, saying

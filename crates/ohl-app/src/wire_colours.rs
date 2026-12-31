@@ -286,7 +286,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
     let mut open = true;
     let mut apply: Option<Apply> = None;
     let mut said = None;
-    egui::Window::new("Wire colours from a plugin")
+    crate::menu::window("Wire colours from a plugin")
         .id(egui::Id::new("wire-colours-from-plugin"))
         .open(&mut open)
         .default_width(600.0)

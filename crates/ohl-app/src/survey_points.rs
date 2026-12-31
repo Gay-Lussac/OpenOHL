@@ -253,7 +253,7 @@ impl SurveyPointsWindow {
     ) -> Option<(String, Command)> {
         let mut out = None;
         let mut close = false;
-        egui::Window::new("Survey points")
+        crate::menu::window("Survey points")
             .open(open)
             .default_width(620.0)
             .show(ctx, |ui| {

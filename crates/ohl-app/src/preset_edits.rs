@@ -749,7 +749,7 @@ pub fn window(ctx: &egui::Context, r: &mut crate::app::Ready, plugins: &crate::p
     let busy = r.rule_editor.presets.busy() || r.preset_editor.sheet_job.is_some();
     let preset_errors = r.rule_editor.presets.edit_errors.clone();
     let mut said = None;
-    egui::Window::new(format!("Presets of {plugin}"))
+    crate::menu::window(format!("Presets of {plugin}"))
         .id(egui::Id::new("plugin-preset-editor"))
         .open(&mut open)
         .default_width(980.0)

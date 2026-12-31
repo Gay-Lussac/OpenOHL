@@ -256,6 +256,7 @@ impl CoordDialog {
                 }
             }
             let typed = self.structure.is_none();
+            let mut fields = [None; 3];
             egui::Grid::new("coord-dialog")
                 .num_columns(2)
                 .show(ui, |ui| {
@@ -265,6 +266,7 @@ impl CoordDialog {
                             typed,
                             egui::TextEdit::singleline(&mut self.text[k]).desired_width(140.0),
                         );
+                        fields[k] = Some(field.id);
                         ohl_ui::tool_window::select_when_entered(ui, &field);
                         if k == 0 && typed {
                             ohl_ui::tool_window::first_field(ui, &field);
@@ -321,8 +323,18 @@ impl CoordDialog {
             });
             if escape {
                 out = Some(Err(()));
-            } else if enter && let Ok(p) = point {
-                out = Some(Ok(p));
+            } else if enter {
+                match point {
+                    Ok(p) => out = Some(Ok(p)),
+                    // Refused: the keyboard goes back into the field that is
+                    // no number yet (Enter had taken it out of every field).
+                    Err(_) => {
+                        let wrong = self.text.iter().position(|t| number(t).is_none());
+                        if let Some(id) = wrong.and_then(|k| fields[k]) {
+                            ui.memory_mut(|m| m.request_focus(id));
+                        }
+                    }
+                }
             }
         });
         if !open {

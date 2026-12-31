@@ -3530,8 +3530,8 @@ impl DrawingsWindow {
                         self.isoclearance = None;
                     }
                 }
-                // Last: what the files are called and where they go (decided
-                // 2026-11-11).
+                // Last: what the files are called; where they go is under it
+                // (decided 2026-11-11).
                 ui.separator();
                 crate::export_form::grid(ui, "drawings-grid-out", |ui| {
                     crate::export_form::name_row(
@@ -3540,10 +3540,10 @@ impl DrawingsWindow {
                         &mut self.sheet.name,
                         "the route's name",
                     );
-                    crate::export_form::folder_row(ui, &mut self.out, None);
                 });
             });
-            if crate::export_form::footer(ui, "Profile sheets", self.error.as_deref(), false) {
+            let (folder, error) = ((&mut self.out, None), self.error.as_deref());
+            if crate::export_form::footer(ui, "Profile sheets", folder, error, false) {
                 match Input::new(model, case, self) {
                     Ok(input) => {
                         self.error = None;

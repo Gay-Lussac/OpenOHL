@@ -344,7 +344,7 @@ Each key: [Sheet templates](sheet-templates.md).
 | Setting | Default | What it changes |
 |---|---|---|
 | **Name** | empty: *the route's name* | The name of the files in place of the route's. Several routes at once: each route's id follows the name. **×** clears it. Kept in the project. |
-| **Folder** | none | **Choose…** the folder written into. The plan windows write here too when they have none of their own. |
+| **Folder** | none | **Choose…** the folder written into; always in sight above **Export**. The plan windows write here too when they have none of their own. |
 | **Export** | — | At the bottom of the window, always in sight: the settings above it scroll (since 2026-12-31). Writes the files in the background with a progress window; the window stays open for the next export. What went wrong is written above it. 30 minutes per route at most (exit clause). |
 
 ## The Sheet preview window

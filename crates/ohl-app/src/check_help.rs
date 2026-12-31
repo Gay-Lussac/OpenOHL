@@ -140,9 +140,12 @@ pub fn window<R>(
     if !*open {
         return None;
     }
-    let w = egui::Window::new(title)
+    // (No higher than the room where it opens, egui's 16 px under the menus:
+    // else it is pushed up and drawn shorter a frame later, and Run with it.)
+    let room = crate::menu::under_the_bar(ctx).height() - 32.0;
+    let w = crate::menu::window(title)
         .default_width(size[0])
-        .default_height(size[1]);
+        .default_height(size[1].min(room));
     match crate::dockable::show(ctx, panel, title, w, Some(open), |ui| {
         ui.spacing_mut().item_spacing = ITEM_SPACING;
         add(ui)

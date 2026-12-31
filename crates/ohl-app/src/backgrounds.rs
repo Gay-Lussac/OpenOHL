@@ -1024,7 +1024,7 @@ impl Windows {
         if let Some(w) = &mut self.images {
             let mut open = true;
             let mut start = false;
-            egui::Window::new("Import orthophotos or maps")
+            crate::menu::window("Import orthophotos or maps")
                 .open(&mut open)
                 .default_width(560.0)
                 .show(ctx, |ui| {
@@ -1177,7 +1177,7 @@ impl Windows {
         if let Some(w) = &mut self.drawing {
             let mut open = true;
             let mut start = false;
-            egui::Window::new("Import DXF drawing")
+            crate::menu::window("Import DXF drawing")
                 .open(&mut open)
                 .default_width(480.0)
                 .show(ctx, |ui| {
@@ -1247,7 +1247,7 @@ impl Windows {
         if let Some(asked) = &mut self.remove {
             let mut open = true;
             let mut removed = false;
-            egui::Window::new("Remove backgrounds")
+            crate::menu::window("Remove backgrounds")
                 .open(&mut open)
                 .default_width(420.0)
                 .show(ctx, |ui| {

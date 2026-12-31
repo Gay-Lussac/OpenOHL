@@ -387,7 +387,7 @@ impl ImportDialog {
     pub fn ui(&mut self, ctx: &egui::Context, model: &Model, open: &mut bool) -> Option<Job> {
         let mut job = None;
         let project = project_of(model);
-        egui::Window::new("Import LAS/LAZ")
+        crate::menu::window("Import LAS/LAZ")
             .open(open)
             .collapsible(false)
             .resizable(false)
@@ -735,7 +735,7 @@ impl ExportDialog {
     /// The window; `Some(job)` once started.
     pub fn ui(&mut self, ctx: &egui::Context, model: &Model, open: &mut bool) -> Option<Job> {
         let mut job = None;
-        egui::Window::new("Export LAS/LAZ")
+        crate::menu::window("Export LAS/LAZ")
             .open(open)
             .collapsible(false)
             .resizable(false)
@@ -899,7 +899,7 @@ fn whole(store: &ohl_pointcloud::Store, cloud: &ohl_pointcloud::CloudInfo) -> Re
 pub fn job_window(ctx: &egui::Context, job: &mut Job) -> bool {
     job.poll();
     let mut close = false;
-    egui::Window::new(&job.title)
+    crate::menu::window(&job.title)
         .collapsible(false)
         .resizable(false)
         .max_width(640.0)

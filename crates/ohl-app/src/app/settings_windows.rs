@@ -58,7 +58,7 @@ pub(super) fn bimetallic_window(ctx: &egui::Context, r: &mut Ready) {
     let (mut ok, mut cancel) = (false, false);
     let mut open = true;
     let mut said = None;
-    egui::Window::new("Bimetallic conductor model")
+    crate::menu::window("Bimetallic conductor model")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
@@ -189,7 +189,7 @@ pub(super) fn defaults_window(ctx: &egui::Context, r: &mut Ready) {
     let (mut ok, mut cancel) = (false, false);
     let mut open = true;
     let mut said = None;
-    egui::Window::new("Default values")
+    crate::menu::window("Default values")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
@@ -383,7 +383,7 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
     let (mut ok, mut cancel) = (false, false);
     let mut open = true;
     let mut said = None;
-    egui::Window::new("Calculation options")
+    crate::menu::window("Calculation options")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
@@ -726,7 +726,7 @@ pub(super) fn creep_stretch_window(ctx: &egui::Context, r: &mut Ready) {
     let (mut ok, mut cancel) = (false, false);
     let mut open = true;
     let mut said = None;
-    egui::Window::new("Creep-Stretch")
+    crate::menu::window("Creep-Stretch")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
@@ -910,10 +910,11 @@ pub(super) fn history_window(ctx: &egui::Context, r: &mut Ready) {
     }
     let mut open = true;
     let mut op = None;
-    egui::Window::new("Operation log")
+    crate::menu::window("Operation log")
         .id(egui::Id::new("operation-log-window"))
         .open(&mut open)
-        .default_width(760.0)
+        // (As wide as its columns: Reverse and Back to here are the last.)
+        .default_width(980.0)
         .show(ctx, |ui| {
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
             crate::help::guide_button(ui, "Operation log", OPERATION_LOG_HELP);
@@ -1077,7 +1078,7 @@ pub(super) fn survey_window(ctx: &egui::Context, r: &mut Ready) {
         percent,
     } = &mut draft;
     let paint = &mut r.survey_paint;
-    egui::Window::new("Survey data display options")
+    crate::menu::window("Survey data display options")
         .open(&mut open)
         .collapsible(false)
         .resizable([true, false])

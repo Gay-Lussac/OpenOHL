@@ -22,7 +22,7 @@ load case library ──► groups of structures ──► each structure: its g
 4. In **5 Rules** tick **type starter-suspension**: every suspension
    structure is in the group, now and when you add more.
 5. In **6 Load cases** tick **everyday** and **wind**.
-6. Read **7 Who is in**: T2, T3 and T5 take *everyday* and *wind*; T1,
+6. Scroll down in the window and read **7 Who is in**: T2, T3 and T5 take *everyday* and *wind*; T1,
    T4 and T6, in no group, take every case.
 
    ![The Load cases per group window: the group suspension, its rule

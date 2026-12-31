@@ -17,6 +17,8 @@ not approved yet.
 
 1. **Title**: what happens to what — "Move structure T3", "Add
    structure", "Delete", "New gauge line?".
+   Any other window is made with `menu::window`, which opens it under the
+   menus and keeps it there (egui's own opens at the top left, over them).
 2. **At the top, one plain sentence** of what the window does and what to
    do in it, in words a line designer uses (`tool_window::intro`). Beside
    it a **(?)** with the longer explanation, and a **User guide ↗**

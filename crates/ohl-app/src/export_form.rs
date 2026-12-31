@@ -25,7 +25,7 @@ pub fn window<R>(
     open: &mut bool,
     content: impl FnOnce(&mut egui::Ui) -> R,
 ) -> Option<R> {
-    let screen = ctx.content_rect();
+    let screen = crate::menu::under_the_bar(ctx);
     let shown = egui::Window::new(title)
         .open(open)
         .collapsible(false)
@@ -140,15 +140,15 @@ pub fn name_row(ui: &mut egui::Ui, id: &str, name: &mut String, own: &str) {
     ui.end_row();
 }
 
+/// The folder an export writes into and, when none is chosen, the one taken
+/// instead with whose it is.
+pub type Folder<'a> = (&'a mut Option<PathBuf>, Option<(&'a PathBuf, &'a str)>);
+
 /// The Folder row: **Choose…** and the folder written into (none chosen:
-/// `fallback`, said so, else "no folder chosen").
-pub fn folder_row(
-    ui: &mut egui::Ui,
-    out: &mut Option<PathBuf>,
-    fallback: Option<(&PathBuf, &str)>,
-) {
-    ui.label("Folder");
+/// the other one, said so, else "no folder chosen").
+fn folder_row(ui: &mut egui::Ui, (out, fallback): Folder<'_>) {
     ui.horizontal_wrapped(|ui| {
+        ui.label("Folder");
         if ui.button("Choose…").clicked()
             && let Some(p) = rfd::FileDialog::new().pick_folder()
         {
@@ -161,14 +161,21 @@ pub fn folder_row(
         };
         ui.label(egui::RichText::new(shown).small());
     });
-    ui.end_row();
 }
 
-/// The footer of the window titled `title`, under its [`body`]: what went
-/// wrong, then **Export** (greyed while `busy`). Whether Export was clicked.
-pub fn footer(ui: &mut egui::Ui, title: &str, error: Option<&str>, busy: bool) -> bool {
+/// The footer of the window titled `title`, under its [`body`]: the folder
+/// (always in sight: Export asks for it), what went wrong, then **Export**
+/// (greyed while `busy`). Whether Export was clicked.
+pub fn footer(
+    ui: &mut egui::Ui,
+    title: &str,
+    folder: Folder<'_>,
+    error: Option<&str>,
+    busy: bool,
+) -> bool {
     ohl_ui::tool_window::foot(ui, title, |ui| {
         ui.separator();
+        folder_row(ui, folder);
         if let Some(e) = error {
             crate::menu::error_label(ui, e);
         }

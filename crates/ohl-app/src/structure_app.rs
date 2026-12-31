@@ -1071,7 +1071,7 @@ pub fn report_window(ctx: &egui::Context, apps: &mut StructureApps) {
     let mut close = None;
     for (k, r) in apps.reports.iter().enumerate() {
         let mut open = true;
-        egui::Window::new(&r.title)
+        crate::menu::window(&r.title)
             .id(egui::Id::new(("structure-app-report", k)))
             .open(&mut open)
             .collapsible(false)

@@ -782,7 +782,7 @@ fn run_frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
         let done = run.watch.done.load(std::sync::atomic::Ordering::Relaxed) as f32
             / (2 * run.points.max(1)) as f32;
         let stopping = run.watch.stop.is_cancelled();
-        egui::Window::new("Applying to LiDAR points")
+        crate::menu::window("Applying to LiDAR points")
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {

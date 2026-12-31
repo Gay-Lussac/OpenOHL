@@ -178,7 +178,7 @@ impl ProfileWindow {
     ) -> Option<Asked> {
         let mut asked = None;
         let mut close = false;
-        egui::Window::new("Profile between two points")
+        crate::menu::window("Profile between two points")
             .open(open)
             .default_width(720.0)
             .show(ctx, |ui| {

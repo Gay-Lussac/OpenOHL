@@ -696,7 +696,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     let mut open = true;
     let mut merge = false;
     let mut said = None;
-    egui::Window::new("Merge duplicate weather cases")
+    crate::menu::window("Merge duplicate weather cases")
         .open(&mut open)
         .collapsible(false)
         .default_width(560.0)

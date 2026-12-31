@@ -199,7 +199,7 @@ pub(super) fn free_mouse_for_new_window(ctx: &egui::Context, r: &mut Ready) {
 }
 
 /// The keys of the tool windows ([`tool_window`]).
-const TOOL_WINDOWS: [&str; 14] = [
+const TOOL_WINDOWS: [&str; 13] = [
     "xsection",
     "link",
     "move",
@@ -210,11 +210,17 @@ const TOOL_WINDOWS: [&str; 14] = [
     "point-delete",
     "spread-delete",
     "station",
-    "xsection",
     "sag-limits",
     "coordinates",
     "alignment-route",
 ];
+
+#[cfg(test)]
+#[test]
+fn every_tool_window_is_named_once() {
+    let once: std::collections::BTreeSet<_> = TOOL_WINDOWS.into_iter().collect();
+    assert_eq!(once.len(), TOOL_WINDOWS.len());
+}
 
 /// How far beside the click a tool window opens.
 const POPUP_BESIDE: egui::Vec2 = egui::vec2(16.0, 16.0);
@@ -644,7 +650,7 @@ pub(super) fn first_steps_window(ctx: &egui::Context, r: &mut Ready) {
     };
     let mut create = false;
     let mut later = false;
-    egui::Window::new("New project: first steps")
+    crate::menu::window("New project: first steps")
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
@@ -1729,7 +1735,7 @@ pub(super) fn controls_window(ctx: &egui::Context, r: &mut Ready) {
     };
     let mut open = true;
     let row = |k: &str, v: &str| (k.to_owned(), v.to_owned());
-    egui::Window::new(format!("Controls: {}", page.name()))
+    crate::menu::window(format!("Controls: {}", page.name()))
         .open(&mut open)
         .collapsible(false)
         .resizable(false)

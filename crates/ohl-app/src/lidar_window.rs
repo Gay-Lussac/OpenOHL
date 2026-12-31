@@ -776,7 +776,7 @@ pub fn ui(ctx: &egui::Context, w: &mut LidarWindow, model: &Model) -> Option<Ask
         surfaces.push(GROUND.to_owned());
     }
     surfaces.extend(crate::surfaces::names(model));
-    egui::Window::new("Edit LiDAR points")
+    crate::menu::window("Edit LiDAR points")
         .open(&mut open)
         .default_width(520.0)
         .show(ctx, |ui| {

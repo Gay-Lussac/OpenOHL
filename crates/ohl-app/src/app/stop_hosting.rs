@@ -83,7 +83,7 @@ impl App {
         let others = self.hosting_others();
         let mut open = true;
         let mut pressed = None;
-        egui::Window::new("Stop hosting")
+        crate::menu::window("Stop hosting")
             .collapsible(false)
             .resizable(false)
             .default_width(460.0)
