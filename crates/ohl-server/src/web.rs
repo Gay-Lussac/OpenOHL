@@ -21,7 +21,7 @@
 //! once per change for every web client (cached by revision; one at a
 //! time), at most every [`SCENE_DELAY`] while edits keep coming.
 //!
-//! On a network's server ([`crate::network`]) a web client gets no scene:
+//! On a network's server (`crate::network`) a web client gets no scene:
 //! after the welcome it receives what the network holds
 //! ([`crate::ServerMsg::Network`]) and asks for the tiles around its view
 //! ([`crate::ClientMsg::Interest`]); it draws their packages and reads a

@@ -38,7 +38,7 @@
 //! the server) whenever the line changes.
 //!
 //! **A server on a network** (feature `network`, ADR-0013 phase 5:
-//! [`network`]) hosts every model of a country server's database instead
+//! `network`) hosts every model of a country server's database instead
 //! of one project file: it holds each model's line in memory, writes each
 //! command to PostgreSQL, and serves its clients **by interest**
 //! ([`stream`]): a client follows whole models (a replica of one), routes

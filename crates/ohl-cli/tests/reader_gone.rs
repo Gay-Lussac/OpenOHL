@@ -11,6 +11,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::process::{Command, Stdio};
+use std::sync::{Mutex, PoisonError};
 
 mod common;
 use common::{example, root};
@@ -30,10 +31,16 @@ fn commands() -> Vec<Vec<String>> {
     ]
 }
 
+/// One command at a time: a process started by another test between the
+/// making of a pipe and its mark "closed in a child" (two steps on macOS)
+/// holds the reader's end open as long as it runs.
+static ALONE: Mutex<()> = Mutex::new(());
+
 /// The reader gone before the command prints: nothing said, the exit code
 /// a shell gives for it.
 #[test]
 fn a_reader_that_is_gone_ends_the_command_quietly() {
+    let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
     for args in commands() {
         let (ours, theirs) = UnixStream::pair().unwrap();
         drop(ours);
@@ -55,6 +62,7 @@ fn a_reader_that_is_gone_ends_the_command_quietly() {
 /// The first line read from a pipe, then the reader gone: as `| head -1`.
 #[test]
 fn a_reader_that_stops_early_has_what_it_read() {
+    let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
     let args = &commands()[1];
     let mut child = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .args(args)
@@ -84,6 +92,7 @@ fn a_reader_that_stops_early_has_what_it_read() {
 /// have to wait, where a full disk cannot be had): said, exit code 2.
 #[test]
 fn another_failure_to_write_is_an_error() {
+    let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
     let (_ours, mut theirs) = UnixStream::pair().unwrap();
     theirs.set_nonblocking(true).unwrap();
     while theirs.write(&[b' '; 1024]).is_ok() {}

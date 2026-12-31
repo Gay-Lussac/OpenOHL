@@ -6,7 +6,7 @@
 //! file, then exchanges messages through a [`Link`] (a thread runs the
 //! connection; the application polls).
 //!
-//! A network's server ([`crate::network`]) is joined with [`join_network`]:
+//! A network's server (`crate::network`) is joined with [`join_network`]:
 //! with a model, its copy comes as a project file does and its changes are
 //! replayed with [`replay_change`] (the replica takes the network's log
 //! numbers); without one, nothing comes but what the client asks for
