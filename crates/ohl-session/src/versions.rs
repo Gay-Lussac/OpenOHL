@@ -2611,7 +2611,7 @@ impl Session {
         let applied = if prims.is_empty() {
             None
         } else {
-            let said = self.releases_said(target)?;
+            let said = self.releases_said(target, self.same_routes.as_ref())?;
             // The command and its note: one unit.
             Some(self.unit(|s| {
                 let mut a = s.apply_as(
@@ -2675,7 +2675,8 @@ impl Session {
         if prims.is_empty() {
             return Ok((None, false));
         }
-        let said = self.releases_said(target)?.not_checked();
+        let same = self.same_routes.as_ref();
+        let said = self.releases_said(target, same)?.not_checked();
         let applied = self.unit(|s| {
             let mut a = s.apply_as(
                 user,
@@ -2745,7 +2746,9 @@ impl Session {
             plan.merged = self.revision_state(&theirs)?;
             plan.changes = diff(&working, &plan.merged);
             plan.problem = plan.merged.line().err().map(|e| e.to_string());
-            plan.notes.extend(self.releases_said(&plan.merged)?.notes());
+            let same = self.same_routes_of(other, None)?;
+            let said = self.releases_said(&plan.merged, same.as_ref())?;
+            plan.notes.extend(said.notes());
             return Ok(plan);
         };
         // The history read once for the plan's walks.
@@ -2868,7 +2871,8 @@ impl Session {
             Some(keys) => diff(&working.only(keys), &plan.merged.only(keys)),
             None => diff(&working, &plan.merged),
         };
-        let said = self.releases_said(&plan.merged)?;
+        let same = self.same_routes_of(other, plan.base.as_deref())?;
+        let said = self.releases_said(&plan.merged, same.as_ref())?;
         let said = match &plan.local {
             Some(_) => said.not_checked(),
             None => said,
@@ -3019,7 +3023,13 @@ impl Session {
         }
         let kept_routes = std::mem::replace(&mut self.merge_routes, routes);
         let kept_approved = std::mem::replace(&mut self.approved_merge, approved);
+        let same = match self.is_line(other_name) {
+            true => self.same_routes_of(other_name, None)?,
+            false => None,
+        };
+        let kept_same = std::mem::replace(&mut self.same_routes, same);
         let out = self.merge_inner(user, other, message, choices, approved);
+        self.same_routes = kept_same;
         self.merge_routes = kept_routes;
         self.approved_merge = kept_approved;
         out
@@ -3059,6 +3069,8 @@ impl Session {
             return Err(refused(format!("the merged line is not valid: {p}")));
         }
         let note = format!("merge {other} ({}) into {branch}", short(&plan.theirs));
+        // (The caller puts back what was there.)
+        self.same_routes = self.same_routes_of(other, plan.base.as_deref())?;
         // The working state, its log entry and the revision (or the line
         // moved forward): all of them or none ([`Session::unit`]).
         self.unit(|s| {

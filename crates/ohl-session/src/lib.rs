@@ -209,8 +209,26 @@ pub(crate) fn library_entry(v: &Value) -> Option<(String, String, String)> {
 }
 
 /// The route library entries among `objects` ([`country::RouteEntry`]),
-/// in the order of their ids.
+/// in the order of their ids, each naming those of its routes that are
+/// there: an entry kept for deleted routes only is left out.
 fn route_entries_of(objects: &BTreeMap<(Kind, String), Object>) -> Vec<country::RouteEntry> {
+    let mut out = route_entries_kept_of(objects);
+    for e in &mut out {
+        (e.routes).retain(|r| objects.contains_key(&(Kind::Route, r.clone())));
+    }
+    out.retain(|e| !e.routes.is_empty());
+    out
+}
+
+/// Whether `objects` hold a route library entry.
+fn has_route_entries(objects: &BTreeMap<(Kind, String), Object>) -> bool {
+    (objects.range((Kind::Library, country::ROUTE_ENTRY_PREFIX.to_owned())..))
+        .next()
+        .is_some_and(|((k, id), _)| *k == Kind::Library && country::is_route_entry_id(id))
+}
+
+/// [`route_entries_of`] with those kept for deleted routes, too.
+fn route_entries_kept_of(objects: &BTreeMap<(Kind, String), Object>) -> Vec<country::RouteEntry> {
     objects
         .range((Kind::Library, country::ROUTE_ENTRY_PREFIX.to_owned())..)
         .take_while(|((k, id), _)| *k == Kind::Library && country::is_route_entry_id(id))
@@ -1347,6 +1365,14 @@ pub struct Session {
     /// The stale marks of the command being applied, written with its log
     /// entry ([`shared`]).
     shared_pending: std::sync::Mutex<Option<BTreeMap<String, String>>>,
+    /// What the command being applied does to the routes, for the lists
+    /// that name them, written with its log entry ([`routes_moved`]).
+    routes_pending: std::sync::Mutex<Option<routes_moved::RoutesMoved>>,
+    /// That of the last command applied, with its place in the log.
+    routes_went: Option<(i64, routes_moved::RoutesMoved)>,
+    /// While a merge runs: the routes it may bring that the line keeps
+    /// library entries for ([`Session::same_routes_of`]).
+    same_routes: Option<BTreeSet<String>>,
     /// The library files the command being applied changes because the
     /// structure they are of is renamed or deleted ([`placed_files`]): who
     /// may do that may do this.
@@ -1462,7 +1488,16 @@ impl Held {
 struct UnitKept {
     replaced: Vec<(String, Kept)>,
     indexed: Vec<String>,
+    /// The working sets and the branches' routes, where a route renamed
+    /// changed them.
+    lists: Option<Box<Lists>>,
 }
+
+/// The working sets, and the routes of the branches over some.
+type Lists = (
+    BTreeMap<String, BTreeSet<String>>,
+    BTreeMap<String, shared::BranchScope>,
+);
 
 /// A step written to the store as a whole or not at all, inside a
 /// larger one or alone: a savepoint of the store (alone it is a
@@ -2409,6 +2444,9 @@ impl Session {
             shared_pending: std::sync::Mutex::new(None),
             files_following: BTreeSet::new(),
             files_followed: None,
+            routes_pending: std::sync::Mutex::new(None),
+            routes_went: None,
+            same_routes: None,
             next_seq: std::sync::Mutex::new(None),
             lean_import: std::sync::atomic::AtomicBool::new(false),
             role_source: None,
@@ -2818,6 +2856,8 @@ impl Session {
     /// model's files, kept with the current project line (O17, C3's
     /// question 16; [`country::RouteEntry`]): each once, naming its
     /// routes, in the order of their ids.
+    /// Those of a deleted route are left out, until it is back
+    /// ([`Session::route_entries_kept`]).
     pub fn route_library_entries(&self) -> Vec<country::RouteEntry> {
         route_entries_of(&self.objects)
     }
@@ -2850,6 +2890,12 @@ impl Session {
             .map(|((_, id), o)| (id.as_str(), &o.value))
     }
 
+    /// [`Session::route_library_entries`] as they are kept: with those of
+    /// routes deleted, which find them when they come back.
+    pub fn route_entries_kept(&self) -> Vec<country::RouteEntry> {
+        route_entries_kept_of(&self.objects)
+    }
+
     /// The library files of `kind` the engine reads (O17, C3's question
     /// 16): the model's own ([`Session::library_files`]) and, for each
     /// entry of a route's library set of that kind, a file holding it
@@ -2867,12 +2913,22 @@ impl Session {
     }
 
     /// The kinds and names of [`Session::engine_library_files`] of every
-    /// kind, told by the objects' ids: no text is read. Names that could
-    /// leave their folder are left out, as there.
+    /// kind, told by the objects' ids and the entries' routes: no text is
+    /// read. Names that could leave their folder are left out, as there.
     pub fn engine_library_names(&self) -> Vec<(String, String)> {
         self.objects
             .range((Kind::Library, String::new())..)
             .take_while(|((k, _), _)| *k == Kind::Library)
+            .filter(|((_, id), o)| {
+                // (Kept for a deleted route: not read.)
+                let there = |r: &Value| {
+                    let r = r.as_str().unwrap_or_default().to_owned();
+                    self.objects.contains_key(&(Kind::Route, r))
+                };
+                !country::is_route_entry_id(id)
+                    || (o.value.get("routes"))
+                        .is_some_and(|v| v.as_array().is_some_and(|v| v.iter().any(there)))
+            })
             .filter_map(|((_, id), _)| country::engine_file_of(id))
             .filter(|(kind, name)| safe_library_name(kind, name))
             .collect()
@@ -4461,6 +4517,9 @@ impl Session {
         {
             // (After a failed RELEASE the savepoint is still there.)
             let _ = self.conn.roll_back_to("ohl_unit");
+            if let Some(lists) = kept.lists {
+                (self.working_sets, self.branch_scopes) = *lists;
+            }
             for (name, kept) in kept.replaced.into_iter().rev() {
                 match kept {
                     Kept::State(state) => {
@@ -4534,6 +4593,9 @@ impl Session {
             });
         if !journals_only {
             return Err(Held(kept));
+        }
+        if let Some(lists) = kept.lists {
+            (self.working_sets, self.branch_scopes) = *lists;
         }
         for (name, kept) in kept.replaced.into_iter().rev() {
             let Kept::Journal(j) = kept else {
@@ -4656,6 +4718,7 @@ impl Session {
         let mut notes = Vec::new();
         let mut renamed = Vec::new();
         placed_files::structures_renamed(&command, &mut renamed);
+        let steps = (cascade && !import).then(|| rights_renamed::Steps::of(&command));
         if cascade {
             self.primitives_one_id(command, &mut prims, &mut notes)?;
         } else {
@@ -4671,6 +4734,32 @@ impl Session {
             }
         } else if undoes.is_some() {
             following.keys = placed_files::files_with_their_structure(&prims);
+        }
+        // What belongs to a route follows it ([`routes_moved`]); an import
+        // and the state after a log entry bring their own.
+        let exact = entry_kind == "rollback" && undoes.is_none();
+        let mut moved = match import {
+            true => routes_moved::RoutesMoved::default(),
+            false => self.routes_moved(steps.as_ref(), &prims),
+        };
+        moved.undoes = undoes;
+        if let Some(seq) = undoes {
+            self.only_as_then(&mut moved, seq, &prims)?;
+        }
+        if !exact {
+            if let Some(same) = self.same_routes.as_ref().filter(|_| steps.is_none()) {
+                moved.only_certain(same);
+                moved.new = moved.came.difference(same).cloned().collect();
+            }
+            let (keys, said) = self.route_entries_follow(&moved, &mut prims);
+            following.keys.extend(keys);
+            // (A merge says it itself: [`held_releases`].)
+            if let Some(said) = said {
+                if steps.is_some() {
+                    following.not_taken.push(said.clone());
+                }
+                following.notes.push(said);
+            }
         }
         notes.extend(following.notes.iter().cloned());
         // The settings rows kept as objects (session schema 7).
@@ -4710,11 +4799,28 @@ impl Session {
             .as_ref()
             .filter(|o| !o.notices.is_empty())
             .map(|o| o.notices.clone());
+        // (A merge marks them itself: [`held_releases`].)
+        if steps.is_some() && self.current == versions::MAIN && !moved.unsure.is_empty() {
+            let mut marks = self.shared_pending.lock().expect("not poisoned");
+            let marks = marks.get_or_insert_default();
+            for to in self.unsure_kinds(&moved).into_keys() {
+                marks
+                    .entry(to)
+                    .or_insert_with(|| held_releases::UNSURE.to_owned());
+            }
+        }
         self.files_following = following.keys;
+        let lists = (moved.renames()).then(|| moved.clone());
+        *self.routes_pending.lock().expect("not poisoned") = lists;
         let applied = self.apply_prims(user, prims, note, entry_kind, undoes, import, cascade);
         let followed = std::mem::take(&mut self.files_following);
         self.files_followed = applied.as_ref().ok().map(|a| (a.seq, followed));
         self.shared_pending.lock().expect("not poisoned").take();
+        self.routes_pending.lock().expect("not poisoned").take();
+        if let Ok(a) = &applied {
+            self.route_lists_followed(&moved);
+            self.routes_went = Some((a.seq, moved));
+        }
         match (applied, shared) {
             (Ok(mut a), shared) => {
                 let said: Vec<String> = (shared.as_ref().and_then(shared::Outcome::note))
@@ -4739,6 +4845,14 @@ impl Session {
             .filter(|(s, _)| *s == seq)
             .map(|(_, f)| f.clone())
             .unwrap_or_default()
+    }
+
+    /// What the command logged as `seq` did to the line's routes (none for
+    /// another command than the last).
+    pub fn routes_that_moved(&self, seq: i64) -> Option<&routes_moved::RoutesMoved> {
+        (self.routes_went.as_ref())
+            .filter(|(s, m)| *s == seq && !m.is_empty())
+            .map(|(_, m)| m)
     }
 
     /// [`Session::apply_as`] once the command is expanded into puts and
@@ -5127,6 +5241,10 @@ impl Session {
         if let Some(notices) = pending {
             Self::write_stale(&*tx, seq, user, &notices)?;
         }
+        let moved = self.routes_pending.lock().expect("not poisoned").take();
+        if let Some(moved) = moved {
+            self.route_lists_follow(&*tx, &moved)?;
+        }
         tx.spatial_write_diff(&self.current, old, new)?;
         tx.commit()?;
         Ok((seq, points_changed))
@@ -5237,7 +5355,13 @@ impl Session {
                 }
             }
         }
+        // (A route's library entries follow the route: those that changed
+        // since stay as they are, [`routes_moved`].)
+        let routes = left.keys().any(|(k, _)| *k == Kind::Route);
         for ((k, id), value) in &left {
+            if routes && *k == Kind::Library && country::is_route_entry_id(id) {
+                continue;
+            }
             let now = self.objects.get(&(*k, id.clone())).map(|o| &o.value);
             let same = match (now, value) {
                 (Some(n), Some(v)) => n == v,
@@ -5460,6 +5584,9 @@ mod route_branches_tests;
 pub mod route_histories;
 #[cfg(test)]
 mod route_histories_tests;
+pub mod routes_moved;
+#[cfg(test)]
+mod routes_moved_tests;
 pub(crate) mod setting_objects;
 pub mod shared;
 #[cfg(test)]

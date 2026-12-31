@@ -408,7 +408,22 @@ impl Session {
 
     /// Whether the command's puts and deletes `prims` may go in place.
     pub(crate) fn suits_in_place(&self, prims: &[Command]) -> bool {
+        // (A route that comes or goes takes its library entries in or out
+        // of the line's sets.)
+        let route = |p: &Command| {
+            matches!(
+                p,
+                Command::Put {
+                    kind: Kind::Route,
+                    ..
+                } | Command::Delete {
+                    kind: Kind::Route,
+                    ..
+                }
+            )
+        };
         !self.whole_only
+            && !(prims.iter().any(route) && crate::has_route_entries(&self.objects))
             && suit_in_place(
                 &self.line,
                 prims.iter().filter_map(|p| match p {
@@ -807,6 +822,7 @@ pub(crate) fn line_like(
     // (More: looking each up in the journal would cost more than reading
     // the line again.)
     if changed.len() > WHOLE_ABOVE
+        || changed.iter().any(|(k, _)| *k == Kind::Route) && crate::has_route_entries(objects)
         || !suit_in_place(its_line, changed.iter().map(|(k, id)| (*k, id.as_str())))
     {
         return None;

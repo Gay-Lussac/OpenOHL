@@ -576,7 +576,7 @@ it) is said above the table.
 
 | Column | Unit | Empty | Allowed | What it holds — and what changes |
 |---|---|---|---|---|
-| **Route** | — | refused | unique | Its id; renamed, its alignments and structures follow. |
+| **Route** | — | refused | unique | Its id; renamed, its alignments and structures follow, and so do its [own library releases](versions.md#a-route-renamed-deleted-or-made-anew), the working sets and the mark *out of date*. |
 | **Name** | — | none | free text | Display name. |
 | **Alignments** | — | — | derived | Its alignments in order (Alignments table: their route). |
 | **Structures** | — | — | derived | Structures on it. |

@@ -8,6 +8,7 @@
 //! extent is worked out again from them on the model as it is when the
 //! working set is opened (never a copy of what it held).
 
+use ohl_session::routes_moved::RoutesMoved;
 use ohl_session::working_set::{Pick, WorkingSetSpec};
 
 use crate::{NetError, Network, lock};
@@ -103,6 +104,61 @@ impl Network {
             });
         }
         Ok(out)
+    }
+
+    /// Whose saved working sets are on model `code`.
+    pub fn working_set_owners(&self, code: &str) -> Result<Vec<String>, NetError> {
+        let rows = lock(&self.conn).query(
+            "SELECT DISTINCT owner FROM working_set WHERE line_id = $1 ORDER BY owner",
+            &[&code],
+        )?;
+        Ok(rows.iter().map(|r| r.get(0)).collect())
+    }
+
+    /// The saved working sets on model `code` follow the routes renamed
+    /// `renamed` (from → to), in the unit of work of the edit: a set whose
+    /// owner may not see the route's new id (`sees`) stays as it is.
+    pub fn working_sets_follow(
+        &self,
+        code: &str,
+        moved: &RoutesMoved,
+        sees: &dyn Fn(&str, &str) -> bool,
+    ) -> Result<(), NetError> {
+        if !moved.renames() {
+            return Ok(());
+        }
+        self.require_writer()?;
+        let mut c = lock(&self.conn);
+        let rows = c.query(
+            "SELECT owner, name, routes::text, picks FROM working_set WHERE line_id = $1",
+            &[&code],
+        )?;
+        for r in rows {
+            let (owner, name): (String, String) = (r.get(0), r.get(1));
+            let bad = |e: serde_json::Error| NetError::Database(format!("working set {name}: {e}"));
+            let routes: Vec<String> = serde_json::from_str(r.get::<_, &str>(2)).map_err(bad)?;
+            let mut picks: Vec<Pick> = serde_json::from_str(r.get::<_, &str>(3)).map_err(bad)?;
+            let to = |id: &str| -> Option<String> {
+                let to = moved.renamed.get(id)?;
+                sees(&owner, to).then(|| to.clone())
+            };
+            let now: Vec<String> = (routes.iter())
+                .map(|r| to(r).unwrap_or_else(|| r.clone()))
+                .collect();
+            let followed = ohl_session::working_set::picks_follow(&mut picks, &to);
+            if !followed && now == routes {
+                continue;
+            }
+            let routes = serde_json::to_string(&now).expect("serialises");
+            let picks = serde_json::to_string(&picks).expect("serialises");
+            // (Its time stays: nobody saved it again.)
+            c.execute(
+                "UPDATE working_set SET routes = ($3::text)::jsonb, picks = $4
+                 WHERE owner = $1 AND name = $2",
+                &[&owner, &name, &routes, &picks],
+            )?;
+        }
+        Ok(())
     }
 
     /// Deletes `owner`'s working set `name`; whether there was one.

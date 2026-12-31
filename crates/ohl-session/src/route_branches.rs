@@ -913,7 +913,8 @@ impl Session {
                 plan.problem = plan.merged.line().err().map(|e| e.to_string());
             }
         }
-        let said = self.releases_said(&plan.merged)?;
+        let same = self.same_routes_of(name, None)?;
+        let said = self.releases_said(&plan.merged, same.as_ref())?;
         let said = if plan.libraries {
             said
         } else {
@@ -1008,6 +1009,8 @@ impl Session {
         let kept_routes = self.merge_routes.replace(Some(covered));
         // Approved per route (R4): as a review's merge into a protected line.
         let kept_approved = std::mem::replace(&mut self.approved_merge, approved);
+        let same = self.same_routes_of(name, None)?;
+        let kept_same = std::mem::replace(&mut self.same_routes, same);
         self.route_parents = Some(plan.route_parents.clone());
         let out = self.unit(|s| {
             let (applied, libraries_changed) = if plan.libraries {
@@ -1033,6 +1036,7 @@ impl Session {
             Ok((revision, applied, libraries_changed))
         });
         self.route_parents = None;
+        self.same_routes = kept_same;
         self.merge_routes = kept_routes;
         self.approved_merge = kept_approved;
         let (revision, applied, libraries_changed) = out?;
@@ -1210,8 +1214,12 @@ impl Session {
         let list = candidates.iter().cloned().collect::<Vec<_>>().join(", ");
         let note = format!("routes {list} read live from their mains");
         self.with_line(name, |s| {
+            let same = s.same_routes_of(MAIN, None)?;
             s.unit(|s| {
-                s.set_working_on_as(user, &target, &keys, &note, "live")?;
+                let kept_same = std::mem::replace(&mut s.same_routes, same);
+                let set = s.set_working_on_as(user, &target, &keys, &note, "live");
+                s.same_routes = kept_same;
+                set?;
                 for r in &candidates {
                     if let Some((id, _)) = mains.get(r) {
                         b.bases.insert(r.clone(), id.clone());

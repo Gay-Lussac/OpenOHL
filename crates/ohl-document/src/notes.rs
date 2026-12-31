@@ -1008,6 +1008,21 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         None,
     ),
     (
+        "under another id: its library releases",
+        Some(About::Values),
+        None,
+    ),
+    (
+        "under another id: their library releases",
+        Some(About::Values),
+        None,
+    ),
+    (
+        "comes as a new route, without the library releases of a deleted one",
+        Some(About::Values),
+        None,
+    ),
+    (
         "two feet and their beam as one body",
         Some(About::Foundation),
         None,

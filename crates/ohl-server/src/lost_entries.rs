@@ -14,7 +14,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ohl_session::shared::{Notice, Stale};
+#[cfg(feature = "network")]
+use ohl_session::shared::Notice;
+use ohl_session::shared::Stale;
 
 /// What the notice's words begin with.
 const LOST: &str = "NOT CHECKED: library entries missing: ";
@@ -73,6 +75,7 @@ const WHY: &str = "Its sections and structures are read with the line's own libr
                        the route, or ohl network library update-pins), then run its checks again.";
 
 /// The notice among a route's marks.
+#[cfg(feature = "network")]
 pub(crate) fn notice(lost: &BTreeMap<String, String>) -> Notice {
     Notice {
         seq: 0,

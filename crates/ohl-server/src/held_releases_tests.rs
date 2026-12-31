@@ -237,8 +237,8 @@ fn a_branch_rolled_back_from_another_and_a_route_back_without_its_own_are_told()
     let want = format!("The library releases of their own that route {gone} holds stay");
     assert!(told.iter().any(|t| t.contains(&want)), "{told:?}");
 
-    // The route deleted, another's releases taken (its own dropped with
-    // it), then the state with the route brought back.
+    // The route deleted, a new one of its id made and deleted too (its
+    // releases laid aside with it), then the state with the first back.
     let delete = Op::Do {
         command: ohl_session::Command::Delete {
             kind: ohl_session::Kind::Route,
@@ -246,8 +246,26 @@ fn a_branch_rolled_back_from_another_and_a_route_back_without_its_own_are_told()
             confirm: true,
         },
     };
-    on(MAIN, delete);
+    let value = serde_json::to_value(&open().line().routes[0]).unwrap();
+    on(MAIN, delete.clone());
     on(MAIN, pins(Some(&other)));
+    // (Kept for it all that time.)
+    assert_eq!(net.route_pins(&a).unwrap()[&gone]["cables"], "P1");
+    let typed = Op::Do {
+        command: ohl_session::Command::Put {
+            kind: ohl_session::Kind::Route,
+            id: gone.clone(),
+            value,
+            ord: None,
+        },
+    };
+    let (_, told) = on(MAIN, typed);
+    let want = format!(
+        "Route {gone} is a new route: the library releases of its own that a deleted route \
+         {gone} had (wires P1) are not taken over"
+    );
+    assert!(told.contains(&want), "{told:?}");
+    on(MAIN, delete);
     on(MAIN, commit("a route less"));
     let (_, told) = on(MAIN, back(MAIN));
     let want = format!(
@@ -330,6 +348,156 @@ fn everything_after_an_entry_rolled_back_says_that_the_pins_stay() {
     assert_eq!(open().route_library_entries(), entries);
     server.probe(Probe::Compare(a.clone())).unwrap();
     drop(boss);
+    server.stop();
+    drop(t);
+}
+
+/// A route's library pins, the saved working sets and the open ones follow
+/// a rename; a deleted route's pins wait for it, and no new route of its id
+/// takes them.
+#[test]
+fn a_routes_pins_and_the_working_sets_follow_it() {
+    use ohl_session::working_set::{Pick, WorkingSetSpec};
+    use ohl_session::{Command, Kind};
+    let Some(t) = test_network_of("routes-follow", 240, true) else {
+        return;
+    };
+    let net = Network::connect(&t.url).unwrap();
+    let a = t.codes[0].clone();
+    let open = || Session::open_on(Box::new(net.store(&a).unwrap()), &a).unwrap();
+    let routes: Vec<String> = open().line().routes.iter().map(|r| r.id.clone()).collect();
+    let (x, z) = (routes[0].clone(), routes[1].clone());
+    let y = "R-renamed".to_owned();
+    let release = |tag: &str, text: String| {
+        let kind = "cables".to_owned();
+        let put = L::PutFile {
+            kind: kind.clone(),
+            file: "acsr.ohlw".into(),
+            text,
+            emergency: true,
+        };
+        net.library_command("admin", &put).unwrap();
+        let (tag, notes) = (tag.to_owned(), String::new());
+        let out = L::Release { kind, tag, notes };
+        net.library_command("admin", &out).unwrap();
+    };
+    release("P0", wires("1.108 in", "1.108 in", 0));
+    let picks = |r: &str| vec![Pick::Route { route: r.into() }];
+    let saved = |r: &str| WorkingSetSpec {
+        name: "mine".into(),
+        model: a.clone(),
+        picks: picks(r),
+    };
+    let set = saved(&x);
+    Network::connect_writer(&t.url)
+        .unwrap()
+        .save_working_set("admin", &set, std::slice::from_ref(&x))
+        .unwrap();
+    let server = Server::start_network(local("abcd2358"), net_options(&t.url)).unwrap();
+    let how = NetJoin::default();
+    let boss = join_network(&server.invitation_for("admin"), "admin", &how, &mut |_| {}).unwrap();
+    let dir = crate::tests::temp("routes-follow");
+    let with = NetJoin {
+        working_set: Some(set),
+        file: Some(dir.join("part.ohl")),
+        ..NetJoin::default()
+    };
+    // (Another user: each is connected once.)
+    let part = join_network(&server.invitation_for("bob"), "bob", &with, &mut |_| {}).unwrap();
+    let mut id = 0;
+    let mut on = |op: Op| ask(&boss, &mut id, &a, MAIN, op);
+    let pins = |route: Option<&str>| Op::UpdateLibraryPins {
+        kinds: vec!["cables".into()],
+        release: None,
+        route: route.map(str::to_owned),
+    };
+    on(pins(None));
+    release("P1", wires("1.120 in", "1.108 in", 0));
+    on(pins(Some(&x)));
+    let on_routes = || {
+        let kept: Vec<String> = (open().route_entries_kept().into_iter())
+            .flat_map(|e| e.routes)
+            .collect();
+        let pinned: Vec<String> = net.route_pins(&a).unwrap().into_keys().collect();
+        (kept, pinned)
+    };
+    let of = |r: &str| (vec![r.to_owned()], vec![r.to_owned()]);
+    assert_eq!(on_routes(), of(&x));
+    let run = |command| Op::Do { command };
+    let rename = |from: &str, to: &str| {
+        run(Command::Rename {
+            kind: Kind::Route,
+            id: from.into(),
+            new_id: to.into(),
+        })
+    };
+    // The set the server feeds the partial copy by, from the rows it sends.
+    let fed = || {
+        let started = Instant::now();
+        loop {
+            assert!(started.elapsed() < crate::tests::WAIT, "no set told");
+            if let Some(Incoming::Msg(ServerMsg::Rows(r))) =
+                part.link.recv_timeout(Duration::from_millis(20))
+                && let Some(spec) = r.spec
+            {
+                // (Nothing of the set goes: the route's objects are its.)
+                assert!(!r.rows.deletes.iter().any(|(k, _)| *k == Kind::Structure));
+                return spec.picks;
+            }
+        }
+    };
+    let set_of = || net.working_sets("admin").unwrap().remove(0);
+
+    on(rename(&x, &y));
+    assert_eq!(on_routes(), of(&y));
+    assert_eq!(fed(), picks(&y));
+    assert_eq!(
+        (set_of().spec, set_of().routes),
+        (saved(&y), vec![y.clone()])
+    );
+    server.probe(Probe::Compare(a.clone())).unwrap();
+    on(Op::Undo);
+    assert_eq!(on_routes(), of(&x));
+    assert_eq!(fed(), picks(&x));
+    on(Op::Redo);
+    assert_eq!(on_routes(), of(&y));
+    on(Op::Undo);
+    assert_eq!(on_routes(), of(&x));
+
+    // Deleted: kept, not shown as lost, there again with the undo.
+    let gone = || {
+        run(Command::Delete {
+            kind: Kind::Route,
+            id: x.clone(),
+            confirm: true,
+        })
+    };
+    on(gone());
+    assert_eq!(on_routes(), of(&x));
+    assert!(open().route_library_entries().is_empty());
+    assert!(net.pins_lost(&a, &open()).unwrap().is_empty());
+    on(Op::Undo);
+    assert_eq!(on_routes(), of(&x));
+    // Another route renamed onto it: neither; undone, both again.
+    on(gone());
+    let (_, told) = on(rename(&z, &x));
+    let want = format!("Route {x} is a new route: the library releases of its own");
+    assert!(told.iter().any(|t| t.contains(&want)), "{told:?}");
+    assert_eq!(on_routes(), (vec![], vec![]));
+    on(Op::Undo);
+    assert_eq!(on_routes(), of(&x));
+    on(Op::Redo);
+    assert_eq!(on_routes(), (vec![], vec![]));
+    on(Op::Undo);
+    on(Op::Undo);
+    assert_eq!(on_routes(), of(&x));
+    assert_eq!(open().route_library_entries().len(), 1);
+    // A pins update of the line changes nothing of it.
+    on(rename(&x, &y));
+    on(pins(None));
+    assert_eq!(on_routes().1, std::slice::from_ref(&y));
+    server.probe(Probe::Compare(a.clone())).unwrap();
+    drop((boss, part));
     server.stop();
     drop(t);
 }

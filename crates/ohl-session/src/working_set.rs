@@ -124,6 +124,22 @@ pub enum Pick {
     },
 }
 
+/// The routes `picks` name by an id that is another now (`to`) named by
+/// the new one; whether any was.
+pub fn picks_follow(picks: &mut [Pick], to: &dyn Fn(&str) -> Option<String>) -> bool {
+    let mut any = false;
+    for p in picks {
+        if let Pick::Route { route } | Pick::Stations { route, .. } | Pick::Structures { route, .. } =
+            p
+            && let Some(now) = to(route)
+        {
+            *route = now;
+            any = true;
+        }
+    }
+    any
+}
+
 impl Pick {
     /// In words.
     pub fn describe(&self) -> String {

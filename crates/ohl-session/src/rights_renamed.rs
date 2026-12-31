@@ -423,8 +423,22 @@ impl Steps {
         self.whole || self.told().next().is_some()
     }
 
+    /// The line replaced whole: nothing is told.
+    pub(crate) fn whole(&self) -> bool {
+        self.whole
+    }
+
+    /// The ids of kind `kind` whose object was deleted or renamed and
+    /// another one made.
+    pub(crate) fn made_anew(&self, kind: Kind) -> BTreeSet<String> {
+        (self.at.iter())
+            .filter(|((k, _), s)| *k == kind && **s == Stands::New)
+            .map(|((_, id), _)| id.clone())
+            .collect()
+    }
+
     /// The objects that have another id (the one they had, and have).
-    fn told(&self) -> impl Iterator<Item = (Key, String)> {
+    pub fn told(&self) -> impl Iterator<Item = (Key, String)> {
         self.at.iter().filter_map(|((k, to), s)| match s {
             Stands::Was(from) if from != to => Some(((*k, from.clone()), to.clone())),
             _ => None,

@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (a route's library releases, and the lists of routes, follow a rename)
+
+Built, in active development (not approved yet). [Guide](../user-guide/versions.md#a-route-renamed-deleted-or-made-anew), [what follows and what does not](data-model.md#what-names-a-route-by-its-id). No file format, protocol or schema changes.
+
+- **What was wrong:** a route's own library entries and a network's pins name it by its id. Renamed, the route was read with the line's own wires, structure types and insulators without
+  a word; and a new route under the id of a deleted one took over that one's.
+- **Now** entries and pins follow the rename, its undo and redo, and a merge that brings it. A deleted route's wait for it and show nowhere meanwhile.
+- **A new route takes none of them**, typed or renamed onto the id, and that is said. What a merge brings under such an id is the deleted route only where the branch still holds
+  releases for it; else it is NOT CHECKED: rather a route to check once more than one read with another's wires.
+- **Where the command does not tell** (offline work brought back, a merge, an undo) a route is taken for renamed only where that is certain: all its alignments went onto the other, nothing
+  else is on that, and its data is the same, or the branch merged holds the releases on the new id. Else it is a new route, NOT CHECKED: *route S may be route R under another id*. An undo
+  takes back exactly what was done.
+- **With it** working sets, marks *out of date* and a branch's routes follow. The rules' files and the app's own choices do not: listed.
+
 ## 2026-12-31 (another project's line: its own libraries)
 
 Built, in active development (not approved yet). [Guide](../user-guide/terrain.md). No calculation and no file format changes.

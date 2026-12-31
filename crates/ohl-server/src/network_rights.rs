@@ -1181,7 +1181,7 @@ pub(crate) fn route_entries_change_nothing_in_use(
         return true;
     }
     let before: BTreeMap<String, ohl_session::country::RouteEntry> = s
-        .route_library_entries()
+        .route_entries_kept()
         .into_iter()
         .map(|e| (e.id(), e))
         .collect();

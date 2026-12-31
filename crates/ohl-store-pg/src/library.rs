@@ -63,6 +63,7 @@ use std::sync::Arc;
 
 use ohl_session::country::{self, REFERENCED_KINDS};
 use ohl_session::rights::{NoModels, Permission, Placement, Target, UserRights};
+use ohl_session::routes_moved::RoutesMoved;
 use ohl_session::{Applied, Kind, Role, RoleSource, Session};
 use postgres::Row;
 use serde::{Deserialize, Serialize};
@@ -497,6 +498,9 @@ pub struct PinPlan {
     /// Of them, those the line holds already (changed or removed, not
     /// new).
     pub entries_held: BTreeSet<String>,
+    /// Those of `entries` that are only of routes deleted (kept for them to
+    /// come back): not counted in words.
+    pub entries_of_deleted: BTreeSet<String>,
     /// A route's plan: the kinds whose pin moves (to another release, or
     /// to the line's), files changing or not.
     pub pins_moved: BTreeSet<String>,
@@ -666,11 +670,14 @@ impl PinPlan {
                 ));
             }
         }
-        if !self.entries.is_empty() {
-            let put = self.entries.iter().filter(|(_, e)| e.is_some()).count();
+        let shown: Vec<_> = (self.entries.iter())
+            .filter(|(id, _)| !self.entries_of_deleted.contains(id))
+            .collect();
+        if !shown.is_empty() {
+            let put = shown.iter().filter(|(_, e)| e.is_some()).count();
             out.push_str(&format!(
                 "  routes' library entries: {put} kept or changed, {} removed\n",
-                self.entries.len() - put
+                shown.len() - put
             ));
         }
         out
@@ -1031,6 +1038,11 @@ fn all_route_pins(c: &mut Conn) -> Result<RoutePins, postgres::Error> {
     Ok(route_pins_in(route_pins_text(c)?.as_deref()))
 }
 
+/// Between a route's id and a log entry's number in `route_library_pins`:
+/// the pins a deleted route had, laid aside when that entry gave its id to
+/// another route, for the entry's undo. (No id holds a line break.)
+const PARKED: char = '\n';
+
 /// The pins as they are written.
 fn route_pins_text(c: &mut Conn) -> Result<Option<String>, postgres::Error> {
     let row = c.query_opt(
@@ -1040,8 +1052,92 @@ fn route_pins_text(c: &mut Conn) -> Result<Option<String>, postgres::Error> {
     Ok(row.map(|r| r.get(0)))
 }
 
+/// The routes' pins written in `text`, those laid aside ([`PARKED`]) left
+/// out.
 fn route_pins_in(text: Option<&str>) -> RoutePins {
+    let mut out = kept_route_pins_in(text);
+    for pins in out.values_mut() {
+        pins.retain(|id, _| !id.contains(PARKED));
+    }
+    out
+}
+
+fn kept_route_pins_in(text: Option<&str>) -> RoutePins {
     (text.and_then(|t| serde_json::from_str(t).ok())).unwrap_or_default()
+}
+
+/// The routes' pins as they are kept, those laid aside among them
+/// ([`PARKED`]).
+fn kept_route_pins(c: &mut Conn) -> Result<RoutePins, postgres::Error> {
+    Ok(kept_route_pins_in(route_pins_text(c)?.as_deref()))
+}
+
+fn write_route_pins(c: &mut Conn, mut all: RoutePins) -> Result<(), postgres::Error> {
+    all.retain(|_, m| !m.is_empty());
+    let json = serde_json::to_string(&all).expect("serialises");
+    c.execute(
+        "INSERT INTO net_meta (key, value) VALUES ('route_library_pins', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+        &[&json],
+    )?;
+    Ok(())
+}
+
+/// The pins of a model's routes, and what is said of each route.
+type PinsAfter = (
+    BTreeMap<String, BTreeMap<String, String>>,
+    Vec<(String, String)>,
+);
+
+/// The pins `before` of a model's routes after log entry `seq` did `moved`
+/// to them; and what the audit says, by route.
+fn pins_after(
+    before: BTreeMap<String, BTreeMap<String, String>>,
+    seq: i64,
+    moved: &RoutesMoved,
+) -> PinsAfter {
+    let words = |pins: &BTreeMap<String, String>| {
+        let all: Vec<String> = pins.iter().map(|(k, r)| format!("{k} {r}")).collect();
+        all.join(", ")
+    };
+    let taken: BTreeSet<&String> = moved.taken().collect();
+    let mut out = BTreeMap::new();
+    let mut back = Vec::new();
+    let mut said = Vec::new();
+    for (id, pins) in before {
+        if let Some((route, at)) = id.split_once(PARKED) {
+            if moved.undoes.is_some_and(|u| at == u.to_string()) {
+                back.push((route.to_owned(), pins));
+            } else {
+                out.insert(id, pins);
+            }
+        } else if let Some(to) = moved.renamed.get(&id) {
+            said.push((
+                to.clone(),
+                format!("follow route {id}, renamed: {}", words(&pins)),
+            ));
+            out.insert(to.clone(), pins);
+        } else if taken.contains(&id) {
+            said.push((
+                id.clone(),
+                format!(
+                    "another route now: those of the one deleted laid aside: {}",
+                    words(&pins)
+                ),
+            ));
+            out.insert(format!("{id}{PARKED}{seq}"), pins);
+        } else {
+            out.insert(id, pins);
+        }
+    }
+    for (route, pins) in back {
+        said.push((
+            route.clone(),
+            format!("kept again for route {route}: {}", words(&pins)),
+        ));
+        out.entry(route).or_insert(pins);
+    }
+    (out, said)
 }
 
 /// The routes' library entries wanted for the routes' pins `pins` (route →
@@ -1065,7 +1161,7 @@ fn route_entry_changes(
     }
     let want = country::route_entries(model, &routes).map_err(refused)?;
     let have: BTreeMap<String, country::RouteEntry> = session
-        .route_library_entries()
+        .route_entries_kept()
         .into_iter()
         .map(|e| (e.id(), e))
         .collect();
@@ -1091,6 +1187,23 @@ pub struct Lost {
     pub release: String,
     /// The entries, by id: the route reads the line's instead.
     pub entries: Vec<String>,
+}
+
+/// Those of the route entries' changes `entries` that no route there now
+/// holds, before or after.
+fn of_deleted(
+    session: &Session,
+    entries: &[(String, Option<country::RouteEntry>)],
+) -> BTreeSet<String> {
+    let shown: BTreeSet<String> = (session.route_library_entries().iter())
+        .map(country::RouteEntry::id)
+        .collect();
+    let there =
+        |e: &country::RouteEntry| (e.routes.iter()).any(|r| session.has_object(Kind::Route, r));
+    (entries.iter())
+        .filter(|(id, e)| !shown.contains(id) && !e.as_ref().is_some_and(there))
+        .map(|(id, _)| id.clone())
+        .collect()
 }
 
 /// The routes of a line pinned to a release whose entries the line lacks:
@@ -2542,21 +2655,58 @@ impl Network {
     ) -> Result<(), NetError> {
         self.require_writer()?;
         let mut c = lock(&self.conn);
-        let mut all = all_route_pins(&mut c)?;
+        let mut all = kept_route_pins(&mut c)?;
         let model = all.entry(code.to_owned()).or_default();
         if pins.is_empty() {
             model.remove(route);
         } else {
             model.insert(route.to_owned(), pins.clone());
         }
-        all.retain(|_, m| !m.is_empty());
-        let json = serde_json::to_string(&all).expect("serialises");
-        c.execute(
-            "INSERT INTO net_meta (key, value) VALUES ('route_library_pins', $1)
-             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-            &[&json],
-        )?;
+        write_route_pins(&mut c, all)?;
         Ok(())
+    }
+
+    /// The routes' pins of model `code` follow what `actor`'s edit, log
+    /// entry `seq`, did to the routes ([`ohl_session::routes_moved`]), in
+    /// the unit of work the edit is written in: a route renamed keeps its
+    /// own; a deleted route's stay for it to come back, but no new route of
+    /// its id takes them. Each in the audit. Returned: those laid aside so,
+    /// by route.
+    pub fn route_pins_follow(
+        &self,
+        actor: &str,
+        code: &str,
+        seq: i64,
+        moved: &RoutesMoved,
+    ) -> Result<BTreeMap<String, BTreeMap<String, String>>, NetError> {
+        self.require_writer()?;
+        let mut c = lock(&self.conn);
+        let mut all = kept_route_pins(&mut c)?;
+        let Some(before) = all.remove(code) else {
+            return Ok(BTreeMap::new());
+        };
+        let (after, said) = pins_after(before.clone(), seq, moved);
+        if after == before {
+            return Ok(BTreeMap::new());
+        }
+        let at = format!("{PARKED}{seq}");
+        let aside = (after.iter())
+            .filter_map(|(id, pins)| Some((id.strip_suffix(&at)?.to_owned(), pins.clone())))
+            .collect();
+        all.insert(code.to_owned(), after);
+        write_route_pins(&mut c, all)?;
+        for (route, what) in said {
+            c.execute(
+                "INSERT INTO audit (user_name, action, target, detail) VALUES ($1, $2, $3, $4)",
+                &[
+                    &actor,
+                    &"library_pins.followed",
+                    &format!("{code}/{route}"),
+                    &what,
+                ],
+            )?;
+        }
+        Ok(aside)
     }
 
     /// Writes the use index of model `code`'s main branch: the rows of
@@ -2846,8 +2996,8 @@ pub fn plan_pins(
         }
     }
     let all_routes: Vec<String> = session.line().routes.iter().map(|r| r.id.clone()).collect();
-    let mut route_pins = all_route_pins(&mut c)?.remove(code).unwrap_or_default();
-    route_pins.retain(|r, _| all_routes.contains(r));
+    // (Those of a deleted route too: it finds its entries when it is back.)
+    let route_pins = all_route_pins(&mut c)?.remove(code).unwrap_or_default();
     let mut out = PinPlan {
         line: code.to_owned(),
         built,
@@ -2856,6 +3006,7 @@ pub fn plan_pins(
         route_pins: BTreeMap::new(),
         entries: Vec::new(),
         entries_held: BTreeSet::new(),
+        entries_of_deleted: BTreeSet::new(),
         pins_moved: BTreeSet::new(),
         shared: Vec::new(),
         put_back: BTreeMap::new(),
@@ -3064,6 +3215,7 @@ pub fn plan_pins(
         }
         out.entries = route_entry_changes(&mut c, session, &after, &route_pins)?;
         out.entries_held = held(session, &out.entries);
+        out.entries_of_deleted = of_deleted(session, &out.entries);
     }
     Ok(out)
 }
@@ -3137,9 +3289,8 @@ pub fn plan_route_pins_to(
     let model_pins: BTreeMap<String, String> =
         serde_json::from_str(&row.get::<_, String>(1)).unwrap_or_default();
     let latest = latest_releases(&mut c)?;
-    let all_routes: Vec<String> = session.line().routes.iter().map(|r| r.id.clone()).collect();
-    let mut pins = all_route_pins(&mut c)?.remove(code).unwrap_or_default();
-    pins.retain(|r, _| all_routes.contains(r));
+    // (Those of a deleted route too: it finds its entries when it is back.)
+    let pins = all_route_pins(&mut c)?.remove(code).unwrap_or_default();
     let before_pins = pins.get(route).cloned().unwrap_or_default();
     // What the route uses: kind → entry → the elements on it.
     let mut used: BTreeMap<String, BTreeMap<String, Vec<(Kind, String)>>> = BTreeMap::new();
@@ -3174,6 +3325,7 @@ pub fn plan_route_pins_to(
         route_pins: before_pins.clone(),
         entries: Vec::new(),
         entries_held: BTreeSet::new(),
+        entries_of_deleted: BTreeSet::new(),
         pins_moved: BTreeSet::new(),
         shared: Vec::new(),
         put_back: BTreeMap::new(),
@@ -3286,6 +3438,7 @@ pub fn plan_route_pins_to(
     out.put_back = put_back(session, &lost);
     out.entries = route_entry_changes(&mut c, session, &model, &all_after)?;
     out.entries_held = held(session, &out.entries);
+    out.entries_of_deleted = of_deleted(session, &out.entries);
     // What changes in the route's set, per kind.
     let before_entries = session.route_library_entries();
     let mut after_entries: BTreeMap<String, country::RouteEntry> =

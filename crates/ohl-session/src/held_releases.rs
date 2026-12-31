@@ -11,6 +11,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::routes_moved::Unsure;
 use crate::versions::{MAIN, State};
 use crate::{Applied, Command, Kind, Object, Session, SessionError, country};
 
@@ -26,7 +27,32 @@ pub(crate) struct Said {
     back: Vec<String>,
     /// The kinds of library they held.
     kinds: BTreeSet<String>,
+    /// Routes that come as new ones under the id of one deleted, whose
+    /// releases they do not take, with the kinds of library.
+    new: BTreeMap<String, BTreeSet<String>>,
+    /// Routes of which it is not certain whether they are one that went,
+    /// under another id.
+    unsure: BTreeMap<String, Unsure>,
 }
+
+/// Route `to`, of which it is not certain whether it is one of `u`: in one
+/// line.
+pub(crate) fn unsure_short(to: &str, u: &Unsure) -> String {
+    let ids: Vec<String> = u.0.iter().cloned().collect();
+    let kinds: Vec<&str> = u.1.iter().map(|k| kind_words(k)).collect();
+    let (which, whose) = match &ids[..] {
+        [one] => (format!("route {one}"), "its"),
+        _ => (format!("one of {}", named(&ids)), "their"),
+    };
+    format!(
+        "NOT CHECKED: route {to} may be {which} under another id: {whose} library releases ({}) \
+         are not taken over",
+        kinds.join(", ")
+    )
+}
+
+/// Why a route of [`Said::unsure`] is marked out of date.
+pub(crate) const UNSURE: &str = "a new route, without the library releases of the one it may be";
 
 /// `route A`, or `routes A, B and 3 more`.
 fn named(routes: &[String]) -> String {
@@ -39,7 +65,7 @@ fn named(routes: &[String]) -> String {
 }
 
 /// A library kind in words.
-fn kind_words(kind: &str) -> &str {
+pub(crate) fn kind_words(kind: &str) -> &str {
     match kind {
         "cables" => "wires",
         "structures" => "structure types",
@@ -99,9 +125,54 @@ impl Said {
         })
     }
 
+    /// The new routes under an id that had some: a short line, the rest
+    /// under it.
+    fn new_note(&self) -> Option<String> {
+        if self.new.is_empty() {
+            return None;
+        }
+        let ids: Vec<String> = self.new.keys().cloned().collect();
+        let kinds: BTreeSet<&str> = self.new.values().flatten().map(|k| kind_words(k)).collect();
+        let kinds: Vec<&str> = kinds.into_iter().collect();
+        let (short, comes) = match &ids[..] {
+            [one] => (format!("route {one}"), "comes as a new route"),
+            many => (format!("{} routes", many.len()), "come as new routes"),
+        };
+        Some(format!(
+            "NOT CHECKED: {short} {comes}, without the library releases of a deleted one ({})\n\
+             {}: this line kept releases for a deleted route of the same id. What is brought in \
+             holds none for it, so it is taken for another route, and those releases go. It is \
+             read with the model's own libraries: if it is the same route after all, with a \
+             lighter wire or a weaker type than its own its sags, tensions and loads can come out \
+             too low. Then choose its releases again (OHL-Server, Library pins of a route); check \
+             it either way.",
+            kinds.join(", "),
+            named(&ids)
+        ))
+    }
+
+    /// The routes that may be one that went: a short line each, the rest
+    /// under it.
+    fn unsure_notes(&self) -> impl Iterator<Item = String> {
+        self.unsure.iter().map(|(to, u)| {
+            format!(
+                "{}\n{to} has alignments of what went, but its data changed too, or it has only \
+                 some of them, or those of several routes: whether it is the same route is not \
+                 certain, so it is taken for a new one. It is read with the model's own \
+                 libraries: if it is the same route after all, with a lighter wire or a weaker \
+                 type than its own its sags, tensions and loads can come out too low. Then choose \
+                 its releases again (OHL-Server, Library pins of a route); check it either way.",
+                unsure_short(to, u)
+            )
+        })
+    }
+
     /// The notes of a merge's plan.
     pub(crate) fn notes(&self) -> impl Iterator<Item = String> {
-        self.back_note().into_iter().chain(self.stay_note())
+        (self.back_note().into_iter())
+            .chain(self.new_note())
+            .chain(self.unsure_notes())
+            .chain(self.stay_note())
     }
 
     /// The log entry's note: `note` and what is said, a line each in short.
@@ -117,23 +188,47 @@ impl Said {
 
 impl Session {
     /// What is to be said of the routes' library releases when the line
-    /// worked on becomes `after`.
-    pub(crate) fn releases_said(&self, after: &State) -> Result<Said, SessionError> {
-        let entries = self.route_library_entries();
-        let holds: BTreeSet<&str> = (entries.iter())
-            .flat_map(|e| e.routes.iter().map(String::as_str))
-            .collect();
+    /// worked on becomes `after`; `same`: of a merge, the routes it may
+    /// bring that are those the line keeps releases for
+    /// ([`Session::same_routes_of`]).
+    pub(crate) fn releases_said(
+        &self,
+        after: &State,
+        same: Option<&BTreeSet<String>>,
+    ) -> Result<Said, SessionError> {
+        let entries = self.route_entries_kept();
+        let mut holds: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        for e in &entries {
+            for r in &e.routes {
+                holds.entry(r).or_default().insert(&e.kind);
+            }
+        }
+        let mut moved = self.routes_moved_to(after);
+        if let Some(same) = same {
+            moved.only_certain(same);
+        }
         let from = (Kind::Route, String::new());
-        let mut said = Said::default();
+        let mut said = Said {
+            unsure: self.unsure_kinds(&moved),
+            ..Said::default()
+        };
         let mut back = BTreeSet::new();
         for (key, _) in after.objects.range(from..) {
             if key.0 != Kind::Route {
                 break;
             }
-            if holds.contains(key.1.as_str()) {
-                said.stay.push(key.1.clone());
-            } else if !self.objects.contains_key(key) {
-                back.insert(key.1.clone());
+            let id = key.1.as_str();
+            let was = moved.before(id);
+            let new = was.is_none() && same.is_some_and(|s| !s.contains(id));
+            match (holds.get(was.unwrap_or(id)), was) {
+                (Some(kinds), None) if new => {
+                    let kinds = kinds.iter().map(|k| (*k).to_owned()).collect();
+                    said.new.insert(key.1.clone(), kinds);
+                }
+                (Some(_), _) => said.stay.push(key.1.clone()),
+                (None, None) if said.unsure.contains_key(id) => {}
+                (None, None) => _ = back.insert(key.1.clone()),
+                (None, Some(_)) => {}
             }
         }
         if !back.is_empty() {
@@ -148,7 +243,7 @@ impl Session {
     /// becomes `after` (a revert's plan; [`crate::versions::MergePlan::notes`]
     /// has a merge's).
     pub fn releases_notes(&self, after: &State) -> Result<Vec<String>, SessionError> {
-        Ok(self.releases_said(after)?.notes().collect())
+        Ok(self.releases_said(after, None)?.notes().collect())
     }
 
     /// The entries of the routes' library releases the line worked on holds,
@@ -215,10 +310,14 @@ impl Session {
     ) -> Result<(), SessionError> {
         self.conn
             .set_entry_note(applied.seq, &said.log_note(note))?;
-        if !said.back.is_empty() && self.current == MAIN {
-            let why = "back without the library releases it once held";
-            let marks = (said.back.iter())
-                .map(|r| (r.clone(), why.to_owned()))
+        let any = !(said.back.is_empty() && said.new.is_empty() && said.unsure.is_empty());
+        if any && self.current == MAIN {
+            let back = "back without the library releases it once held";
+            let new = "a new route, without the library releases of a deleted one";
+            let marks = (said.back.iter().map(|r| (r, back)))
+                .chain(said.new.keys().map(|r| (r, new)))
+                .chain(said.unsure.keys().map(|r| (r, UNSURE)))
+                .map(|(r, why)| (r.clone(), why.to_owned()))
                 .collect();
             Self::write_stale(&*self.conn, applied.seq, user, &marks)?;
         }

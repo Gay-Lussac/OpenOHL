@@ -416,6 +416,16 @@ and `library_page`: entries of the route's own release are missing on the line.
 A notice in `out_of_date` tells the same to who works on the route. Test:
 `entries_lost_are_listed_and_put_back`.
 
+- **Pins follow their route** (2026-12-31, `network_follow.rs`): a rename on
+  main moves the route's pins and library entries in the edit's own unit of
+  work, audited (`library_pins.followed`). Who may rename the route needs no
+  right on the library: no entry changes but for the route it names. A new
+  route under the id of a deleted one takes neither; its maker is told of the
+  kinds of library they may see. Saved and open working sets follow only where
+  their owner may see the new id. Test:
+  `a_routes_pins_and_the_working_sets_follow_it`.
+- **Accepted.** Who makes a route under the id of a deleted one learns that it
+  had library releases of its own, and which.
 - **Who is told** sees the route and the library kind: the page, the window and
   the notice are filtered by the same two questions as the pins themselves. No
   entry is named.

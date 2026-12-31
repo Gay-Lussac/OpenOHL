@@ -169,14 +169,43 @@ that still lack theirs and [puts them
 back](ohl-server.md#a-route-whose-entries-are-missing); until then such a route
 is NOT CHECKED.
 
-A route that was deleted and comes back this way may have lost its releases
-meanwhile (the next change of the line's pins drops those of routes that are not
-there). It is then read with the line's own libraries, and that is said in red:
-*NOT CHECKED: route R is back without the library releases it once held
-(wires)*. On the main branch its results are marked out of date. Why it
-matters: with a lighter wire or a weaker type than its own, its sags,
-tensions and loads can come out too low. Choose its releases again, then check
-the route.
+#### A route renamed, deleted or made anew
+
+*Built 2026-12-31, in active development, not approved yet.*
+
+- **Renamed** (or renamed by a merge): the route keeps its own library
+  releases, in a project file and on a network, there with its pins. Undo and
+  redo take them along. The working sets, saved and open, the mark *out of
+  date* and the routes a branch works on name it by the new id too; a working
+  set on a network only where its user may see the new id.
+- **Deleted**: its releases wait for it. No list, count, bill of parts or check
+  has them meanwhile. The route given back by an undo, a revert, a roll-back or
+  a merge finds them again.
+- **A new route under the id of a deleted one**, typed or renamed onto it, does
+  not take them; that is said at once and in the log (*Route R is a new route:
+  the library releases of its own that a deleted route R had are not taken
+  over*). Undoing it finds the deleted route's again.
+- **A merge** that brings a route under such an id takes it for the deleted one
+  when the branch holds releases for it, or, for a revision, when the revision
+  both come from has the route. Else it is a new route, and NOT CHECKED: *route
+  R comes as a new route, without the library releases of a deleted one
+  (wires)*; its results are marked out of date. If it is the same route after
+  all, choose its releases again: with a lighter wire or a weaker type than its
+  own, its sags, tensions and loads can come out too low.
+- **Offline work or a merge** holds a rename as one route deleted and one made.
+  It counts as a rename where all the alignments went onto the new route and
+  nothing but the id changed. Where its data changed too, or it has the
+  alignments of several deleted routes or only some of one's, that is not
+  certain: the route is a new one and NOT CHECKED, *route S may be route R under
+  another id: its library releases (wires) are not taken over*. Choose them
+  again if it is the same route. (A branch that holds the releases on the new id
+  tells it: then they go along.)
+
+A route can also come back when its releases were given to no one any more (a
+new route had its id in between). It is then read with the line's own
+libraries, and that is said in red: *NOT CHECKED: route R is back without the
+library releases it once held (wires)*, its results marked out of date on the
+main branch. Choose its releases again, then check the route.
 
 ## Branches and tags
 

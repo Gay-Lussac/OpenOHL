@@ -2699,8 +2699,10 @@ impl NetHost {
             .collect();
         if ids.is_empty() {
             m.parts.follow(None);
+            self.open_sets_follow(code);
             return;
         }
+        let followed = self.open_sets_follow(code);
         #[cfg(debug_assertions)]
         let whole_way = self.fed_whole(code, changed, all);
         // Every replica holds the settings and the library files.
@@ -2725,6 +2727,7 @@ impl NetHost {
                 continue;
             };
             let touches = all
+                || followed.contains(&id)
                 || again.meets(&ws.extent)
                 // (A second guard no test needs: such a set meets the change
                 // by another of these too.)
@@ -2778,6 +2781,8 @@ impl NetHost {
                 changed,
             );
             match kept {
+                // (Its picks are not those its rows were worked out for.)
+                _ if followed.contains(&f.client) => f.users_whole = true,
                 Ok(rows) if !all => f.rows = Some((None, rows)),
                 Ok(_) if !f.by_place => {
                     let rows = look.renewed(&f.ws.sent, &mut f.ws.extent, &reach, changed);
@@ -2947,7 +2952,7 @@ impl NetHost {
             if let Some(c) = self.clients.get_mut(&id) {
                 c.ws = Some(ws);
             }
-            if !rows.is_empty() {
+            if !rows.is_empty() || followed.contains(&id) {
                 out.push((id, rows));
             }
             said.extend(notes.into_iter().map(|text| (id, text)));
@@ -2970,7 +2975,9 @@ impl NetHost {
                     user: Some(user.to_owned()),
                     what: Some(what.to_owned()),
                     rows,
-                    spec: None,
+                    spec: (followed.contains(&id))
+                        .then(|| self.clients.get(&id)?.ws.as_ref().map(|w| w.spec.clone()))
+                        .flatten(),
                 }))),
             );
         }
@@ -4409,6 +4416,9 @@ impl NetHost {
             }
             return;
         }
+        if let Some(text) = self.aside_words(code, rights) {
+            self.push(client, None, None, Some(ServerMsg::Notice { text }));
+        }
         let said = match op {
             // (Of whichever branch.)
             Op::RollBackLine { .. } => {
@@ -5037,6 +5047,8 @@ impl NetHost {
                 &mut restricted,
             );
         }
+        // (Who may see a route's new id: by where it lies now.)
+        self.lists_follow((user, code, line), op, applied)?;
         let tiles: Vec<TileKey> = touched.into_iter().collect();
         let large = whole || tiles.len() > self.options.large_tiles;
         Ok((

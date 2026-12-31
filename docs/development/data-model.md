@@ -5405,7 +5405,12 @@ takes which entries (`Line::route_libraries`, not stored in the line
 file: made from these rows when the line is read). The rows change only
 with the pins (`Session::library_pins_update_with`, one log entry of kind
 `library_pins`; a user's command putting or deleting one is refused) and
-always the whole way (the line made again). No revision or tree holds
+with their route (`ohl_session::routes_moved`, since 2026-12-31): renamed,
+they name it by its new id, in the rename's own log entry; deleted, they
+stay, naming a route that is not there, and are read by nothing
+(`Session::route_library_entries` leaves them out,
+`Session::route_entries_kept` has them); a new route of that id takes them
+off. Always the whole way (the line made again). No revision or tree holds
 them: a state brought back (`Session::set_working`) leaves the rows as the
 branch has them, and a branch made from a revision takes those of the
 branch worked on (since 2026-12-31). Marked out of date are the
@@ -5415,6 +5420,31 @@ alone). The rights read a row as the entry of its library file
 (`rights::Target::object`: kind, file, entry), as the file itself. **An older program refuses
 a project of schema 9** — it would solve those routes with the model's
 entries; nothing in an older project changes when it opens (it has none).
+
+#### What names a route by its id
+
+What a rename of the route does to it (2026-12-31; built, in active
+development, not approved yet). On a network: an edit of the main branch, in
+its own unit of work.
+
+| Where | Follows a rename | Why, or what then |
+|---|---|---|
+| an alignment's `route`, a structure's `routes` | yes | part of the rename |
+| rights, a route's settings and protection (network) | yes | [rights and ids](server-security-review.md#rights-and-ids) |
+| the route's own library entries (`route:…` rows) | yes | above; undo, redo and a merge too |
+| `route_library_pins` (network) | yes | audited `library_pins.followed` |
+| `working_sets`, `stale_routes` (project and `line_meta`) | yes | on the main branch |
+| `branch_scopes` of the branch the route is renamed on | yes | a rename on main leaves the branches' own: they hold the route as it was when they were made, until main is merged into them |
+| saved working sets (`working_set` rows) and the sets open now (network) | yes | where their owner may see the new id; else as they were |
+| the structures a working set's part goes between (`structures` picks) | no | a structure renamed: the part is to be picked again |
+| a branch's record (`route_branches`), its grants, approvals, submissions; the audit; the routes' histories (`vc_route_*`); log and stream | no | they say what was, under the ids of then |
+| an offline working set taken before | no | its own copy; what differs is said when it is brought back |
+| a check's rule file (`[check] routes`, `alignments`) and the scope ticked in a check's window | no | the check is refused, naming the route: tick the routes again |
+| OHL-Design's own choices (ticks per branch, routes worked on or hidden, a sheet's or drawing's route) | no | tick or choose again (open) |
+
+A change taken back or done again leaves a route what it was in the change
+itself: a route renamed (and changed in the same step) is the same route, one
+made for a deleted one under another id is not.
 
 #### How project lines, revisions and the log fit together
 
@@ -6886,7 +6916,9 @@ lib_request    (id bigserial PRIMARY KEY, kind text, file text, -- file: the net
                 line_id text REFERENCES line, branch text,   -- where its requester uses it
                 released text)                               -- the release it came in
 line.library_pins                                            -- kind → release (jsonb)
-net_meta 'route_library_pins'                                -- model → route → kind → release (JSON; C3's question 16, no schema step)
+net_meta 'route_library_pins'                                -- model → route → kind → release (JSON; C3's question 16, no schema step);
+                                                             -- a deleted route's stay; `ROUTE⏎SEQ`: laid aside by log entry SEQ,
+                                                             -- which gave the id to another route, for its undo (2026-12-31)
 line.built                                                   -- pinned; moved only by who
                                                              -- reviews the whole line
 net_meta library_rev                                         -- each library change adds one

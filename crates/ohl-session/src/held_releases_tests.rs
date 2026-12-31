@@ -13,7 +13,7 @@ const WIRE: &str = "acsr-drake-26-7";
 
 /// The synthetic line, its route `branch` on a wire 25 % heavier than the
 /// model's of the same name (INVENTED), committed.
-fn pinned(name: &str) -> (Session, RouteEntry) {
+pub(crate) fn pinned(name: &str) -> (Session, RouteEntry) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-held-{}-{name}", std::process::id())),
@@ -41,7 +41,7 @@ fn pinned(name: &str) -> (Session, RouteEntry) {
     (s, entry)
 }
 
-fn pin(s: &mut Session, entry: &RouteEntry, there: bool) {
+pub(crate) fn pin(s: &mut Session, entry: &RouteEntry, there: bool) {
     let entries = [(entry.id(), there.then(|| entry.clone()))];
     s.library_pins_update_with("ana", &[], &entries, &Default::default(), "pins")
         .unwrap()
@@ -57,7 +57,7 @@ fn shift(s: &mut Session, id: &str) {
 }
 
 /// The wire type the route's section is read with, and its largest sag.
-fn read_with(s: &Session) -> (String, f64) {
+pub(crate) fn read_with(s: &Session) -> (String, f64) {
     let line = s.line().reading_wires().into_owned();
     let wire = line.sections.iter().find(|x| x.id == "S3").unwrap();
     let mut cables = ohl_cables::Library::default();

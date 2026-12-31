@@ -351,7 +351,7 @@ impl NetHost {
                 }
             }
         }
-        for e in m.session.route_library_entries() {
+        for e in m.session.route_entries_kept() {
             look(&e.kind, &e.file, Some(&e.entry));
         }
         for (id, _) in &plan.entries {
