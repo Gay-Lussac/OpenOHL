@@ -69,6 +69,62 @@ pub fn resolved(
     Ok((line, types))
 }
 
+/// The library entries structures are spotted with along a route that holds
+/// versions of its own ([`of_route`]).
+pub struct OfRoute {
+    /// The structure types, the route's own versions under the ids of the
+    /// model's.
+    pub types: StructureLibrary,
+    /// The insulator assemblies, likewise.
+    pub insulators: InsulatorLibrary,
+    /// The wire asked for alone, in the route's own version; none: the
+    /// model's.
+    pub wires: Option<ohl_cables::Library>,
+    /// The note to say with the result.
+    pub note: String,
+}
+
+/// What `line`'s alignment `on` is spotted with when its route holds versions
+/// of its own (none: the model's libraries): the types and assemblies of
+/// `types` and `insulators`, which hold every version as the engine reads them,
+/// and the wire `wire` from the routes' `entries`.
+pub fn of_route(
+    line: &Line,
+    on: &str,
+    (types, insulators): (&StructureLibrary, &InsulatorLibrary),
+    entries: &[crate::country::RouteEntry],
+    wire: &str,
+) -> Result<Option<OfRoute>, String> {
+    let libs = &line.route_libraries;
+    let route = line.alignments.iter().find(|a| a.id == on);
+    let k = libs.of_route(route.map_or(on, |a| a.route.as_str()));
+    let Some(set) = libs.set(k) else {
+        return Ok(None);
+    };
+    let (types, insulators) = libs.structure_libraries(k, types, insulators);
+    let mut wires = None;
+    if libs.qualified(k, "cables", wire).is_some() {
+        let own = (entries.iter())
+            .find(|e| {
+                e.kind == "cables"
+                    && e.entry == wire
+                    && e.routes.iter().any(|r| set.routes.contains(r))
+            })
+            .ok_or_else(|| format!("wire type {wire}: the route's own version is not there"))?;
+        let mut library = ohl_cables::Library::default();
+        library
+            .add_toml(Path::new(&own.file), &own.text)
+            .map_err(|e| e.to_string())?;
+        wires = Some(library);
+    }
+    Ok(Some(OfRoute {
+        types: types.into_owned(),
+        insulators: insulators.into_owned(),
+        wires,
+        note: format!("spotted with {}", libs.words(k)),
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

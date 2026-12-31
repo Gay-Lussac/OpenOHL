@@ -743,6 +743,96 @@ fn spot_structures_say_the_time_before_run() {
     );
 }
 
+/// A route on versions of its own of a wire and of a structure type: the
+/// structures are spotted along it on those, as on a line whose library holds
+/// them; along the other route on the line's (2026-12-31; before, always on
+/// the line's, without a word).
+#[test]
+fn spot_structures_reads_the_routes_own_versions() {
+    let ex = root().join("examples/synthetic-line");
+    let read = |p: &std::path::Path| std::fs::read_to_string(p).unwrap();
+    let wires = read(&root().join("libraries/cables/acsr-examples.ohlw"));
+    let kind = read(&ex.join("Structures/type-02.ohls"));
+    // (25 % heavier, the arms 2 m lower: INVENTED.)
+    let heavy = wires.replace("\"1.094 lbm/ft\"", "\"1.3675 lbm/ft\"");
+    let low = kind.replace("\"0 m\", \"30 m\"]", "\"0 m\", \"28 m\"]");
+    assert!(heavy != wires && low != kind);
+    // The proposal along `route`, a structure of the type pinned, on a project
+    // of these files, `own` holding the other versions.
+    let spotted = |name: &str, wires: &str, kind: &str, own: Option<&str>, route: &str| {
+        let m = typed_project(name);
+        let mut sources = m.sources.clone();
+        drop(m);
+        sources.terrain = Some(ex.join("synthetic-survey.csv"));
+        let mut s = ohl_session::Session::open(&sources.file).unwrap();
+        s.put_library_file("tester", "cables", "acsr-examples.ohlw", wires)
+            .unwrap();
+        s.put_library_file("tester", "structures", "type-02.ohls", kind)
+            .unwrap();
+        if let Some(on) = own {
+            let entry = |kind: &str, file: &str, id: &str, text: &str| {
+                let entry = ohl_session::country::RouteEntry {
+                    kind: kind.into(),
+                    file: file.into(),
+                    entry: id.into(),
+                    version: "0123456789abcdef".into(),
+                    text: text.into(),
+                    routes: vec![on.into()],
+                };
+                (entry.id(), Some(entry))
+            };
+            let entries = [
+                entry("cables", "acsr-examples.ohlw", "acsr-drake-26-7", &heavy),
+                entry("structures", "type-02.ohls", "type-02", &low),
+            ];
+            s.library_pins_update_with("tester", &[], &entries, &Default::default(), "pinned")
+                .unwrap()
+                .unwrap();
+        }
+        drop(s);
+        let mut h = harness(model::load(sources, &|_| {}).unwrap());
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        r.spot.open(&r.model);
+        r.spot.route = route.into();
+        r.spot.cost_path = Some(ex.join("unit-costs.ohlcost"));
+        r.spot.pins = vec![(310.0, Some("type-02".into()))];
+        r.spot.start(&r.model, &ctx);
+        let t0 = std::time::Instant::now();
+        while h.state_mut().ready().unwrap().spot.running() {
+            assert!(t0.elapsed().as_secs() < 300, "no proposal in 300 s");
+            h.step();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let r = h.state_mut().ready().unwrap();
+        let (rp, run, _) = match &r.spot.result {
+            Some(Ok(x)) => x,
+            other => panic!("{name}: {:?}", other.as_ref().map(|x| x.as_ref().err())),
+        };
+        let said = rp
+            .notes
+            .iter()
+            .any(|n| n.contains("the library set of route"));
+        assert_eq!(said, own == Some(route), "{name}: {:?}", rp.notes);
+        (
+            format!("{:?}", run.result.structures),
+            format!("{:?}", run.result.spans),
+        )
+    };
+    let model = spotted("spot-model", &wires, &kind, None, "main");
+    let heavy_wire = spotted("spot-heavy", &heavy, &kind, None, "main");
+    let both = spotted("spot-both", &heavy, &low, None, "main");
+    assert!(model != heavy_wire && heavy_wire != both);
+    assert_eq!(
+        spotted("spot-own", &wires, &kind, Some("main"), "main"),
+        both
+    );
+    assert_eq!(
+        spotted("spot-other", &wires, &kind, Some("branch"), "main"),
+        model
+    );
+}
+
 #[test]
 fn spot_structures_numbers_keep_their_ranges() {
     let mut h = harness(typed_project("spot-ranges"));

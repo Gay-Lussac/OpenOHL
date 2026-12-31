@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (Spot structures: the route's own versions)
+
+Built, in active development (not approved yet). [Guide](../user-guide/spotting.md#in-the-application). No calculation and no file format changes.
+
+- **What was wrong:** along a route with releases of its own, OHL-Design's Spot structures window took the line's versions of the structure types, insulator assemblies and wire,
+  without a word: NOT ON THE SAFE SIDE where the route's own wire is heavier or its type lower.
+- **Now** it takes the route's own, by the same code as `ohl spot`, and says so with the proposal. Proposals made before along such a route are to be made again.
+
 ## 2026-12-31 (the thermal rating takes a route's own default values)
 
 Built, in active development (not approved yet). [Theory and size](../theory/route-parameters.md#sections-on-routes-of-different-parameters-the-worst-kept),

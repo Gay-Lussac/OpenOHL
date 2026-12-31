@@ -113,6 +113,8 @@ struct Inputs {
     cables: ohl_cables::Library,
     cost_path: PathBuf,
     options: RouteOptions,
+    /// Said with the proposal: the route's own versions it is made with.
+    note: Option<String>,
 }
 
 /// The Spot structures window.
@@ -328,14 +330,30 @@ impl SpotWindow {
                 Err(e) => return Err(format!("pinned structure at {shown:.1} m: {e}")),
             }
         }
+        // The route's own versions of the types, assemblies and the wire
+        // (2026-12-31; before, the line's).
+        let entries = (model.session()).map_or_else(Vec::new, |s| s.route_library_entries());
+        let every = (&types, &insulators);
+        let own = ohl_session::libraries::of_route(
+            &model.line,
+            &self.route,
+            every,
+            &entries,
+            &self.cable,
+        )?;
+        let (types, insulators, wires, note) = match own {
+            Some(o) => (o.types, o.insulators, o.wires, Some(o.note)),
+            None => (types, insulators, None, None),
+        };
         Ok(Inputs {
             line: ohl_line::Line::clone(&model.line),
             ground,
             types,
             insulators,
-            cables: model.library.clone(),
+            cables: wires.unwrap_or_else(|| model.library.clone()),
             cost_path,
             options: self.options(weather, cases, pinned),
+            note,
         })
     }
 
@@ -550,6 +568,7 @@ impl SpotWindow {
             cables,
             cost_path,
             options,
+            note,
         } = match self.inputs(model) {
             Ok(i) => i,
             Err(e) => {
@@ -585,6 +604,7 @@ impl SpotWindow {
                     &cost,
                     &options,
                 )?;
+                rp.notes.extend(note);
                 if let Some(path) = &rules_path {
                     let t = Instant::now();
                     add_obstacles(
@@ -1133,7 +1153,11 @@ impl SpotWindow {
         let types: Vec<String> = model
             .types
             .as_ref()
-            .map(|(t, _)| t.ids().map(str::to_owned).collect())
+            .map(|(t, _)| {
+                // (A route's own version goes by the type's id.)
+                let own = |id: &&str| ohl_line::route_libraries::entry_of(id) == *id;
+                t.ids().filter(own).map(str::to_owned).collect()
+            })
             .unwrap_or_default();
         ui.vertical(|ui| {
             let mut remove = None;

@@ -266,44 +266,6 @@ fn range(text: &str) -> Result<[f64; 2], String> {
     if b > a { Ok([a, b]) } else { Err(bad()) }
 }
 
-/// The library set of alignment `route`'s route.
-fn route_set(line: &ohl_line::Line, route: &str) -> usize {
-    let of = line.alignments.iter().find(|a| a.id == route);
-    line.route_libraries
-        .of_route(of.map_or(route, |a| a.route.as_str()))
-}
-
-/// The wire `id` as library set `set` of the project `file` holds it, alone
-/// in a library; none where the set has no version of its own of it, or a
-/// wire library was `given`.
-fn own_wire(
-    file: &Path,
-    line: &ohl_line::Line,
-    set: usize,
-    id: &str,
-    given: bool,
-) -> Result<Option<ohl_cables::Library>, String> {
-    if given || line.route_libraries.qualified(set, "cables", id).is_none() {
-        return Ok(None);
-    }
-    let Some(of) = line.route_libraries.set(set) else {
-        return Ok(None);
-    };
-    let session = crate::project::open_read_only(file)?;
-    let entries = session.route_library_entries();
-    let own = (entries.iter())
-        .find(|e| {
-            e.kind == "cables" && e.entry == id && e.routes.iter().any(|r| of.routes.contains(r))
-        })
-        .ok_or_else(|| format!("wire type {id}: the route's own version is not in the project"))?;
-    let mut library = ohl_cables::Library::default();
-    library
-        .add_toml(Path::new(&own.file), &own.text)
-        .map_err(|e| e.to_string())?;
-    crate::wires::say_left_out(&library);
-    Ok(Some(library))
-}
-
 /// `ohl spot`.
 pub fn spot(args: &SpotArgs) -> Result<(), String> {
     let line = crate::project::load_line(&args.file)?;
@@ -323,25 +285,30 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
     )?;
     let (every_type, every_ins) = types_of(&libs)?;
     let mut library = crate::wires::load(&libs.cables)?;
-    // The route's own versions, under the ids they have in its library set.
-    let set = route_set(&line, &route);
-    // (Not where an option gives the library.)
-    let (mut types, mut ins) =
-        (line.route_libraries).structure_libraries(set, &every_type, &every_ins);
-    if args.types.is_some() {
-        types = std::borrow::Cow::Borrowed(&every_type);
-    }
-    if args.insulators.is_some() {
-        ins = std::borrow::Cow::Borrowed(&every_ins);
-    }
-    if let Some(wire) = own_wire(&args.file, &line, set, &args.cable, args.library.is_some())? {
-        library = wire;
-    }
-    if set > 0 {
+    let (mut types, mut ins) = (every_type.clone(), every_ins.clone());
+    // The route's own versions, but for the libraries given by an option.
+    let entries = match crate::project::is_project(&args.file) {
+        true => crate::project::open_read_only(&args.file)?.route_library_entries(),
+        false => Vec::new(),
+    };
+    let every = (&every_type, &every_ins);
+    if let Some(own) =
+        ohl_session::libraries::of_route(&line, &route, every, &entries, &args.cable)?
+    {
+        if args.types.is_none() {
+            types = own.types;
+        }
+        if args.insulators.is_none() {
+            ins = own.insulators;
+        }
+        if let (Some(wire), None) = (own.wires, &args.library) {
+            crate::wires::say_left_out(&wire);
+            library = wire;
+        }
         let given = args.types.is_some() || args.insulators.is_some() || args.library.is_some();
         println!(
-            "note: spotted with {}{}",
-            line.route_libraries.words(set),
+            "note: {}{}",
+            own.note,
             if given {
                 ", but for the libraries given"
             } else {
