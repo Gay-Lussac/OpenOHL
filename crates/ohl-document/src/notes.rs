@@ -850,6 +850,11 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("Members without a known capacity"),
     ),
     (
+        "no ground is chosen on this computer",
+        Some(About::Ground),
+        Some("No ground is chosen, though the project keeps terrain surfaces"),
+    ),
+    (
         "how many withheld points are left out could not be read",
         Some(About::Ground),
         Some("How many withheld LiDAR points are left out could not be read"),

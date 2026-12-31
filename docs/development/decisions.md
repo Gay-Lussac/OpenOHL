@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (hosting and joining keep the ground)
+
+Built, in active development (not approved yet). [Guide](../user-guide/server.md#the-ground-of-who-joins).
+
+- **What was wrong:** File › Start hosting opens the server's copy of the project, and Stop hosting the project again, as files of their own. The copy had
+  none of what this user shows of the project, so the ground was no longer the surface chosen, nor the survey file given: the one made from the LiDAR points
+  stood in, or none. A survey file was lost after Stop hosting too. Who joined had the same. Every check, height and quantity was made on that ground. The
+  clearance results named it, nothing said that it was another one; where it lies lower, a wire too near the ground passes.
+- **Now** the host keeps the ground, the survey file, the other surfaces, the classes hidden and the branch, when hosting starts and when it stops.
+- **Who joins** without a choice of their own gets the surface of the checks, else the only one the project keeps. With several and none for the checks, none
+  is taken at random: the views, the status bar and every result made on the ground say *no ground is chosen*, red and not on the safe side. The same is said
+  of any project whose ground nobody chose on this computer.
+- **The Host window** says it beforehand where the others get another ground than the host.
+- **The branch, too:** a copy opened on the branch worked on last sent its edits to the main line. They now go to the branch shown.
+- **To be run again:** clearances and heights worked out while hosting or joined before today, where the project names no surface for the checks.
+- The heights report names the ground made from the LiDAR points as such; before, *the project's ground*.
+
 ## 2026-12-31 (the string check starts beside the window)
 
 Built, in active development (not approved yet). [Measured](performance.md#the-string-check-under-every-parameter-set-2026-12-31). No result changes.

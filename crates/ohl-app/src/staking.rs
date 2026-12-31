@@ -129,6 +129,7 @@ impl StakingWindow {
         let line = model.line.clone();
         let types = model.types.as_ref().map(|(t, _)| t.clone());
         let ground = model.ground.clone();
+        let not_chosen = crate::check_ground::not_chosen(model);
         let (tx, rx) = channel();
         let c = ctx.clone();
         let (stake_options, leg_options) = (self.stake_options, self.leg_options);
@@ -167,11 +168,11 @@ impl StakingWindow {
             let line = ohl_loads::route_types::reading_types(&line);
             let mut table = ohl_line::staking::staking(&line, types.as_ref(), &height);
             if ground.is_none() {
-                table.notes.insert(
-                    0,
-                    "no terrain surface in the project: the ground columns are empty".into(),
-                );
+                table
+                    .notes
+                    .insert(0, "no ground: the ground columns are empty".into());
             }
+            table.notes.splice(0..0, not_chosen);
             let legs = types.as_ref().map(|t| {
                 ohl_construction::legs::legs(
                     &line,

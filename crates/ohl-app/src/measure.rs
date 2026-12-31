@@ -319,6 +319,9 @@ fn ground_notes(model: &Model) -> Vec<String> {
         crate::check_ground::PREFIX,
         g.words
     )];
+    if model.check_surface.is_none() {
+        out.extend(crate::check_ground::not_chosen(model));
+    }
     if let Some(c) = g.lidar_cell {
         out.push(crate::check_ground::lidar_note(c));
     }

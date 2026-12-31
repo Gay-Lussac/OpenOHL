@@ -271,6 +271,7 @@ impl LineFoundations {
             ahead_deg: model.line.display.ahead_deg,
             notes: (model.line.reference_note().into_iter())
                 .chain(crate::structure_app::models_file_note(model))
+                .chain(crate::check_ground::not_chosen(model))
                 .chain([solved_words(of.level, of.local)])
                 .collect(),
             ..LineHead::default()

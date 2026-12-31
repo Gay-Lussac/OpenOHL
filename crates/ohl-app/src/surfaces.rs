@@ -68,6 +68,64 @@ impl SurfaceSettings {
     }
 }
 
+/// The ground of a project joined for the first time, or whose surface chosen
+/// then is no longer there: the surface of the checks, else the only one it
+/// keeps. Several, and none for the checks: left open, and said
+/// ([`crate::check_ground::not_chosen`]).
+pub fn of_the_project(chosen: &mut SurfaceSettings, session: &ohl_session::Session) {
+    let names: Vec<String> = (session.surfaces().unwrap_or_default().into_iter())
+        .map(|s| s.name)
+        .collect();
+    let there = |n: &String| names.contains(n);
+    if chosen.active.as_ref().is_some_and(there) {
+        return;
+    }
+    let only = || (names.len() == 1).then(|| names[0].clone());
+    chosen.active = check_surface(session).filter(there).or_else(only);
+    if let Some(n) = &chosen.active {
+        chosen.shown.remove(n);
+    }
+}
+
+/// What who hosts `model`'s project should know of the ground of those who
+/// join, and whether there is something to do first: none where they get the
+/// one shown here, or the LiDAR ground too.
+pub fn for_who_joins(model: &Model) -> Option<(String, bool)> {
+    let mut there = SurfaceSettings::default();
+    let s = session(model)?;
+    of_the_project(&mut there, s);
+    let own = model.surface_settings.active.as_ref();
+    let how = "Project › Terrain › Terrain surfaces (TIN)…";
+    if let Some(p) = model.ground_source.strip_prefix("survey file ") {
+        let name = std::path::Path::new(p).file_name().unwrap_or_default();
+        let words = format!(
+            "Your ground is the survey file {}, which is not in the project: who joins has \
+             another ground, or none. To give it to them, import it first in {how}",
+            name.to_string_lossy()
+        );
+        return Some((words, true));
+    }
+    let own = own.filter(|_| !model.ground_source.is_empty())?;
+    match there.active {
+        Some(n) if n == *own => None,
+        Some(n) => Some((
+            format!(
+                "Who joins sees the ground \"{n}\", the one the checks use for everybody; you see \
+                 \"{own}\"."
+            ),
+            false,
+        )),
+        None => Some((
+            format!(
+                "The project keeps several terrain surfaces: who joins is asked to choose the \
+             ground. To give everybody's checks yours, \"{own}\", tick it in {how}, column \
+             \"checks\""
+            ),
+            true,
+        )),
+    }
+}
+
 /// Another surface shown.
 #[derive(Debug, Clone)]
 pub struct OtherSurface {
@@ -319,6 +377,8 @@ pub struct SurfacesWindow {
     pending_ground: Option<String>,
     /// Surfaces to read as shown ones (stored again by an import).
     pending_shown: Vec<String>,
+    /// What the ground was looked at with last ([`Self::look_at_ground`]).
+    looked: Option<(u64, bool, usize)>,
 }
 
 impl SurfacesWindow {
@@ -332,6 +392,18 @@ impl SurfacesWindow {
         self.list = session(model)
             .and_then(|s| s.surfaces().ok())
             .unwrap_or_default();
+    }
+
+    /// Whether somebody chose the ground there is, for the views
+    /// ([`Model::ground_not_chosen`]): looked up again only when the ground
+    /// or the project's surfaces changed (every frame asks).
+    pub fn look_at_ground(&mut self, model: &mut Model) {
+        let chosen = !model.ground_source.is_empty() || model.surface_read.is_some();
+        let now = (model.revisions.ground, chosen, self.list.len());
+        if self.looked != Some(now) {
+            self.looked = Some(now);
+            model.ground_not_chosen = crate::check_ground::not_chosen(model).is_some();
+        }
     }
 
     /// Whether a job runs.

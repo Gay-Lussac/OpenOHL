@@ -437,8 +437,11 @@ impl FoundationBill {
         let (token, done) = (self.job.cancel_token(), self.done.clone());
         self.job.run_units = model.line.structures.len();
         let asked = Asked::nothing();
+        let ground = crate::check_ground::not_chosen(model);
         self.job.start_at(ctx, model.revision(), asked, move || {
-            inputs.bill(&token, &done)
+            let mut bill = inputs.bill(&token, &done)?;
+            bill.notes.extend(ground);
+            Ok(bill)
         });
     }
 

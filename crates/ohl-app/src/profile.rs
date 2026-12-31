@@ -1647,6 +1647,23 @@ impl ProfileView {
             painter.rect_filled(behind, 2.0, ui.visuals().extreme_bg_color);
             painter.galley(at, words, ui.visuals().warn_fg_color);
         }
+        if model.ground_not_chosen {
+            // (Under the other lines about the ground, where there is one.)
+            let down = match self.ground_waits || self.ground_refused {
+                true => 76.0,
+                false => 28.0,
+            };
+            let colour = ui.visuals().error_fg_color;
+            let words = painter.layout_no_wrap(
+                crate::check_ground::NOT_CHOSEN_SHORT.to_owned(),
+                egui::FontId::proportional(12.0),
+                colour,
+            );
+            let at = rect.center_top() + egui::vec2(-words.size().x / 2.0, down);
+            let behind = egui::Rect::from_min_size(at, words.size()).expand(4.0);
+            painter.rect_filled(behind, 2.0, ui.visuals().extreme_bg_color);
+            painter.galley(at, words, colour);
+        }
         if self.ground_waits {
             let before = &self.drawing.as_ref().expect("built").1.drawing.ground;
             painter.text(

@@ -1111,7 +1111,11 @@ impl SpotWindow {
                     .weak(),
                 );
                 let plain = crate::check_help::Tone::Plain;
-                crate::check_help::told(ui, "spot-notes", 160.0, &rp.notes, plain);
+                let ground = (model.ground_not_chosen)
+                    .then(|| crate::check_ground::not_chosen(model))
+                    .flatten();
+                let notes = ground.iter().chain(&rp.notes);
+                crate::check_help::told(ui, "spot-notes", 160.0, notes, plain);
             }
         }
     }

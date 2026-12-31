@@ -3038,6 +3038,16 @@ impl View3d {
             let top = (rect.top() + 26.0).max(self.credit_to + 4.0);
             painter.galley(egui::pos2(rect.left() + 8.0, top), text, colour);
         }
+        // The ground drawn, or none, is not one somebody chose.
+        if model.ground_not_chosen {
+            painter.text(
+                rect.center_top() + egui::vec2(0.0, 26.0),
+                egui::Align2::CENTER_TOP,
+                crate::check_ground::NOT_CHOSEN_SHORT,
+                egui::FontId::proportional(12.0),
+                egui::Color32::from_rgb(255, 110, 110),
+            );
+        }
         // The cuts' slabs (outlined in the main view).
         if !self.cut_outlines.is_empty() {
             let whole = camera.projector(size);

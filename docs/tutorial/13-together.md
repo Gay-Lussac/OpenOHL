@@ -19,6 +19,9 @@ database, no server to install, no internet.
    ![The Host this project window: newcomers join as
    designers](../images/tutorial/tutorial-host-project.png)
 
+   After chapter 11 a grey line at the bottom says that who joins sees the ground
+   *LiDAR ground*, and you *starter-survey*: you gave the first one to the
+   checks. There is nothing to do.
 3. Click **Start hosting**. The project closes and opens again: from now on
    it goes through the server, which runs inside this window. If the system
    asks whether OHL-Design may accept connections, allow it.

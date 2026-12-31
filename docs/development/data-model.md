@@ -6498,7 +6498,10 @@ where the folder has a `working-copy.txt`, and only it becomes a
 written later in the copy of a process that ended is offered to the project
 (`library_copies::left_behind`), and keeps the copy for 30 days.
 Per-user view settings (`ViewPrefs`) stay
-on the computer, never in the project — since 2026-10-20 with
+on the computer, never in the project (since 2026-12-31 those of a project
+hosted here are given to the server's copy when hosting starts and back when
+it stops; a copy joined without any takes its ground from the project,
+`surfaces::of_the_project`: the surface of the checks, else the only one) — since 2026-10-20 with
 `vegetation_colors` (the two colours of the vegetation layers, grow-in
 points and danger trees, `[[r, g, b], [r, g, b]]`) and `ground_lines`
 (View › Lines on the ground beside the line, `crate::ground_lines`:

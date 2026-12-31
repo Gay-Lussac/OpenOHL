@@ -444,6 +444,31 @@ cell) and what makes it safe (a rule to the LiDAR points of the ground
 classes, which reads every stored point, or a terrain surface checked by
 the surveyor). [Theory](../theory/terrain.md#the-lowest-point-of-each-cell)
 
+### No ground is chosen
+
+*Since 2026-12-31; built, in active development, not approved yet.* The
+project keeps terrain surfaces and none of them is your ground: you joined a
+project with several and none for the checks, you opened a file somebody sent
+you, or the surface that was the ground was deleted. The ground made from the
+LiDAR points is then taken, or there is none. That is said
+
+- over the **3D view** and the **profile**: *No ground is chosen*;
+- in the **status bar**, in red: **no ground chosen**. The pointer on it shows
+  the whole text, a click opens this window;
+- in red with every result made on that ground: the clearance checks, the
+  thermal rating's clearances, the vegetation and shielding checks, the fields'
+  profiles and cuts, the measurements, the reports that name the ground, the
+  staking table, the bill of the foundations, the files for OHL-Foundations,
+  the spotting and the drawings.
+
+It is **not on the safe side**: where the LiDAR ground lies lower than the
+surface meant, a wire too near the ground is not found; without any ground
+nothing is checked against it. To make it safe, click in the column **ground**
+the surface that is yours, or in **checks** the one for everybody, and run
+again.
+
+### A surface that cannot be read
+
 Where the surface of the checks **cannot be read** (a damaged file, a
 surface that is gone), the line says so in the same colour with the reason:
 *Ground: NOT ON THE SAFE SIDE: the terrain surface of the checks, "survey

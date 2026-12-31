@@ -89,6 +89,54 @@ pub fn unread(model: &Model) -> Option<String> {
     ))
 }
 
+/// What is said where nobody chose the ground that is there, though the
+/// project keeps surfaces to choose from (a project joined with several, one
+/// opened on another computer, the ground's surface deleted): the ground
+/// shown is then the one made from the LiDAR points, or none (2026-12-31:
+/// without a word). None: it is chosen, being read, or there is no choice.
+pub fn not_chosen(model: &Model) -> Option<String> {
+    if !model.ground_source.is_empty() || model.surface_read.is_some() {
+        return None;
+    }
+    let names = crate::surfaces::names(model);
+    let (first, more) = (names.first()?, names.len() - 1);
+    let kept = match more {
+        0 => format!("the terrain surface \"{first}\""),
+        _ => format!(
+            "{} terrain surfaces (\"{first}\" and {more} more)",
+            more + 1
+        ),
+    };
+    let instead = if model.ground.is_some() {
+        "the one made from the LiDAR points is taken instead, and where it lies lower a wire too \
+         near the ground is not found, a foot or a structure stands too low"
+    } else {
+        "there is none, so a wire too near the ground, or a tree that can fall onto one, is not \
+         found"
+    };
+    Some(format!(
+        "{NOT_CHOSEN}, though the project keeps {kept}: {instead}. Safe: choose the ground in \
+         Project › Terrain › Terrain surfaces (TIN)…, column \"ground\" (for you) or \"checks\" \
+         (for everybody's checks), and run again"
+    ))
+}
+
+/// How [`not_chosen`] begins.
+const NOT_CHOSEN: &str = "NOT ON THE SAFE SIDE: no ground is chosen on this computer";
+
+/// [`not_chosen`] in a few words, for a view.
+pub const NOT_CHOSEN_SHORT: &str =
+    "No ground is chosen: Project › Terrain › Terrain surfaces (TIN)…";
+
+/// What a result on the checks' ground says of it: that it could not be read
+/// ([`unread`]), or that nobody chose it ([`not_chosen`]).
+pub fn warning(model: &Model) -> Option<String> {
+    match &model.check_surface {
+        Some(_) => unread(model),
+        None => not_chosen(model),
+    }
+}
+
 /// The ground the checks use ([`Model::ground_for_checks`]) in words.
 pub fn of_checks(model: &Model) -> Ground {
     if let Some(words) = unread(model) {
@@ -141,7 +189,7 @@ pub fn of_checks(model: &Model) -> Ground {
         None => Ground {
             words: model
                 .ground_waits()
-                .unwrap_or_else(|| "none (no terrain surface, no LiDAR ground)".into()),
+                .unwrap_or_else(|| "none (no terrain surface chosen, no LiDAR ground)".into()),
             lidar_cell: None,
         },
     }
@@ -219,10 +267,13 @@ pub fn missing_notes<'a>(
 }
 
 /// [`missing_notes`] of what is drawn: on the ground shown and the checks'
-/// and, with `points`, the LiDAR points.
+/// and, with `points`, the LiDAR points; and that nobody chose that ground
+/// ([`not_chosen`]).
 pub fn missing_shown(model: &Model, points: bool) -> Vec<String> {
     let (on, from_points) = shown(model);
-    missing_notes(model, on, points || from_points)
+    let mut out: Vec<String> = not_chosen(model).into_iter().collect();
+    out.extend(missing_notes(model, on, points || from_points));
+    out
 }
 
 /// [`missing_shown`] in one short line, for the drawing itself.
@@ -230,13 +281,15 @@ pub fn missing_drawn(model: &Model, points: bool) -> Option<String> {
     use ohl_pointcloud::importing::{built_short_words, short_note, short_words};
     let (on, from_points) = shown(model);
     let points = points || from_points;
-    short_note(&missing_in(
+    let missing = short_note(&missing_in(
         model,
         on,
         points,
         short_words,
         built_short_words,
-    ))
+    ));
+    let chosen = not_chosen(model).map(|_| NOT_CHOSEN.to_owned());
+    (chosen.into_iter().chain(missing)).reduce(|a, b| format!("{a} — {b}"))
 }
 
 /// The grounds something is drawn on, and whether the one shown is made of
@@ -258,6 +311,7 @@ pub fn notes<'a>(
     let mut out = Vec::new();
     let mut cells: Vec<f64> = Vec::new();
     let mut checks_said = false;
+    let mut chosen = None;
     for (rule, own) in rules {
         let (g, line) = match own {
             Some(s) => {
@@ -270,6 +324,9 @@ pub fn notes<'a>(
                 checks_said = true;
                 let g = of_checks(model);
                 let line = format!("{PREFIX}: {}", g.words);
+                if model.check_surface.is_none() {
+                    chosen = not_chosen(model).map(|n| format!("{PREFIX} — {n}"));
+                }
                 (g, line)
             }
         };
@@ -281,6 +338,7 @@ pub fn notes<'a>(
         if !out.contains(&line) {
             out.push(line);
         }
+        out.extend(chosen.take());
     }
     // The ground built from the LiDAR ground classes: their withheld
     // points (O41) are not in it, said.

@@ -982,6 +982,7 @@ pub(super) fn tool_windows(
     {
         let _s = crate::perf::span("tool windows: the LiDAR ground");
         crate::lidar_edit::frame(ctx, r, editor_open);
+        r.surfaces.look_at_ground(&mut r.model);
     }
     let part = crate::perf::span("tool windows: display, survey, drawings, plans");
     display_window(ctx, r);

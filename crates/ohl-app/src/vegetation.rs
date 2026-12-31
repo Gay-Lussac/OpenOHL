@@ -1353,7 +1353,7 @@ impl VegetationWindow {
         let library = model.library.clone();
         let ground = model.ground_for_checks();
         let mut ground_notes: Vec<String> =
-            crate::check_ground::unread(model).into_iter().collect();
+            crate::check_ground::warning(model).into_iter().collect();
         ground_notes.extend(crate::check_ground::missing_notes(model, [None], true));
         // Questionable trees where the cloud has the ground they lack.
         let build_ground = if crate::check_ground::of_checks(model).lidar_cell.is_none()

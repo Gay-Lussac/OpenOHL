@@ -39,6 +39,7 @@ mod free_mouse;
 mod ground_windows;
 mod height_model;
 pub(crate) mod help_shots;
+mod hosting_ground;
 mod in_place_line;
 mod join_routes;
 mod joined_points;

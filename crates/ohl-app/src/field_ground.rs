@@ -115,13 +115,14 @@ pub fn ui(ui: &mut egui::Ui, id: &str, model: &Model, g: &mut FieldGround) {
     );
 }
 
-/// The ground of the checks, and what is said where it could not be read.
+/// The ground of the checks, and what is said where it could not be read or
+/// nobody chose it.
 fn of_checks(model: &Model) -> Source {
-    let unread = crate::check_ground::unread(model);
+    let warning = crate::check_ground::warning(model);
     let missing = crate::check_ground::missing_notes(model, [None], false);
     Source::Held(
         model.ground_for_checks(),
-        joined(unread.into_iter().chain(missing)),
+        joined(warning.into_iter().chain(missing)),
     )
 }
 

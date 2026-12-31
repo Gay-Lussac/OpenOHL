@@ -542,6 +542,15 @@ neither, the checks take each user's ground: two users with different
 active surfaces then get different clearances, so a project checked by
 several people should name the surface of the checks.
 
+Who **joins** a project hosted by somebody else, and has not chosen a ground
+there yet, starts with the surface of the checks, else with the only one the
+project keeps. Where it keeps several and names none, none is taken: the
+ground built from the LiDAR ground classes stands in, or there is none, and
+every result on it says NOT ON THE SAFE SIDE: *no ground is chosen on this
+computer* ([No ground is
+chosen](../user-guide/terrain-surfaces.md#no-ground-is-chosen); since
+2026-12-31).
+
 ## Point clouds
 
 ### Coordinates on the cloud's scale

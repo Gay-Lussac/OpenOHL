@@ -187,8 +187,11 @@ fn edit_of_gone(gone: &[(ohl_session::Kind, String)]) -> String {
 }
 
 impl Model {
-    /// Joined: edits go to the server from now on.
-    pub fn attach(&mut self, remote: Remote) {
+    /// Joined: edits go to the server from now on, made on the branch shown
+    /// (2026-12-31: on the main line, where a branch was the last one worked
+    /// on).
+    pub fn attach(&mut self, mut remote: Remote) {
+        remote.link.line = self.project_line();
         if remote.role == Role::Viewer {
             self.editing = Err(format!("{} is a viewer of this project", remote.link.user));
         }
@@ -1072,6 +1075,9 @@ pub struct HostWindow {
     pub max_connections: usize,
     /// Connections of one address not joined yet (this computer's too).
     pub max_per_address: usize,
+    /// What to know of the ground of those who join
+    /// ([`crate::surfaces::for_who_joins`]).
+    pub ground: Option<(String, bool)>,
     /// Why the last attempt failed.
     pub error: Option<String>,
 }
@@ -1086,6 +1092,7 @@ impl Default for HostWindow {
             web_port: 8443,
             max_connections: ohl_server::server::MAX_QUIC,
             max_per_address: ohl_server::server::MAX_PENDING,
+            ground: None,
             error: None,
         }
     }
@@ -1160,6 +1167,13 @@ impl HostWindow {
                         );
                     ui.end_row();
                 });
+                if let Some((g, to_do)) = &self.ground {
+                    let text = egui::RichText::new(g).small();
+                    ui.label(match to_do {
+                        true => text.color(ui.visuals().warn_fg_color),
+                        false => text.weak(),
+                    });
+                }
                 if let Some(e) = &self.error {
                     crate::menu::error_label(ui, e);
                 }

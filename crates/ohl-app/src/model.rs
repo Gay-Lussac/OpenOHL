@@ -1188,6 +1188,10 @@ pub struct Model {
     /// the checks ([`crate::surfaces`]): the ground here is another one, or
     /// the surface as it was before ([`Model::ground_waits`]).
     pub surface_read: Option<String>,
+    /// Nobody chose the ground there is, or that there is none
+    /// ([`crate::check_ground::not_chosen`]), as looked at last: the views
+    /// say it ([`crate::surfaces::SurfacesWindow::look_at_ground`]).
+    pub ground_not_chosen: bool,
     /// The ground's triangles by the 3D view's tiles, made with the ground
     /// in the background (of another ground, or none: made when drawn).
     pub ground_tiles: Option<std::sync::Arc<crate::chunks::GroundTiles>>,
@@ -3236,6 +3240,7 @@ impl Model {
             points_seen: self.points_seen.clone(),
             imports: self.imports,
             surface_read: self.surface_read.clone(),
+            ground_not_chosen: self.ground_not_chosen,
             ground_tiles: self.ground_tiles.clone(),
             revisions: self.revisions.copy(),
             points_percent: self.points_percent,
@@ -5590,13 +5595,21 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     // The project's terrain surfaces: the one this user uses is the ground
     // (no ground built from LiDAR then); those shown are read too. This
     // user's choice, else (projects from earlier builds) the project's.
-    let surface_settings = match &sources.view {
+    let mut surface_settings = match &sources.view {
         Some(v) => v.surfaces.clone(),
         None => session
             .as_ref()
             .map(crate::surfaces::SurfaceSettings::read)
             .unwrap_or_default(),
     };
+    // Joined: whoever hosts chose their ground for themselves; here it is
+    // the project's.
+    if sources.joined
+        && survey_points.is_none()
+        && let Some(s) = &session
+    {
+        crate::surfaces::of_the_project(&mut surface_settings, s);
+    }
     let mut other_surfaces = Vec::new();
     // The ground surface's survey points (O28 question 1): sorted once the
     // class scheme is known, below.
@@ -5897,6 +5910,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         points_seen: Some(points_seen),
         imports: 0,
         surface_read: None,
+        ground_not_chosen: false,
         ground_tiles: None,
         revisions: Default::default(),
         points_percent,

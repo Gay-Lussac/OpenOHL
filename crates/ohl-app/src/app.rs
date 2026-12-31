@@ -871,8 +871,10 @@ pub struct App {
     pub plugins: crate::plugins::Plugins,
     /// The server this application hosts.
     pub hosting: Option<ohl_server::server::Server>,
-    /// The project file hosted (opened again when hosting stops).
-    hosted_file: Option<PathBuf>,
+    /// The project hosted, as it was open: its file, the survey file that is
+    /// its ground and what this user shows of it (opened so again when
+    /// hosting stops).
+    hosted: Option<Sources>,
     /// File › Host this project.
     pub host_window: Option<crate::remote::HostWindow>,
     /// File › Connect to….
@@ -960,7 +962,7 @@ impl App {
             default_class_scheme: None,
             plugins: Default::default(),
             hosting: None,
-            hosted_file: None,
+            hosted: None,
             host_window: None,
             connect_window: None,
             import_project: None,
@@ -999,6 +1001,9 @@ impl App {
     /// Loads `sources` in the background (the file open is closed first).
     pub fn start(&mut self, mut sources: Sources, ctx: &egui::Context) {
         self.close();
+        if self.hosting.is_none() {
+            self.hosted = None;
+        }
         if sources.view.is_none() {
             sources.view = self.view_prefs.get(&sources.file);
         }
@@ -1086,6 +1091,13 @@ impl App {
             }
             self.view_prefs
                 .set(&r.model.sources.file, r.model.view_prefs());
+            // (The copy of the project hosted here: what is shown of it is
+            // what is shown of the project.)
+            if r.model.sources.joined
+                && let Some(h) = self.hosted.take()
+            {
+                self.view_prefs.set(&h.file, r.model.view_prefs());
+            }
             self.controls = r.view3d.controls.clone();
             self.snaps = r.snaps.clone();
             self.hotbar = r.hotbar.clone();
@@ -1180,7 +1192,15 @@ impl App {
                 self.connect_window =
                     Some(crate::connect::ConnectWindow::new(crate::files::user()));
             }
-            FileAction::Host => self.host_window = Some(Default::default()),
+            FileAction::Host => {
+                self.host_window = Some(crate::remote::HostWindow {
+                    ground: match &self.state {
+                        State::Ready(r) => crate::surfaces::for_who_joins(&r.model),
+                        _ => None,
+                    },
+                    ..Default::default()
+                });
+            }
             FileAction::ImportProject => {
                 self.import_project = Some(Default::default());
             }
@@ -1189,13 +1209,16 @@ impl App {
                 self.plugins.refresh();
             }
             FileAction::Leave => {
-                let hosted = self.hosted_file.take();
+                let hosted = self.hosted.clone();
                 self.stop_hosting();
+                // (What is shown of the project now is kept for it.)
                 self.close();
+                self.hosted = None;
                 match hosted {
-                    Some(file) => self.start(
+                    Some(h) => self.start(
                         Sources {
-                            file,
+                            file: h.file,
+                            terrain: h.terrain,
                             ..self.template.clone()
                         },
                         ctx,
@@ -1293,7 +1316,11 @@ impl App {
             w.error = Some(why);
             return;
         }
-        let file = r.model.sources.file.clone();
+        let hosted = Sources {
+            view: Some(r.model.view_prefs()),
+            ..r.model.sources.clone()
+        };
+        let file = hosted.file.clone();
         let user = r
             .model
             .editing
@@ -1337,7 +1364,7 @@ impl App {
                     ctx.clone(),
                 ));
                 self.hosting = Some(server);
-                self.hosted_file = Some(file);
+                self.hosted = Some(hosted);
                 self.host_window = None;
             }
             Err(e) => w.error = Some(e),
@@ -1360,12 +1387,19 @@ impl App {
                 .and_then(|l| l.split_once('#').map(|(base, _)| base.to_owned()));
         }
         let user = remote.link.user.clone();
-        let sources = Sources {
+        let mut sources = Sources {
             file,
             user: Some(user),
             joined: true,
             ..self.template.clone()
         };
+        // The project hosted here, shown as it was: its ground, its branch.
+        if self.hosting.is_some()
+            && let Some(h) = &self.hosted
+        {
+            sources.terrain.clone_from(&h.terrain);
+            sources.view.clone_from(&h.view);
+        }
         // Opening closes the file open (not the server).
         self.start(sources, ctx);
         self.pending_remote = Some(remote);
@@ -1474,7 +1508,7 @@ impl App {
                 }
                 Some(Err(e)) => {
                     self.hosting_join = None;
-                    self.hosted_file = None;
+                    self.hosted = None;
                     if let Some(s) = self.hosting.take() {
                         s.stop();
                     }
@@ -1518,7 +1552,7 @@ impl App {
             default_class_scheme: None,
             plugins: Default::default(),
             hosting: None,
-            hosted_file: None,
+            hosted: None,
             host_window: None,
             connect_window: None,
             import_project: None,
@@ -3826,6 +3860,16 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
                     .on_hover_text(crate::view_solves::HELP);
             }
             // The ground of the LiDAR points being made.
+            if ready.model.ground_not_chosen {
+                ui.separator();
+                let text = egui::RichText::new("no ground chosen")
+                    .small()
+                    .color(ui.visuals().error_fg_color);
+                let why = crate::check_ground::not_chosen(&ready.model).unwrap_or_default();
+                if ui.link(text).on_hover_text(why).clicked() {
+                    ready.surfaces.show(&ready.model);
+                }
+            }
             match &ready.model.ground_wait {
                 Some(crate::model::GroundWait::Making) => {
                     ui.separator();

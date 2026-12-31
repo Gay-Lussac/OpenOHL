@@ -41,6 +41,7 @@ shows. Built, in active development (not approved yet).
 | (the web client's port) | — | 8443 | 0–65535 | Its TCP port; greyed until **Web client** is ticked; **0**: any free port. |
 | **Connections at most** | connections | 256 | 1–4096 | Application connections at once; more wait for a free one. |
 | **Per address at most** | connections | 8 | 1–1024 | Connections of one address that have not joined yet — this computer's own too. Behind a reverse proxy every user comes from it: raise this ([Limits against misuse](#limits-against-misuse)). |
+| (a line above **Start hosting**) | | | | Only where who joins sees another ground than you. In the warning colour, with what to do: your ground is a survey file, not in the project, or the project keeps several terrain surfaces and names none for the checks. In grey, with nothing to do: the checks use another surface than the one you see ([The ground of who joins](#the-ground-of-who-joins)). |
 | **Start hosting** | | | | Starts the server and joins it. When it cannot (the port taken, for example), the reason is shown in red above the button: change the setting and press it again. |
 
 The same on the command line: `ohl serve PROJECT.ohl` (above; its
@@ -169,6 +170,34 @@ line) replaces the copy:
 On the safe side, a copy too many rather than work lost: a copy is kept
 also when it merely might hold something (no note).
 
+## The ground of who joins
+
+*Since 2026-12-31; built, in active development, not approved yet.*
+
+- **Hosting changes nothing of what you see.** Your ground, the other
+  surfaces shown, the LiDAR classes hidden and the branch you work on stay
+  as they were when hosting starts, and what you change meanwhile stays when
+  it stops.
+- **Who joins for the first time** gets the project's ground: the terrain
+  surface named for the **checks**, else the only surface the project keeps.
+  From then on their own choice is remembered on their computer.
+- **Several surfaces, and none for the checks:** nobody can tell which one is
+  the ground. OHL-Design then takes the ground made from the LiDAR points, or
+  none, and says so: *No ground is chosen* over the 3D view and the profile,
+  **no ground chosen** in red in the status bar (a click opens the surfaces),
+  and a red line with every result made on it
+  ([No ground is chosen](terrain-surfaces.md#no-ground-is-chosen)).
+- **A survey file** given when the project was opened is not in the project,
+  so who joins has not got it. Import it as a surface before you host
+  ([Import ground data](terrain-surfaces.md#import-ground-data)).
+
+Before 2026-12-31 the project hosted was opened as one never seen before: the
+ground made from the LiDAR points, or none, took the place of the surface
+chosen, for the host as well. The results named the ground they were made on
+(*Ground: LiDAR ground …*), but nothing said that it was another than before.
+**Clearances and heights worked out while hosting or joined before that day
+should be run again**, unless the project names a surface for the checks.
+
 ## Working together
 
 - **Edits** work as usual: each is sent to the server, which applies it or refuses it (the reason shows in the status bar). Others' edits appear between frames, and the sections they touch are solved again.
@@ -178,7 +207,7 @@ also when it merely might hold something (no note).
 - **Soft locks:** a structure in someone's Move window is theirs until they close it. Others cannot open it, and the server refuses their edits of it — and their **undo** or **redo** when the edit it takes back touches it. **Admins** pass the locks (their edits, merges and roll-backs go through). A lock is on what you may edit yourself, on the line you follow: it holds there only. On a network it is shown to who follows that line and may see all of it; who sees a part is told when an edit is refused.
 - **Project settings** (the surface of the checks, the drawing settings of a branch): changed by a designer whose edits no edit right limits (on a protected branch, by an admin), sent to everyone, and written in the server's log (who changed which setting). A setting never holds a path of one computer: the server refuses such a value, and the copy of the project a joining user receives keeps only the file name (e.g. of the weather case file used last).
 - **Versions** (Versions › History › By change…): commits, branches, merges, reviews and edit rights go through the server too, and every replica keeps the same history. Every user works on their own branch (Versions › Working on…): edits go to it, and others see them when they work on or show that line. See [Branches and stages](project-lines.md) and [Versions, branches and reviews](versions.md).
-- Libraries and branches also go through the server. What each person **displays** is their own: the surface used as the ground and the others shown, the LiDAR classes hidden, the share of points, the layers — remembered on their computer, never sent to the server. Importing terrain surfaces and point clouds is done on the hosting computer, into the project itself: joined, OHL-Design refuses it and says so. **Background images and drawings and the height model** can be added to a joined copy, but stay in it: this computer alone shows them, and the next join replaces the copy, after keeping it [beside it under a dated name](#a-joined-copy-kept-before-it-is-replaced) (the import windows say it).
+- Libraries and branches also go through the server. What each person **displays** is their own: the surface used as the ground (at first [the project's](#the-ground-of-who-joins)) and the others shown, the LiDAR classes hidden, the share of points, the layers — remembered on their computer, never sent to the server. Importing terrain surfaces and point clouds is done on the hosting computer, into the project itself: joined, OHL-Design refuses it and says so. **Background images and drawings and the height model** can be added to a joined copy, but stay in it: this computer alone shows them, and the next join replaces the copy, after keeping it [beside it under a dated name](#a-joined-copy-kept-before-it-is-replaced) (the import windows say it).
 - **Mark up to date** on a route whose results are [out of date](shared-towers.md#what-is-allowed-results-out-of-date) goes to the server, for everybody (Versions › [Working on…](working-on.md), with Apply). It is for a designer whose edits no edit right limits; on a protected branch main, for an admin. Changed again since you looked, or marked by somebody else meanwhile, the server refuses and says so: look at the route again. The server's log says who marked which route.
 
 ## The People page

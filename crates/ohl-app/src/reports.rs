@@ -650,9 +650,11 @@ pub(crate) fn ground_words(model: &Model) -> String {
     let mut words = match &model.check_surface {
         Some(n) => format!("surface {n} (the checks' surface)"),
         None if !model.ground_source.is_empty() => model.ground_source.clone(),
-        None => "the project's ground".into(),
+        None => crate::check_ground::of_checks(model).words,
     };
-    for note in crate::check_ground::missing_notes(model, [None], false) {
+    let chosen = crate::check_ground::warning(model);
+    let missing = crate::check_ground::missing_notes(model, [None], false);
+    for note in chosen.into_iter().chain(missing) {
         words.push_str(" — ");
         words.push_str(&note);
     }

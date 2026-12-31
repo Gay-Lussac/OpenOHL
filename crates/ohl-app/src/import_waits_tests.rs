@@ -419,11 +419,12 @@ fn a_surface_built_without_lost_files_keeps_saying_so() {
     );
     let mut m = load(&file);
     m.check_surface = Some("from-points".into());
+    // (Drawn is the ground of the points: nobody chose the surface.)
     assert_eq!(
         on_sheets(&m).as_deref(),
         Some(
-            "NOT ALL CHECKED: terrain surface \"from-points\" without the LiDAR points of \
-             more-0.las"
+            "NOT ON THE SAFE SIDE: no ground is chosen on this computer — NOT ALL CHECKED: terrain \
+             surface \"from-points\" without the LiDAR points of more-0.las"
         )
     );
     assert_eq!(

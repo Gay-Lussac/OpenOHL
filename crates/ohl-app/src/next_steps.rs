@@ -94,8 +94,10 @@ pub fn steps(model: &Model, rules: bool) -> Vec<Step> {
         },
         Step {
             title: "The ground",
-            done: model.ground.is_some(),
-            detail: if model.ground.is_some() {
+            done: model.ground.is_some() && !model.ground_not_chosen,
+            detail: if model.ground_not_chosen {
+                "choose the one of the project's terrain surfaces that is the ground".into()
+            } else if model.ground.is_some() {
                 "a terrain surface is the ground".into()
             } else if let Some(why) = model.ground_waits() {
                 why

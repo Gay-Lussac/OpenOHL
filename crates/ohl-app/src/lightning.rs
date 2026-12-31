@@ -244,7 +244,7 @@ impl LightningWindow {
         let rules = self.rules.clone();
         let ground = model.ground_for_checks();
         let mut ground_notes: Vec<String> =
-            crate::check_ground::unread(model).into_iter().collect();
+            crate::check_ground::warning(model).into_iter().collect();
         ground_notes.extend(crate::check_ground::missing_notes(model, [None], false));
         let (pairs, spans) = self.work(model);
         let done = Arc::new(AtomicUsize::new(0));
