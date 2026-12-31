@@ -2291,6 +2291,9 @@ pub struct ModelKept {
     /// structure, the ground and the reveals (2026-12-18: worked out in
     /// every frame, 9 ms of each with a lattice tower selected).
     pub legs: crate::properties::KeptLegs,
+    /// The ground under the selected structure, by its place and the ground
+    /// ([`crate::properties`]).
+    pub ground_under: crate::properties::KeptGround,
     /// The parameters each jumper hangs under, by the line's version
     /// ([`Model::jumper_defaults`]).
     pub jumper_sets: crate::jumper_defaults::KeptJumperSets,

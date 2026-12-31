@@ -568,3 +568,34 @@ fn the_engineering_impact_names_its_ground() {
         assert_eq!(red > 0, ground.is_none(), "{red}");
     }
 }
+
+/// Properties show a structure's base and the ground under it: two values
+/// where it stands off the ground.
+#[test]
+fn properties_tell_the_base_from_the_ground() {
+    let file = crate::lidar_tests::project_with_cloud_along("base-and-ground");
+    keep(&file, "survey", 0.0);
+    let mut h = window(&file, Some("survey"), None, None);
+    let on = f64::from(i32::try_from(ground(&mut h).1.unwrap()).unwrap()) / 1000.0;
+    let mut show = |up: f64| {
+        let r = h.state_mut().ready().unwrap();
+        let mut position = r.model.line.structure("T2").unwrap().position;
+        position[2] = on + up;
+        let id = "T2".to_owned();
+        assert!(r.perform(crate::edit::Action::Move { id, position }));
+        r.selection = Selection::Structure("T2".into());
+        h.state_mut().show_tab(crate::app::Tab::Properties);
+        h.run_steps(5);
+        h.get_by_label(&format!("{:.3} m", on + up));
+        h.query_all_by_label_contains("m (base ")
+            .map(|n| format!("{n:?}"))
+            .collect::<Vec<_>>()
+    };
+    let raised = show(10.0);
+    assert!(
+        raised[0].contains(&format!("{on:.3} m (base 10.000 m above)")),
+        "{raised:?}"
+    );
+    let sunk = show(-0.5);
+    assert!(sunk[0].contains("(base 0.500 m below)"), "{sunk:?}");
+}

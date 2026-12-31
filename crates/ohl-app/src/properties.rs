@@ -237,7 +237,8 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
             ("height adjustment", format!("{:.2} m", s.height_adjust)),
             ("easting", format!("{:.3} m", s.position[0])),
             ("northing", format!("{:.3} m", s.position[1])),
-            ("ground", format!("{:.3} m", s.position[2])),
+            ("base", format!("{:.3} m", s.position[2])),
+            ("ground under it", ground_under(model, s.position)),
             ("orientation", format!("{:.2}°", s.orientation_deg)),
             (
                 "routes",
@@ -441,6 +442,48 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
                 cx.next = Some(Selection::Jumper(jp.id.clone()));
             }
         }
+    }
+}
+
+/// The ground's height under the selected structure as Properties says it,
+/// by its place and the ground ([`crate::model::ModelKept::ground_under`]).
+pub type KeptGround = crate::kept::Kept<
+    ([u64; 2], crate::kept::Same<ohl_terrain::Terrain>),
+    Result<Option<f64>, String>,
+>;
+
+/// The ground shown under a structure whose base is at `p`, and how far the
+/// base stands off it: a structure raised or on a foundation keeps its own
+/// base (2026-12-31: before, the base was shown as "ground").
+fn ground_under(model: &Model, p: [f64; 3]) -> String {
+    let Some(ground) = &model.ground else {
+        return "— (no ground shown)".into();
+    };
+    let key = (
+        [p[0].to_bits(), p[1].to_bits()],
+        crate::kept::Same::of(ground),
+    );
+    // (Refused where a piece of the ground could not be made.)
+    let z = (model.kept.ground_under).get(key, || {
+        crate::job::on_ground(|| Ok(ground.height(p[0], p[1])))
+    });
+    match z {
+        Ok(Some(z)) => off_the_ground(p[2], z),
+        Ok(None) => "— (the ground shown has none here)".into(),
+        Err(e) => format!("— ({e})"),
+    }
+}
+
+/// The ground at `z` under a base at `base`, in words.
+fn off_the_ground(base: f64, z: f64) -> String {
+    let off = base - z;
+    match off.abs() < 0.0005 {
+        true => format!("{z:.3} m"),
+        false => format!(
+            "{z:.3} m (base {:.3} m {})",
+            off.abs(),
+            if off > 0.0 { "above" } else { "below" }
+        ),
     }
 }
 

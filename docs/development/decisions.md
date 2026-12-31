@@ -8,6 +8,13 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (a structure's base and the ground under it)
+
+Built, in active development (not approved yet). [Guide](../user-guide/project-windows.md#properties). No calculation and no file format changes.
+
+- **Properties showed a structure's base as "ground".** They are the same only where it stands on the ground: for one raised by 10 m the page gave the ground 10 m too high. It now shows
+  the **base** and the **ground under it**, and where they differ by how much.
+
 ## 2026-12-31 (the fields without a terrain; the ground of an engineering impact)
 
 Built, in active development (not approved yet). [Theory](../theory/electric-field.md#where-the-ground-comes-from). No value and no file format changes.

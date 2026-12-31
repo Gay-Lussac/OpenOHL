@@ -61,7 +61,8 @@ Put the two windows side by side.
    profile.
 2. In **Properties** click the number after **z**, type **516.4** and press
    Enter. That is 10 m above the ground: nobody would build it so, but it is
-   easy to see. Click **Move**.
+   easy to see. Click **Move**. Properties now shows two heights: the **base** of
+   T5, *516.400 m*, and the **ground under it**, about 10 m lower.
 
    ![The second window: T5 raised, the wires in the profile go up to
    it](../images/tutorial/tutorial-second-window.png)

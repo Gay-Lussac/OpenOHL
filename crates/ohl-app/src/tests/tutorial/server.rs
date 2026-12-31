@@ -140,6 +140,9 @@ pub(super) fn chapter(h: &mut Harness<'_, App>, dir: &std::path::Path) {
     b.run();
     click(&mut b, "Move");
     run_until(&mut b, |a| height(a) == 516.4);
+    // Properties: the base raised, the ground where it was.
+    b.get_by_label("516.400 m");
+    b.get_by_label("506.411 m (base 9.989 m above)");
     run_until(h, |a| height(a) == 516.4);
     // What the reviewer has selected reaches the first window's People page
     // (sent at most twice a second).
