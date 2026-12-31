@@ -8,7 +8,7 @@ others in colour, and renames, exports or deletes them. Its **Terrain
 surfaces (TIN): user guide ↗** opens this page. Built, in active
 development (not approved yet).
 
-![The Terrain surfaces (TIN) window on the example project: the table of surfaces with the survey imported and a surface built from the LiDAR, then the sections Import ground data and Build from LiDAR with the class list](../images/terrain/terrain-surfaces.png)
+![The Terrain surfaces (TIN) window on the example project: the table of surfaces with the survey imported and a surface built from the LiDAR, the last row for the ground made from the LiDAR points, then the sections Import ground data and Build from LiDAR with the class list](../images/terrain/terrain-surfaces.png)
 
 The **active** surface is your ground: drawn, used for profiles, for
 placing structures and — unless the project names a surface for the
@@ -29,8 +29,10 @@ The surfaces kept in the project, one row each. Over the table:
 - **Checks use:** the surface the checks use for everyone, or *each
   user's ground*;
 - **Ground now:** where your ground comes from — *surface name*, the
-  survey file or the LiDAR (*LiDAR …*), *shown* (a ground built when the
-  model opened), or *none*.
+  survey file, *made from the LiDAR points*, *shown* (another ground built
+  when the model opened), or *none*. Under it, in red, *Nobody chose it on
+  this computer* where that is so ([No ground is
+  chosen](#no-ground-is-chosen)).
 
 | Column | What it is | What changes when it changes |
 |---|---|---|
@@ -44,6 +46,19 @@ The surfaces kept in the project, one row each. Over the table:
 | **Rename** | Renames it (needs edit rights; not on a joined project). | The active and shown choices follow the new name. |
 | **Export…** | Writes it as LandXML (`.xml`) or OBJ (`.obj`). | — |
 | **Delete** | Deletes it from the project after **Delete the surface?** — **Delete** or **Cancel**. It cannot be undone: export first to keep a copy. | Deleting the active surface: the ground is built again from the LiDAR ground classes (or none). |
+
+**The last row, *made from the LiDAR points*,** stands there when the project
+has a point cloud (since 2026-12-31; built, in active development, not
+approved yet). It is the ground OHL-Design makes from the points of the ground
+classes near the line at every opening. Its **ground** button chooses it on
+purpose: no result says any more that no ground is chosen. Each still names it
+(*Ground: LiDAR ground: lowest point per 1 m cell …*), with what such a ground
+leaves out. The choice is yours, remembered on this computer. It stays when you
+import or build another surface, until you choose one. It cannot be the
+**checks**' ground: that is a surface kept in the project. To give everybody's
+checks this ground, choose it, click **Keep the ground shown as a surface**, and
+tick the surface *ground* in **checks**. The button is grey where the class
+scheme has no ground class.
 
 **While a surface is read** that is to be the ground, or that the checks use
 (since 2026-12-28; built, in active development, not approved yet), what
@@ -63,7 +78,7 @@ the line*), so the clearance results still say it was built from LiDAR
 ## Import ground data
 
 A surface from a file. **The first surface kept becomes the ground when
-there is none.**
+no surface is**, unless you chose the ground *made from the LiDAR points*.
 
 | Control | Default | What it does |
 |---|---|---|
@@ -447,10 +462,11 @@ the surveyor). [Theory](../theory/terrain.md#the-lowest-point-of-each-cell)
 ### No ground is chosen
 
 *Since 2026-12-31; built, in active development, not approved yet.* The
-project keeps terrain surfaces and none of them is your ground: you joined a
-project with several and none for the checks, you opened a file somebody sent
-you, or the surface that was the ground was deleted. The ground made from the
-LiDAR points is then taken, or there is none. That is said
+project keeps terrain surfaces and you chose none of them, nor the ground made
+from the LiDAR points: you opened or joined for the first time a project with
+several and none for the checks, you opened it before without choosing one, or
+the surface that was the ground was deleted. The ground made from the LiDAR
+points is then taken, or there is none. That is said
 
 - over the **3D view** and the **profile**: *No ground is chosen*;
 - in the **status bar**, in red: **no ground chosen**. The pointer on it shows
@@ -465,7 +481,20 @@ It is **not on the safe side**: where the LiDAR ground lies lower than the
 surface meant, a wire too near the ground is not found; without any ground
 nothing is checked against it. To make it safe, click in the column **ground**
 the surface that is yours, or in **checks** the one for everybody, and run
-again.
+again. Where the LiDAR ground is the one meant, choose its row.
+
+**A project opened or joined for the first time on a computer** starts with
+the surface of the checks, else with the only one it keeps, and nothing of
+this is said. Once you have opened it, OHL-Design chooses nothing for you.
+
+**`ohl` on the command line** knows no choice of yours. It takes the surface
+given with `--surface`, else the surface of the checks. Where the project keeps
+surfaces and none is given or chosen, `ohl zones`, `ohl lightning`, `ohl
+electrical magnetic`, `electric`, `fields` and `gradient` take the LiDAR
+ground, or none; `ohl staking`, `ohl report heights` and `summary`, and the
+engineering impact of `ohl project` take none. Each says so in the same words
+(*NOT ON THE SAFE SIDE: no ground is chosen for this run, …*). `ohl lidar
+vegetation` always takes the ground of the points it is given.
 
 ### A surface that cannot be read
 

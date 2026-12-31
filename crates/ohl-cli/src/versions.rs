@@ -1995,6 +1995,11 @@ fn impact_text(
             .map(|n| format!(", ground: surface {n}"))
             .unwrap_or_else(|| ", no terrain surface".into())
     );
+    if surface.is_none()
+        && let Some(n) = crate::zones_run::no_ground_chosen(s, false)
+    {
+        let _ = writeln!(out, "  WARNING {n}");
+    }
     let _ = writeln!(
         out,
         "  {:<12} {:>22} {:>26} {:>22}",

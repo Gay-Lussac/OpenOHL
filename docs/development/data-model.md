@@ -5358,7 +5358,7 @@ once, the server logs who changed which key).
 | `app.safety_volumes.<project line>` | `ohl-design` (Checks › Safety volumes…) | JSON: `settings` (as a saved run's settings, its `cases` by name) (2026-10-27), `local` (bool, 2026-11-03: Use local conditions; the old `overrides` ignored) |
 | `app.phase_distance.<project line>`, `app.unequal_wind.<project line>` | `ohl-design` (a check plugin's Distance between conductors…, and under unequal wind) | JSON (2026-10-27): `cases` (names), `circuits` (names, `null` every circuit), `scope` (2026-10-28, `ohl_app::check_ui::Scope`: the circuits and the routes and alignments; a file without it takes the circuits), `spacing`, `nearby`, `max_distance` (m), `choices` (the plugin's choices, indices), `wind_step` (Pa), `low_share`, `calculation` (2026-11-01), `local` (bool, 2026-11-03: Use local conditions; the old `overrides` ignored); missing fields keep the window's values |
 | `app.offline_export` | `ohl-design` (Versions › Offline copy › Export working set for offline work…: written into the exported file right after it is written, 2026-11-23) | JSON (`ohl_app::offline_neighbours::ExportRecord`): `number` (the export's number on the server), `stale` (a change landed on the network while the file was written), `changed_meanwhile` (objects of the working set or within its reach changed meanwhile — not in the file) — the server's `OfflineExported` answer, read by the check windows on the file to say whether its neighbours were stale already when exported; absent (a file written by `ohl network export-working-set`): not known, said. Not part of the line, not in its revisions, not in a bundle |
-| `app.surfaces`, `app.lidar_percent` | earlier builds only | read when the user has no choice of their own yet (the ground and the surfaces shown; the share of the point cloud near the camera, %) |
+| `app.surfaces`, `app.lidar_percent` | earlier builds only (since 2026-12-31 the ground is, without them, the surface of the checks, else the only one) | read when the user has no choice of their own yet (the ground and the surfaces shown; the share of the point cloud near the camera, %) |
 
 Since 2026-11-10 `sheet` also holds `profile_lines` (`corridor`, `distance`, `lowest_arm`; none: the template's), `profile_distance` (m; none: the template's, else 10) and `profile_circuits` (circuit names; none: the template's, else every circuit with a system) — each left out when none, so older settings read and write the same. Since 2026-11-11 `sheet` also holds `name` (the name the files take in place of the route's; left out when empty); `ohl_drawing::export::Export` has `name` for it and `export::named` composes it with a route's or plan's own name when several are written.
 
@@ -6500,8 +6500,10 @@ written later in the copy of a process that ended is offered to the project
 Per-user view settings (`ViewPrefs`) stay
 on the computer, never in the project (since 2026-12-31 those of a project
 hosted here are given to the server's copy when hosting starts and back when
-it stops; a copy joined without any takes its ground from the project,
-`surfaces::of_the_project`: the surface of the checks, else the only one) — since 2026-10-20 with
+it stops; a project opened or joined without any takes its ground from the
+project, `surfaces::of_the_project`: the surface of the checks, else the only
+one; `surfaces.lidar`, written only when true: the ground made from the LiDAR
+points was chosen, `active` none) — since 2026-10-20 with
 `vegetation_colors` (the two colours of the vegetation layers, grow-in
 points and danger trees, `[[r, g, b], [r, g, b]]`) and `ground_lines`
 (View › Lines on the ground beside the line, `crate::ground_lines`:

@@ -38,13 +38,24 @@ fn window(
     shown: Option<&str>,
     terrain: Option<PathBuf>,
 ) -> Harness<'static, App> {
-    let ex = root().join("examples/synthetic-line");
     let surfaces = SurfaceSettings {
         active: ground.map(str::to_owned),
         shown: (shown.iter())
             .map(|n| ((*n).to_owned(), [1, 2, 3]))
             .collect(),
+        lidar: false,
     };
+    let view = ViewPrefs {
+        surfaces,
+        ..ViewPrefs::default()
+    };
+    opened(file, Some(view), terrain)
+}
+
+/// The project `file` in a window with the settings `view` kept of it on
+/// this computer (none: never opened there).
+fn opened(file: &Path, view: Option<ViewPrefs>, terrain: Option<PathBuf>) -> Harness<'static, App> {
+    let ex = root().join("examples/synthetic-line");
     let model = model::load(
         Sources {
             file: file.to_path_buf(),
@@ -54,10 +65,7 @@ fn window(
             point_budget: 100_000,
             corridor: 60.0,
             user: Some("tester".into()),
-            view: Some(ViewPrefs {
-                surfaces,
-                ..ViewPrefs::default()
-            }),
+            view,
             ..Sources::default()
         },
         &|_| {},
@@ -294,6 +302,164 @@ fn who_joins_is_told_that_no_ground_is_chosen() {
     }
 }
 
+/// A project opened for the first time on a computer has the project's
+/// ground, as a copy joined has; where settings are kept, nothing is chosen
+/// behind the user's back.
+#[test]
+fn a_project_never_opened_here_has_its_own_ground() {
+    let file = crate::lidar_tests::project_with_cloud_along("first-opened");
+    keep(&file, "survey", 0.0);
+    let told = |h: &mut Harness<'_, App>| {
+        crate::check_ground::not_chosen(&h.state_mut().ready().unwrap().model)
+    };
+    let mut h = opened(&file, None, None);
+    assert_eq!(ground(&mut h).0, "surface survey");
+    assert_eq!(told(&mut h), None);
+    // Settings kept without a choice: the LiDAR points', said.
+    let mut h = opened(&file, Some(ViewPrefs::default()), None);
+    assert_eq!(ground(&mut h).0, "");
+    assert!(told(&mut h).unwrap().contains("made from the LiDAR points"));
+    // Two of them: none, until one is the checks'.
+    keep(&file, "raised", 3.0);
+    let mut h = opened(&file, None, None);
+    assert_eq!(ground(&mut h).0, "");
+    assert!(told(&mut h).unwrap().contains("2 terrain surfaces"));
+    act(&mut h, Action::Check(Some("raised".into())));
+    let mut h = opened(&file, None, None);
+    let of = ground(&mut h);
+    assert_eq!((of.0.as_str(), of.1), ("surface raised", of.2));
+    // A survey file given is the ground.
+    let csv = root().join("examples/synthetic-line/synthetic-survey.csv");
+    let mut h = opened(&file, None, Some(csv));
+    assert!(ground(&mut h).0.starts_with("survey file"));
+}
+
+/// The ground made from the LiDAR points can be chosen, in the table of the
+/// surfaces: no result says then that none is chosen, each names it. It is
+/// kept with the settings, when hosting too, and until a surface is chosen.
+#[test]
+fn the_ground_of_the_lidar_points_can_be_chosen() {
+    let file = crate::lidar_tests::project_with_cloud_along("lidar-chosen");
+    keep(&file, "survey", 0.0);
+    let mut h = window(&file, Some("survey"), None, None);
+    let r = h.state_mut().ready().unwrap();
+    r.surfaces.show(&r.model);
+    h.run_steps(3);
+    h.get_by_label("made from the LiDAR points: the ground")
+        .click();
+    h.run_steps(2);
+    run_until(&mut h, |a| {
+        settled(a) && a.ready().unwrap().model.ground.is_some()
+    });
+    let of_points = ground(&mut h);
+    assert_eq!(of_points.0, "");
+    let view = {
+        let m = &h.state_mut().ready().unwrap().model;
+        assert!(m.ground_from_lidar);
+        assert_eq!(crate::check_ground::not_chosen(m), None);
+        let (words, to_do) = crate::surfaces::for_who_joins(m).unwrap();
+        assert!(words.contains("the only surface"), "{words}");
+        assert!(!to_do);
+        m.view_prefs()
+    };
+    let notes = checked(&mut h);
+    assert!(has(&notes, "Ground: LiDAR ground"), "{notes:?}");
+    assert!(!has(&notes, "no ground is chosen"), "{notes:?}");
+    h.run_steps(3);
+    assert!(h.query_by_label("no ground chosen").is_none());
+    // Kept with the settings, and while hosting.
+    let mut h = opened(&file, Some(view), None);
+    assert_eq!(ground(&mut h), of_points);
+    host(&mut h);
+    assert_eq!(ground(&mut h), of_points);
+    let m = &h.state_mut().ready().unwrap().model;
+    assert_eq!(crate::check_ground::not_chosen(m), None);
+    stop(&mut h, &file);
+    assert_eq!(ground(&mut h), of_points);
+    // Kept as a surface on purpose: that one is the ground then.
+    act(&mut h, Action::KeepGround);
+    run_until(&mut h, |a| {
+        a.ready().unwrap().model.ground_source == "surface ground"
+    });
+    let m = &h.state_mut().ready().unwrap().model;
+    assert!(!m.surface_settings.lidar);
+}
+
+/// A surface chosen after a survey file was given stays the ground when
+/// hosting starts and stops.
+#[test]
+fn a_surface_chosen_after_a_survey_file_stays() {
+    let file = crate::lidar_tests::project_with_cloud_along("survey-then-surface");
+    keep(&file, "raised", 3.0);
+    let csv = root().join("examples/synthetic-line/synthetic-survey.csv");
+    let mut h = window(&file, None, None, Some(csv));
+    let survey = ground(&mut h);
+    act(&mut h, Action::Activate("raised".into()));
+    let raised = ground(&mut h);
+    assert_eq!(raised.1, survey.1.map(|z| z + 3000));
+    host(&mut h);
+    assert_eq!(ground(&mut h), raised);
+    stop(&mut h, &file);
+    assert_eq!(ground(&mut h), raised);
+}
+
+/// Who joins again on the branch they worked on last: what they change goes
+/// to that branch, from the first change on (2026-12-31: the first one went
+/// to the main line, and was not seen).
+#[test]
+fn who_joins_again_edits_the_branch_shown() {
+    let model = synthetic_project("joined-branch");
+    let file = model.sources.file.clone();
+    drop(model);
+    let mut s = ohl_session::Session::open(&file).unwrap();
+    s.create_line("tester", "phase 1", "main").unwrap();
+    s.set_user("tester", "ben", ohl_session::Role::Designer)
+        .unwrap();
+    drop(s);
+    let server = serve(&file);
+    let mut b = joined(&server, "joined-branch", "ben");
+    let r = b.state_mut().ready().unwrap();
+    r.model.switch_line("phase 1").unwrap();
+    run_until(&mut b, settled);
+    // (The strings stored in the library now, as opening does: what is sent
+    // first after joining again is the change below.)
+    let r = b.state_mut().ready().unwrap();
+    r.catalogue_strings();
+    b.state_mut().file_action = Some(crate::files::FileAction::Leave);
+    run_until(&mut b, |a| a.ready().is_none());
+    let invitation = server.invitation_for("ben").to_string();
+    b.state_mut().connect_window = Some(super::connect::window(&invitation, "ben"));
+    super::connect::press(&mut b);
+    run_until(&mut b, |a| {
+        a.ready().is_some_and(|r| r.model.remote.is_some()) && settled(a)
+    });
+    let r = b.state_mut().ready().unwrap();
+    assert_eq!(r.model.project_line(), "phase 1");
+    let (was, to) = moved(&mut b, "T2", 3.0);
+    let r = b.state_mut().ready().unwrap();
+    assert_eq!(r.model.line.structure("T2").unwrap().position, to);
+    let kept = ohl_session::Session::open_read_only(&file).unwrap();
+    let at = |line: &str| {
+        let l = kept.line_named(line).unwrap();
+        l.structure("T2").unwrap().position
+    };
+    assert_eq!((at("main"), at("phase 1")), (was, to));
+}
+
+/// Structure `id` moved by `by` m to the side: from where, to where.
+fn moved(h: &mut Harness<'_, App>, id: &str, by: f64) -> ([f64; 3], [f64; 3]) {
+    let r = h.state_mut().ready().unwrap();
+    let was = r.model.line.structure(id).unwrap().position;
+    let position = [was[0], was[1] + by, was[2]];
+    let id = id.to_owned();
+    assert!(
+        r.perform(crate::edit::Action::Move { id, position }),
+        "{:?}",
+        r.status
+    );
+    (was, position)
+}
+
 /// The branch worked on stays it when hosting starts, and what is changed
 /// then is changed on it: not on the main line, which nobody looks at.
 #[test]
@@ -309,14 +475,13 @@ fn hosting_stays_on_the_branch_worked_on() {
     let r = h.state_mut().ready().unwrap();
     r.model.switch_line("phase 1").unwrap();
     run_until(&mut h, settled);
+    // (Stored now: what is sent first while hosting is the change below.)
+    let r = h.state_mut().ready().unwrap();
+    r.catalogue_strings();
     host(&mut h);
     let r = h.state_mut().ready().unwrap();
     assert_eq!(r.model.project_line(), "phase 1");
-    assert_eq!(r.model.remote.as_ref().unwrap().link.line, "phase 1");
-    let was = r.model.line.structure("T2").unwrap().position;
-    let to = [was[0], was[1] + 3.0, was[2]];
-    let id = "T2".to_owned();
-    assert!(r.perform(crate::edit::Action::Move { id, position: to }));
+    let (was, to) = moved(&mut h, "T2", 3.0);
     stop(&mut h, &file);
     let r = h.state_mut().ready().unwrap();
     assert_eq!(r.model.project_line(), "phase 1");

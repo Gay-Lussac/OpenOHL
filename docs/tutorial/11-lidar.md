@@ -50,7 +50,8 @@ that: it asks how high each tree is, and so where the ground is under it.
 
 1. Choose **Project › Terrain › Terrain surfaces (TIN)…**.
 2. Under **Build from LiDAR**, *2 Ground* is already ticked. Click
-   **Build**. A new row, *LiDAR ground*, comes into the table.
+   **Build**. A new row, *LiDAR ground*, comes into the table. The last row,
+   *made from the LiDAR points*, is another one: leave it as it is.
 3. In that row click the round button under **checks**. Over the table now
    stands *Checks use: surface LiDAR ground*. Your ground, the one drawn,
    stays *starter-survey*.

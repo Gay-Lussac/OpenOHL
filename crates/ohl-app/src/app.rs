@@ -1209,7 +1209,10 @@ impl App {
                 self.plugins.refresh();
             }
             FileAction::Leave => {
-                let hosted = self.hosted.clone();
+                let mut hosted = self.hosted.clone();
+                if let (Some(h), State::Ready(r)) = (&mut hosted, &self.state) {
+                    h.ground_of_view = r.model.ground_of_view();
+                }
                 self.stop_hosting();
                 // (What is shown of the project now is kept for it.)
                 self.close();
@@ -1219,6 +1222,7 @@ impl App {
                         Sources {
                             file: h.file,
                             terrain: h.terrain,
+                            ground_of_view: h.ground_of_view,
                             ..self.template.clone()
                         },
                         ctx,
@@ -1318,6 +1322,7 @@ impl App {
         }
         let hosted = Sources {
             view: Some(r.model.view_prefs()),
+            ground_of_view: r.model.ground_of_view(),
             ..r.model.sources.clone()
         };
         let file = hosted.file.clone();
@@ -1398,6 +1403,7 @@ impl App {
             && let Some(h) = &self.hosted
         {
             sources.terrain.clone_from(&h.terrain);
+            sources.ground_of_view = h.ground_of_view;
             sources.view.clone_from(&h.view);
         }
         // Opening closes the file open (not the server).

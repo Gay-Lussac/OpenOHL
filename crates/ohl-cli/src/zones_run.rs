@@ -382,6 +382,21 @@ pub(crate) fn stored_ground(
     }
 }
 
+/// What a command says where it was given no ground and the project names
+/// none, though it keeps surfaces to choose from: `lidar`, it takes the one
+/// made from the LiDAR points, else none ([`ohl_session::surfaces::not_chosen_words`],
+/// OHL-Design's words).
+pub(crate) fn no_ground_chosen(s: &ohl_session::Session, lidar: bool) -> Option<String> {
+    let names: Vec<String> = (s.surfaces().ok()?.into_iter()).map(|i| i.name).collect();
+    ohl_session::surfaces::not_chosen_words(
+        &names,
+        "for this run",
+        lidar,
+        "give --surface NAME, or choose the surface of the checks in OHL-Design (Project › \
+         Terrain › Terrain surfaces (TIN)…, column \"checks\")",
+    )
+}
+
 /// The survey file's points (`--terrain`) sorted by the class scheme's
 /// survey codes (O28): the ground's points and the targets.
 fn read_survey(
@@ -791,6 +806,12 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     } else {
         None
     };
+    if let Some(s) = &session
+        && wants_ground
+        && !matches!(ground, Some((GroundFrom::Surface(_), _)))
+    {
+        survey_notes.extend(no_ground_chosen(s, ground.is_some()));
+    }
     let cloud = cloud.filter(|_| wants_points);
     // The files gone on without, of the points read and of the stored
     // surfaces checked.

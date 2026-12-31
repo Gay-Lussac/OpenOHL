@@ -178,8 +178,9 @@ also when it merely might hold something (no note).
   surfaces shown, the LiDAR classes hidden and the branch you work on stay
   as they were when hosting starts, and what you change meanwhile stays when
   it stops.
-- **Who joins for the first time** gets the project's ground: the terrain
-  surface named for the **checks**, else the only surface the project keeps.
+- **Who joins for the first time** gets the project's ground, as does who opens
+  a project file for the first time: the terrain surface named for the
+  **checks**, else the only surface the project keeps.
   From then on their own choice is remembered on their computer.
 - **Several surfaces, and none for the checks:** nobody can tell which one is
   the ground. OHL-Design then takes the ground made from the LiDAR points, or
@@ -190,6 +191,17 @@ also when it merely might hold something (no note).
 - **A survey file** given when the project was opened is not in the project,
   so who joins has not got it. Import it as a surface before you host
   ([Import ground data](terrain-surfaces.md#import-ground-data)).
+- **The ground made from the LiDAR points**, chosen on purpose, stays yours
+  alone where the project keeps a surface: the Host window says what who joins
+  sees instead.
+
+**A branch worked on when hosting started, or before joining again.** Until
+2026-12-31 the first change after that went to the main line: the structure
+moved, for example, stood where it was, and the status bar said only *move
+structure*. The changes after it went to the branch. To find such a change, open
+Versions › **Operation log…** and look for your entry with *main* in the column
+**branch**, the first after hosting started or you joined. To take it back: work
+on *main*, then **Reverse** (admins), and make the change again on the branch.
 
 Before 2026-12-31 the project hosted was opened as one never seen before: the
 ground made from the LiDAR points, or none, took the place of the surface

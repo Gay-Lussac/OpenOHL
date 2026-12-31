@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (a ground nobody chose: the first opening, the LiDAR points on purpose, `ohl`)
+
+Built, in active development (not approved yet). [Guide](../user-guide/terrain-surfaces.md#no-ground-is-chosen).
+
+- **A project file opened for the first time on a computer** takes the surface of the checks, else the only one it keeps, as a joined copy does. Before, it had the
+  ground made from the LiDAR points, or none, and a red note. Where settings of the project are kept on the computer, nothing is chosen for the user, in a joined copy
+  neither.
+- **The ground made from the LiDAR points can be chosen**: a last row in the table of Terrain surfaces. The note is for a ground nobody chose; somebody who works on the
+  points' ground on purpose had no way to end it. Kept with the user's settings on the computer; no file format changes.
+- **Not for the checks:** the project's setting names a surface. A value for "the points' ground" would be read by an earlier version as a surface of that name, not found.
+  Keeping that ground as a surface and naming it gives everybody the same ground, made once. That is the better one for checks in any case.
+- **`ohl`** says it in the same words: one text for both (`ohl_session::surfaces::not_chosen_words`). Before, *zones*, *lightning* and the fields took the LiDAR ground
+  and named it, *staking*, the heights and summary reports and the engineering impact took none; none said that the project keeps surfaces. The ground each takes is
+  unchanged.
+- **A survey file given, another ground chosen since:** hosting went back to the survey file. The one chosen now stays.
+- **A branch, joined again:** only the first change went to the main line, the answer to it set the branch right. Held by a test.
+
 ## 2026-12-31 (every check starts beside the window)
 
 Built, in active development (not approved yet). [Measured](performance.md#the-string-check-under-every-parameter-set-2026-12-31). No result changes.
@@ -101,7 +118,7 @@ Built, in active development (not approved yet). [Guide](../user-guide/server.md
   is taken at random: the views, the status bar and every result made on the ground say *no ground is chosen*, red and not on the safe side. The same is said
   of any project whose ground nobody chose on this computer.
 - **The Host window** says it beforehand where the others get another ground than the host.
-- **The branch, too:** a copy opened on the branch worked on last sent its edits to the main line. They now go to the branch shown.
+- **The branch, too:** a copy opened on the branch worked on last sent its first change to the main line. It now goes to the branch shown.
 - **To be run again:** clearances and heights worked out while hosting or joined before today, where the project names no surface for the checks.
 - The heights report names the ground made from the LiDAR points as such; before, *the project's ground*.
 

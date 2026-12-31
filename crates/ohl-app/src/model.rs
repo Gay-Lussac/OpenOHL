@@ -55,6 +55,9 @@ pub struct Sources {
     pub load_cases: Option<PathBuf>,
     /// What this user showed of the file last time ([`ViewPrefs`]).
     pub view: Option<ViewPrefs>,
+    /// The ground is the one of `view`, though a survey file is given:
+    /// another was chosen since (its coded points are read all the same).
+    pub ground_of_view: bool,
     /// Class scheme (`.ohlc`: names, roles, colours) used instead of the
     /// point cloud's own (this user's choice).
     pub class_scheme: Option<PathBuf>,
@@ -3507,6 +3510,12 @@ impl Model {
         self.ground_source.is_empty() && self.cloud.is_some()
     }
 
+    /// Whether another ground than the survey file given is the one now
+    /// ([`Sources::ground_of_view`]).
+    pub fn ground_of_view(&self) -> bool {
+        self.sources.terrain.is_some() && !self.ground_source.starts_with("survey file ")
+    }
+
     /// Whether points of a ground class changed since the last frame, the
     /// ground made from them still to be asked for
     /// ([`crate::lidar_edit::frame`]).
@@ -5588,9 +5597,12 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     let mut ground_source = String::new();
     // The survey file's points: triangulated once the class scheme (its
     // survey codes) is known, below.
+    let by_survey = sources.terrain.is_some() && !sources.ground_of_view;
     let survey_points = match &sources.terrain {
         Some(p) => {
-            ground_source = format!("survey file {}", p.display());
+            if by_survey {
+                ground_source = format!("survey file {}", p.display());
+            }
             Some(Survey::read(p)?)
         }
         None => None,
@@ -5606,20 +5618,26 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
             .map(crate::surfaces::SurfaceSettings::read)
             .unwrap_or_default(),
     };
-    // Joined: whoever hosts chose their ground for themselves; here it is
-    // the project's.
-    if sources.joined
-        && survey_points.is_none()
+    // Never opened on this computer (a project file, or a copy joined, whose
+    // host chose their ground for themselves): the project's. Where settings
+    // are kept, nothing is chosen for the user.
+    if sources.view.is_none()
+        && !by_survey
         && let Some(s) = &session
+        && crate::surfaces::of_the_project(&mut surface_settings, s)
+        && let Some(n) = &surface_settings.active
     {
-        crate::surfaces::of_the_project(&mut surface_settings, s);
+        step(
+            format!("no ground was chosen on this computer yet: the project's, surface {n}"),
+            &mut log,
+        );
     }
     let mut other_surfaces = Vec::new();
     // The ground surface's survey points (O28 question 1): sorted once the
     // class scheme is known, below.
     let mut kept_survey = None;
     if let Some(s) = &session
-        && survey_points.is_none()
+        && !by_survey
         && let Some(name) = &surface_settings.active
     {
         match s.surface_survey(name) {
@@ -5634,9 +5652,10 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
             ),
         }
     }
+    // (The ground's own survey points stand before a file's.)
+    let survey_points = survey_points.filter(|_| kept_survey.is_none());
     if session.is_some() {
-        if ground.is_none()
-            && survey_points.is_none()
+        if !by_survey
             && kept_survey.is_none()
             && let Some(name) = &surface_settings.active
         {
@@ -5686,7 +5705,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         &sources,
         &line,
         origin,
-        ground.is_none() && survey_points.is_none() && kept_survey.is_none(),
+        ground.is_none() && !by_survey && kept_survey.is_none(),
         &mut |m| step(m, &mut log),
     )?;
     // The survey file's ground: its points sorted by the scheme's survey
@@ -5697,7 +5716,8 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
             let (survey, g) = Survey::build(points, &scheme)?;
             step(
                 format!(
-                    "ground: {} triangles from {} survey points in {:.1?}",
+                    "{}: {} triangles from {} survey points in {:.1?}",
+                    if by_survey { "ground" } else { "survey file" },
                     g.num_triangles(),
                     g.num_points(),
                     t.elapsed()
@@ -5707,7 +5727,9 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
             for n in survey.split.notes() {
                 step(n, &mut log);
             }
-            ground = Some(std::sync::Arc::new(g));
+            if by_survey {
+                ground = Some(std::sync::Arc::new(g));
+            }
             Some(std::sync::Arc::new(survey))
         }
         None => match kept_survey {
@@ -5747,6 +5769,9 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     {
         ground = Some(g);
         ground_from_lidar = true;
+    }
+    if ground_source.starts_with("surface ") {
+        surface_settings.lidar = false;
     }
     // The surface of the checks (the project's choice).
     let check_surface = session.as_ref().and_then(crate::surfaces::check_surface);

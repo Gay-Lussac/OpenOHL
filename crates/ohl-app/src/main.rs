@@ -403,6 +403,7 @@ fn main() -> std::process::ExitCode {
         ground_later: None,
         streamed_above: None,
         joined: false,
+        ground_of_view: false,
     };
     library_copies::remove_at_close();
     if let Some(path) = args.screenshot {

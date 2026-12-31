@@ -745,6 +745,12 @@ fn parameters(a: &ParametersArgs) -> Result<(), String> {
     let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> = terrain
         .as_ref()
         .map(|_| &height as &(dyn Fn(f64, f64) -> Option<f64> + Sync));
+    if terrain.is_none() {
+        println!(
+            "note: ground: none given — straight between the structures' feet and level across the \
+             line (--terrain or --surface)"
+        );
+    }
     let p = ohl_electrical::run(&line, &library, &shapes, case.temperature, ground);
     let (rho, assumed) = line.electrical.soil_resistivity();
     println!(
@@ -892,8 +898,11 @@ pub(crate) fn project_ground(
     lidar: bool,
 ) -> Result<Option<ohl_terrain::Terrain>, String> {
     let project = file.extension().is_some_and(|e| e == "ohl");
+    // Surfaces kept, and none chosen: said, with what is taken instead.
+    let mut not_chosen = [None, None];
     if project && !lidar {
         let session = crate::project::open_read_only(file)?;
+        not_chosen = [false, true].map(|l| crate::zones_run::no_ground_chosen(&session, l));
         if let Some(name) = session.setting("app.check_surface").ok().flatten() {
             let (points, triangles) = session.surface(&name).map_err(|e| e.to_string())?;
             println!("  ground: the project's surface of the checks {name}");
@@ -905,12 +914,21 @@ pub(crate) fn project_ground(
             ));
         }
     }
+    let [without, with_points] = not_chosen;
     let straight = || {
         println!(
-            "  WARNING ground: none given and none in the file — straight between the structures' \
+            "  WARNING ground: none given and none {} — straight between the structures' \
              feet and level across; across a valley it passes close under the wires (far too \
-             high values): give --terrain or --surface"
+             high values): give --terrain or --surface",
+            if without.is_some() {
+                "chosen"
+            } else {
+                "in the file"
+            }
         );
+        if let Some(n) = &without {
+            println!("  WARNING {n}");
+        }
         Ok(None)
     };
     if !project {
@@ -951,6 +969,9 @@ pub(crate) fn project_ground(
         return straight();
     }
     if let Some(n) = source.missing() {
+        println!("  WARNING {n}");
+    }
+    if let Some(n) = &with_points {
         println!("  WARNING {n}");
     }
     println!(

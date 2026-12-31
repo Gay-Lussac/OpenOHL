@@ -129,7 +129,12 @@ pub fn run(a: &StakingArgs) -> Result<(), String> {
                             .map_err(|e| e.to_string())?,
                     )
                 }
-                None => None,
+                None => {
+                    if let Some(n) = crate::zones_run::no_ground_chosen(&session, false) {
+                        println!("WARNING {n}");
+                    }
+                    None
+                }
             }
         }
         (None, None) => None,

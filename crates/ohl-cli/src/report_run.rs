@@ -377,6 +377,15 @@ fn ground(a: &ReportArgs) -> Result<Option<(ohl_terrain::Terrain, String)>, Stri
     Ok(Some((terrain, from)))
 }
 
+/// What a report on the ground says where none is chosen ([`ground`]).
+fn no_ground(a: &ReportArgs) -> Result<Option<String>, String> {
+    if !ohl_core::files::is_project_file(&a.model.file) {
+        return Ok(None);
+    }
+    let session = crate::project::open_read_only(&a.model.file)?;
+    Ok(crate::zones_run::no_ground_chosen(&session, false))
+}
+
 /// The options that only some reports take: whether each is given, and the
 /// reports that take it.
 fn taken_by(a: &ReportArgs) -> Vec<(&'static str, bool, &'static [Kind])> {
@@ -948,6 +957,9 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             let mut h = ohl_reports::heights::heights(line, None, g, limit, &source);
             let reading = ohl_loads::route_types::reading_types(line);
             ohl_reports::heights::add_equipment(&mut h, &reading, &l.types);
+            if g.is_none() {
+                h.equipment_notes.extend(no_ground(a)?);
+            }
             for n in &h.equipment_notes {
                 println!("note: {n}");
             }
@@ -1085,6 +1097,9 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                 say_not_solved(&s.not_solved, &c.name);
             }
             s.solve_notes.splice(0..0, local);
+            if g.is_none() {
+                s.solve_notes.extend(no_ground(a)?);
+            }
             let warned = ohl_reports::summary::not_safe(&s);
             let quiet = s.solve_notes.iter().filter(|n| !warned.contains(n));
             // (The sections not solved, its first note, are said above.)

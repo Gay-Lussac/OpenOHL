@@ -29,6 +29,33 @@ pub struct SurfaceInfo {
     pub bounds: Option<([f64; 3], [f64; 3])>,
 }
 
+/// What is said where nobody chose the ground a result is made on, though
+/// the project keeps the surfaces `names` to choose from: taken instead is
+/// the one made from the LiDAR points (`lidar`), or none. `of`: for whom none
+/// is chosen ("on this computer"); `choose`: how to choose it. None: no
+/// surface is kept. The one text of OHL-Design and `ohl`.
+pub fn not_chosen_words(names: &[String], of: &str, lidar: bool, choose: &str) -> Option<String> {
+    let (first, more) = (names.first()?, names.len() - 1);
+    let kept = match more {
+        0 => format!("the terrain surface \"{first}\""),
+        _ => format!(
+            "{} terrain surfaces (\"{first}\" and {more} more)",
+            more + 1
+        ),
+    };
+    let instead = if lidar {
+        "the one made from the LiDAR points is taken instead, and where it lies lower a wire too \
+         near the ground is not found, a foot or a structure stands too low"
+    } else {
+        "there is none, so a wire too near the ground, or a tree that can fall onto one, is not \
+         found"
+    };
+    Some(format!(
+        "NOT ON THE SAFE SIDE: no ground is chosen {of}, though the project keeps {kept}: \
+         {instead}. Safe: {choose}, and run again"
+    ))
+}
+
 /// zstd level: fast, about 2× smaller than raw.
 const LEVEL: i32 = 3;
 

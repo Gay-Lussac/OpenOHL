@@ -54,9 +54,20 @@ pub struct SurfaceSettings {
     /// Others shown, with their colour.
     #[serde(default)]
     pub shown: BTreeMap<String, [u8; 3]>,
+    /// The ground made from the LiDAR points was chosen, not only taken
+    /// because no surface is ([`Self::lidar_chosen`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lidar: bool,
 }
 
 impl SurfaceSettings {
+    /// Whether the ground of the LiDAR points is this user's choice. (Kept
+    /// while a surface chosen after it is read: where that fails, it is the
+    /// ground again.)
+    pub fn lidar_chosen(&self) -> bool {
+        self.lidar && self.active.is_none()
+    }
+
     /// As kept in a project by an earlier build.
     pub fn read(session: &ohl_session::Session) -> Self {
         session
@@ -68,23 +79,24 @@ impl SurfaceSettings {
     }
 }
 
-/// The ground of a project joined for the first time, or whose surface chosen
-/// then is no longer there: the surface of the checks, else the only one it
-/// keeps. Several, and none for the checks: left open, and said
-/// ([`crate::check_ground::not_chosen`]).
-pub fn of_the_project(chosen: &mut SurfaceSettings, session: &ohl_session::Session) {
+/// The ground of a project opened or joined for the first time on this
+/// computer: the surface of the checks, else the only one it keeps. Several,
+/// and none for the checks: left open, and said
+/// ([`crate::check_ground::not_chosen`]). Whether one was taken.
+pub fn of_the_project(chosen: &mut SurfaceSettings, session: &ohl_session::Session) -> bool {
     let names: Vec<String> = (session.surfaces().unwrap_or_default().into_iter())
         .map(|s| s.name)
         .collect();
     let there = |n: &String| names.contains(n);
     if chosen.active.as_ref().is_some_and(there) {
-        return;
+        return false;
     }
     let only = || (names.len() == 1).then(|| names[0].clone());
     chosen.active = check_surface(session).filter(there).or_else(only);
     if let Some(n) = &chosen.active {
         chosen.shown.remove(n);
     }
+    chosen.active.is_some()
 }
 
 /// What who hosts `model`'s project should know of the ground of those who
@@ -105,21 +117,37 @@ pub fn for_who_joins(model: &Model) -> Option<(String, bool)> {
         );
         return Some((words, true));
     }
-    let own = own.filter(|_| !model.ground_source.is_empty())?;
+    let of_points = model.ground_of_points() && model.ground_from_lidar;
+    let (own, give) = match own.filter(|_| !model.ground_source.is_empty()) {
+        Some(n) if there.active.as_ref() == Some(n) => return None,
+        Some(n) => (format!("\"{n}\""), format!("tick it in {how}")),
+        None if of_points => (
+            "the one made from the LiDAR points".to_owned(),
+            format!(
+                "keep it as a surface in {how} (Keep the ground shown as a surface) and tick it"
+            ),
+        ),
+        None => return None,
+    };
+    let checks = there.active.is_some() && there.active == model.check_surface;
     match there.active {
-        Some(n) if n == *own => None,
         Some(n) => Some((
             format!(
-                "Who joins sees the ground \"{n}\", the one the checks use for everybody; you see \
-                 \"{own}\"."
+                "Who joins sees the ground \"{n}\", {}; you see {own}.",
+                if checks {
+                    "the one the checks use for everybody"
+                } else {
+                    "the only surface the project keeps"
+                }
             ),
             false,
         )),
+        // (No surface: who joins has the LiDAR points' too.)
+        None if names(model).is_empty() => None,
         None => Some((
             format!(
                 "The project keeps several terrain surfaces: who joins is asked to choose the \
-             ground. To give everybody's checks yours, \"{own}\", tick it in {how}, column \
-             \"checks\""
+                 ground. To give everybody's checks yours, {own}, {give}, column \"checks\""
             ),
             true,
         )),
@@ -377,6 +405,9 @@ pub struct SurfacesWindow {
     pending_ground: Option<String>,
     /// Surfaces to read as shown ones (stored again by an import).
     pending_shown: Vec<String>,
+    /// The ground shown is being kept as a surface: it is the ground then,
+    /// also where the LiDAR points' was chosen.
+    keeping: bool,
     /// What the ground was looked at with last ([`Self::look_at_ground`]).
     looked: Option<(u64, bool, usize)>,
 }
@@ -398,7 +429,7 @@ impl SurfacesWindow {
     /// ([`Model::ground_not_chosen`]): looked up again only when the ground
     /// or the project's surfaces changed (every frame asks).
     pub fn look_at_ground(&mut self, model: &mut Model) {
-        let chosen = !model.ground_source.is_empty() || model.surface_read.is_some();
+        let chosen = crate::check_ground::chosen(model);
         let now = (model.revisions.ground, chosen, self.list.len());
         if self.looked != Some(now) {
             self.looked = Some(now);
@@ -581,6 +612,7 @@ impl SurfacesWindow {
                             if model.surface_settings.active.as_deref() == Some(name.as_str()) {
                                 model.ground = Some(terrain);
                                 model.ground_source = format!("surface {name}");
+                                model.surface_settings.lidar = false;
                                 // Its survey points (O28 question 1); those
                                 // of a surface left go with it (a survey
                                 // file's stay).
@@ -654,6 +686,8 @@ impl SurfacesWindow {
         r: Result<Vec<String>, String>,
         notes: &[String],
     ) {
+        // (The ground of the LiDAR points stays it where it was chosen.)
+        let stays = !std::mem::take(&mut self.keeping) && model.surface_settings.lidar_chosen();
         match r {
             Ok(names) => {
                 let mut said = format!("kept in the project: {}", names.join(", "));
@@ -674,6 +708,7 @@ impl SurfacesWindow {
                     model.check_ground_failed = None;
                 }
                 match model.surface_settings.active.clone() {
+                    None if stays => {}
                     None => {
                         if let Some(first) = names.first() {
                             let mut s = model.surface_settings.clone();
@@ -815,12 +850,20 @@ impl SurfacesWindow {
                         "Ground now: {}",
                         if model.ground.is_none() {
                             "none".to_owned()
+                        } else if model.ground_from_lidar && model.ground_source.is_empty() {
+                            "made from the LiDAR points".to_owned()
                         } else if model.ground_source.is_empty() {
                             "shown".to_owned()
                         } else {
                             model.ground_source.clone()
                         }
                     ));
+                    if !crate::check_ground::chosen(model) && !self.list.is_empty() {
+                        ui.colored_label(
+                            ui.visuals().error_fg_color,
+                            "Nobody chose it on this computer: choose one in the column \"ground\".",
+                        );
+                    }
                 egui::Grid::new("surfaces")
                     .striped(true)
                     .spacing([10.0, 4.0])
@@ -926,6 +969,10 @@ impl SurfacesWindow {
                                     self.confirm_delete = Some(s.name.clone());
                                 }
                             });
+                            ui.end_row();
+                        }
+                        if model.cloud.is_some() {
+                            lidar_row(ui, model, self.list.is_empty(), ground_shown, &mut action, &mut changed);
                             ui.end_row();
                         }
                     });
@@ -1191,6 +1238,28 @@ impl SurfacesWindow {
                 self.load(model, &name, true, ctx);
                 true
             }
+            // Made in the background ([`crate::lidar_edit::frame`], as where
+            // the ground's surface is deleted).
+            Action::LidarGround => {
+                let of_points = model.ground_source.is_empty() && model.ground.is_some();
+                let mut s = model.surface_settings.clone();
+                (s.active, s.lidar) = (None, true);
+                self.set(model, s);
+                // (A surface being read for it is no longer asked for.)
+                self.jobs
+                    .retain(|j| !matches!(&j.of, Some((_, For::Ground))));
+                self.pending_ground = None;
+                model.surface_read = self.waited_for(model);
+                if !of_points {
+                    model.ground = None;
+                    model.ground_source.clear();
+                    if model.survey.as_ref().is_some_and(|s| s.kept.is_some()) {
+                        model.survey = None;
+                    }
+                }
+                model.revisions.ground = crate::revision::fresh();
+                true
+            }
             Action::Check(name) => {
                 self.set_check(model, name, ctx);
                 true
@@ -1395,6 +1464,7 @@ impl SurfacesWindow {
                     model.ground_source.clone()
                 };
                 let (file, user) = (project.to_owned(), user.to_owned());
+                self.keeping = true;
                 self.spawn("keeping the ground".into(), ctx, move |p| {
                     // (Refused where a piece of the ground could not be
                     // made: never kept without it.)
@@ -1409,6 +1479,58 @@ impl SurfacesWindow {
             }
         }
     }
+}
+
+/// The last row of the table: the ground made from the LiDAR points, chosen
+/// like a surface (2026-12-31: it was taken without a word, and nobody could
+/// say that it is meant). `alone`: the project keeps no surface.
+fn lidar_row(
+    ui: &mut egui::Ui,
+    model: &Model,
+    alone: bool,
+    ground_shown: &mut bool,
+    action: &mut Option<Action>,
+    changed: &mut bool,
+) {
+    const NAME: &str = "made from the LiDAR points";
+    let is_it = model.ground_from_lidar && model.ground_source.is_empty();
+    let chosen = model.surface_settings.lidar_chosen();
+    let on = chosen || alone && is_it;
+    let round = egui::WidgetType::RadioButton;
+    // (Counted or not yet: only where the scheme names no ground class can
+    // none be made for certain.)
+    let can = !model.scheme.codes_with_role("ground").is_empty();
+    let r = ui.add_enabled(can, egui::RadioButton::new(on, ""));
+    if named(r, round, on, NAME, "the ground")
+        .on_hover_text(
+            "The ground: made anew from the points of the ground classes at every opening, not kept \
+             in the project. Chosen here, no result says that no ground is chosen",
+        )
+        .on_disabled_hover_text("No class of the class scheme has the role ground")
+        .clicked()
+        && !chosen
+    {
+        *action = Some(Action::LidarGround);
+    }
+    if on {
+        let r = ui.checkbox(ground_shown, "");
+        let tick = egui::WidgetType::Checkbox;
+        *changed |= named(r, tick, *ground_shown, NAME, "shown")
+            .on_hover_text("The ground: shown or hidden")
+            .changed();
+    } else {
+        ui.label("");
+    }
+    ui.label(egui::RichText::new("—").weak()).on_hover_text(
+        "The checks' surface is one kept in the project, for everyone. To give the checks this \
+         ground: choose it here, Keep the ground shown as a surface, and tick that one",
+    );
+    ui.label(egui::RichText::new(NAME).italics());
+    ui.label("—");
+    ui.label("—");
+    ui.label(egui::RichText::new("the points of the ground classes, near the line").small());
+    ui.label(egui::RichText::new("not kept: made at every opening").small());
+    ui.label("");
 }
 
 /// A round button or tick of the table of surfaces with its name for a
@@ -1490,6 +1612,8 @@ pub(crate) fn job_rows(ui: &mut egui::Ui, what: &str, started: Instant, progress
 /// A user's choice in the window.
 pub(crate) enum Action {
     Activate(String),
+    /// The ground made from the LiDAR points, on purpose.
+    LidarGround,
     Check(Option<String>),
     Show(String, bool),
     Color(String, [u8; 3]),

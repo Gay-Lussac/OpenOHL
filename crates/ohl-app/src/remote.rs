@@ -188,8 +188,8 @@ fn edit_of_gone(gone: &[(ohl_session::Kind, String)]) -> String {
 
 impl Model {
     /// Joined: edits go to the server from now on, made on the branch shown
-    /// (2026-12-31: on the main line, where a branch was the last one worked
-    /// on).
+    /// (2026-12-31: the first one on the main line, where a branch was the
+    /// last one worked on; the answer to it set the branch right).
     pub fn attach(&mut self, mut remote: Remote) {
         remote.link.line = self.project_line();
         if remote.role == Role::Viewer {

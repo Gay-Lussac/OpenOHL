@@ -90,35 +90,30 @@ pub fn unread(model: &Model) -> Option<String> {
 }
 
 /// What is said where nobody chose the ground that is there, though the
-/// project keeps surfaces to choose from (a project joined with several, one
-/// opened on another computer, the ground's surface deleted): the ground
-/// shown is then the one made from the LiDAR points, or none (2026-12-31:
-/// without a word). None: it is chosen, being read, or there is no choice.
+/// project keeps surfaces to choose from (several on a computer that has not
+/// opened it before, settings kept without a choice, the ground's surface
+/// deleted): the ground shown is then the one made from the LiDAR points, or
+/// none (2026-12-31: without a word). None: it is chosen ([`chosen`]), or
+/// there is no choice.
 pub fn not_chosen(model: &Model) -> Option<String> {
-    if !model.ground_source.is_empty() || model.surface_read.is_some() {
+    if chosen(model) {
         return None;
     }
-    let names = crate::surfaces::names(model);
-    let (first, more) = (names.first()?, names.len() - 1);
-    let kept = match more {
-        0 => format!("the terrain surface \"{first}\""),
-        _ => format!(
-            "{} terrain surfaces (\"{first}\" and {more} more)",
-            more + 1
-        ),
-    };
-    let instead = if model.ground.is_some() {
-        "the one made from the LiDAR points is taken instead, and where it lies lower a wire too \
-         near the ground is not found, a foot or a structure stands too low"
-    } else {
-        "there is none, so a wire too near the ground, or a tree that can fall onto one, is not \
-         found"
-    };
-    Some(format!(
-        "{NOT_CHOSEN}, though the project keeps {kept}: {instead}. Safe: choose the ground in \
-         Project › Terrain › Terrain surfaces (TIN)…, column \"ground\" (for you) or \"checks\" \
-         (for everybody's checks), and run again"
-    ))
+    ohl_session::surfaces::not_chosen_words(
+        &crate::surfaces::names(model),
+        "on this computer",
+        model.ground.is_some(),
+        "choose the ground in Project › Terrain › Terrain surfaces (TIN)…, column \"ground\" (for \
+         you) or \"checks\" (for everybody's checks)",
+    )
+}
+
+/// Whether the ground is one somebody chose, or one being read or made: a
+/// surface, a survey file, or the LiDAR points' where it was chosen so.
+pub fn chosen(model: &Model) -> bool {
+    let of_points = model.surface_settings.lidar_chosen()
+        && (model.ground_wait.is_some() || model.ground.is_some() && model.ground_from_lidar);
+    !model.ground_source.is_empty() || model.surface_read.is_some() || of_points
 }
 
 /// How [`not_chosen`] begins.
