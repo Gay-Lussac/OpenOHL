@@ -124,6 +124,7 @@ fn a_pick_near_the_pointer_is_the_pick_among_all() {
                             &sees,
                             None,
                             &LidarShown::Nothing,
+                            &[],
                         )
                     };
                     let a = pick();
@@ -136,6 +137,7 @@ fn a_pick_near_the_pointer_is_the_pick_among_all() {
                             14.0,
                             &project,
                             &LidarShown::Nothing,
+                            &[],
                         )
                     });
                     assert_eq!(format!("{a:?}"), format!("{b:?}"), "{bounds:?} {at:?}");

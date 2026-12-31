@@ -54,6 +54,7 @@ fn alignments_are_laid_out_joined_and_edited() {
         r.place_alignment_point(
             crate::alignment_tools::CoordFor::NewAlignment,
             ohl_line::AlignmentPoint::free("", p),
+            "typed",
         );
     }
     use_tool(&mut harness, Tool::NewAlignment, at(&before[2]), None);
@@ -259,6 +260,7 @@ fn the_edit_alignment_tool_reconnects_extends_and_branches() {
         r.place_alignment_point(
             crate::alignment_tools::CoordFor::Reroute,
             ohl_line::AlignmentPoint::free("", p),
+            "typed",
         );
     };
     let before = main(&mut harness);
@@ -1294,4 +1296,163 @@ fn a_jumper_given_by_its_tension_in_its_window() {
     assert_eq!((j.tension, j.sag), (None, Some(1.5)));
     r.perform(crate::edit::Action::Redo);
     assert_eq!(r.model.line.jumpers[0].tension, Some(2_000.0));
+}
+
+/// Types `text` where the keyboard is.
+fn types(h: &mut Harness<'_, App>, text: &str) {
+    h.input_mut().events.push(egui::Event::Text(text.into()));
+    h.run();
+}
+
+/// The coordinates window: the height offered is the ground's at the E and
+/// N in it and follows them, until somebody types one; outside the ground,
+/// and without any, none is offered and the window says so. Opened by Type
+/// coordinates… too, and the point taken is said (2026-12-31: it offered
+/// the height where one had clicked, whatever E and N were typed).
+#[test]
+fn the_height_offered_follows_e_and_n() {
+    use crate::tools::Tool;
+    let mut model = synthetic_project("coordinates-height");
+    let height = |x: f64, y: f64| 400.0 + x / 10.0 + y / 20.0;
+    let points: Vec<[f64; 3]> = (0..21 * 21)
+        .map(|k| [f64::from(k % 21) * 50.0, f64::from(k / 21) * 50.0])
+        .map(|[x, y]| [x, y, height(x, y)])
+        .collect();
+    model.ground = Some(
+        ohl_terrain::Terrain::from_xyz(&points, None)
+            .unwrap()
+            .into(),
+    );
+    model.ground_tiles = None;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    let texts = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.coord_dialog.as_ref().expect("open").text.clone()
+    };
+    let z = |x, y| format!("{:.3}", height(x, y));
+    for tool in [Tool::NewAlignment, Tool::AddAlignment] {
+        // (The ray's own height, which the window does not take.)
+        use_tool(&mut h, tool, Selection::None, Some([110.0, 210.0, 77.0]));
+        assert_eq!(texts(&mut h), ["110.000", "210.000", &z(110.0, 210.0)]);
+        h.get_by_label_contains("The height is the ground's");
+        // The keyboard is in E, its value selected: typed over; Tab, N.
+        types(&mut h, "600");
+        assert_eq!(texts(&mut h), ["600", "210.000", &z(600.0, 210.0)]);
+        press(&mut h, egui::Key::Tab, egui::Modifiers::NONE);
+        types(&mut h, "30");
+        assert_eq!(texts(&mut h), ["600", "30", &z(600.0, 30.0)]);
+        // Outside the ground: none, said, and no point can be added.
+        types(&mut h, "00");
+        assert_eq!(texts(&mut h), ["600", "3000", ""]);
+        h.get_by_label_contains("The ground does not reach this E and N");
+        press(&mut h, egui::Key::Enter, egui::Modifiers::NONE);
+        assert!(h.state_mut().ready().unwrap().coord_dialog.is_some());
+        // Back on it, then a height typed: kept whatever E and N become.
+        h.state_mut()
+            .ready()
+            .unwrap()
+            .coord_dialog
+            .as_mut()
+            .unwrap()
+            .text[1] = "40".into();
+        h.run();
+        assert_eq!(texts(&mut h)[2], z(600.0, 40.0));
+        // (Enter took the keyboard from N.)
+        h.get_all_by_role(egui::accesskit::Role::TextInput)
+            .find(|n| n.value().as_deref() == Some(z(600.0, 40.0).as_str()))
+            .expect("the height")
+            .focus();
+        h.run();
+        types(&mut h, "512.5");
+        h.state_mut()
+            .ready()
+            .unwrap()
+            .coord_dialog
+            .as_mut()
+            .unwrap()
+            .text[0] = "500".into();
+        h.run();
+        assert_eq!(texts(&mut h), ["500", "40", "512.5"]);
+        press(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(h.state_mut().ready().unwrap().coord_dialog.is_none());
+    }
+    // On an object: its own coordinates, and what it is.
+    use_tool(
+        &mut h,
+        Tool::AddAlignment,
+        Selection::SurveyPoint([100.0, 100.0, 431.0].into()),
+        None,
+    );
+    assert_eq!(texts(&mut h), ["100.000", "100.000", "431.000"]);
+    h.get_by_label_contains("those of what you clicked: survey point");
+    press(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
+    // Without a click: Type coordinates… in the tool's row.
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .hotbar
+        .hold(Tool::NewAlignment);
+    h.run();
+    h.get_by_label("Type coordinates…").click();
+    h.run();
+    assert_eq!(texts(&mut h), ["", "", ""]);
+    types(&mut h, "200");
+    press(&mut h, egui::Key::Tab, egui::Modifiers::NONE);
+    types(&mut h, "100");
+    press(&mut h, egui::Key::Enter, egui::Modifiers::NONE);
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert_eq!(r.new_alignment[0].position, [200.0, 100.0, 425.0]);
+        let said = r.status.clone().unwrap().0;
+        let taken = "Point taken: the coordinates given, E 200.000, N 100.000, height 425.000 m";
+        assert!(said.starts_with(taken), "{said}");
+        // A LiDAR point clicked is taken as it is, and said.
+        r.model.ground = None;
+    }
+    use_tool(
+        &mut h,
+        Tool::NewAlignment,
+        Selection::LidarPoint(([1000, 2000, 3000], 2)),
+        None,
+    );
+    let said = h.state_mut().ready().unwrap().status.clone().unwrap().0;
+    assert!(
+        said.starts_with("Point taken: LiDAR point (class 2), E "),
+        "{said}"
+    );
+    // No ground at all: none offered.
+    use_tool(
+        &mut h,
+        Tool::NewAlignment,
+        Selection::None,
+        Some([110.0, 210.0, 77.0]),
+    );
+    assert_eq!(texts(&mut h)[2], "");
+    h.get_by_label_contains("The project has no ground surface");
+}
+
+/// The alignment tools take the LiDAR points shown, and the survey points
+/// only where Edit › Snap has them drawn.
+#[test]
+fn a_tool_takes_no_survey_point_that_is_not_drawn() {
+    use crate::scene::Layer;
+    use crate::selection::Snap;
+    use crate::tools::Tool;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(synthetic(), None));
+    h.run();
+    let r = h.state_mut().ready().unwrap();
+    r.visible.extend([Layer::Ground, Layer::Points]);
+    for tool in Tool::ALL {
+        r.hotbar.hold(tool);
+        assert!(!r.effective_snaps().on(Snap::SurveyPoint), "{tool:?}");
+    }
+    r.hotbar.hold(Tool::NewAlignment);
+    assert!(r.effective_snaps().on(Snap::LidarPoint));
+    r.snaps.0.insert(Snap::SurveyPoint);
+    assert!(r.effective_snaps().on(Snap::SurveyPoint));
 }

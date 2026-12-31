@@ -15,9 +15,11 @@
 //!
 //! **Where the project's ground does not reach under the click** no point
 //! is made up (2026-12-21): a measuring tool and a note take none and say
-//! so; a tool that places something there (an alignment point, a corner of
-//! an area of LiDAR points) takes the height of what the view looks at, and
-//! says it. Without any ground in the project: that height, as always.
+//! so; a tool that places something there (a structure, a corner of an area
+//! of LiDAR points) takes the height of what the view looks at, and says
+//! it. Without any ground in the project: that height, as always. (An
+//! alignment point's window takes the click's E and N only: it offers the
+//! height of the ground there, and none where there is none, 2026-12-31.)
 
 use super::*;
 use crate::edit::GroundRay;
@@ -144,6 +146,12 @@ impl Ready {
             return true;
         }
         used.at = ray.level();
+        if matches!(
+            tool,
+            Tool::NewAlignment | Tool::AddAlignment | Tool::EditAlignment
+        ) {
+            return false;
+        }
         self.no_ground_said = used.at.filter(|_| on_nothing).map(|p| {
             format!(
                 "{}: there is no ground under the click: the point is taken at {:.1} m, the \

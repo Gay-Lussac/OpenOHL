@@ -244,6 +244,8 @@ pub struct View3d {
     /// (a search under the pointer in every frame), found again when the
     /// camera rests.
     marker_camera: Option<Camera>,
+    /// The survey points drawn, while they can be clicked.
+    pub survey: crate::survey_shown::SurveyShown,
 }
 
 /// A cut's slab outlined in the main 3D view: its tab's number, its
@@ -858,7 +860,16 @@ impl View3d {
         let sees = |_, _| true;
         let front = front.as_ref();
         let (s, c, _) = selection::pick_seen_at(
-            model, case, snaps, at, radius, &project, &sees, front, &lidar,
+            model,
+            case,
+            snaps,
+            at,
+            radius,
+            &project,
+            &sees,
+            front,
+            &lidar,
+            &self.survey.points(),
         );
         (s, c)
     }
@@ -2009,6 +2020,18 @@ impl View3d {
         let use_at = self.link_hover(fr, pointer, radius, use_at);
         let local = fr.local();
         let camera = self.camera.as_mut().expect("fitted above");
+        self.survey.update(
+            ui.ctx(),
+            model,
+            snaps.on(selection::Snap::SurveyPoint) && visible.contains(&Layer::Ground),
+            survey_view(camera, size, clip),
+            ([camera.target[0], camera.target[1]], 2.0 * camera.distance),
+            &|p| {
+                clipped_projector(camera, size, clip)(p)
+                    .is_some_and(|(q, _)| (0..2).all(|k| (0.0..=size[k]).contains(&q[k])))
+            },
+        );
+        let survey = self.survey.points();
         let lidar = Self::lidar_shown(&self.points, &self.chunks, model, visible);
         if let Some(area) = area_done {
             let started = std::time::Instant::now();
@@ -2045,7 +2068,7 @@ impl View3d {
             let front = Self::foundation_at(chunks, model, visible, (&eye, size, clip), at);
             let front = front.as_ref();
             selection::pick_seen_at(
-                model, case, snaps, at, radius, &project, &sees, front, &lidar,
+                model, case, snaps, at, radius, &project, &sees, front, &lidar, &survey,
             )
         };
         // What the tool button at `at` (view pixels) finds, and the point
@@ -3063,6 +3086,7 @@ impl View3d {
         if self.captured {
             paint_crosshair(&painter, rect);
         }
+        self.survey.paint(&painter, rect, &screen);
         // Where a click would pick, on top of everything.
         self.snap_hover.paint(&painter);
     }
@@ -3286,6 +3310,19 @@ struct Frame<'a> {
     size: [f64; 2],
     centre: [f64; 2],
     clip: Option<Clip>,
+}
+
+/// The numbers of a view, for [`crate::survey_shown::SurveyShown::update`].
+fn survey_view(c: &Camera, size: [f64; 2], clip: Option<Clip>) -> Vec<u64> {
+    let corners = clip.map_or(Vec::new(), |c| c.corners().concat());
+    let [x, y, z] = c.target;
+    [x, y, z, c.distance, c.yaw, c.pitch, c.fov_y, c.exaggeration]
+        .into_iter()
+        .chain(size)
+        .chain(corners)
+        .map(f64::to_bits)
+        .chain([u64::from(c.ortho)])
+        .collect()
 }
 
 impl Frame<'_> {

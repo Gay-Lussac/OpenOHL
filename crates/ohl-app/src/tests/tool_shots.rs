@@ -491,6 +491,18 @@ fn tool_windows_rendered_for_review() {
                 );
                 std::fs::write(&p, text).unwrap();
             }),
+            // On a ground: the height offered.
+            "add-alignment-point" | "new-alignment" | "new-alignment-point" => {
+                let mut model = typed_project(&name);
+                let grid = |k: i32| f64::from(k) * 200.0 - 1000.0;
+                let points: Vec<[f64; 3]> = (0..21 * 21)
+                    .map(|k| [grid(k % 21), grid(k / 21), 500.0])
+                    .collect();
+                let ground = ohl_terrain::Terrain::from_xyz(&points, None).unwrap();
+                model.ground = Some(ground.into());
+                model.ground_tiles = None;
+                model
+            }
             _ => typed_project(&name),
         };
         // A post's window is taller than the others: its buttons in the

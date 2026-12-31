@@ -108,7 +108,7 @@ pub fn ui(
         Selection::Spacer(id) => spacer_ui(ui, &mut cx, id),
         Selection::String { structure, label } => string_ui(ui, &mut cx, structure, label),
         Selection::AlignmentPoint { id } => alignment_point_ui(ui, &mut cx, id),
-        Selection::SurveyPoint(k) => survey_point_ui(ui, &mut cx, k),
+        Selection::SurveyPoint(p) => survey_point_ui(ui, p),
         Selection::LidarPoint(p) => lidar_point_ui(ui, &mut cx, p),
         Selection::Jumper(id) => jumper_ui(ui, &mut cx, id),
         Selection::Span { section, span } => span_ui(ui, &mut cx, section, span),
@@ -1272,20 +1272,18 @@ fn alignment_point_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
 }
 
 /// A survey point.
-fn survey_point_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, k: usize) {
-    let model = cx.model;
-    ui.heading(format!("Survey point {}", k + 1));
-    if let Some(p) = crate::selection::position(model, &Selection::SurveyPoint(k)) {
-        grid(
-            ui,
-            "survey",
-            &[
-                ("easting", format!("{:.3} m", p[0])),
-                ("northing", format!("{:.3} m", p[1])),
-                ("height", format!("{:.3} m", p[2])),
-            ],
-        );
-    }
+fn survey_point_ui(ui: &mut egui::Ui, p: crate::selection::Place) {
+    ui.heading("Survey point");
+    let p = p.at();
+    grid(
+        ui,
+        "survey",
+        &[
+            ("easting", format!("{:.3} m", p[0])),
+            ("northing", format!("{:.3} m", p[1])),
+            ("height", format!("{:.3} m", p[2])),
+        ],
+    );
 }
 
 /// A LiDAR point.

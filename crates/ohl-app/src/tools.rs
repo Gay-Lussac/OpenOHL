@@ -272,10 +272,10 @@ impl Tool {
                 "click strings in line order, Enter: new section (Backspace: undo a point, Escape: cancel)"
             }
             Tool::AddAlignment => {
-                "click a survey or LiDAR point, a structure or the ground: a new alignment point — on no alignment, or (ticked in its window) between the two closest points of the nearest alignment"
+                "click a survey or LiDAR point drawn, a structure or the ground: a new alignment point — on no alignment, or (ticked in its window) between the two closest points of the nearest alignment"
             }
             Tool::NewAlignment => {
-                "click points in order — an alignment point: used as it is (shared: a junction); a structure, survey or LiDAR point, or the ground: a new point. Enter: its route, then create it (Backspace: undo a point, Escape: cancel)"
+                "click points in order — an alignment point: used as it is (shared: a junction); a structure, a survey or LiDAR point drawn, or the ground: a new point. Enter: its route, then create it (Backspace: undo a point, Escape: cancel)"
             }
             Tool::EditAlignment => {
                 "click a point of an alignment, then the new points (existing points are shared), then another point of it: the points between are replaced (they stay). From its first or last point, Enter adds them there; from a point in its middle, Enter offers a new alignment (Backspace: undo a point, Escape: cancel)"
@@ -599,7 +599,17 @@ pub enum HintAsked {
     /// Look down (Edit LiDAR points): the 3D view turned straight down,
     /// for an area exact in plan; never done by the tool itself.
     LookDown,
+    /// Type coordinates… (the alignment tools): the window for the next
+    /// point's coordinates, without a click.
+    TypeCoordinates,
 }
+
+/// The alignment tools' button at the start of the hotbar's hint: its
+/// label and hover text.
+pub const TYPE_COORDINATES: (&str, &str) = (
+    "Type coordinates…",
+    "the next point by its E and N, without a click in the view",
+);
 
 /// Edit LiDAR points' button at the start of the hotbar's hint: its
 /// label and hover text.
@@ -612,13 +622,15 @@ pub const LOOK_DOWN: (&str, &str) = (
 /// drop a tool on a slot (from the inventory or another slot); click
 /// empties a slot. Its hint line holds what the tool asks for there
 /// (Edit LiDAR points: Look down, when the hotbar is the 3D view's:
-/// `in_3d`).
+/// `in_3d`; the alignment tools: Type coordinates…, where a point can be
+/// typed: `typed`).
 pub fn hotbar_ui(
     ctx: &egui::Context,
     hotbar: &mut Hotbar,
     at: egui::Pos2,
     arranging: bool,
     in_3d: bool,
+    typed: bool,
 ) -> Option<HintAsked> {
     let mut asked = None;
     egui::Area::new(egui::Id::new(HOTBAR))
@@ -682,6 +694,14 @@ pub fn hotbar_ui(
                         .clicked()
                 {
                     asked = Some(HintAsked::LookDown);
+                }
+                if typed
+                    && ui
+                        .small_button(TYPE_COORDINATES.0)
+                        .on_hover_text(TYPE_COORDINATES.1)
+                        .clicked()
+                {
+                    asked = Some(HintAsked::TypeCoordinates);
                 }
                 ui.add(
                     egui::Label::new(

@@ -86,7 +86,7 @@ may edit it); again from **Next steps › Name the route…**.
 | **New project: first steps: user guide ↗** | | This section. |
 | **name** | *route 1* | The route's id and name. **Create the route** is greyed out while it is empty. |
 | **description** | empty (*what it is (free text)*) | What the route is, kept with it. |
-| **Create the route** | | Makes the route (one change, undoable), closes the window and holds **New alignment**: click the alignment's points in order (a survey point, or coordinates typed), Enter makes it ([Alignments](tools-alignments.md)). |
+| **Create the route** | | Makes the route (one change, undoable), closes the window and holds **New alignment**: click the alignment's points in order on the ground and type each one's E and N, Enter makes it ([Alignments](tools-alignments.md)). |
 | **Later** | | Closes the window; nothing is made. Project › Terrain › Routes, or Next steps, later. |
 
 ## Unsaved changes

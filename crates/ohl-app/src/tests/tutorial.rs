@@ -575,20 +575,45 @@ fn the_tutorial_builds_a_first_line() {
         assert_eq!(r.model.line.routes[0].id, "route 1");
         assert_eq!(r.hotbar.tool(), Tool::NewAlignment);
     }
-    // A click on the ground at each point (in the 3D view, where the
-    // ground and the points so far are drawn): no point to snap to, so
-    // the coordinates window, E and N typed (here given as the click), the
-    // ground's height; Add the point.
+    // As a reader does: a click somewhere in the 3D view, beside the
+    // points; the coordinates window opens every time (2026-12-31: nearly
+    // every click took a survey point that nobody saw), the keyboard in E;
+    // E typed, Tab, N typed; the height is the ground's there; Add the
+    // point.
+    const SPOTS: [[f32; 2]; 6] = [
+        [0.42, 0.55],
+        [0.63, 0.40],
+        [0.36, 0.67],
+        [0.70, 0.60],
+        [0.45, 0.35],
+        [0.58, 0.70],
+    ];
     for (k, (x, y)) in POINTS.into_iter().enumerate() {
-        let z = h
-            .state_mut()
-            .ready()
-            .unwrap()
-            .model
-            .ground_at(x, y)
-            .unwrap();
-        use_tool(&mut h, Tool::NewAlignment, Selection::None, Some([x, y, z]));
+        if gpu {
+            let view = h.state_mut().ready().unwrap().view3d.rect.unwrap();
+            let [u, v] = SPOTS[k];
+            let at = view.min + view.size() * egui::vec2(u, v);
+            click_at(&mut h, at, egui::PointerButton::Primary);
+        } else {
+            let beside = Some([100.0 + 7.0 * k as f64, 55.0, 0.0]);
+            use_tool(&mut h, Tool::NewAlignment, Selection::None, beside);
+        }
         h.get_by_label("Point coordinates");
+        for (n, value) in [x, y].into_iter().enumerate() {
+            if n == 1 {
+                press(&mut h, egui::Key::Tab, egui::Modifiers::NONE);
+            }
+            let text = egui::Event::Text(format!("{value}"));
+            h.input_mut().events.push(text);
+            h.run();
+        }
+        let r = h.state_mut().ready().unwrap();
+        let ground = r.model.ground_at(x, y).unwrap();
+        let text = r.coord_dialog.as_ref().unwrap().text.clone();
+        assert_eq!(
+            text,
+            [format!("{x}"), format!("{y}"), format!("{ground:.3}")]
+        );
         if k == 1 {
             shot_of(&mut h, "point-coordinates", "Point coordinates");
         }
@@ -617,7 +642,18 @@ fn the_tutorial_builds_a_first_line() {
     };
     assert_eq!(points.len(), POINTS.len());
     for ((_, p), (x, y)) in points.iter().zip(POINTS) {
-        assert!((p[0] - x).abs() < 1e-3 && (p[1] - y).abs() < 1e-3, "{p:?}");
+        assert_eq!([p[0], p[1]], [x, y]);
+        let ground = h
+            .state_mut()
+            .ready()
+            .unwrap()
+            .model
+            .ground_at(x, y)
+            .unwrap();
+        assert!(
+            (p[2] - ground).abs() <= 5e-4,
+            "{p:?}: the ground at {ground}"
+        );
     }
     // The Plan page in front; the reader zooms there with the wheel: about
     // 1 100 m wide on the new points. Then the 3D page again.

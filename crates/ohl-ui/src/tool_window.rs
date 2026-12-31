@@ -118,6 +118,58 @@ pub fn heading(ui: &mut egui::Ui, title: &str, help: &str) {
     });
 }
 
+/// The keyboard goes into `field`, the first text field of a window, when
+/// the window opens — also where a view had it from a click before
+/// (2026-12-31: G after a click in the 3D view opened its window with the
+/// keyboard still in the view) — and what is in the field is selected, so
+/// that typing replaces it. Called each frame the window is shown.
+pub fn first_field(ui: &egui::Ui, field: &egui::Response) {
+    let ctx = ui.ctx();
+    let id = field.id.with("window opened");
+    let now = ctx.cumulative_frame_nr();
+    let before = ctx.data_mut(|d| {
+        let before = d.get_temp::<u64>(id);
+        d.insert_temp(id, now);
+        before
+    });
+    if before.is_some_and(|b| now <= b + 1) {
+        return;
+    }
+    field.request_focus();
+    select_all(ctx, field.id);
+}
+
+/// What is in `field`, a text field with a value offered, is selected when
+/// the keyboard comes into it, by Tab or by a click: what is typed then
+/// replaces the value instead of being put into the middle of it.
+pub fn select_when_entered(ui: &egui::Ui, field: &egui::Response) {
+    let ctx = ui.ctx();
+    let id = field.id.with("entered by a click");
+    if field.gained_focus() {
+        if ui.input(|i| i.pointer.any_down()) {
+            // (The press sets the cursor; the selection follows the click.)
+            ctx.data_mut(|d| d.insert_temp(id, true));
+        } else {
+            select_all(ctx, field.id);
+        }
+    }
+    if ui.input(|i| i.pointer.any_released())
+        && ctx.data_mut(|d| d.remove_temp::<bool>(id)).is_some()
+        && field.clicked()
+    {
+        select_all(ctx, field.id);
+    }
+}
+
+fn select_all(ctx: &egui::Context, field: egui::Id) {
+    use egui::text::{CCursor, CCursorRange};
+    let mut state = egui::text_edit::TextEditState::load(ctx, field).unwrap_or_default();
+    // (Past the end: taken back to it where the text is drawn.)
+    let all = CCursorRange::two(CCursor::new(0), CCursor::new(usize::MAX));
+    state.cursor.set_char_range(Some(all));
+    state.store(ctx, field);
+}
+
 /// What the button row asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pressed {

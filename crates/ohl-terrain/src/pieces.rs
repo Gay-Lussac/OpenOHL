@@ -1104,6 +1104,18 @@ impl Terrain {
         }
     }
 
+    /// The points of the parts there that may lie in the box `lo`–`hi`, part
+    /// by part, each once: more than lie in it. For drawing: no piece is
+    /// made for it.
+    pub fn points_there(&self, lo: [f64; 2], hi: [f64; 2]) -> Vec<&[[f64; 3]]> {
+        match &self.parts {
+            crate::Parts::One(p) => vec![&p.points],
+            crate::Parts::Pieces(s) => (s.near(lo, hi).into_iter())
+                .filter_map(|i| s.slots[i].get().map(|(_, p)| &p.points()[..p.own()]))
+                .collect(),
+        }
+    }
+
     /// No piece is made any more, for the reason `why`: what it would be
     /// made from is no longer that of the others. A piece asked for and
     /// not there counts as failed ([`failures`]).
@@ -1244,6 +1256,38 @@ mod tests {
         // (Other tests hold pieces too.)
         let of_these: usize = pieces.iter().map(|p| p.bytes()).sum();
         assert!(held().0 >= pieces.len() && held().1 >= of_these);
+    }
+
+    /// The points there near a box are given without a piece made for
+    /// them, each once.
+    #[test]
+    fn points_there_make_no_piece() {
+        struct None;
+        impl Make for None {
+            fn make(&self, _: Key) -> Result<Arc<Piece>, String> {
+                panic!("a piece made")
+            }
+        }
+        let mut n = noise(9);
+        let points: Vec<P> = (0..3000)
+            .map(|_| [n() * 3000.0, n() * 3000.0, 400.0 + n()])
+            .collect();
+        let mut pieces = of_points(&points, 200.0).unwrap();
+        let keys: Vec<Key> = pieces.iter().map(|p| p.key).collect();
+        let all = Terrain::of_pieces(pieces.clone()).unwrap();
+        let every: usize = (all.points_there([-1e4; 2], [1e4; 2]).iter())
+            .map(|p| p.len())
+            .sum();
+        assert_eq!(every, all.num_points());
+        let gone = pieces.remove(0);
+        let some = Terrain::asked(keys, 200.0, Arc::new(None), pieces);
+        let there: usize = (some.points_there([-1e4; 2], [1e4; 2]).iter())
+            .map(|p| p.len())
+            .sum();
+        assert_eq!(there, every - gone.own());
+        // Of a small box only the pieces beside it.
+        let few = some.points_there([2900.0; 2], [2910.0; 2]);
+        assert!(!few.is_empty() && few.iter().map(|p| p.len()).sum::<usize>() < there);
     }
 
     /// Numbers that look random, the same every time.

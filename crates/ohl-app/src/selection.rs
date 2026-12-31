@@ -84,8 +84,25 @@ pub enum Selection {
     /// class, as drawn ([`lidar_xyz`]); the editor finds the stored point
     /// behind it ([`crate::lidar_edit`]).
     LidarPoint(crate::model::LidarPoint),
-    /// A point of the ground surface (survey; index in its points).
-    SurveyPoint(usize),
+    /// A point of the ground surface (survey), by where it is.
+    SurveyPoint(Place),
+}
+
+/// Exactly where a point is, m: two are the same when they are to the bit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Place([u64; 3]);
+
+impl From<[f64; 3]> for Place {
+    fn from(p: [f64; 3]) -> Self {
+        Self(p.map(f64::to_bits))
+    }
+}
+
+impl Place {
+    /// Its coordinates.
+    pub fn at(self) -> [f64; 3] {
+        self.0.map(f64::from_bits)
+    }
 }
 
 /// The selection and the others selected with Shift or Cmd/Ctrl+click
@@ -406,7 +423,7 @@ impl Selection {
                 format!("alignment point {id}")
             }
             Selection::LidarPoint((_, c)) => format!("LiDAR point (class {c})"),
-            Selection::SurveyPoint(k) => format!("survey point {}", k + 1),
+            Selection::SurveyPoint(_) => "survey point".into(),
         }
     }
 
@@ -521,7 +538,7 @@ pub fn spacer_state<'a>(
 pub fn position(model: &Model, s: &Selection) -> Option<[f64; 3]> {
     match s {
         Selection::LidarPoint((q, _)) => Some(lidar_xyz(model, q)),
-        Selection::SurveyPoint(k) => model.ground_drawn()?.point(*k),
+        Selection::SurveyPoint(p) => Some(p.at()),
         _ => None,
     }
 }
@@ -1678,8 +1695,8 @@ pub fn pick_in_model_case(
 /// the [`pieces`] (in the case shown), the copies in every other
 /// weather case drawn ([`other_case_candidates`]; the case of the copy
 /// clicked where it is not the one shown, else `None`), poles by their
-/// outline, survey points, and the LiDAR points the view draws, `lidar`:
-/// those and no other ([`pick_lidar`]). `project3` gives the screen
+/// outline, and the LiDAR points the view draws, `lidar`: those and no
+/// other ([`pick_lidar`]). `project3` gives the screen
 /// position and the depth (0 in plan and profile).
 #[cfg(test)]
 pub fn pick_shown(
@@ -1691,7 +1708,7 @@ pub fn pick_shown(
     project3: &dyn Fn([f64; 3]) -> Option<([f64; 2], f64)>,
     lidar: &LidarShown<'_>,
 ) -> (Selection, Option<usize>) {
-    let (s, c, _) = pick_shown_at(model, case, snaps, at, radius, project3, lidar);
+    let (s, c, _) = pick_shown_at(model, case, snaps, at, radius, project3, lidar, &[]);
     (s, c)
 }
 
@@ -1700,7 +1717,10 @@ pub fn pick_shown(
 /// candidate's own place, the
 /// nearest point of a line candidate as projected, the pointer itself
 /// inside a pole's outline; none when nothing was picked. One search for
-/// the click and the marker, so the two never disagree.
+/// the click and the marker, so the two never disagree. `survey`: the
+/// survey points the view draws ([`crate::survey_shown`]), those and no
+/// other.
+#[allow(clippy::too_many_arguments)]
 pub fn pick_shown_at(
     model: &Model,
     case: usize,
@@ -1709,6 +1729,7 @@ pub fn pick_shown_at(
     radius: f64,
     project3: &dyn Fn([f64; 3]) -> Option<([f64; 2], f64)>,
     lidar: &LidarShown<'_>,
+    survey: &[[f64; 3]],
 ) -> (Selection, Option<usize>, Option<[f64; 2]>) {
     pick_seen_at(
         model,
@@ -1720,6 +1741,7 @@ pub fn pick_shown_at(
         &|_, _| true,
         None,
         lidar,
+        survey,
     )
 }
 
@@ -1750,6 +1772,7 @@ pub fn pick_seen_at(
     sees: &dyn Fn([f64; 3], [f64; 3]) -> bool,
     front: Option<&Front>,
     lidar: &LidarShown<'_>,
+    survey: &[[f64; 3]],
 ) -> (Selection, Option<usize>, Option<[f64; 2]>) {
     let project = |p: [f64; 3]| project3(p).map(|q| q.0);
     // What can be clicked, kept while the line, the cases drawn and the
@@ -1795,17 +1818,15 @@ pub fn pick_seen_at(
     let project3 = &|p: [f64; 3]| project3(p).filter(|(_, d)| front.is_none_or(|f| *d <= f.depth));
     let project = |p: [f64; 3]| project3(p).map(|q| q.0);
     let found = best.as_ref().map(|b| b.1.clone());
-    if snaps.on(Snap::SurveyPoint)
-        && let Some(g) = model.ground_drawn()
-    {
+    if snaps.on(Snap::SurveyPoint) {
         let bonus = Snap::SurveyPoint.priority();
-        for (k, p) in g.point_parts().into_iter().flatten().enumerate() {
+        for p in survey {
             let Some(s) = project(*p) else {
                 continue;
             };
             let d = (s[0] - at[0]).hypot(s[1] - at[1]);
             if d <= radius && best.as_ref().is_none_or(|b| d - bonus < b.0) {
-                best = Some((d - bonus, Selection::SurveyPoint(k), s));
+                best = Some((d - bonus, Selection::SurveyPoint((*p).into()), s));
             }
         }
     }

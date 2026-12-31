@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (an alignment point's height is the ground's where the point is; no point taken unseen)
+
+Built, in active development (not approved yet). [Guide](../user-guide/tools-alignments.md#new-alignment).
+
+- **What was wrong, the height:** the Point coordinates and New alignment point windows offered the height of the ground **where one had clicked** and kept it
+  when another E and N were typed. Points entered so before today may have a wrong height, metres off on a slope; E and N are right. It matters where a
+  structure stands on such a point with *base on the ground* unticked. To be compared in Project › Terrain › Alignment points table.
+- **Now** the height follows the E and N in the window until somebody types one. Outside the ground, or without any, none is offered and the window says so
+  (before: the height of what the view looked at). Ground not made yet is made beside the window.
+- **What was wrong, the click:** with an alignment tool held a click on the ground took the nearest survey point without a word, though no view draws them. On
+  a survey every 20 m nearly every click did.
+- **Now** a click takes a survey point only where it is drawn: Edit › Snap › Survey points draws them, up to 5 000 in a view, and else none can be taken. The
+  status bar says what each click of the alignment tools took. Looking for them made every piece of a country's ground; now it makes none, and looks through
+  the points near once when the view rests, not at a click or a move of the pointer.
+- **Type coordinates…** in the line under the hotbar: a point from a list, without a click.
+
 ## 2026-12-31 (another branch read with its own libraries wherever it is)
 
 Built, in active development (not approved yet). The other readers of a branch's or a revision's line, looked through after the bill of parts (below).

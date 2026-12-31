@@ -1790,7 +1790,7 @@ fn hover_pick_benchmark() {
                 size[1] * (0.2 + 0.6 * f64::from(k / 20) / 9.0),
             ];
             let t = Instant::now();
-            let (s, _, on) = pick_shown_at(&m, 0, snaps, at, 14.0, &project, shown);
+            let (s, _, on) = pick_shown_at(&m, 0, snaps, at, 14.0, &project, shown, &[]);
             times.push(t.elapsed().as_secs_f64() * 1e3);
             found += usize::from(on.is_some() && s != crate::selection::Selection::None);
         }

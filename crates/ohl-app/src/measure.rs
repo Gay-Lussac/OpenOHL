@@ -646,10 +646,7 @@ pub fn anchor_of(model: &Model, case: usize, u: &Use) -> Option<Anchor> {
         },
         (t, _) => Anchor::Point {
             at: t.focus(model, case)?,
-            what: match t {
-                Selection::SurveyPoint(k) => format!("survey point {}", k + 1),
-                other => other.describe(),
-            },
+            what: t.describe(),
         },
     })
 }

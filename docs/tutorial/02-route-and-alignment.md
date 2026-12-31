@@ -16,8 +16,8 @@ fourth.
 
 3. Click the ground in the **3D** view, anywhere. The window **Point
    coordinates** opens.
-4. Type **E** and **N** of point 1 from the table, keep the height and
-   click **Add the point**.
+4. Type **E** of point 1 from the table, press **Tab**, type **N**. The
+   height follows: it is the ground's there. Click **Add the point**.
 
    | Point | E (m) | N (m) |
    |---|---|---|
@@ -53,18 +53,19 @@ P6, straight east for 600 m, then turning left by about 27° at P4.
 > **Escape** gives the alignment up. Later, correct E and N in **Project ›
 > Terrain › Alignment points table**.
 >
-> **If no window opens at a click:** the click took an existing point.
-> Press **Backspace** and click beside it.
+> **If no window opens at a click:** the click took a point that is
+> there already; the status bar says which. Press **Backspace** and click
+> beside it — or click **Type coordinates…** under the hotbar, which opens
+> the window without a click.
 
 <details>
 <summary>Why it works this way</summary>
 
 A **route** is the path of the line; the structures, wires and checks
 belong to it. Its **alignments** are the polylines the structures stand
-on, through their **alignment points**. Each point of the table lies on
-a survey point, so its height is the surveyed one. You may click in the
-plan instead; the 3D view shows the ground and the points while you
-click.
+on, through their **alignment points**. The height offered is the
+ground's at the E and N you typed. The tools work in the 3D view; a click
+in the plan only selects.
 
 </details>
 

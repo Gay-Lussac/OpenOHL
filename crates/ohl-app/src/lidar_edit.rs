@@ -1757,7 +1757,7 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
                 } else {
                     r.model.ground_wait = refused.clone().map(crate::model::GroundWait::Failed);
                 }
-                // (Its points are numbered as its pieces come.)
+                // (It may have no such point any more.)
                 if matches!(r.selection, Selection::SurveyPoint(_)) {
                     r.selection = Selection::None;
                 }

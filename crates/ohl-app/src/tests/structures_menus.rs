@@ -88,7 +88,9 @@ fn an_empty_project_gets_its_first_alignment_and_a_view() {
         r.place_alignment_point(
             crate::alignment_tools::CoordFor::NewAlignment,
             ohl_line::AlignmentPoint::free("", point),
+            "typed",
         );
+        harness.run();
     }
     // Enter: its route, the only one, chosen.
     press(&mut harness, egui::Key::Enter, egui::Modifiers::NONE);

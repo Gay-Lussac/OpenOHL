@@ -238,6 +238,8 @@ pub struct Ready {
     pub reroute: bool,
     /// The coordinates of a point placed where nothing was to snap to.
     pub coord_dialog: Option<crate::alignment_tools::CoordDialog>,
+    /// The ground under that point being made, for its height.
+    coord_ground: Option<crate::app::tool_use::HeightMade>,
     /// New alignment (Enter): the route(s) it belongs to.
     pub route_choice: Option<crate::alignment_tools::RouteChoice>,
     /// A project with no route yet: its first steps (the route's name and
@@ -788,6 +790,7 @@ impl Ready {
             cases_followed: Vec::new(),
             ground_lines: Default::default(),
             coord_dialog: None,
+            coord_ground: None,
             route_choice: None,
             // Step 1 of a new project: its route (then its alignment).
             first_steps: (model.line.routes.is_empty()

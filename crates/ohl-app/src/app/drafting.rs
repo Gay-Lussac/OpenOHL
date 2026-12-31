@@ -125,7 +125,8 @@ impl Ready {
 
     /// New alignment: a point added (or taken back); the draft and the
     /// status follow.
-    pub(super) fn alignment_drafted(&mut self) {
+    /// `taken`: the point just added, said first.
+    pub(super) fn alignment_drafted(&mut self, taken: Option<&str>) {
         self.update_draft();
         // The first point of an empty line: the views go to it (it would
         // be out of sight where the empty views look).
@@ -152,17 +153,22 @@ impl Ready {
                 self.new_alignment.len()
             )
         };
-        self.status = Some((text, false));
+        let at = taken.zip(self.new_alignment.last()).map(|(what, p)| {
+            let [e, n, h] = p.position;
+            format!("Point taken: {what}, E {e:.3}, N {n:.3}, height {h:.3} m — ")
+        });
+        self.status = Some((at.unwrap_or_default() + &text, false));
     }
 
     /// A point for the alignment tools: the next point of the new
     /// alignment, one inserted into the nearest alignment, or a point on
     /// no alignment yet. A point without id is new; one with an id exists
-    /// (shared).
+    /// (shared). `what` gave it: said, so that no point is taken unseen.
     pub fn place_alignment_point(
         &mut self,
         purpose: crate::alignment_tools::CoordFor,
         p: ohl_line::AlignmentPoint,
+        what: &str,
     ) {
         use crate::alignment_tools::CoordFor;
         match purpose {
@@ -179,7 +185,7 @@ impl Ready {
                     return;
                 }
                 self.new_alignment.push(p);
-                self.alignment_drafted();
+                self.alignment_drafted(Some(what));
             }
             CoordFor::Reroute => {
                 if !self.reroute {
@@ -197,7 +203,7 @@ impl Ready {
                     }
                     self.reroute = true;
                     self.new_alignment.push(p);
-                    self.alignment_drafted();
+                    self.alignment_drafted(Some(what));
                     return;
                 };
                 // Another point of the same alignment: done.
@@ -219,7 +225,7 @@ impl Ready {
                     return;
                 }
                 self.new_alignment.push(p);
-                self.alignment_drafted();
+                self.alignment_drafted(Some(what));
             }
             CoordFor::AddAlignment => {
                 match crate::editors::insert_alignment_point(&self.model, p) {

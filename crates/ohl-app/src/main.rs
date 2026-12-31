@@ -200,6 +200,7 @@ mod style;
 mod surfaces;
 mod survey_io;
 mod survey_points;
+mod survey_shown;
 mod tables;
 mod thermal;
 mod tick_list;

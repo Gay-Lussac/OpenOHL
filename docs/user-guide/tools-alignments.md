@@ -12,15 +12,22 @@ tutorial lays out a first alignment step by step: [2. The route and the
 alignment](../tutorial/02-route-and-alignment.md).
 
 While an alignment tool is held, alignment points, structures and the
-survey and LiDAR points shown can be clicked, whatever Edit › Snap says.
-A click picks:
+LiDAR points shown can be clicked, whatever Edit › Snap says. The
+**survey points** of the ground can be clicked only while they are drawn:
+tick **Edit › Snap › Survey points**
+([what it draws](desktop-app.md#survey-points-drawn)). A click picks:
 
 | Clicked | The point taken |
 |---|---|
 | an alignment point | that point, as it is (shared by both alignments: a junction) |
 | a structure | a new point tied under the structure (it follows the structure) |
-| a survey point or a LiDAR point shown | a new point at its exact E, N and height |
+| a LiDAR point shown, a survey point drawn | a new point at its exact E, N and height |
 | anything else (the ground) | a new point, its coordinates asked for in a window |
+
+The status bar says what each click took and where it is (*Point taken:
+LiDAR point (class 2), E …, N …, height …*). **Type coordinates…**, at the
+start of the line under the hotbar, opens the same window without a
+click: for points given in a list.
 
 ## New alignment
 
@@ -35,7 +42,8 @@ hotbar (slot 9), and a new project holds it after its first steps.
    cross-section (the table above says what each click takes). The
    points laid out are joined by a draft line; the status bar counts
    them. On the ground, the **Point coordinates** window asks for the
-   point first (below).
+   point first (below); **Type coordinates…** under the hotbar opens it
+   without a click.
 3. Press **Enter**: the **New alignment: its route** window opens.
 4. Choose its route (or name a new one), then **Make the alignment**.
 
@@ -47,17 +55,21 @@ mouse, the points kept, and the second gives them up).
 ![The Point coordinates window: E, N and height of the point clicked, Add the point and Cancel](../images/tools/tool-new-alignment-point.png)
 
 **The Point coordinates window** opens when the click finds nothing to
-snap to:
+take, and from **Type coordinates…**. The keyboard is in E, what is there
+selected: type E, press Tab, type N, press Enter.
 
 | Control | Unit | Default | Allowed | What it does — and what it changes |
 |---|---|---|---|---|
 | **User guide ↗** | — | — | — | This section. |
-| **E (m)**, **N (m)** | m | where you clicked | numbers (`2'600'000` is read) | The point's easting and northing in the project's coordinates ([coordinates](../theory/conventions.md#coordinate-conventions)): the alignment's course, so its stations, line angles and every structure placed on it. |
-| **height (m)** | m | the ground's there | a number | Its height: an alignment point's own height is where a structure on it stands with **base on the ground** unticked. |
+| **E (m)**, **N (m)** | m | where you clicked (Type coordinates…: empty) | numbers (`2'600'000` is read) | The point's easting and northing in the project's coordinates ([coordinates](../theory/conventions.md#coordinate-conventions)): the alignment's course, so its stations, line angles and every structure placed on it. |
+| **height (m)** | m | the ground's at the E and N in the window; it follows them until you type a height. Where the ground does not reach, or the project has none, it is empty and the window says so | a number | Its height: an alignment point's own height is where a structure on it stands with **base on the ground** unticked. |
 | **Add the point** (Enter) / **Cancel** (Escape, ×) | — | — | — | Adds it to the points laid out / leaves it out (the points so far stay). |
 
 All three are needed, as numbers (an apostrophe as thousands separator,
-`2'600'000`, is read). Type other values to put the point elsewhere.
+`2'600'000`, is read). Type other values to put the point elsewhere: the
+height offered is then the ground's there. A height you typed stays, also
+when you change E or N afterwards; empty the field to have the ground's
+again.
 **Add the point** (Enter) adds it; **Cancel**, **Escape** or the
 window's × closes the window and leaves the point out — the points laid
 out so far stay, and the tool goes on.
@@ -106,8 +118,9 @@ nearest alignment between its two closest points.
 1. Hold **Add alignment point** (from the inventory or Edit › Tools ›
    Alignments; or right-click a survey or LiDAR point: **Add alignment
    point here…**).
-2. Click a survey or LiDAR point, a structure, or the ground. The **New
-   alignment point** window opens.
+2. Click a LiDAR point, a survey point drawn, a structure, or the ground
+   — or **Type coordinates…** under the hotbar. The **New alignment
+   point** window opens.
 3. Check the coordinates and the tick, then **Add the point**.
 
 **The window**
@@ -116,12 +129,12 @@ nearest alignment between its two closest points.
 |---|---|---|---|---|
 | **User guide ↗** | — | — | — | This section. |
 | **tied under *structure* (it follows it)** (a structure clicked) | — | ticked | — | The point sits under the structure and follows it. Untick it to type the coordinates. |
-| **E (m)**, **N (m)**, **height (m)** | m | those of what was clicked (the ground: where you clicked, the ground's height) | numbers, all three needed | Where the point goes ([coordinates](../theory/conventions.md#coordinate-conventions)). |
+| **E (m)**, **N (m)**, **height (m)** | m | those of what was clicked (the ground: where you clicked, and the ground's height at the E and N in the window, as in Point coordinates) | numbers, all three needed | Where the point goes ([coordinates](../theory/conventions.md#coordinate-conventions)). |
 | **connect it to the nearest alignment (between its two closest points)** | — | unticked | — | Ticked: put into the nearest alignment between its two closest points — the alignment's course, stations and line angles change there. Unticked: on no alignment yet. |
-| **Add the point** / **Cancel** | — | — | the window takes no Enter | Adds it and selects it (one step) / leaves it out. |
+| **Add the point** (Enter) / **Cancel** (Escape, ×) | — | — | — | Adds it and selects it (one step) / leaves it out. |
 
-**Add the point** adds it and selects it; **Cancel** leaves it out. The
-window takes no Enter.
+**Add the point** (Enter) adds it and selects it; **Cancel** (Escape)
+leaves it out.
 
 **Good to know**
 

@@ -2125,7 +2125,7 @@ fn a_click_on_no_ground_is_said() {
             "{said}"
         );
     }
-    for tool in [Tool::NewAlignment, Tool::AddStructure, Tool::LidarEdit] {
+    for tool in [Tool::AddStructure, Tool::LidarEdit] {
         let (at, said) = click(r, tool, 50e3);
         assert_eq!(at.flatten().unwrap()[2], 7.0, "{tool:?}");
         assert!(
@@ -2133,10 +2133,75 @@ fn a_click_on_no_ground_is_said() {
             "{said}"
         );
     }
+    // An alignment point's window takes the E and N; it says of the height.
+    let (at, said) = click(r, Tool::NewAlignment, 50e3);
+    assert_eq!(at.flatten().unwrap()[..2], [p[0] + 50e3, p[1]]);
+    assert_eq!(said, "");
     r.model.ground = None;
     let (at, said) = click(r, Tool::MeasureDistance, 50e3);
     assert_eq!(at.flatten().unwrap()[2], 7.0);
     assert_eq!(said, "");
+}
+
+/// The height offered in the coordinates window where the ground there is
+/// not made yet: it is made beside the window, which says so meanwhile.
+#[test]
+fn the_height_offered_waits_for_its_ground() {
+    use ohl_terrain::pieces::{Make, Piece};
+    use std::sync::atomic::Ordering::Relaxed;
+    // (Held at most 20 s, should somebody wait for it here.)
+    struct Held(std::sync::atomic::AtomicBool, f64);
+    impl Make for Held {
+        fn make(&self, key: ohl_terrain::pieces::Key) -> Result<std::sync::Arc<Piece>, String> {
+            let t = Instant::now();
+            while self.0.load(Relaxed) && t.elapsed() < Duration::from_secs(20) {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            Ok(std::sync::Arc::new(flat_piece(key, self.1)))
+        }
+    }
+    let m = load(&project_with_cloud_along("lidar-height-offered"));
+    let p = m.line.structures[0].position;
+    let make = std::sync::Arc::new(Held(true.into(), 612.5));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(m, None));
+    (0..4).for_each(|_| h.step());
+    let t = Instant::now();
+    loop {
+        let r = h.state_mut().ready().unwrap();
+        if !r.lidar_ground.running() && !r.lidar_ground_again {
+            // (None of its pieces there yet.)
+            let ground = asked_over(&r.model, make.clone());
+            r.model.ground = Some(std::sync::Arc::new(ground));
+            r.model.ground_tiles = None;
+            break;
+        }
+        assert!(t.elapsed() < Duration::from_secs(60), "the ground not made");
+        std::thread::sleep(Duration::from_millis(2));
+        h.step();
+    }
+    let r = h.state_mut().ready().unwrap();
+    r.hotbar.hold(crate::tools::Tool::NewAlignment);
+    r.use_tool(crate::selection::Use {
+        target: Selection::None,
+        at: Some([p[0], p[1], 1.0]),
+        on: None,
+    });
+    (0..3).for_each(|_| h.step());
+    h.get_by_label_contains("Making the ground there");
+    make.0.store(false, Relaxed);
+    let t = Instant::now();
+    let height = |h: &mut Harness<'static, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.coord_dialog.as_ref().unwrap().text[2].clone()
+    };
+    while height(&mut h).is_empty() {
+        assert!(t.elapsed() < Duration::from_secs(60), "no height");
+        std::thread::sleep(Duration::from_millis(2));
+        h.step();
+    }
+    assert_eq!(height(&mut h), "612.500");
 }
 
 /// The piece of the ground at `key`, flat at the height `z`.

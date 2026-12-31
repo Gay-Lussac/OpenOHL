@@ -449,7 +449,7 @@ pub(super) fn edit_keys(ctx: &egui::Context, r: &mut Ready) {
                 if r.new_alignment.is_empty() {
                     r.reroute = false;
                 }
-                r.alignment_drafted();
+                r.alignment_drafted(None);
             }
         }
     }
@@ -649,7 +649,8 @@ pub(super) fn first_steps_window(ctx: &egui::Context, r: &mut Ready) {
             ui.label(
                 egui::RichText::new(
                     "Then draw its alignment: the New alignment tool is held — click its \
-                     points in order (a survey point, or coordinates typed), Enter to make it.",
+                     points in order on the ground and type each one's E and N, Enter to make \
+                     it.",
                 )
                 .small(),
             );
@@ -694,6 +695,7 @@ pub(super) fn first_steps_window(ctx: &egui::Context, r: &mut Ready) {
 /// The alignment tools' windows: a point's coordinates, a new alignment's
 /// routes.
 pub(super) fn alignment_windows(ctx: &egui::Context, r: &mut Ready) {
+    r.coordinates_height(ctx);
     if let Some(d) = &mut r.coord_dialog
         && let Some(done) = d.ui(ctx)
     {
@@ -707,7 +709,7 @@ pub(super) fn alignment_windows(ctx: &egui::Context, r: &mut Ready) {
             if purpose == crate::alignment_tools::CoordFor::AddAlignment && !connect {
                 r.add_free_point(point);
             } else {
-                r.place_alignment_point(purpose, point);
+                r.place_alignment_point(purpose, point, "the coordinates given");
             }
         }
     }
@@ -722,7 +724,7 @@ pub(super) fn alignment_windows(ctx: &egui::Context, r: &mut Ready) {
             RouteChoiceAction::Back => {
                 if let Some(c) = r.route_choice.take() {
                     r.new_alignment = c.points;
-                    r.alignment_drafted();
+                    r.alignment_drafted(None);
                 }
             }
         }
@@ -911,11 +913,15 @@ pub(super) fn tool_windows(
             _ => ctx.content_rect().center_bottom(),
         };
         // Look down (Edit LiDAR points): asked, never done by the tool.
-        if crate::tools::hotbar_ui(ctx, &mut r.hotbar, at, r.inventory, shown)
-            == Some(crate::tools::HintAsked::LookDown)
-            && let Some(c) = &mut r.view3d.camera
-        {
-            c.pitch = crate::lidar_window::STRAIGHT_DOWN;
+        let typed = r.coord_dialog.is_none() && r.types_points();
+        match crate::tools::hotbar_ui(ctx, &mut r.hotbar, at, r.inventory, shown, typed) {
+            Some(crate::tools::HintAsked::LookDown) => {
+                if let Some(c) = &mut r.view3d.camera {
+                    c.pitch = crate::lidar_window::STRAIGHT_DOWN;
+                }
+            }
+            Some(crate::tools::HintAsked::TypeCoordinates) => r.type_coordinates(),
+            None => {}
         }
     }
     crate::tools::inventory_ui(ctx, &mut r.inventory, &mut r.hotbar);

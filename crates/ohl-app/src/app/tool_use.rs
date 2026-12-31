@@ -7,6 +7,11 @@
 
 use super::*;
 
+/// The height of the ground at an E and N (their bits, and which ground),
+/// made off the window's thread.
+pub(super) type HeightMade =
+    crate::off_thread::Piece<([u64; 2], usize), Result<Option<f64>, String>>;
+
 impl Ready {
     /// Opens the Cross-section window (C, View › Cross-section…): at the
     /// structure selected, mid-span of the span selected, else the start
@@ -111,8 +116,10 @@ impl Ready {
         if self.hotbar.tool().picks_alignment() {
             s.0.insert(crate::selection::Snap::AlignmentPoint);
         }
-        // New alignment points snap onto the survey and LiDAR points shown,
-        // and onto structures.
+        // New alignment points snap onto the LiDAR points shown, and onto
+        // structures. (Onto the survey points only where Edit › Snap has
+        // them drawn, 2026-12-31: before, a click on the ground took one
+        // that nobody saw.)
         if matches!(
             self.hotbar.tool(),
             crate::tools::Tool::NewAlignment
@@ -120,9 +127,6 @@ impl Ready {
                 | crate::tools::Tool::EditAlignment
         ) {
             s.0.insert(crate::selection::Snap::Structure);
-            if self.visible.contains(&Layer::Ground) {
-                s.0.insert(crate::selection::Snap::SurveyPoint);
-            }
             if self.visible.contains(&Layer::Points) {
                 s.0.insert(crate::selection::Snap::LidarPoint);
             }
@@ -926,7 +930,11 @@ impl Ready {
         // point (used as it is: a junction), a structure (tied
         // under it), a survey or LiDAR point shown (its
         // coordinates); else the coordinates are asked for. A new
-        // point has no id yet.
+        // point has no id yet. What was taken is said.
+        let what = match &target {
+            Selection::Structure(id) => format!("a point under structure {id}"),
+            t => t.describe(),
+        };
         let point = match &target {
             Selection::AlignmentPoint { id } => stored.alignment_point(id).cloned(),
             Selection::Structure(id) => {
@@ -952,7 +960,7 @@ impl Ready {
                     ));
                 }
                 Some(p) => {
-                    let mut d = CoordDialog::new(CoordFor::AddAlignment, Some(p.position));
+                    let mut d = CoordDialog::on(CoordFor::AddAlignment, p.position, what);
                     d.structure = p.structure;
                     self.coord_dialog = Some(d);
                 }
@@ -965,10 +973,80 @@ impl Ready {
                     CoordFor::Reroute
                 };
                 match point {
-                    Some(p) => self.place_alignment_point(purpose, p),
+                    Some(p) => self.place_alignment_point(purpose, p, &what),
                     None => self.coord_dialog = Some(CoordDialog::new(purpose, at)),
                 }
             }
+        }
+    }
+
+    /// Whether the tool held takes a point by its coordinates now: an
+    /// alignment tool (Edit alignment: once it has its first point, one of
+    /// an alignment).
+    pub(crate) fn types_points(&self) -> bool {
+        use crate::tools::Tool;
+        match self.hotbar.tool() {
+            Tool::NewAlignment | Tool::AddAlignment => self.model.can_edit().is_ok(),
+            Tool::EditAlignment => self.reroute && self.model.can_edit().is_ok(),
+            _ => false,
+        }
+    }
+
+    /// Type coordinates…: the window of the next point, nothing in it yet.
+    pub(crate) fn type_coordinates(&mut self) {
+        use crate::alignment_tools::{CoordDialog, CoordFor};
+        self.coord_dialog = Some(CoordDialog::new(
+            match self.hotbar.tool() {
+                crate::tools::Tool::AddAlignment => CoordFor::AddAlignment,
+                crate::tools::Tool::EditAlignment => CoordFor::Reroute,
+                _ => CoordFor::NewAlignment,
+            },
+            None,
+        ));
+    }
+
+    /// The height the coordinates window offers: that of the ground at the
+    /// E and N in it, looked for when they change, on a thread of its own
+    /// where the ground there is not made yet.
+    pub(crate) fn coordinates_height(&mut self, ctx: &egui::Context) {
+        use crate::alignment_tools::Offer;
+        let wanted = self.coord_dialog.as_ref().and_then(|d| d.height_wanted());
+        let Some([x, y]) = wanted else {
+            self.coord_ground = None;
+            return;
+        };
+        let offer = match self.model.ground.as_ref() {
+            None => Offer::NoGround,
+            Some(g) => match g.height_there(x, y) {
+                (Some(z), true) => Offer::Ground(z),
+                (None, true) => Offer::Outside,
+                (_, false) => {
+                    let key = ([x, y].map(f64::to_bits), std::sync::Arc::as_ptr(g) as usize);
+                    let polled = (self.coord_ground.as_ref())
+                        .filter(|p| p.key == key)
+                        .map(crate::off_thread::Piece::poll);
+                    match polled {
+                        None => {
+                            let g = g.clone();
+                            self.coord_ground =
+                                Some(crate::off_thread::Piece::start(ctx, key, move |_| {
+                                    let z = crate::job::on_ground(|| Ok(g.height(x, y)));
+                                    crate::off_thread::dropped(g);
+                                    Some(z)
+                                }));
+                            Offer::Making
+                        }
+                        Some(None) => Offer::Making,
+                        Some(Some(Some(Ok(Some(z))))) => Offer::Ground(z),
+                        Some(Some(Some(Ok(None)))) => Offer::Outside,
+                        Some(Some(Some(Err(why)))) => Offer::Failed(why),
+                        Some(Some(None)) => Offer::Failed("its thread ended".into()),
+                    }
+                }
+            },
+        };
+        if let Some(d) = &mut self.coord_dialog {
+            d.offer(offer);
         }
     }
 

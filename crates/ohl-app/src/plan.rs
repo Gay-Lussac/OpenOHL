@@ -32,6 +32,8 @@ pub struct PlanView {
     /// Where a click under the pointer would pick (the snap marker): the
     /// click's own search, again only when the pointer or the view moved.
     pub snap_hover: ohl_ui::snap_marker::Hover,
+    /// The survey points drawn, while they can be clicked.
+    pub survey: crate::survey_shown::SurveyShown,
     /// The view (centre, scale, middle on the screen) of the last frame
     /// the snap marker was looked at in: while it pans or zooms the
     /// marker is not looked for, found again when it rests.
@@ -560,11 +562,23 @@ impl PlanView {
         }
         let c = self.centre.expect("fitted");
         let scale = self.scale;
+        let half = 0.5 * f64::from(rect.width().max(rect.height())) / scale;
+        self.survey.update(
+            ui.ctx(),
+            model,
+            snaps.on(selection::Snap::SurveyPoint)
+                && visible.contains(&crate::scene::Layer::Ground),
+            [c[0], c[1], scale, half].map(f64::to_bits).to_vec(),
+            (c, half),
+            &|_| true,
+        );
+        let survey = self.survey.points();
         let fr = Frame {
             model,
             case,
             snaps,
             visible,
+            survey: &survey,
             rect,
             mid,
             c,
@@ -621,6 +635,8 @@ impl PlanView {
             d.paint(&painter);
         }
         paint_profile_line(&painter, &fr, self, response.hover_pos());
+        let to_screen = fr.to_screen();
+        self.survey.paint(&painter, rect, &|p| Some(to_screen(p)));
         self.snap_hover.paint(&painter);
         used
     }
@@ -1059,6 +1075,8 @@ struct Frame<'a> {
     case: usize,
     snaps: &'a selection::Snaps,
     visible: &'a std::collections::HashSet<crate::scene::Layer>,
+    /// The survey points drawn.
+    survey: &'a [[f64; 3]],
     rect: egui::Rect,
     mid: egui::Pos2,
     c: [f64; 2],
@@ -1097,6 +1115,7 @@ fn pick_at(fr: &Frame<'_>, pos: egui::Pos2) -> (Selection, Option<usize>, Option
             Some(([f64::from(q.x), f64::from(q.y)], 0.0))
         },
         &selection::LidarShown::Nothing,
+        fr.survey,
     )
 }
 

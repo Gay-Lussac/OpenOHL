@@ -524,7 +524,7 @@ fn points_before_and_behind_a_foundation() {
     let pick = |f: Option<&Front>| {
         let sees = |_, _| true;
         let all = &LidarShown::Loaded;
-        pick_seen_at(&m, 0, &snaps, [5.0, 5.0], 8.0, &project, &sees, f, all).0
+        pick_seen_at(&m, 0, &snaps, [5.0, 5.0], 8.0, &project, &sees, f, all, &[]).0
     };
     let point = Selection::LidarPoint((q, 2));
     assert_eq!(pick(None), point);

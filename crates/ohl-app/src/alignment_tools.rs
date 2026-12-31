@@ -3,8 +3,9 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The windows of the alignment tools: the coordinates of a point placed
-//! where no survey point, alignment point or structure is near (E, N and
-//! height required), the route a new alignment belongs to (Enter; a route
+//! where nothing to take is near, or typed without a click (E, N and height
+//! required; the height offered is the ground's at the E and N given, until
+//! somebody types one: 2026-12-31), the route a new alignment belongs to (Enter; a route
 //! is offered to be made when there is none), and the routes dropdown of
 //! tick boxes with "+ New route…" used wherever routes are chosen.
 
@@ -36,37 +37,163 @@ pub struct CoordDialog {
     /// Tied under this structure (snapped onto it); untied, the
     /// coordinates can be typed.
     pub structure: Option<String>,
+    /// How it was opened.
+    from: Opened,
+    /// The height last offered, as text, and the E and N it stands for, as
+    /// text: another height in the field was typed by somebody.
+    offered: Option<([String; 2], String)>,
+    /// What there is to say about the height offered.
+    said: Offer,
+}
+
+/// How the coordinate window was opened.
+#[derive(Debug, Clone, PartialEq)]
+enum Opened {
+    /// A click where there was nothing to take.
+    Click,
+    /// Type coordinates….
+    Typed,
+    /// A click on something with a place of its own: what.
+    Object(String),
+}
+
+/// The height the coordinate window offers.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum Offer {
+    /// Nothing looked for yet, or the place of what was clicked.
+    #[default]
+    None,
+    /// The ground's there, m.
+    Ground(f64),
+    /// The ground does not reach there.
+    Outside,
+    /// The project has no ground.
+    NoGround,
+    /// The ground there is being made.
+    Making,
+    /// It could not be made: why.
+    Failed(String),
+}
+
+impl Offer {
+    /// What the window says, and whether something is to be done about it.
+    fn words(&self) -> Option<(String, bool)> {
+        Some(match self {
+            Offer::None => return None,
+            Offer::Ground(_) => ("The height is the ground's at this E and N.".into(), false),
+            Offer::Outside => (
+                "The ground does not reach this E and N: type the height.".into(),
+                true,
+            ),
+            Offer::NoGround => (
+                "The project has no ground surface: type the height.".into(),
+                true,
+            ),
+            Offer::Making => ("Making the ground there for its height…".into(), false),
+            Offer::Failed(why) => (
+                format!("The ground there could not be made ({why}): type the height."),
+                true,
+            ),
+        })
+    }
+}
+
+fn written(v: f64) -> String {
+    format!("{v:.3}")
+}
+
+/// The number written in `t` (an apostrophe between the thousands is read).
+fn number(t: &str) -> Option<f64> {
+    let t = t.trim().replace('\'', "");
+    t.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
 impl CoordDialog {
-    /// For a click at `at` (the ground there, when known): its E and N
-    /// offered, the height of the ground there too — to be confirmed.
+    /// For a click at `at`: its E and N, the height still to be offered
+    /// ([`CoordDialog::offer`]); without one, for coordinates to be typed.
     pub fn new(purpose: CoordFor, at: Option<[f64; 3]>) -> Self {
-        let f = |v: f64| format!("{v:.3}");
         Self {
             purpose,
             text: match at {
-                Some(p) => [f(p[0]), f(p[1]), f(p[2])],
+                Some(p) => [written(p[0]), written(p[1]), String::new()],
                 None => Default::default(),
             },
             connect: false,
             structure: None,
+            from: at.map_or(Opened::Typed, |_| Opened::Click),
+            offered: None,
+            said: Offer::None,
         }
+    }
+
+    /// For a click on `what`, which is at `p`.
+    pub fn on(purpose: CoordFor, p: [f64; 3], what: String) -> Self {
+        let text = p.map(written);
+        let offered = Some(([text[0].clone(), text[1].clone()], text[2].clone()));
+        Self {
+            text,
+            offered,
+            from: Opened::Object(what),
+            ..Self::new(purpose, None)
+        }
+    }
+
+    /// Whether somebody typed the height (an empty one is none).
+    fn height_typed(&self) -> bool {
+        let t = self.text[2].trim();
+        !t.is_empty() && self.offered.as_ref().is_none_or(|o| o.1 != self.text[2])
+    }
+
+    /// The E and N the ground's height is to be offered at: those in the
+    /// window, where it was not offered there yet and nobody typed one.
+    pub fn height_wanted(&self) -> Option<[f64; 2]> {
+        let [e, n, _] = &self.text;
+        let there = |o: &([String; 2], String)| o.0[0] == *e && o.0[1] == *n;
+        if self.structure.is_some()
+            || self.height_typed()
+            || self.offered.as_ref().is_some_and(there)
+        {
+            return None;
+        }
+        Some([number(e)?, number(n)?])
+    }
+
+    /// The height offered at the E and N in the window
+    /// ([`CoordDialog::height_wanted`]).
+    pub fn offer(&mut self, o: Offer) {
+        self.text[2] = match o {
+            Offer::Ground(z) => written(z),
+            _ => String::new(),
+        };
+        if o == Offer::Making {
+            // (Still wanted; what stands there is no height typed.)
+            self.offered = None;
+        } else {
+            let [e, n, h] = self.text.clone();
+            self.offered = Some(([e, n], h));
+        }
+        self.said = o;
+    }
+
+    /// What the window says about its height.
+    fn height_words(&self) -> Option<(String, bool)> {
+        if self.structure.is_some() || self.height_typed() {
+            return None;
+        }
+        // (The E or N changed to no number: nothing stands for it.)
+        number(&self.text[0]).and(number(&self.text[1]))?;
+        self.said.words()
     }
 
     /// The point, or why not (each value required, a number).
     pub fn point(&self) -> Result<[f64; 3], String> {
         let mut out = [0.0; 3];
         for (k, name) in ["E", "N", "height"].into_iter().enumerate() {
-            let t = self.text[k].trim().replace('\'', "");
+            let t = self.text[k].trim();
             if t.is_empty() {
                 return Err(format!("{name} is required"));
             }
-            out[k] = t
-                .parse::<f64>()
-                .ok()
-                .filter(|v| v.is_finite())
-                .ok_or_else(|| format!("{name}: \"{t}\" is not a number"))?;
+            out[k] = number(t).ok_or_else(|| format!("{name}: \"{t}\" is not a number"))?;
         }
         Ok(out)
     }
@@ -90,19 +217,27 @@ impl CoordDialog {
                 CoordFor::Reroute => crate::tools::Tool::EditAlignment,
                 _ => crate::tools::Tool::NewAlignment,
             };
+            let what = match (&self.from, add) {
+                (Opened::Object(what), _) => format!(
+                    "The coordinates are those of what you clicked: {what}. Check them, then \
+                     Add the point."
+                ),
+                (Opened::Typed, _) => "Type the point's E and N, then Add the point.".to_owned(),
+                (Opened::Click, true) => "Where the new alignment point goes: check its \
+                                        coordinates, or type others, then Add the point."
+                    .to_owned(),
+                (Opened::Click, false) => "E and N are where you clicked on the ground. Check \
+                                         them, or type others, then Add the point."
+                    .to_owned(),
+            };
             crate::tool_ui::intro_of(
                 ui,
-                if add {
-                    "Where the new alignment point goes: check its coordinates, then Add the \
-                     point."
-                } else {
-                    "Nothing to snap to where you clicked: check the point's coordinates, \
-                     then Add the point."
-                },
-                "The values are where you clicked, the height that of the ground there. \
-                 All three are needed; type others to put the point elsewhere. A \
-                 structure, a survey point or a LiDAR point clicked gives its own \
-                 coordinates (and no window).",
+                &what,
+                "All three are needed. The height offered is that of the ground at the E and \
+                 N in the window and follows them, until you type one; where there is no \
+                 ground none is offered. An alignment point, a structure or a LiDAR point \
+                 drawn (a survey point too, with Edit › Snap › Survey points) that you \
+                 click gives its own coordinates.",
                 tool,
             );
             if let Some(st) = self.structure.clone() {
@@ -118,13 +253,28 @@ impl CoordDialog {
                 .show(ui, |ui| {
                     for (k, name) in ["E (m)", "N (m)", "height (m)"].into_iter().enumerate() {
                         ui.label(name);
-                        ui.add_enabled(
+                        let field = ui.add_enabled(
                             typed,
                             egui::TextEdit::singleline(&mut self.text[k]).desired_width(140.0),
                         );
+                        ohl_ui::tool_window::select_when_entered(ui, &field);
+                        if k == 0 && typed {
+                            ohl_ui::tool_window::first_field(ui, &field);
+                        }
                         ui.end_row();
                     }
                 });
+            let words = self.height_words();
+            // (The height missing is said once.)
+            let height_said = words.is_some() && self.text[2].trim().is_empty();
+            if let Some((text, to_do)) = words {
+                let text = egui::RichText::new(text).small();
+                if to_do {
+                    crate::menu::error_label(ui, text);
+                } else {
+                    ui.label(text.weak());
+                }
+            }
             if add {
                 ui.checkbox(
                     &mut self.connect,
@@ -132,7 +282,9 @@ impl CoordDialog {
                 );
             }
             let point = self.point();
-            if let Err(e) = &point {
+            if let Err(e) = &point
+                && !height_said
+            {
                 crate::menu::error_label(ui, egui::RichText::new(e).small());
             }
             match crate::tool_ui::buttons(
