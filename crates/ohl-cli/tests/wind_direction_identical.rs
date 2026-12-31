@@ -155,9 +155,18 @@ fn digest(line: &str, tag: &str) -> u64 {
         .arg(dir.join(files[3]))
         .output()
         .unwrap();
+    // 2026-12-31: the invented branch jumper is too short in the high wind
+    // from the left and is an error there now (before: its 3733 kN stood
+    // there like a result), the only one; the files are the same.
+    let said = String::from_utf8_lossy(&out.stdout);
+    let errors: Vec<&str> = said.lines().filter(|l| l.contains(" error: ")).collect();
     assert!(
-        out.status.success(),
-        "{}",
+        out.status.code() == Some(2)
+            && errors.len() == 1
+            && errors[0].contains("J-T3-branch")
+            && errors[0].contains("rated strength"),
+        "{:?} {errors:?} {}",
+        out.status.code(),
         String::from_utf8_lossy(&out.stderr)
     );
     let mut h = 0xcbf2_9ce4_8422_2325;

@@ -51,7 +51,7 @@ hinge, forces only): what the wire it hangs on carries.
 
 | Choice | Default | What it does — what changes | Time | Theory |
 |---|---|---|---|---|
-| **The full loop (default)** | ✓ | The jumper's own force at its tap put on the wire (or jumper) it hangs on, both solved in turn until the tap no longer moves. | the wires at taps and their jumpers again, in two or three passes | [Jumpers on taps](../theory/jumpers.md#jumpers-on-taps) |
+| **The full loop (default)** | ✓ | The jumper's own force at its tap put on the wire it hangs on, both solved in turn until the tap no longer moves. A jumper that hangs on another jumper: the estimate in the results, NOT ON THE SAFE SIDE and [said there](../theory/jumpers.md#jumpers-on-taps). | the wires at taps and their jumpers again, in two or three passes | [Jumpers on taps](../theory/jumpers.md#jumpers-on-taps) |
 | **One calculation** | | The wire carries the jumper's estimate (weight, ice and wind up to its first support, half without), then the jumper is solved once: no loop. **Simplification** (either side), as the estimate above. | nothing more | [Jumpers on taps](../theory/jumpers.md#jumpers-on-taps) |
 
 ## Ice and wind on the wires

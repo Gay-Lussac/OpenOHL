@@ -499,6 +499,19 @@ pub fn jumper(shape: &JumperShape) -> Option<String> {
     ))
 }
 
+/// Why no wire holds the pull of the solved jumper `shape`: more than its rated
+/// strength (2026-12-30). None: it does.
+pub fn beyond_strength(shape: &JumperShape) -> Option<String> {
+    (shape.strength_use > 1.0).then(|| {
+        format!(
+            "it would pull {:.0} kN, {:.0} % of its wire's rated strength: such a wire breaks. It \
+             is too short between its ends in this weather, or a length was typed wrong",
+            shape.max_tension / 1000.0,
+            shape.strength_use * 100.0
+        )
+    })
+}
+
 /// The solution of section `of` of `line` in `case`, one that is no real wire
 /// or lost some of it as not solved ([`section`]).
 pub fn real_section<E: std::fmt::Display>(

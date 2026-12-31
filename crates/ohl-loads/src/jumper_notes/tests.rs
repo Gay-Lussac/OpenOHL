@@ -345,3 +345,41 @@ fn the_weight_spans_name_the_clamps() {
     line.solver.jumper_loads = JumperLoads::Pull;
     assert_eq!(all(&line), None);
 }
+
+/// A jumper on another jumper is named with the one it hangs on; without one,
+/// and with a rigid one, nothing is said.
+#[test]
+fn a_jumper_on_a_jumper_is_named() {
+    let json = |rigid: bool| {
+        let given = if rigid {
+            r#""rigid": true"#
+        } else {
+            r#""length": 5"#
+        };
+        format!(
+            r#"{{"format": "ohl-line", "version": 28, "name": "t", "crs": "local",
+              "structures": [{{"id": "T", "position": [0, 0, 0], "wires": [
+                {{"label": "a", "position": [-2, 0, 30], "set": 1}},
+                {{"label": "b", "position": [2, 0, 30], "set": 2}},
+                {{"label": "c", "position": [0, 3, 27], "set": 3}}]}}],
+              "sections": [], "jumpers": [
+                {{"id": "J1", "cable": "x", "length": 5, "from": {{"structure": "T", "set": 1}},
+                  "to": {{"structure": "T", "set": 2}},
+                  "points": [{{"label": "M", "at": {{"fraction": 0.5}},
+                    "object": {{"kind": "clamp", "weight": 10}}}}]}},
+                {{"id": "J2", "cable": "x", {given},
+                  "from": {{"tap": {{"jumper": {{"jumper": "J1", "point": "M"}}}}}},
+                  "to": {{"structure": "T", "set": 3}}}}]}}"#
+        )
+    };
+    let mut line = Line::from_json(&json(false)).unwrap();
+    let note = on_jumper_note(&line).unwrap();
+    assert!(
+        note.starts_with("NOT ON THE SAFE SIDE") && note.ends_with("J1 (J2)"),
+        "{note}"
+    );
+    line.jumpers.pop();
+    assert_eq!(on_jumper_note(&line), None);
+    let rigid = Line::from_json(&json(true)).unwrap();
+    assert_eq!(on_jumper_note(&rigid), None);
+}

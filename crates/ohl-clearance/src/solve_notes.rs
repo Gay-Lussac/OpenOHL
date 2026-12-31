@@ -260,6 +260,7 @@ pub fn of<'a>(
         let solved = shapes.iter().map(|s| s.section.as_str()).collect();
         let on = |id: &str, at: &str| check.looks_at(&solved, id, at);
         out.extend(wire_note(line, check.finds, &on));
+        out.extend(ohl_loads::jumper_notes::on_jumper_note(line));
     }
     if let Some(library) = library {
         out.extend(ohl_line::bimetallic_notes(line, library));

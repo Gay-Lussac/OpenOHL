@@ -302,7 +302,15 @@ What the wire it hangs on carries (Project › Criteria › Calculation options,
   tap, then the jumper is solved once.
 
 Jumpers on jumpers are solved after the jumper they hang on, level by
-level (each level over the cores); a ring is refused. A tap joins the
+level (each level over the cores); a ring is refused.
+**NOT ON THE SAFE SIDE for a jumper that hangs on another one:** the full loop takes its own
+pull while the wires are solved and in the drawing kept up to date, but the jumpers of every report,
+check and load are solved once more afterwards, and there the jumper it hangs on
+carries the estimate (corrected 2026-12-30: this page said the loop held for both). *What is left out:* its own pull between its
+ends, which moves the clamp it hangs on. *Why it can be unsafe:* both
+can hang nearer to something, or pull harder, than shown; one too short in the wind shows a
+far too large pull. *What makes it safe:* the jumper brought to a clamp on
+the wire of a span, or to a fixed point. The results name such jumpers. A tap joins the
 jumper to its wire's conductor path and connects
 it to that wire for the checks (not paired with it in the distance
 between conductors, as two wires sharing a clamp). A span with a tap is

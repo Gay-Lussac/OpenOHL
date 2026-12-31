@@ -2781,6 +2781,9 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             ohl_clearance::solve_notes::Computed::Wires,
             &|section, _| on.is_none_or(|on| on.contains(section)),
         ));
+        out.extend(ohl_loads::jumper_notes::on_jumper_note(
+            part.as_ref().map_or(&line, |p| &p.line),
+        ));
         if !all_rules.is_empty() {
             let part = chosen.map(|c| c.part(&rules_line));
             ohl_clearance::solve_notes::add(
@@ -4165,6 +4168,10 @@ fn print_sections(
                 for flag in &shape.flags {
                     println!("  {:<12}   {flag}", "");
                 }
+                // (Beyond its limit: in the flags.)
+                for s in shape.spacers.iter().filter(|s| !s.over) {
+                    println!("  {:<12}   {}", "", spacer_text(s));
+                }
                 let why = ohl_clearance::implausible::section(line, section, library, case, &shape);
                 if let Some(why) = why {
                     println!("  {:<12} error: {why}", section.id);
@@ -4180,6 +4187,24 @@ fn print_sections(
         }
     }
     shapes
+}
+
+/// The force in a phase spacer as solved, in words.
+fn spacer_text(s: &ohl_line::solve::SpacerState) -> String {
+    let force = s.force.abs();
+    match () {
+        () if s.slack => format!("spacer {}: slack", s.id),
+        () if force < 0.5 => format!("spacer {}: 0 N", s.id),
+        () if s.force > 0.0 => format!("spacer {}: {force:.0} N of tension", s.id),
+        () => format!("spacer {}: {force:.0} N of compression", s.id),
+    }
+}
+
+/// Why a jumper as solved is no result: no real shape, or more pull than
+/// its wire holds.
+fn no_jumper(shape: &ohl_line::jumper::JumperShape) -> Option<String> {
+    ohl_clearance::implausible::jumper(shape)
+        .or_else(|| ohl_loads::implausible::beyond_strength(shape))
 }
 
 /// Prints a weather case's jumpers; the shapes of those solved, the others
@@ -4203,7 +4228,7 @@ fn print_jumpers(
         if !listed(jumper) {
             if part.is_some_and(|p| p.reads_jumper(&jumper.id)) {
                 let real = result.map_err(|e| e.to_string()).and_then(|shape| {
-                    let why = ohl_clearance::implausible::jumper(&shape);
+                    let why = no_jumper(&shape);
                     why.map_or(Ok(shape), Err)
                 });
                 match real {
@@ -4242,7 +4267,7 @@ fn print_jumpers(
                 for note in &shape.notes {
                     println!("  {:<16}   {note}", "");
                 }
-                if let Some(why) = ohl_clearance::implausible::jumper(&shape) {
+                if let Some(why) = no_jumper(&shape) {
                     println!("  {:<16} error: {why}", jumper.id);
                     failed.push((jumper.id.clone(), why));
                     continue;

@@ -443,6 +443,41 @@ pub fn estimate_note(line: &Line, at: &dyn Fn(&str) -> bool) -> Option<String> {
     })
 }
 
+/// The jumpers of `line` that others hang on (a tap on a jumper), in words: what
+/// these put on them is estimated whatever the option for the taps, where the
+/// jumpers are solved for a result (2026-12-30; the wires' own solve has their
+/// pull). None: no jumper hangs on another (a rigid one puts half its load at
+/// each end: nothing is left out).
+pub fn on_jumper_note(line: &Line) -> Option<String> {
+    let mut on: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for j in line.jumpers.iter().filter(|j| !j.rigid) {
+        for tap in j.taps() {
+            if let Tap::Jumper { jumper, .. } = tap {
+                on.entry(jumper.as_str()).or_default().push(&j.id);
+            }
+        }
+    }
+    let hosts: Vec<String> = (on.into_iter())
+        .map(|(host, hanging)| format!("{host} ({})", list_of(&hanging)))
+        .collect();
+    (!hosts.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE for the jumpers below and those that hang on them (in \
+             brackets): the load of a jumper on another one is estimated. Left out: its own pull \
+             between its ends, which moves the clamp it hangs on. Unsafe: both can hang nearer to \
+             something, or pull harder, than shown; one too short for the wind shows a far too \
+             large pull. Safe: the jumper brought to a clamp on the wire of a span or to a fixed \
+             point. {}",
+            list(hosts)
+        )
+    })
+}
+
+/// `names` in a list.
+fn list_of(names: &[&str]) -> String {
+    list(names.iter().map(|n| (*n).to_owned()).collect())
+}
+
 /// The jumpers of `line` held by a string from a fixed point, given by its
 /// coordinates, in words: no structure has that string, so its pull is in no
 /// structure's loads. None: no jumper is.

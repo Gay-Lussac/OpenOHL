@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (a jumper on a jumper is named; the force in a phase spacer printed)
+
+Built, in active development (not approved yet). No number changes.
+
+- A jumper that hangs on another jumper puts an estimate on it wherever the jumpers are solved for a result, not its own pull as the theory page
+  said. The page is corrected, and the results name such jumpers, NOT ON THE SAFE SIDE.
+- `ohl line` prints the force in every phase spacer, with tension, compression or slack; before, only of one beyond its limit.
+- `ohl line` calls a jumper that would pull harder than its wire's rated strength an error, with the reason, and ends with 2 as where a wire is not solved. Before, the
+  number stood there like any other.
+  The invented example line has one: its branch jumper is too short in a high wind from the left.
+
 ## 2026-12-31 (one id, one object in a change of several)
 
 Built, in active development (not approved yet). [Guide](../user-guide/tables.md). No file format changes.
