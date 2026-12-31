@@ -52,7 +52,7 @@ pub fn short(route: &str, lost: &BTreeMap<String, String>) -> String {
     )
 }
 
-/// The red note on route `route`: its short line, and under it [`WHY`].
+/// The red note on route `route`: its short line, and under it `WHY`.
 pub fn note(route: &str, lost: &BTreeMap<String, String>) -> String {
     format!("NOT CHECKED: {}\n{WHY}", short(route, lost))
 }
