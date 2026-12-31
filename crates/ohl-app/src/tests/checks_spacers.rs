@@ -2106,8 +2106,11 @@ fn the_magnetic_field_views_are_drawn() {
     let ctx = harness.ctx.clone();
     {
         let r = harness.state_mut().ready().unwrap();
+        // Every circuit loaded: none at 0 A in the guide's picture.
         let circuits = ohl_electrical::magnetic::circuits(&r.model.line);
-        r.magnetic_field.set_current(&circuits[0].label(), 800.0);
+        for (c, amps) in circuits.iter().zip([800.0, 400.0]) {
+            r.magnetic_field.set_current(&c.label(), amps);
+        }
         r.magnetic_field.set_views(Some(5.0), Some(1.0), Some(4.0));
         // A volume over the first span: it alone ticked.
         r.magnetic_field.tick_only(&r.model, 0);
@@ -2145,6 +2148,11 @@ fn the_magnetic_field_views_are_drawn() {
         harness.run_steps(6);
         let image = harness.render().unwrap();
         let path = std::path::PathBuf::from(dir).join("ohl-design-magnetic-field-3d.png");
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+        // The user guide's: the 3D view alone (`crop` adds its margin).
+        let view = egui::Rect::from_min_size(egui::pos2(884.0, 62.0), egui::vec2(1028.0, 578.0));
+        let image = super::tool_shots::crop(&image, view, image.width() as f32 / 2600.0);
+        let path = std::path::PathBuf::from(dir).join("magnetic-field-3d.png");
         crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
         harness.set_size(egui::vec2(1600.0, 1000.0));
         harness.run();
@@ -2441,8 +2449,21 @@ fn the_electric_field_window_runs_and_goes_out_of_date() {
             .is_disabled(),
         "every circuit voltage-free"
     );
+    // *nominal* beside each voltage given: back to its system's.
+    for left in (0..circuits.len()).rev() {
+        harness
+            .query_all_by_label("nominal")
+            .next()
+            .expect("a voltage given")
+            .click();
+        harness.run();
+        assert_eq!(harness.query_all_by_label("nominal").count(), left);
+    }
     {
         let r = harness.state_mut().ready().unwrap();
+        for c in &circuits {
+            assert_eq!(r.electric_field.voltage_of(&c.label()), None);
+        }
         r.electric_field.set_voltage(&circuits[0].label(), 400.0);
         // (The plane: the window's code; the tiled floor has its own tests.)
         r.electric_field.set_tiled(false);
@@ -2470,6 +2491,18 @@ fn the_electric_field_window_runs_and_goes_out_of_date() {
     if let Some(dir) = &png {
         let image = harness.render().unwrap();
         let path = std::path::PathBuf::from(dir).join("ohl-design-electric-field.png");
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+        // The user guide's: the window alone, its red notes' short lines.
+        assert!(super::analysis_windows::open_a_heading(
+            &mut harness,
+            "Electric field"
+        ));
+        harness.event(egui::Event::PointerGone);
+        harness.run_steps(4);
+        let image = harness.render().unwrap();
+        let rect = super::tool_shots::window_rect(&harness, "Electric field").unwrap();
+        let image = super::tool_shots::crop(&image, rect, image.width() as f32 / 1600.0);
+        let path = std::path::PathBuf::from(dir).join("electric-field-window.png");
         crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
     }
     let r = harness.state_mut().ready().unwrap();

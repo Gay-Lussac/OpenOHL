@@ -107,7 +107,7 @@ value and at most one short line; what it does is said on hover and
 behind its **(?)**; warnings, what is not on the safe side and why Run is
 greyed stay in view.
 
-![The Electric field window's Setup on the 2D profiles page: the Make tabs, 1 What it computes with its drawing, 2 Scope with the weather case, Wires by, Ground from, the voltage per circuit and the limit, 3 What and where with the method and the span table](../images/fields/electric-field-2d-profiles-setup.png)
+![The Electric field window's Setup on the 2D profiles page: the Make tabs, 1 What it computes with its drawing, 2 Scope with the weather case, Wires by, Ground from, the voltage per circuit (Example 1 at 400 kV as typed, the branch at the 220 kV of its system) and the limit, 3 What and where with the method and the span table](../images/fields/electric-field-2d-profiles-setup.png)
 
 *The 2D profiles page, top: 1 What it computes, 2 Scope, the start of
 3 What and where.*

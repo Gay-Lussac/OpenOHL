@@ -21,7 +21,7 @@ the wires — and where does it pass a level or a limit you give?** The
 field is the magnetic flux density *B* in µT, the rms of the vector, from
 the wires where they hang in a weather case.
 
-![The 3D view of the example line's first span with the magnetic field's 1 µT surface around its wires, as the Magnetic field window draws it](../images/user-guide/magnetic-field-3d.png)
+![The 3D view of the example line's first span with the magnetic field's 1 µT surface around its wires, circuit Example 1 at 800 A and the branch at 400 A, as the Magnetic field window draws it](../images/user-guide/magnetic-field-3d.png)
 
 *The 1 µT surface around the wires of one span, drawn by the window in
 the 3D view.*
@@ -112,7 +112,7 @@ value and at most one short line — its count and its time —; what it does
 is said on hover and behind its **(?)**. Warnings, what is not on the
 safe side and why Run is greyed stay in view.
 
-![The Magnetic field window's Setup on the 2D profiles page: the Make tabs, 1 What it computes with its drawing, 2 Scope with the weather case, Wires by, Ground from, the currents per circuit and the limit, 3 What and where with the method and the span table](../images/fields/magnetic-field-2d-profiles-setup.png)
+![The Magnetic field window's Setup on the 2D profiles page: the Make tabs, 1 What it computes with its drawing, 2 Scope with the weather case, Wires by, Ground from, the currents per circuit (Example 1 at 800 A, the branch at 400 A) and the limit, 3 What and where with the method and the span table](../images/fields/magnetic-field-2d-profiles-setup.png)
 
 *The 2D profiles page, top: 1 What it computes, 2 Scope, the start of
 3 What and where.*
@@ -409,7 +409,7 @@ ends the run.
 
 ## The results, column by column
 
-![The Results tab after a run of the 2D profiles page: the list of the profiles with their largest field and Show plot, the currents used, the notes under their closed headings, the profile plotted with the limit dashed](../images/fields/magnetic-field-results-plot.png)
+![The Results tab after a run of the 2D profiles page: the list of the profiles with their largest field and Show plot, the currents used (Example 1 at 800 A, the branch at 400 A), the notes under their closed headings, the profile plotted with the limit dashed](../images/fields/magnetic-field-results-plot.png)
 
 - **The list** of everything computed: **3D** (a tick, for what can be
   drawn in the 3D view: drawn or not), **Kind** (*Profile*, *Cut*,

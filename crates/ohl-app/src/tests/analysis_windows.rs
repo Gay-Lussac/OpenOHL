@@ -540,6 +540,18 @@ fn save(h: &mut Harness<'_, App>, dir: &Path, name: &str, title: &str) -> egui::
 /// side what the first are about, where that is shown) and its first line;
 /// whether there was one.
 pub(super) fn open_a_note(h: &mut Harness<'_, App>, title: &str) -> bool {
+    open_rows(h, title, &[true, false])
+}
+
+/// Opens a heading of the notes in the window `title`, chosen as by
+/// [`open_a_note`]: its lines are shown, each still closed.
+pub(super) fn open_a_heading(h: &mut Harness<'_, App>, title: &str) -> bool {
+    open_rows(h, title, &[true])
+}
+
+/// Opens, one after the other, the first closed row of the notes in the
+/// window `title`: a heading (`true`), a line under one (`false`).
+fn open_rows(h: &mut Harness<'_, App>, title: &str, rows: &[bool]) -> bool {
     let window = super::tool_shots::window_rect(h, title).unwrap();
     // "Jumpers (4)"
     let counts = |l: &str| {
@@ -547,7 +559,7 @@ pub(super) fn open_a_note(h: &mut Harness<'_, App>, title: &str) -> bool {
             .is_some_and(|(_, n)| n.parse::<usize>().is_ok())
     };
     let mut from = window.top();
-    for heading in [true, false] {
+    for &heading in rows {
         let lines: Vec<(String, egui::Rect)> = (h.query_all_by_label_contains("⏵ "))
             .chain(h.query_all_by_label_contains("⏷ "))
             .filter(|n| window.contains_rect(n.rect()))

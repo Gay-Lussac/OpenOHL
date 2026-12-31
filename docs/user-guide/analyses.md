@@ -471,7 +471,7 @@ vector) of the line's currents, from the wires where they hang in a
 weather case. Methods, assumptions (each marked conservative or not) and
 validation: [Magnetic field](../theory/magnetic-field.md).
 
-![The 3D view of the example line's first span with the magnetic field's 1 µT surface around its wires, as the Magnetic field window draws it](../images/user-guide/magnetic-field-3d.png)
+![The 3D view of the example line's first span with the magnetic field's 1 µT surface around its wires, circuit Example 1 at 800 A and the branch at 400 A, as the Magnetic field window draws it](../images/user-guide/magnetic-field-3d.png)
 
 **What it needs:** the sections' systems and phases (Project › Electrical
 systems; the circuits are the phases of a system in one named circuit;
@@ -764,7 +764,7 @@ of the line's voltages, from the wires where they hang in a weather case.
 Methods, assumptions (each marked conservative or not) and validation:
 [Electric field](../theory/electric-field.md).
 
-![The Electric field window on the example line: the profiles across each span with their largest field, and the plot of one against a limit of 5 kV/m](../images/user-guide/electric-field-window.png)
+![The Electric field window on the example line, circuit Example 1 at 400 kV and the branch at the 220 kV of its system: the profiles across each span with their largest field, the red notes opened to their short lines, and the plot of one profile against a limit of 5 kV/m](../images/user-guide/electric-field-window.png)
 
 **What it needs:** the sections' systems and phases (Project › Electrical
 systems; the circuits are the phases of a system in one named circuit;

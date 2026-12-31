@@ -223,14 +223,17 @@ pub(super) const SHOTS: &[Shot] = &[
             !r.thermal.running() && r.thermal.checks.is_some()
         }),
     },
-    // The field windows (decided 2026-11-12: their review): one circuit
-    // given; the electric field's ground the plane (quick).
+    // The field windows (decided 2026-11-12: their review): the currents
+    // given, one voltage given and the branch at its system's; the
+    // electric field's ground the plane (quick).
     Shot {
         name: "magnetic-field",
         title: "Magnetic field",
         open: |r| {
             let circuits = ohl_electrical::magnetic::circuits(&r.model.line);
-            r.magnetic_field.set_current(&circuits[0].label(), 800.0);
+            for (c, amps) in circuits.iter().zip([800.0, 400.0]) {
+                r.magnetic_field.set_current(&c.label(), amps);
+            }
             r.magnetic_field.show(r.case);
         },
         done: Some(|r| r.magnetic_field.common.job.result.is_some()),
@@ -560,6 +563,10 @@ fn field_windows_rendered_for_the_user_guide() {
             let r = h.state_mut().ready().unwrap();
             let circuits = ohl_electrical::magnetic::circuits(&r.model.line);
             let first = circuits[0].label();
+            // Every circuit loaded: a circuit left at 0 A would show the
+            // branch's spans with the other's field only.
+            let amps = [800.0, 400.0];
+            assert_eq!(circuits.len(), amps.len());
             // A cut at the first span's middle and its volume ticked.
             fn ask<A>(
                 common: &mut crate::field_common::FieldShared<A>,
@@ -570,7 +577,9 @@ fn field_windows_rendered_for_the_user_guide() {
                 common.span_pick.volume.insert(spans[0].clone());
             }
             if name == "magnetic-field" {
-                r.magnetic_field.set_current(&first, 800.0);
+                for (c, a) in circuits.iter().zip(amps) {
+                    r.magnetic_field.set_current(&c.label(), a);
+                }
                 r.magnetic_field.set_limit(Some(1.0));
                 r.magnetic_field.show(r.case);
                 ask(&mut r.magnetic_field.common, &r.model);
