@@ -433,9 +433,9 @@ fn the_plan_windows_look_alike() {
         }
     };
     for (kind, file) in [
-        (PlanKind::Route, "route-plan-window.png"),
-        (PlanKind::Situation, "situation-plans-window.png"),
-        (PlanKind::Phase, "phase-plan-window.png"),
+        (PlanKind::Route, "screen-route-plan-window.png"),
+        (PlanKind::Situation, "screen-situation-plans-window.png"),
+        (PlanKind::Phase, "screen-phase-plan-window.png"),
     ] {
         h.state_mut().ready().unwrap().plans.of(kind).show();
         // A window opened is sized first, drawn after.

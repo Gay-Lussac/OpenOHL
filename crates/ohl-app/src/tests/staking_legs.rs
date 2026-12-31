@@ -211,9 +211,16 @@ fn the_extension_chosen_is_applied_as_one_edit() {
 fn properties_show_and_change_the_legs() {
     let model = legs_project("properties-legs");
     let before = model.stored_line().unwrap().to_json();
-    let mut harness = Harness::builder()
+    // On the GPU when there is one: the page beside the 3D view. (The 3D
+    // layers are built over several frames.)
+    let mut builder = Harness::builder()
         .with_size(egui::vec2(1400.0, 1000.0))
-        .build_eframe(|_| App::with_model(model, None));
+        .with_max_steps(64);
+    if ohl_render::headless_device().is_ok() {
+        builder = builder.wgpu();
+    }
+    let mut harness =
+        builder.build_eframe(|cc| App::with_model(model, cc.wgpu_render_state.clone()));
     harness.run();
     harness.state_mut().ready().unwrap().selection = Selection::Structure("T4".into());
     harness.state_mut().show_tab(crate::app::Tab::Properties);
@@ -223,12 +230,7 @@ fn properties_show_and_change_the_legs() {
         harness.get_by_label(leg);
     }
     assert_eq!(harness.query_all_by_value("as the extension").count(), 4);
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = harness.render()
-    {
-        let path = std::path::PathBuf::from(dir).join("properties-legs.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut harness, "properties-legs");
     // Leg D (L0B, the second row) 0.2 m longer from its list: one edit.
     harness
         .query_all_by_value("as the extension")

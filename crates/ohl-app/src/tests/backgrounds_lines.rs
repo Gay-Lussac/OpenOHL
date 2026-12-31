@@ -720,7 +720,7 @@ fn working_tree_image() {
     harness
         .render()
         .unwrap()
-        .save(format!("{dir}/working-tree.png"))
+        .save(format!("{dir}/screen-working-tree.png"))
         .unwrap();
 }
 

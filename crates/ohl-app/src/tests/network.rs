@@ -155,7 +155,7 @@ fn join_a_network_window_image() {
     harness
         .render()
         .unwrap()
-        .save(format!("{dir}/pick-a-working-set.png"))
+        .save(format!("{dir}/screen-pick-a-working-set.png"))
         .unwrap();
 }
 

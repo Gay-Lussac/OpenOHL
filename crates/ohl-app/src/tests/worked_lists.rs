@@ -498,7 +498,7 @@ fn worked_lists_rendered_for_review() {
     // (Off the window: no hover text over the list.)
     h.input_mut().events.push(egui::Event::PointerGone);
     h.run();
-    save(&mut h, "Go to structure", "goto-open");
+    save(&mut h, "Go to structure", "tool-goto-other-routes");
     h.input_mut().events.push(egui::Event::Text("5".into()));
     h.run();
     save(&mut h, "Go to structure", "goto-search");

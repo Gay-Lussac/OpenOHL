@@ -136,6 +136,10 @@ means its section changed in the same commit.
   user guide's pictures, `docs/images/tools/` and
   `docs/images/structure-tools/`), `screen-tool-<name>.png` where it
   opens.
+- **One test for each picture**: no two tests of OHL-Design save the same
+  file name (the second stops with both names), so that a picture of the
+  user guide is compared with the test that draws it. A whole screen saved
+  beside the window alone is called `screen-<name>.png`.
 - **Looked at before pushing**: nothing overlapping, nothing cut off, the
   example line's names only.
 - A rework of the windows is **reviewed on before and after pictures**

@@ -334,8 +334,42 @@ pub(super) fn wheel(harness: &mut Harness<'_, App>, at: egui::Pos2, dy: f32) {
     harness.run_steps(4);
 }
 
+/// The checks whose windows are saved alone too, for the user guide (the
+/// others': `analysis_windows`, `vegetation_tests` and
+/// [`field_windows_rendered_for_the_user_guide`]).
+const ALONE: &[&str] = &[
+    "structure-loads",
+    "clearances",
+    "vertical-clearances",
+    "vertical-not-all-checked",
+    "distance-between-conductors",
+    "unequal-wind",
+    "radial-clearances",
+    "internal-clearances",
+    "safety-volumes",
+];
+
+/// The user guide's name of the picture `name` of a window alone.
+fn alone_name(name: &str) -> String {
+    match name.strip_prefix("clearances-") {
+        Some(rest) => format!("wire-clearances-{rest}"),
+        None => name.to_owned(),
+    }
+}
+
+/// The window `title` alone, saved as `dir`/`name`.png.
+fn save_alone(harness: &mut Harness<'_, App>, dir: &Path, name: &str, title: &str) {
+    let image = harness.render().unwrap();
+    let ppp = image.width() as f32 / harness.ctx.content_rect().width();
+    let image = super::tool_shots::crop(&image, window_rect(harness, title), ppp);
+    let path = dir.join(format!("{name}.png"));
+    crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+}
+
 /// Every check window's Setup (scrolled, then its Model opened) and
-/// Results, as PNGs in `OHL_RENDER_PNG` (made as `USER=tester`).
+/// Results, as PNGs in `OHL_RENDER_PNG` (made as `USER=tester`): the
+/// whole screen (`screen-<name>.png`) and, for those of [`ALONE`], the
+/// window alone (`<name>.png`, the user guide's pictures).
 #[test]
 fn check_windows_rendered_for_review() {
     let Some(dir) =
@@ -368,14 +402,20 @@ fn check_windows_rendered_for_review() {
         (shot.open)(harness.state_mut().ready().unwrap());
         harness.run();
         harness.run_steps(4);
+        let save = |h: &mut Harness<'_, App>, name: &str| {
+            save(h, &dir, &format!("screen-{name}"));
+            if ALONE.contains(&shot.name) {
+                save_alone(h, &dir, &alone_name(name), shot.title);
+            }
+        };
         let window = window_rect(&harness, shot.title);
         let body = egui::pos2(window.center().x, window.top() + 200.0);
-        save(&mut harness, &dir, &format!("{}-setup-1", shot.name));
+        save(&mut harness, &format!("{}-setup-1", shot.name));
         // How it is computed opened: its drawings (closed again after).
         if let Some(h) = harness.query_by_label("How it is computed") {
             h.click();
             harness.run_steps(4);
-            save(&mut harness, &dir, &format!("{}-how", shot.name));
+            save(&mut harness, &format!("{}-how", shot.name));
             harness.get_by_label("How it is computed").click();
             harness.run_steps(4);
         }
@@ -388,16 +428,16 @@ fn check_windows_rendered_for_review() {
                 harness.run_steps(4);
                 wheel(&mut harness, body, 5000.0);
                 let tag = page.guide();
-                save(&mut harness, &dir, &format!("{}-{tag}-1", shot.name));
+                save(&mut harness, &format!("{}-{tag}-1", shot.name));
                 for i in 2..=4 {
                     wheel(&mut harness, body, -550.0);
-                    save(&mut harness, &dir, &format!("{}-{tag}-{i}", shot.name));
+                    save(&mut harness, &format!("{}-{tag}-{i}", shot.name));
                 }
                 if let Some(m) = model_fold(&harness) {
                     m.click();
                     harness.run_steps(4);
                     wheel(&mut harness, body, -2000.0);
-                    save(&mut harness, &dir, &format!("{}-{tag}-model", shot.name));
+                    save(&mut harness, &format!("{}-{tag}-model", shot.name));
                     if let Some(m) = model_fold(&harness) {
                         m.click();
                         harness.run_steps(4);
@@ -415,7 +455,7 @@ fn check_windows_rendered_for_review() {
         let pages = if shot.name.ends_with("-field") { 0 } else { 4 };
         for i in 2..=pages {
             wheel(&mut harness, body, -550.0);
-            save(&mut harness, &dir, &format!("{}-setup-{i}", shot.name));
+            save(&mut harness, &format!("{}-setup-{i}", shot.name));
         }
         // The Model opened (where the window has one), at the bottom
         // (the field windows': per page, above).
@@ -426,7 +466,7 @@ fn check_windows_rendered_for_review() {
             m.click();
             harness.run_steps(4);
             wheel(&mut harness, body, -2000.0);
-            save(&mut harness, &dir, &format!("{}-setup-model", shot.name));
+            save(&mut harness, &format!("{}-setup-model", shot.name));
         }
         let Some(done) = shot.done else {
             // The tab: the topmost "Results" (a heading may say it too).
@@ -437,7 +477,7 @@ fn check_windows_rendered_for_review() {
                 tab.click();
             }
             harness.run_steps(4);
-            save(&mut harness, &dir, &format!("{}-results", shot.name));
+            save(&mut harness, &format!("{}-results", shot.name));
             continue;
         };
         harness
@@ -460,13 +500,13 @@ fn check_windows_rendered_for_review() {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         harness.run_steps(6);
-        save(&mut harness, &dir, &format!("{}-results", shot.name));
+        save(&mut harness, &format!("{}-results", shot.name));
         // Every row too (Only violations unticked), for the help pages'
         // pictures of the columns.
         if let Some(c) = harness.query_by_label("Only violations") {
             c.click();
             harness.run_steps(4);
-            save(&mut harness, &dir, &format!("{}-results-all", shot.name));
+            save(&mut harness, &format!("{}-results-all", shot.name));
         }
         // Lightning shielding: the worst row's cross-section (its verdict
         // clicked).
@@ -476,13 +516,13 @@ fn check_windows_rendered_for_review() {
             v.click();
             harness.run_steps(4);
             wheel(&mut harness, body, -2000.0);
-            save(&mut harness, &dir, &format!("{}-cut", shot.name));
+            save(&mut harness, &format!("{}-cut", shot.name));
         }
         // Structure loads: its usage view too.
         if let Some(u) = harness.query_by_label("Usage") {
             u.click();
             harness.run_steps(4);
-            save(&mut harness, &dir, &format!("{}-usage", shot.name));
+            save(&mut harness, &format!("{}-usage", shot.name));
         }
     }
 }

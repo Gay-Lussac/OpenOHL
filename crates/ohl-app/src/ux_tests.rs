@@ -30,7 +30,9 @@ fn temp(name: &str) -> PathBuf {
 /// Saves the window as `name`.png in `OHL_RENDER_PNG`, when set and a GPU
 /// renders.
 pub fn shot(harness: &mut Harness<'_, App>, name: &str) {
+    // (Without a GPU the harness's own rendering panics.)
     if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
+        && ohl_render::headless_device().is_ok()
         && let Ok(image) = harness.render()
     {
         // The status bar shows the login name ("editing as …"): images
@@ -263,7 +265,7 @@ fn next_steps_follow_the_model() {
     h.state_mut().show_tab(Tab::NextSteps);
     h.run();
     h.get_by_label("Next: Name the route…");
-    shot(&mut h, "next-steps");
+    shot(&mut h, "screen-next-steps");
     h.state_mut().ready().unwrap().first_steps = None;
     h.get_by_label("Next: Name the route…").click();
     h.run();
@@ -288,7 +290,7 @@ fn the_new_project_window_offers_the_starter() {
     h.run();
     h.get_by_label("New project from the starter template…");
     h.get_by_label("Open the example (copy)…");
-    shot(&mut h, "start-page");
+    shot(&mut h, "screen-start-page");
     h.state_mut()
         .file_action_for_test(crate::files::FileAction::NewStarter);
     h.run();

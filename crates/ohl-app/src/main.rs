@@ -553,6 +553,8 @@ fn screenshot(
 }
 
 fn write_png(path: &std::path::Path, w: u32, h: u32, rgba: &[u8]) -> Result<(), String> {
+    #[cfg(test)]
+    written_by_one_test(path);
     let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut enc = png::Encoder::new(std::io::BufWriter::new(file), w, h);
     enc.set_color(png::ColorType::Rgba);
@@ -560,4 +562,29 @@ fn write_png(path: &std::path::Path, w: u32, h: u32, rgba: &[u8]) -> Result<(), 
     enc.write_header()
         .and_then(|mut w| w.write_image_data(rgba))
         .map_err(|e| e.to_string())
+}
+
+/// Panics where another test wrote the picture `path` before: the tests of
+/// one run save their pictures in one folder (`OHL_RENDER_PNG`), and each
+/// picture of the user guide is drawn by one test alone. (The tests run
+/// one by one share a thread, so it is not seen then.)
+#[cfg(test)]
+fn written_by_one_test(path: &std::path::Path) {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, PoisonError};
+    static BY: Mutex<Option<HashMap<std::path::PathBuf, String>>> = Mutex::new(None);
+    let test = std::thread::current().name().unwrap_or("?").to_owned();
+    let first = BY
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get_or_insert_default()
+        .entry(path.to_path_buf())
+        .or_insert_with(|| test.clone())
+        .clone();
+    assert_eq!(
+        first,
+        test,
+        "two tests save the picture {}: give each its own name",
+        path.display()
+    );
 }

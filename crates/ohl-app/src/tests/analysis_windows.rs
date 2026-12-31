@@ -539,7 +539,7 @@ fn save(h: &mut Harness<'_, App>, dir: &Path, name: &str, title: &str) -> egui::
 /// Opens a heading of the notes in the window `title` (of those not on the safe
 /// side what the first are about, where that is shown) and its first line;
 /// whether there was one.
-fn open_a_note(h: &mut Harness<'_, App>, title: &str) -> bool {
+pub(super) fn open_a_note(h: &mut Harness<'_, App>, title: &str) -> bool {
     let window = super::tool_shots::window_rect(h, title).unwrap();
     // "Jumpers (4)"
     let counts = |l: &str| {
@@ -620,16 +620,22 @@ fn analysis_windows_rendered_for_review() {
             eprintln!("{}: not opened", shot.name);
             continue;
         }
+        // (The vegetation check's pictures of the user guide are those of
+        // `vegetation_tests`: a cloud with trees.)
+        let file = match shot.name {
+            "vegetation" => "vegetation-check",
+            name => name,
+        };
         let mut seen = Vec::new();
         let mut text = format!("{}\n--- setup\n", shot.title);
-        let rect = save(&mut h, &dir, &format!("{}-setup", shot.name), shot.title);
+        let rect = save(&mut h, &dir, &format!("{file}-setup"), shot.title);
         text.push_str(&controls(&h, shot.title, rect, &mut seen));
         let body = egui::pos2(rect.center().x, rect.top() + 200.0);
         // How it is computed opened: its drawings (closed again after).
         if let Some(n) = h.query_by_label("How it is computed") {
             n.click();
             h.run_steps(4);
-            save(&mut h, &dir, &format!("{}-how", shot.name), shot.title);
+            save(&mut h, &dir, &format!("{file}-how"), shot.title);
             h.get_by_label("How it is computed").click();
             h.run_steps(4);
         }
@@ -640,12 +646,7 @@ fn analysis_windows_rendered_for_review() {
         }
         for k in 2..=6 {
             wheel(&mut h, body, -500.0);
-            let rect = save(
-                &mut h,
-                &dir,
-                &format!("{}-setup-{k}", shot.name),
-                shot.title,
-            );
+            let rect = save(&mut h, &dir, &format!("{file}-setup-{k}"), shot.title);
             let _ = writeln!(text, "--- setup page {k}");
             text.push_str(&controls(&h, shot.title, rect, &mut seen));
         }
@@ -670,26 +671,21 @@ fn analysis_windows_rendered_for_review() {
                 h.run_steps(4);
             }
         }
-        let rect = save(&mut h, &dir, &format!("{}-results", shot.name), shot.title);
+        let rect = save(&mut h, &dir, &format!("{file}-results"), shot.title);
         text.push_str("--- results\n");
         text.push_str(&controls(&h, shot.title, rect, &mut seen));
         // Every row too (Only violations unticked).
         if let Some(c) = h.query_by_label("Only violations") {
             c.click();
             h.run_steps(4);
-            save(
-                &mut h,
-                &dir,
-                &format!("{}-results-all", shot.name),
-                shot.title,
-            );
+            save(&mut h, &dir, &format!("{file}-results-all"), shot.title);
         }
         // A note opened: its long text under its short line.
         if open_a_note(&mut h, shot.title) {
-            let name = format!("{}-results-note", shot.name);
+            let name = format!("{file}-results-note");
             save(&mut h, &dir, &name, shot.title);
         }
-        std::fs::write(dir.join(format!("{}-controls.txt", shot.name)), text).unwrap();
+        std::fs::write(dir.join(format!("{file}-controls.txt")), text).unwrap();
     }
 }
 

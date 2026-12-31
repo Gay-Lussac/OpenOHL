@@ -654,11 +654,15 @@ fn the_usage_page_shows_structures_not_checked() {
 fn the_sheet_preview_shows_the_exports_sheets_over_the_profile_and_plan() {
     let model = synthetic();
     // On the GPU when there is one (images with OHL_RENDER_PNG).
-    let mut builder = Harness::builder().with_size(egui::vec2(1400.0, 900.0));
+    // (The 3D layers are built over several frames.)
+    let mut builder = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_max_steps(64);
     if ohl_render::headless_device().is_ok() {
         builder = builder.wgpu();
     }
-    let mut harness = builder.build_eframe(|_| App::with_model(model, None));
+    let mut harness =
+        builder.build_eframe(|cc| App::with_model(model, cc.wgpu_render_state.clone()));
     harness.run();
     harness.state_mut().show_tab(crate::app::Tab::Profile);
     harness.run_steps(3);

@@ -231,7 +231,7 @@ kind = "phase"
 
 const SHOTS: &[Shot] = &[
     Shot {
-        name: "profile-sheets",
+        name: "profile-sheets-window",
         title: "Profile sheets",
         size: [1400.0, 1700.0],
         open: |h| sheets(h, |_| {}),
@@ -673,7 +673,7 @@ const SHOTS: &[Shot] = &[
         },
     },
     Shot {
-        name: "sheet-preview-profile",
+        name: "sheet-preview-on-the-profile",
         title: "",
         size: [1400.0, 900.0],
         open: |h| {
@@ -687,19 +687,19 @@ const SHOTS: &[Shot] = &[
         },
     },
     Shot {
-        name: "route-plan",
+        name: "route-plan-window",
         title: "Route plan",
         size: [1400.0, 1100.0],
         open: |h| plan(h, PlanKind::Route),
     },
     Shot {
-        name: "situation-plans",
+        name: "situation-plans-window",
         title: "Situation plans",
         size: [1400.0, 1100.0],
         open: |h| plan(h, PlanKind::Situation),
     },
     Shot {
-        name: "phase-plan",
+        name: "phase-plan-window",
         title: "Phase plan",
         size: [1400.0, 1100.0],
         open: |h| {
@@ -718,7 +718,7 @@ const SHOTS: &[Shot] = &[
         },
     },
     Shot {
-        name: "plan-set",
+        name: "plan-set-window",
         title: "Plan set",
         size: [1400.0, 1100.0],
         open: |h| {

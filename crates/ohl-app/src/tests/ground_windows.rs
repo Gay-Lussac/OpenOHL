@@ -721,7 +721,7 @@ const SHOTS: &[Shot] = &[
         around: &[],
     },
     Shot {
-        name: "survey-codes-views",
+        name: "survey-codes-profile",
         title: "",
         project: survey_codes_project,
         open: |_| {},

@@ -130,7 +130,7 @@ fn the_string_builder_builds_a_grading_ring_the_check_measures() {
     if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
         && let Ok(image) = h.render()
     {
-        let path = PathBuf::from(dir).join("string-builder.png");
+        let path = PathBuf::from(dir).join("string-builder-grading-ring.png");
         crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
     }
     h.get_by_label("Save to the library").click();

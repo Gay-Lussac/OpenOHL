@@ -282,6 +282,11 @@ fn the_types_shapes_button_rendered_for_the_user_guide() {
         .build_eframe(|cc| App::with_model(lost("type-shapes-shot"), cc.wgpu_render_state.clone()));
     h.run();
     checked(&mut h);
+    // The first note of the strings, this one, opened under its short line.
+    assert!(super::analysis_windows::open_a_note(
+        &mut h,
+        "Internal clearances"
+    ));
     h.input_mut().events.push(egui::Event::PointerGone);
     h.run_steps(2);
     let image = h.render().unwrap();

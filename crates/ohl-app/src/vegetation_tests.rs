@@ -1649,7 +1649,9 @@ fn forest(name: &str) -> std::path::PathBuf {
 
 /// The window and the views with what it found, as PNGs in
 /// `OHL_RENDER_PNG` (made as `USER=tester`; without it, nothing): the
-/// marks in the plan, the profile and the 3D view, looked at by eye.
+/// marks in the plan, the profile and the 3D view, looked at by eye. The
+/// whole screen is `vegetation-screen-<name>.png`, the window alone (the
+/// user guide's) `vegetation-<name>.png`.
 #[test]
 fn vegetation_rendered_for_review() {
     let Some(dir) =
@@ -1664,8 +1666,18 @@ fn vegetation_rendered_for_review() {
     h.run_steps(3);
     let save = |h: &mut Harness<'_, App>, name: &str| {
         let image = h.render().unwrap();
-        let path = dir.join(format!("vegetation-{name}.png"));
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+        let write = |name: String, i: &image::RgbaImage| {
+            crate::write_png(&dir.join(name), i.width(), i.height(), i.as_raw()).unwrap();
+        };
+        write(format!("vegetation-screen-{name}.png"), &image);
+        // The user guide's: the window alone.
+        if matches!(name, "setup" | "results" | "sites") {
+            let ppp = image.width() as f32 / h.ctx.content_rect().width();
+            let rect = crate::tests::tool_shots::window_rect(h, "Vegetation and danger trees")
+                .expect("the window");
+            let cut = crate::tests::tool_shots::crop(&image, rect, ppp);
+            write(format!("vegetation-{name}.png"), &cut);
+        }
     };
     {
         let r = h.state_mut().ready().unwrap();
