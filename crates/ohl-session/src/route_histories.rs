@@ -166,6 +166,9 @@ pub struct RouteCheck {
     /// Tree entries of objects on more than one route, over all revisions'
     /// routes (an object on two routes: one extra entry).
     pub extra_entries: usize,
+    /// Revisions that keep the library releases their routes held
+    /// ([`crate::revision_releases`]), each list and text read.
+    pub releases_kept: usize,
     /// What differed (empty: every revision rebuilt to the bit, every
     /// route revision's id its content's, every change holding the route
     /// revisions it made).
@@ -1988,6 +1991,9 @@ impl Session {
                 ));
             }
         }
+        let (kept, bad) = self.check_releases(revisions.iter().map(|r| r.id.as_str()))?;
+        check.releases_kept = kept;
+        check.problems.extend(bad);
         for r in revisions {
             let heads = match self.heads_at(&*self.conn, &r.id, &known) {
                 Ok(h) => h,

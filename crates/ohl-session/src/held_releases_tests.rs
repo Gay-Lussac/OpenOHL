@@ -3,7 +3,8 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A state brought back leaves the routes on the library releases of their
-//! own, which no revision keeps ([`crate::held_releases`]).
+//! own ([`crate::held_releases`]); of revisions of an older program, which
+//! do not keep them (those that do: `revision_releases_tests`).
 
 use super::*;
 use crate::country::RouteEntry;
@@ -48,7 +49,7 @@ pub(crate) fn pin(s: &mut Session, entry: &RouteEntry, there: bool) {
         .unwrap();
 }
 
-fn shift(s: &mut Session, id: &str) {
+pub(crate) fn shift(s: &mut Session, id: &str) {
     let at = s.line().structure(id).unwrap().position;
     let position = [at[0] + 2.0, at[1], at[2]];
     let id = id.into();
@@ -75,7 +76,15 @@ pub(crate) fn read_with(s: &Session) -> (String, f64) {
 }
 
 const STAY: &str = "The library releases of their own that route branch holds stay as they are \
-                    now: a revision does not keep them";
+                    now: that revision, of an older program, does not keep them";
+
+/// The project's revisions as an older program made them.
+pub(crate) fn older(s: &Session) {
+    for r in s.revisions().unwrap() {
+        let key = format!("releases_of:{}", r.id);
+        s.conn.set_meta(&key, "").unwrap();
+    }
+}
 
 /// A revert, a branch rolled back, a merge where library files differ and a
 /// branch made from a revision: the route on its own wire as before, and said.
@@ -101,6 +110,7 @@ fn a_state_brought_back_leaves_the_routes_releases() {
     let was = read_with(&s);
     shift(&mut s, "T2");
     let moved = s.commit("ana", "T2 moved").unwrap().id;
+    older(&s);
     let out = s.revert("ana", &moved, None, &Choices::new()).unwrap();
     look("revert", &s, &was, notice(out.applied).as_deref());
     look("revert, its log entry", &s, &was, note(&s).as_deref());
@@ -108,6 +118,7 @@ fn a_state_brought_back_leaves_the_routes_releases() {
     let (mut s, _) = pinned("roll-back");
     let first = s.head_revision().unwrap().unwrap();
     shift(&mut s, "T2");
+    older(&s);
     let applied = s.roll_back_line("ana", MAIN, &first).unwrap();
     look("roll back", &s, &was, notice(applied).as_deref());
 
@@ -121,6 +132,7 @@ fn a_state_brought_back_leaves_the_routes_releases() {
     s.checkout("ana", MAIN).unwrap();
     shift(&mut s, "T5");
     s.commit("ana", "T5 moved").unwrap();
+    older(&s);
     let plan = s.merge_plan("alt", &Choices::new()).unwrap();
     let before = plan.notes.join("\n");
     let out = s.merge("ana", "alt", None, &Choices::new()).unwrap();
@@ -223,6 +235,7 @@ fn a_bundle_into_a_branch_leaves_the_routes_releases() {
     let was = read_with(&s);
     shift(&mut s, "T2");
     s.commit("ana", "T2 moved").unwrap();
+    older(&s);
     let bundle = s.export_bundle(MAIN).unwrap();
     s.import_bundle("ana", &bundle, Some("alt")).unwrap();
     let at = s.line().structure("T2").unwrap().position;

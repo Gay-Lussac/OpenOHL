@@ -12,9 +12,9 @@
 //! foundation's or a ground's file, which no wire reads). Each side
 //! is solved with its own libraries (wires, structure types, insulators;
 //! wires missing in a state are taken from a fallback library), and a route
-//! with library releases of its own with those (2026-12-30: with the
-//! line's): those it holds now, on both sides, as a revision does not keep
-//! them.
+//! with library releases of its own with those of its side
+//! ([`crate::revision_releases`]); where they differ, the sections they
+//! change are touched too.
 //!
 //! Expected cost: one section solve per touched section and side
 //! (typically < 1 ms each, at most the finite-element budget); bounded by
@@ -43,8 +43,7 @@ pub struct ImpactOptions<'a> {
     /// Wires when a state has no wire library of its own.
     pub fallback_cables: Option<&'a ohl_cables::Library>,
     /// What the routes hold in library releases of their own, before and
-    /// after ([`crate::Session::route_library_entries_of`]: the states do not
-    /// keep them).
+    /// after ([`crate::Session::releases_held`]).
     pub route_entries: [&'a [crate::country::RouteEntry]; 2],
     /// The ground, for clearances.
     pub ground: Option<Ground<'a>>,
@@ -160,7 +159,11 @@ pub fn engineering_impact(
         })
     };
     let (la, lb) = (prepare(before, held_before), prepare(after, held_after));
-    let changed: Vec<(Kind, String)> = diff.keys();
+    let mut changed: Vec<(Kind, String)> = diff.keys();
+    if held_before != held_after {
+        // (The lines as read differ then where a route's own do.)
+        changed.push((Kind::Section, String::new()));
+    }
     let solved_with = |l: &crate::versions::LibraryChange| {
         !crate::country::FOUNDATION_KINDS.contains(&l.kind.as_str())
     };
@@ -179,7 +182,7 @@ pub fn engineering_impact(
         (Ok(one), Err(_)) | (Err(_), Ok(one)) => affected_sections([one, one], &changed),
         (Err(_), Err(_)) => changed
             .iter()
-            .filter(|(k, _)| *k == Kind::Section)
+            .filter(|(k, id)| *k == Kind::Section && !id.is_empty())
             .map(|(_, id)| id.clone())
             .collect(),
     };

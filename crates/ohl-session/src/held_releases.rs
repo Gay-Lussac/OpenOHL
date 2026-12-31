@@ -4,13 +4,17 @@
 
 //! The library releases of their own that routes hold
 //! ([`crate::country::RouteEntry`]), when a state is brought back: a revert,
-//! a branch rolled back, a merge or a bundle. No revision keeps them, so they
-//! stay as the branch holds them, and that is said. A route that comes back
-//! and has none any more, though it held some once, is NOT CHECKED: it is
-//! read with the model's own libraries.
+//! a branch rolled back, a merge or a bundle. They stay as the branch holds
+//! them (the pins say which, not the state); what the revision held
+//! otherwise ([`crate::revision_releases`]) is named, and of an older
+//! revision, which does not keep them, that they stay. A route that comes
+//! back and has none any more, though it held some then (of an older
+//! revision: once), is NOT CHECKED: it is read with the model's own
+//! libraries.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::revision_releases::ReleaseChange;
 use crate::routes_moved::Unsure;
 use crate::versions::{MAIN, State};
 use crate::{Applied, Command, Kind, Object, Session, SessionError, country};
@@ -18,9 +22,36 @@ use crate::{Applied, Command, Kind, Object, Session, SessionError, country};
 /// Routes named in a note; the others are counted.
 const NAMED: usize = 12;
 
+/// The revisions a state brought back is of.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Brought {
+    /// The revision (none: not known).
+    theirs: Option<String>,
+    /// The one its changes count from (none: the whole state is brought).
+    base: Option<String>,
+}
+
+impl Brought {
+    /// The whole state of revision `theirs`.
+    pub(crate) fn state(theirs: &str) -> Self {
+        Self::since(theirs, None)
+    }
+
+    /// What revision `theirs` changed since `base`.
+    pub(crate) fn since(theirs: &str, base: Option<&str>) -> Self {
+        Self {
+            theirs: Some(theirs.to_owned()),
+            base: base.map(str::to_owned),
+        }
+    }
+}
+
 /// What is said of the routes' library releases when a state is brought back.
 #[derive(Debug, Default)]
 pub(crate) struct Said {
+    /// What the state held otherwise, from it to the line's, as it keeps
+    /// them; `None`: it does not.
+    other: Option<Vec<ReleaseChange>>,
     /// Routes of the state that hold releases of their own: they stay.
     stay: Vec<String>,
     /// Routes that come back without those they held once.
@@ -75,23 +106,45 @@ pub(crate) fn kind_words(kind: &str) -> &str {
 }
 
 impl Said {
-    /// Only what is not checked: for a merge that leaves the libraries alone.
-    pub(crate) fn not_checked(mut self) -> Self {
+    /// For a merge that leaves the libraries alone: what is not checked, and
+    /// what is known to differ.
+    pub(crate) fn of_objects_only(mut self) -> Self {
         self.stay.clear();
         self
     }
 
     /// The releases that stay.
     fn stay_note(&self) -> Option<String> {
-        let holds = match self.stay.len() {
-            0 => return None,
-            1 => "holds",
-            _ => "hold",
+        let hold = |routes: &[String]| match routes.len() {
+            1 => format!("{} holds", named(routes)),
+            _ => format!("{} hold", named(routes)),
         };
+        let Some(other) = &self.other else {
+            return (!self.stay.is_empty()).then(|| {
+                format!(
+                    "The library releases of their own that {} stay as they are now: that \
+                     revision, of an older program, does not keep them",
+                    hold(&self.stay)
+                )
+            });
+        };
+        let routes: BTreeSet<&String> = other.iter().map(|c| &c.route).collect();
+        let routes: Vec<String> = routes.into_iter().cloned().collect();
+        if routes.is_empty() {
+            return None;
+        }
+        let mut each: Vec<String> = (other.iter().take(NAMED))
+            .map(ToString::to_string)
+            .collect();
+        if other.len() > NAMED {
+            each.push(format!("{} more", other.len() - NAMED));
+        }
         Some(format!(
-            "The library releases of their own that {} {holds} stay as they are now: a revision \
-             does not keep them",
-            named(&self.stay)
+            "The library releases of their own that {} stay as they are now, not as what is \
+             brought in had them\nThe pins say which release a route reads, not a state brought \
+             in. From what it had to what is held now: {}.",
+            hold(&routes),
+            each.join("; ")
         ))
     }
 
@@ -102,10 +155,10 @@ impl Said {
         let long = |which: &str| {
             format!(
                 "The releases of {which} were taken off it, or dropped while it was not there, \
-                 and no revision keeps them. It is read with the model's own libraries now: with a \
-                 lighter wire or a weaker type than its own, its sags, tensions and loads can \
-                 come out too low. Choose its releases again (OHL-Server, Library pins of a \
-                 route), then check it again."
+                 and a state brought back does not bring them. It is read with the model's own \
+                 libraries now: with a lighter wire or a weaker type than its own, its sags, \
+                 tensions and loads can come out too low. Choose its releases again (OHL-Server, \
+                 Library pins of a route), then check it again."
             )
         };
         Some(match &self.back[..] {
@@ -190,11 +243,12 @@ impl Session {
     /// What is to be said of the routes' library releases when the line
     /// worked on becomes `after`; `same`: of a merge, the routes it may
     /// bring that are those the line keeps releases for
-    /// ([`Session::same_routes_of`]).
+    /// ([`Session::same_routes_of`]); `of`: the revisions it is of.
     pub(crate) fn releases_said(
         &self,
         after: &State,
         same: Option<&BTreeSet<String>>,
+        of: &Brought,
     ) -> Result<Said, SessionError> {
         let entries = self.route_entries_kept();
         let mut holds: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
@@ -231,8 +285,31 @@ impl Session {
                 (None, Some(_)) => {}
             }
         }
+        if let Some(theirs) = &of.theirs {
+            said.other = self.releases_not_brought(after, theirs, of.base.as_deref())?;
+        }
         if !back.is_empty() {
-            let once = self.releases_once_held(&back)?;
+            // As the state held them; of an older one, as the log has them.
+            let then = match &of.theirs {
+                Some(theirs) => self.releases_of(theirs)?,
+                None => None,
+            };
+            let once = match then {
+                None => self.releases_once_held(&back)?,
+                Some(held) => {
+                    let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+                    for e in held.entries {
+                        for r in e.routes.into_iter().filter(|r| back.contains(r)) {
+                            out.entry(r).or_default().insert(e.kind.clone());
+                        }
+                    }
+                    // (Said in red: not named once more.)
+                    if let Some(other) = &mut said.other {
+                        other.retain(|c| !out.contains_key(&c.route));
+                    }
+                    out
+                }
+            };
             said.kinds = once.values().flatten().cloned().collect();
             said.back = once.into_keys().collect();
         }
@@ -241,9 +318,15 @@ impl Session {
 
     /// The notes on the routes' library releases when the line worked on
     /// becomes `after` (a revert's plan; [`crate::versions::MergePlan::notes`]
-    /// has a merge's).
-    pub fn releases_notes(&self, after: &State) -> Result<Vec<String>, SessionError> {
-        Ok(self.releases_said(after, None)?.notes().collect())
+    /// has a merge's): what revision `theirs` changed since `base`.
+    pub fn releases_notes(
+        &self,
+        after: &State,
+        theirs: &str,
+        base: &str,
+    ) -> Result<Vec<String>, SessionError> {
+        let of = Brought::since(theirs, Some(base));
+        Ok(self.releases_said(after, None, &of)?.notes().collect())
     }
 
     /// The entries of the routes' library releases the line worked on holds,

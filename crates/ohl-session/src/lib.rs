@@ -1373,6 +1373,9 @@ pub struct Session {
     /// While a merge runs: the routes it may bring that the line keeps
     /// library entries for ([`Session::same_routes_of`]).
     same_routes: Option<BTreeSet<String>>,
+    /// The names of the releases the routes are pinned to, on a network
+    /// ([`Session::set_release_names`]).
+    release_names: revision_releases::Names,
     /// The library files the command being applied changes because the
     /// structure they are of is renamed or deleted ([`placed_files`]): who
     /// may do that may do this.
@@ -2447,6 +2450,7 @@ impl Session {
             routes_pending: std::sync::Mutex::new(None),
             routes_went: None,
             same_routes: None,
+            release_names: Default::default(),
             next_seq: std::sync::Mutex::new(None),
             lean_import: std::sync::atomic::AtomicBool::new(false),
             role_source: None,
@@ -5539,6 +5543,9 @@ mod held_releases_tests;
 pub mod json;
 #[cfg(test)]
 mod json_tests;
+pub mod revision_releases;
+#[cfg(test)]
+mod revision_releases_tests;
 pub use json::Json;
 #[cfg(test)]
 mod country_bench;

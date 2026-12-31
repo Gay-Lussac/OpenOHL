@@ -14,7 +14,7 @@ use common::{example, ohl_in, root, text};
 mod temp_dirs;
 
 const STAY: &str = "\n  The library releases of their own that route branch holds stay as they are \
-                    now: a revision does not keep them\n";
+                    now, not as what is brought in had them\n";
 
 #[test]
 fn a_revert_and_a_merge_say_that_the_routes_releases_stay() {
@@ -50,6 +50,17 @@ fn a_revert_and_a_merge_say_that_the_routes_releases_stay() {
     s.checkout("ana", "alt").unwrap();
     s.put_library_file("ana", "notes", "of-alt.txt", "INVENTED")
         .unwrap();
+    // (Another release of the route there, and another on main.)
+    let changed = |s: &mut Session, version: &str| {
+        let next = RouteEntry {
+            version: version.into(),
+            ..entry.clone()
+        };
+        let entries = [(entry.id(), None), (next.id(), Some(next))];
+        s.library_pins_update_with("ana", &[], &entries, &Default::default(), "pins")
+            .unwrap();
+    };
+    changed(&mut s, "aaaaaaaaaaaaaaaa");
     s.commit("ana", "a file more").unwrap();
     s.checkout("ana", "main").unwrap();
     let position = s.line().structure("T2").unwrap().position;
@@ -57,8 +68,21 @@ fn a_revert_and_a_merge_say_that_the_routes_releases_stay() {
     let position = [position[0] + 2.0, position[1], position[2]];
     s.apply("ana", ohl_session::Command::MoveStructure { id, position })
         .unwrap();
+    changed(&mut s, "bbbbbbbbbbbbbbbb");
     let moved = s.commit("ana", "T2 moved").unwrap().id;
+    let entry = s.route_library_entries().remove(0);
     drop(s);
+    let out = ohl_in(&dir, &["project", "diff", "p.ohl", "alt", "main"]);
+    let said = text(&out);
+    let change = "Route branch: wire acsr-drake-26-7 of file acsr-examples.ohlw, from version \
+                  aaaaaaaa to version bbbbbbbb";
+    assert!(out.status.success() && said.contains(change), "{said}");
+    let out = ohl_in(&dir, &["project", "check-routes", "p.ohl"]);
+    let said = text(&out);
+    assert!(
+        said.contains("3 revisions keep the library releases their routes held"),
+        "{said}"
+    );
 
     for (what, name) in [("revert", moved.as_str()), ("merge", "alt")] {
         let out = ohl_in(&dir, &["project", what, "p.ohl", name, "--user", "ana"]);

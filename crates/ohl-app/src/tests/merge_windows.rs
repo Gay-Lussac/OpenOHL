@@ -522,8 +522,8 @@ fn a_review_with_a_conflict_is_settled_and_merged_into_its_target() {
     assert_eq!((p[0], p[1]), (start[0] + 4.0, start[1]), "phase 1's T3");
 }
 
-/// A revert leaves a route on the library release of its own: said in its
-/// plan and with its result, the line read with the route's wire as before.
+/// A revert leaves a route on the library release it holds now: said in its
+/// plan and with its result, the line read with that release's wire.
 #[test]
 fn a_revert_says_that_the_routes_releases_stay() {
     let m = synthetic_project("revert-held-releases");
@@ -541,11 +541,21 @@ fn a_revert_says_that_the_routes_releases_stay() {
         text: text.replace("\"1.094 lbm/ft\"", "\"1.3675 lbm/ft\""),
         routes: vec!["branch".into()],
     };
-    let entries = [(entry.id(), Some(entry))];
+    // (Another release of it, 10 % heavier.)
+    let next = ohl_session::country::RouteEntry {
+        version: "fedcba9876543210".into(),
+        text: text.replace("\"1.094 lbm/ft\"", "\"1.2034 lbm/ft\""),
+        ..entry.clone()
+    };
+    let entries = [(entry.id(), Some(entry.clone()))];
     s.library_pins_update_with("tester", &[], &entries, &Default::default(), "pinned")
         .unwrap()
         .unwrap();
     s.commit("tester", "pinned").unwrap();
+    let entries = [(entry.id(), None), (next.id(), Some(next))];
+    s.library_pins_update_with("tester", &[], &entries, &Default::default(), "pinned")
+        .unwrap()
+        .unwrap();
     let p = s.line().structure("T2").unwrap().position;
     let moved = ohl_session::Command::MoveStructure {
         id: "T2".into(),
@@ -556,7 +566,8 @@ fn a_revert_says_that_the_routes_releases_stay() {
     drop(s);
 
     let mut m = solved_all(model::load(sources, &|_| {}).unwrap());
-    let stay = "The library releases of their own that route branch holds stay as they are now";
+    let stay = "The library releases of their own that route branch holds stay as they are now, \
+                not as what is brought in had them";
     let source = Source::Revert { revision };
     let none = Default::default();
     let plan = crate::merge_plan::work_out(&source, m.session().unwrap(), &none).unwrap();

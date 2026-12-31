@@ -310,7 +310,11 @@ const MAIN_OBJECTS: &str =
     "SELECT kind, id, ord, version, json, gone FROM model_object WHERE line = 'main'";
 const MAIN_INDEX: &str =
     "SELECT kind, id, level, tx, ty, xmin, ymin, xmax, ymax FROM spatial_index WHERE line = 'main'";
-const META: &str = "SELECT key, value FROM ols_meta WHERE key NOT LIKE 'network.%'";
+const META: &str = "SELECT key, value FROM ols_meta \
+                    WHERE key NOT LIKE 'network.%' AND key NOT LIKE 'releases_of:%'";
+/// The revisions, and those that keep what their routes held.
+const REVISIONS: &str = "SELECT id FROM vc_revision";
+const KEPT: &str = "SELECT substr(key, 13) FROM ols_meta WHERE key LIKE 'releases_of:%'";
 
 #[test]
 fn import_and_export_round_trip() {
@@ -358,6 +362,9 @@ fn import_and_export_round_trip() {
     assert_eq!(dump(&file, MAIN_OBJECTS), dump(&back, MAIN_OBJECTS));
     assert_eq!(dump(&file, MAIN_INDEX), dump(&back, MAIN_INDEX));
     assert_eq!(dump(&file, META), dump(&back, META));
+    for project in [&file, &back] {
+        assert_eq!(dump(project, KEPT), dump(project, REVISIONS));
+    }
     assert_eq!(
         dump(&file, "SELECT name, role FROM session_user"),
         dump(&back, "SELECT name, role FROM session_user")

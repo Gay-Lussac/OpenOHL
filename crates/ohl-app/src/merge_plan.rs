@@ -821,7 +821,7 @@ fn revert(s: &Session, revision: &str, choices: &Choices) -> Result<Raw, String>
     let notes = if nothing {
         Vec::new()
     } else {
-        s.releases_notes(&merged).map_err(text)?
+        s.releases_notes(&merged, parent, &id).map_err(text)?
     };
     Ok(Raw {
         names: Names::revert(s.current_line(), rev.short()),

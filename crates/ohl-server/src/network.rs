@@ -4098,6 +4098,13 @@ impl NetHost {
             }
             other => other,
         };
+        // A revision keeps the names of the releases its routes are pinned to.
+        if !matches!(op, Op::Do { .. } | Op::Undo | Op::Redo) {
+            match self.net.route_pins(code) {
+                Ok(names) => session.set_release_names(names),
+                Err(e) => log(&format!("line {code}: its library pins: {e}")),
+            }
+        }
         let executed = session.with_command_routes(routes, |session| {
             crate::execute_checked_held(session, user, line, op, |s, a| {
                 let t = Instant::now();

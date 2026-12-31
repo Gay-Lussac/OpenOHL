@@ -2206,6 +2206,7 @@ impl Session {
             tree: tree_hash.clone(),
             seq,
         })?;
+        self.write_releases(&*tx, &id)?;
         if let Some(b) = branch {
             tx.set_branch_revision(b, &id)?;
             self.review_open_again(&*tx, b)?;
@@ -2554,7 +2555,8 @@ impl Session {
     /// Makes `target` the working state: one logged, undoable command for
     /// the line; library files replaced (not logged, as all library
     /// changes). The library releases of their own that the routes hold stay
-    /// ([`crate::held_releases`]): no state keeps them. Returns the command
+    /// ([`crate::held_releases`]); `of`: the revisions the state is of, to
+    /// name what differs. Returns the command
     /// applied (`None`: the line did not change) and whether library files
     /// changed.
     pub(crate) fn set_working(
@@ -2562,6 +2564,7 @@ impl Session {
         user: &str,
         target: &State,
         note: &str,
+        of: &crate::held_releases::Brought,
     ) -> Result<(Option<Applied>, bool), SessionError> {
         target.line()?;
         // Names from a revision (a bundle, another copy of the project) are
@@ -2611,7 +2614,7 @@ impl Session {
         let applied = if prims.is_empty() {
             None
         } else {
-            let said = self.releases_said(target, self.same_routes.as_ref())?;
+            let said = self.releases_said(target, self.same_routes.as_ref(), of)?;
             // The command and its note: one unit.
             Some(self.unit(|s| {
                 let mut a = s.apply_as(
@@ -2639,8 +2642,9 @@ impl Session {
         target: &State,
         keys: &BTreeSet<(Kind, String)>,
         note: &str,
+        of: &crate::held_releases::Brought,
     ) -> Result<(Option<Applied>, bool), SessionError> {
-        self.set_working_on_as(user, target, keys, note, "do")
+        self.set_working_on_as(user, target, keys, note, "do", of)
     }
 
     /// As [`Session::set_working_on`], the log entry of kind `kind` (`do`:
@@ -2652,6 +2656,7 @@ impl Session {
         keys: &BTreeSet<(Kind, String)>,
         note: &str,
         kind: &str,
+        of: &crate::held_releases::Brought,
     ) -> Result<(Option<Applied>, bool), SessionError> {
         let mut prims = Vec::new();
         for key in keys {
@@ -2676,7 +2681,7 @@ impl Session {
             return Ok((None, false));
         }
         let same = self.same_routes.as_ref();
-        let said = self.releases_said(target, same)?.not_checked();
+        let said = self.releases_said(target, same, of)?.of_objects_only();
         let applied = self.unit(|s| {
             let mut a = s.apply_as(
                 user,
@@ -2747,7 +2752,8 @@ impl Session {
             plan.changes = diff(&working, &plan.merged);
             plan.problem = plan.merged.line().err().map(|e| e.to_string());
             let same = self.same_routes_of(other, None)?;
-            let said = self.releases_said(&plan.merged, same.as_ref())?;
+            let of = crate::held_releases::Brought::state(&plan.theirs);
+            let said = self.releases_said(&plan.merged, same.as_ref(), &of)?;
             plan.notes.extend(said.notes());
             return Ok(plan);
         };
@@ -2872,9 +2878,10 @@ impl Session {
             None => diff(&working, &plan.merged),
         };
         let same = self.same_routes_of(other, plan.base.as_deref())?;
-        let said = self.releases_said(&plan.merged, same.as_ref())?;
+        let of = crate::held_releases::Brought::since(&plan.theirs, plan.base.as_deref());
+        let said = self.releases_said(&plan.merged, same.as_ref(), &of)?;
         let said = match &plan.local {
-            Some(_) => said.not_checked(),
+            Some(_) => said.of_objects_only(),
             None => said,
         };
         plan.notes.extend(said.notes());
@@ -3073,10 +3080,11 @@ impl Session {
         self.same_routes = self.same_routes_of(other, plan.base.as_deref())?;
         // The working state, its log entry and the revision (or the line
         // moved forward): all of them or none ([`Session::unit`]).
+        let of = crate::held_releases::Brought::since(&plan.theirs, plan.base.as_deref());
         self.unit(|s| {
             let (applied, libraries_changed) = match &plan.local {
-                Some(keys) => s.set_working_on(user, &plan.merged, keys, &note)?,
-                None => s.set_working(user, &plan.merged, &note)?,
+                Some(keys) => s.set_working_on(user, &plan.merged, keys, &note, &of)?,
+                None => s.set_working(user, &plan.merged, &note, &of)?,
             };
             let revision = match plan.kind {
                 MergeKind::FastForward => {
@@ -3172,9 +3180,10 @@ impl Session {
             .filter(|m| !m.is_empty())
             .map(str::to_owned)
             .unwrap_or_else(|| format!("Revert {}: {}", rev.short(), rev.message));
+        let of = crate::held_releases::Brought::since(parent, Some(&id));
         // The working state and its revision: both or neither.
         self.unit(|s| {
-            let (applied, libraries_changed) = s.set_working(user, &merged, &note)?;
+            let (applied, libraries_changed) = s.set_working(user, &merged, &note, &of)?;
             let revision = s.write_revision(user, vec![head], &message, Some(&branch))?;
             Ok(MergeOutcome {
                 kind: MergeKind::ThreeWay,
@@ -3231,6 +3240,7 @@ impl Session {
                 }
             }
         }
+        self.carry_releases(revisions.iter().map(|r| r.id.as_str()), &mut blobs)?;
         Ok(Bundle {
             format: BUNDLE_FILE_FORMAT.into(),
             version: BUNDLE_FILE_VERSION,
@@ -3266,6 +3276,7 @@ impl Session {
                 return Err(refused(format!("bundle: blob {h} does not match its hash")));
             }
         }
+        let releases = crate::revision_releases::carried(&bundle.blobs)?;
         let known: BTreeSet<String> = self.revisions()?.into_iter().map(|r| r.id).collect();
         let mut seen = known.clone();
         let mut new = Vec::new();
@@ -3386,6 +3397,7 @@ impl Session {
                     seq: r.seq,
                 })?;
             }
+            Self::take_releases(&*tx, releases.as_ref(), new.iter().map(|r| r.id.as_str()))?;
             if existing.is_some() {
                 tx.set_ref_revision(&name, &bundle.head)?;
             }
@@ -3396,7 +3408,9 @@ impl Session {
             if existing.is_some() && s.is_line(&name) {
                 let state = s.revision_state(&bundle.head)?;
                 s.with_line(&name, |s| {
-                    s.set_working(user, &state, &format!("bundle {} imported", bundle.branch))
+                    let of = crate::held_releases::Brought::state(&bundle.head);
+                    let note = format!("bundle {} imported", bundle.branch);
+                    s.set_working(user, &state, &note, &of)
                 })?;
             } else if existing.is_none() {
                 s.create_line(user, &name, &bundle.head)?;

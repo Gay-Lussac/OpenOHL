@@ -276,10 +276,7 @@ fn ohl_parts_against_a_tag_with_a_routes_own_types() {
         let line = text.lines().find(|l| l.trim_start().starts_with(word));
         assert!(line.is_none(), "{line:?}\n{text}");
     }
-    assert!(
-        text.contains("a release changed since is not compared"),
-        "{text}"
-    );
+    assert!(!text.contains("library release"), "{text}");
     // With the branch: the string more is to order, and nothing else.
     let (ok, text) = ohl(&[
         "parts".as_ref(),

@@ -69,10 +69,13 @@ only.
 
 ### Engineering impact
 
-A route pinned to library releases of its own is solved with them: a branch
-with those its routes are pinned to, a tag or an older revision, which does not keep them, with
-those of the branch worked on. A route pinned to another release is not itself in the list of
-differences: only what else changed is, and the sections it touches.
+A route pinned to library releases of its own is solved with them, on each
+side with those it held then (*built 2026-12-31, in active development, not
+approved yet*). What a route reads otherwise is a line of its own in the list of differences, here and
+in the window — *Route R: structure type X of file F, from version 01234567
+(release P1) to version fedcba98 (release P2)* —, and the sections it touches are solved.
+Revisions made by a version before 2026-12-31 do not keep the releases: those
+held now are taken, and that is said.
 
 `ohl project diff … --impact` solves every section the change touches —
 changed sections, sections through changed structures, every section when a
@@ -155,12 +158,15 @@ the working state; changes made to the same fields since are conflicts.
 ### Routes on library releases of their own
 
 A route of a network's line may be [pinned to library releases of its
-own](ohl-server.md#the-library-pins-of-a-route-window). No revision keeps
-them. A state brought back — a revert, a branch rolled back, a merge where
-library files differ, a bundle imported — therefore leaves the routes on the
-releases they hold **now**, and says so before (in the merge's or revert's
+own](ohl-server.md#the-library-pins-of-a-route-window). Each revision keeps
+which ones its routes held, to compare with; which one a route reads is for
+the pins to say. A state brought back — a revert, a branch rolled back, a merge, a
+bundle imported — therefore leaves the routes on the
+releases they hold **now**. Where it held others, that is said before (in the merge's or revert's
 window), with the result and in the log (*The library releases of their own that route R holds stay as
-they are now*). A branch made from a tag or an older revision starts with those
+they are now, not as what is brought in had them*), with each entry that
+differs. Of a revision made by a version before 2026-12-31, which does not keep
+them, only that they stay is said. A branch made from a tag or an older revision starts with those
 the branch worked on holds. To go back to an earlier release, choose it for the
 route again.
 
@@ -204,7 +210,8 @@ is NOT CHECKED.
 A route can also come back when its releases were given to no one any more (a
 new route had its id in between). It is then read with the line's own
 libraries, and that is said in red: *NOT CHECKED: route R is back without the
-library releases it once held (wires)*, its results marked out of date on the
+library releases it once held (wires)* — of a revision that keeps them, when it
+held some then —, its results marked out of date on the
 main branch. Choose its releases again, then check the route.
 
 ## Branches and tags
@@ -261,6 +268,9 @@ ohl project check-routes example.ohl                     # every revision rebuil
 - `check-routes` rebuilds every revision of the whole line from its route
   revisions and says whether each one equals it, to the bit, and whether
   every route revision's id is that of its content.
+- It also reads what each revision keeps of the [library releases its
+  routes held](#routes-on-library-releases-of-their-own), and says how many
+  revisions keep it.
 
 A project written by an earlier version has its route histories worked
 out from its history when it is opened (once; opened read-only, in memory

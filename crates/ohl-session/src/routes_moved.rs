@@ -192,15 +192,42 @@ struct Sides<'a> {
     has: BTreeMap<String, usize>,
 }
 
+/// A route's data without its id.
+fn bare(v: &Value) -> Value {
+    let mut v = v.clone();
+    if let Some(o) = v.as_object_mut() {
+        o.remove("id");
+    }
+    v
+}
+
+/// The routes of state `a` that have another id in state `b`, as far as the
+/// two tell.
+pub(crate) fn renamed_between(a: &State, b: &State) -> BTreeMap<String, String> {
+    fn of(s: &State, kind: Kind) -> impl Iterator<Item = (&str, Value)> {
+        (s.objects.range((kind, String::new())..))
+            .take_while(move |((k, _), _)| *k == kind)
+            .map(|((_, id), (_, v))| (id.as_str(), v.value()))
+    }
+    let routes = |s| of(s, Kind::Route).map(|(id, v)| (id, bare(&v))).collect();
+    let (was, is): (BTreeMap<_, _>, BTreeMap<_, _>) = (routes(a), routes(b));
+    if was.keys().eq(is.keys()) && was == is {
+        return BTreeMap::new();
+    }
+    let on = |s| -> Vec<(&str, String)> {
+        of(s, Kind::Alignment)
+            .filter_map(|(id, v)| Some((id, v.get("route")?.as_str()?.to_owned())))
+            .collect()
+    };
+    let (before, after) = (on(a), on(b));
+    fn by_id<'s>(on: &'s [(&'s str, String)]) -> BTreeMap<&'s str, &'s str> {
+        on.iter().map(|(a, r)| (*a, r.as_str())).collect()
+    }
+    Sides::new(was, is, &by_id(&before), &by_id(&after)).renamed()
+}
+
 impl<'a> Sides<'a> {
     fn of(session: &'a Session, prims: &'a [Command]) -> Self {
-        let bare = |v: &Value| {
-            let mut v = v.clone();
-            if let Some(o) = v.as_object_mut() {
-                o.remove("id");
-            }
-            v
-        };
         let was: BTreeMap<&str, Value> = (session.objects)
             .range((Kind::Route, String::new())..)
             .take_while(|((k, _), _)| *k == Kind::Route)
@@ -241,6 +268,16 @@ impl<'a> Sides<'a> {
                 _ => {}
             }
         }
+        Self::new(was, is, &before, &after)
+    }
+
+    /// Of the routes and of the route of each alignment, before and after.
+    fn new(
+        was: BTreeMap<&'a str, Value>,
+        is: BTreeMap<&'a str, Value>,
+        before: &BTreeMap<&str, &str>,
+        after: &BTreeMap<&str, &str>,
+    ) -> Self {
         let count = |on: &BTreeMap<&str, &str>| {
             let mut out: BTreeMap<String, usize> = BTreeMap::new();
             for r in on.values() {
@@ -255,8 +292,8 @@ impl<'a> Sides<'a> {
                     Some(((*a).to_owned(), ((*r).to_owned(), (*now).to_owned())))
                 })
                 .collect(),
-            had: count(&before),
-            has: count(&after),
+            had: count(before),
+            has: count(after),
             was,
             is,
         }

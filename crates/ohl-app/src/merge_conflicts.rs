@@ -24,6 +24,7 @@
 
 use eframe::egui;
 use ohl_session::impact::Impact;
+use ohl_session::revision_releases::HeldAt;
 use ohl_session::versions::{Choices, Side};
 
 use crate::app::Ready;
@@ -652,9 +653,12 @@ fn impact_row(ui: &mut egui::Ui, r: &Ready, plan: &Plan, impact: &mut Option<Imp
                 Some(b) => Some(b.clone()),
                 None => r.model.session().and_then(|s| s.working_state().ok()),
             };
+            // (The releases stay with the branch merged into: on both sides.)
+            let held = (r.model.session())
+                .and_then(|s| s.releases_held(HeldAt::Branch(&plan.names.into)).ok())
+                .unwrap_or_default();
             if let Some(before) = before {
-                let of = [Some(&plan.names.into[..]); 2];
-                *impact = crate::versions::impact_between(r, [&before, merged], of, d);
+                *impact = crate::versions::impact_between(r, [&before, merged], [&held; 2], d);
             }
         }
         if let Some(c) = &case {

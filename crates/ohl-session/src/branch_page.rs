@@ -42,6 +42,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::revision_releases::HeldAt;
 use crate::route_branches::{
     BranchState, NEAR_M, Overlap, Overlaps, Place, RouteBranch, place, position, same_place,
 };
@@ -1892,14 +1893,27 @@ impl Session {
         opts: &crate::impact::ImpactOptions<'_>,
     ) -> Result<crate::impact::Impact, SessionError> {
         let (before, after, d) = self.branch_before_after(name)?;
-        let held = self.route_library_entries_of(name);
+        let [was, is] = self.branch_releases(name)?;
         let opts = crate::impact::ImpactOptions {
-            route_entries: [&held; 2],
+            route_entries: [&was.entries, &is.entries],
             ..*opts
         };
         Ok(crate::impact::engineering_impact(
             &before, &after, &d, &opts,
         ))
+    }
+
+    /// The library releases of their own that the routes held where branch
+    /// `name` was made, and hold on it.
+    pub fn branch_releases(
+        &self,
+        name: &str,
+    ) -> Result<[crate::revision_releases::Releases; 2], SessionError> {
+        let from = self.route_branch(name)?.from;
+        Ok([
+            self.releases_held(HeldAt::Revision(&from))?,
+            self.releases_held(HeldAt::Branch(name))?,
+        ])
     }
 
     /// The performed checks of the main line against those of branch

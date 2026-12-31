@@ -403,6 +403,10 @@ pub fn import(
             net.set_meta("grid_size", &grid)?;
         }
         for (key, value) in source.meta_rows()? {
+            // (The revisions stay in the file, and so does what they held.)
+            if ohl_session::revision_releases::of_a_revision(&key) {
+                continue;
+            }
             // The model opens on its main project line.
             let value = if key == "vc_head" {
                 format!("branch:{main}")

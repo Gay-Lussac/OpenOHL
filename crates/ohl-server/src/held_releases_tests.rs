@@ -46,6 +46,16 @@ fn ask(j: &Joined, id: &mut u64, model: &str, line: &str, op: Op) -> (String, Ve
     }
 }
 
+/// Whether `told` says that `route` stays on P2, where what is brought in
+/// had P1.
+fn stays(told: &str, route: &str) -> bool {
+    told.contains(&format!(
+        "The library releases of their own that route {route} holds stay as they are now, not as \
+         what is brought in had them"
+    )) && told.contains("(release P1) to version")
+        && told.contains("(release P2)")
+}
+
 #[test]
 fn a_state_brought_back_leaves_the_routes_pins() {
     let Some(t) = test_network("held-releases", 120) else {
@@ -107,9 +117,9 @@ fn a_state_brought_back_leaves_the_routes_pins() {
         if now != was {
             faults.push(format!("{what}: {now:?}, not {was:?}"));
         }
-        let want = format!("The library releases of their own that route {route} holds stay");
-        if !told.iter().any(|t| t.contains(&want)) {
-            faults.push(format!("{what}: not told ({told:?})"));
+        // (The state brought in held the same: nothing to say.)
+        if told.iter().any(|t| t.contains("library releases")) {
+            faults.push(format!("{what}: told ({told:?})"));
         }
         if let Err(e) = server.probe(Probe::Compare(a.clone())) {
             faults.push(format!("{what}: {e}"));
@@ -142,7 +152,7 @@ fn a_state_brought_back_leaves_the_routes_pins() {
         line: MAIN.into(),
         revision: first,
     };
-    let (_, told) = on(MAIN, back);
+    let (_, told) = on(MAIN, back.clone());
     look("roll back", &told);
     if held() != was {
         on(MAIN, pins(Some(&route)));
@@ -170,6 +180,12 @@ fn a_state_brought_back_leaves_the_routes_pins() {
     let (_, told) = on(MAIN, merge);
     look("merge", &told);
     assert!(faults.is_empty(), "{}", faults.join("\n"));
+    // On another release since: that stays, and what differs is said.
+    release("P2", wires("1.130 in", "1.108 in", 0));
+    on(MAIN, pins(Some(&route)));
+    let (_, told) = on(MAIN, back);
+    assert!(told.iter().any(|t| stays(t, &route)), "{told:?}");
+    assert_eq!(held().2[&route]["cables"], "P2");
     drop(boss);
     server.stop();
     drop(t);
@@ -218,6 +234,12 @@ fn a_branch_rolled_back_from_another_and_a_route_back_without_its_own_are_told()
     on(MAIN, pins(Some(&gone)));
     on(MAIN, commit("pinned"));
     let pinned = open().head_revision().unwrap().unwrap();
+    release("P2", wires("1.130 in", "1.108 in", 0));
+    on(MAIN, pins(Some(&gone)));
+    let x = open().line().structures[2].clone();
+    let shift = moved(&x.id, [x.position[0] + 0.5, x.position[1], x.position[2]]);
+    on(MAIN, shift);
+    on(MAIN, commit("another release"));
 
     // Another branch rolled back, asked from main.
     let branch = Op::CreateLine {
@@ -234,8 +256,7 @@ fn a_branch_rolled_back_from_another_and_a_route_back_without_its_own_are_told()
         revision: pinned.clone(),
     };
     let (_, told) = on(MAIN, back("alt"));
-    let want = format!("The library releases of their own that route {gone} holds stay");
-    assert!(told.iter().any(|t| t.contains(&want)), "{told:?}");
+    assert!(told.iter().any(|t| stays(t, &gone)), "{told:?}");
 
     // The route deleted, a new one of its id made and deleted too (its
     // releases laid aside with it), then the state with the first back.
@@ -250,7 +271,7 @@ fn a_branch_rolled_back_from_another_and_a_route_back_without_its_own_are_told()
     on(MAIN, delete.clone());
     on(MAIN, pins(Some(&other)));
     // (Kept for it all that time.)
-    assert_eq!(net.route_pins(&a).unwrap()[&gone]["cables"], "P1");
+    assert_eq!(net.route_pins(&a).unwrap()[&gone]["cables"], "P2");
     let typed = Op::Do {
         command: ohl_session::Command::Put {
             kind: ohl_session::Kind::Route,
@@ -262,7 +283,7 @@ fn a_branch_rolled_back_from_another_and_a_route_back_without_its_own_are_told()
     let (_, told) = on(MAIN, typed);
     let want = format!(
         "Route {gone} is a new route: the library releases of its own that a deleted route \
-         {gone} had (wires P1) are not taken over"
+         {gone} had (wires P2) are not taken over"
     );
     assert!(told.contains(&want), "{told:?}");
     on(MAIN, delete);

@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (revisions keep which library releases their routes held)
+
+Built, in active development (not approved yet). [Guide](../user-guide/versions.md#routes-on-library-releases-of-their-own), [data model](data-model.md#the-library-releases-routes-held-at-a-revision).
+No step of a file format, the database schema or the protocol.
+
+- **Why:** a comparison with a tag or a revision read its routes with the releases held now, and a release changed since showed nowhere: not in the differences, the bill of parts or
+  the engineering impact.
+- **Decision (2026-12-31):** a list beside the revision, not in its tree, so that every revision's id stays; an entry's text and an unchanged list once. A bundle carries it where a
+  route held any. `ohl project check-routes` reads it.
+- **Each side** of a difference, a bill and an impact is read with what it held; a release changed is a line of its own, and the sections it touches are solved.
+- **Older revisions** read *not kept*: compared with the releases held now, and said.
+- **A merge, a revert and a roll-back** still leave the releases to the pins. What the state held otherwise is named; where it held the same, nothing is said.
+- **Not in it:** a branch's page (*What it changes*) and the comparison of two branches list no release changed.
+
 ## 2026-12-31 (a field over its limit: red, counted and said)
 
 Built, in active development (not approved yet). Guide: [electric](../user-guide/electric-field.md#the-results-column-by-column) and
@@ -302,7 +316,7 @@ Built, in active development (not approved yet). The other readers of a branch's
   comparison too (`ImpactOptions::route_entries`, one list per side).
 - **A merge** is checked with the merged library files; where the line could not be read before the merge either, the check is left out. A structure type that only a
   route's release has did that, and a merge could leave a structure without a type. The check now reads the releases.
-- **Open:** a route pinned to another release is not listed as a difference between two branches or revisions, as no revision keeps the releases.
+- **Open then:** a route pinned to another release was not listed as a difference between two revisions, as no revision kept the releases (they do since: 2026-12-31, above).
 
 ## 2026-12-31 (the bill of parts compared with a tag or a branch: the routes' own library releases)
 

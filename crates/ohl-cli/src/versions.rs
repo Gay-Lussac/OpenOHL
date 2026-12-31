@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use clap::Subcommand;
 use ohl_session::collab::Grant;
+use ohl_session::revision_releases::{HeldAt, Releases, release_changes};
 use ohl_session::versions::{
     Change, Choices, Diff, Head, MergeKind, MergeOutcome, RefKind, Side, State, diff, short,
 };
@@ -913,7 +914,8 @@ fn branch_summary(
     let impact = match impact {
         Some(args) => {
             let (a, b, d) = s.branch_before_after(name).map_err(err)?;
-            Some(impact_text(&s, [&a, &b], [Some(name); 2], &d, args)?)
+            let held = s.branch_releases(name).map_err(err)?;
+            Some(impact_text(&s, [&a, &b], &held, &d, args)?)
         }
         None => None,
     };
@@ -1360,7 +1362,21 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
             println!("{na} → {nb}");
             let d = diff(&a, &b);
             print_diff(&d, brief);
-            if impact && !d.is_empty() {
+            let to_side = to.as_deref().map_or(HeldAt::Working, HeldAt::Revision);
+            let held = [
+                s.releases_held(HeldAt::Revision(&from)).map_err(err)?,
+                s.releases_held(to_side).map_err(err)?,
+            ];
+            let releases = release_changes([&a, &b], [&held[0], &held[1]]);
+            for x in &releases {
+                println!("  {x}");
+            }
+            for (name, h) in [&na, &nb].into_iter().zip(&held) {
+                if h.now && !h.entries.is_empty() {
+                    println!("  {name} {}", ohl_session::libraries::RELEASES_NOW);
+                }
+            }
+            if impact && !(d.is_empty() && releases.is_empty()) {
                 let args = ImpactArgs {
                     weather,
                     case,
@@ -1370,8 +1386,7 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
                     max_sections,
                     time_limit,
                 };
-                let of = [Some(&from[..]), to.as_deref()];
-                print!("{}", impact_text(&s, [&a, &b], of, &d, args)?);
+                print!("{}", impact_text(&s, [&a, &b], &held, &d, args)?);
             }
         }
         VersionCommand::Merge {
@@ -1846,6 +1861,10 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
             println!(
                 "every revision equal to its route revisions, to the bit; every route revision's id its content's"
             );
+            println!(
+                "{} revisions keep the library releases their routes held, each read",
+                c.releases_kept
+            );
         }
         VersionCommand::Bundle {
             project,
@@ -1922,7 +1941,7 @@ struct ImpactArgs {
 fn impact_text(
     s: &Session,
     [a, b]: [&State; 2],
-    of: [Option<&str>; 2],
+    held: &[Releases; 2],
     d: &Diff,
     args: ImpactArgs,
 ) -> Result<String, String> {
@@ -1965,10 +1984,6 @@ fn impact_text(
         Some(_) => Some(&ground),
         None => None,
     };
-    let held = of.map(|of| match of {
-        Some(name) => s.route_library_entries_of(name),
-        None => s.route_library_entries(),
-    });
     let started = std::time::Instant::now();
     let impact = ohl_session::impact::engineering_impact(
         a,
@@ -1978,7 +1993,7 @@ fn impact_text(
             case: &cases.1,
             cases: &cases.0,
             fallback_cables: Some(&library),
-            route_entries: [&held[0], &held[1]],
+            route_entries: [&held[0].entries, &held[1].entries],
             ground: ground_ref,
             max_sections: args.max_sections,
             time_limit: Duration::from_secs_f64(args.time_limit.max(0.0)),

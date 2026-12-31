@@ -7432,3 +7432,25 @@ which prepare no line. What is left of a first start is the choice of the sectio
 OHL_BENCH_RUNS=start OHL_BENCH_CLOUD=sample-1 OHL_BENCH_FILE=country.ohl OHL_BENCH_SETS=2 OHL_BENCH_ROUTES=one \
   cargo test --profile bench-fast -p ohl-app country_checks_benchmark -- --ignored --nocapture
 ```
+
+## Which library releases the routes held, kept with each revision (2026-12-31)
+
+A commit on the synthetic country as one project (12 000 structures, 147 routes), one structure moved each time, with 0 to 2000 library entries
+that routes hold in releases of their own (invented wires of 1.5 KB each); optimised, 20 commits each:
+
+| Entries held by routes | The commit's part for them | The list, as stored | The entries' texts, before compression |
+|---|---|---|---|
+| 0 | 0.01 ms | none (a value of 1 character) | none |
+| 20 | 0.24 ms | 1 KB | 30 KB |
+| 200 | 2.2 ms | 8 KB | 303 KB |
+| 2000 | 23 ms | 83 KB | 3 MB |
+
+- **Size:** a list and each entry's text are stored once. The next revision with the same releases adds its own value alone (some 140 bytes); one with an entry changed, its text and the
+  list anew.
+- **Time:** the whole commit took 0.4 to 1.1 s in the same run, so the part is below 6 % even with 2000 entries. Another build ran beside it: the parts are, if anything, smaller.
+
+```bash
+ohl synth country --out country --lidar-density 0
+OHL_ROUTES_BENCH_FILE=country/country.ohl \
+  cargo test --profile bench-fast -p ohl-session --lib -- --ignored --nocapture bench_what_keeping_them_costs
+```

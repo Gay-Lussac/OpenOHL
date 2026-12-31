@@ -366,7 +366,7 @@ fn the_parts_window_compares_with_a_tag_as_its_routes_read_it() {
     assert!(changed.is_empty(), "{changed:?}");
     let note = &r.parts.compared_note;
     assert!(
-        note.contains("a release changed since is not compared"),
+        note.contains("tag issued") && !note.contains("library release"),
         "{note}"
     );
     // With the branch: the string more is to order (its four parts), and

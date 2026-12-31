@@ -1085,8 +1085,8 @@ impl Session {
 
     /// The entries of the routes' library releases a line is read with
     /// ([`Session::route_library_entries`]): of branch `name` its own; of
-    /// anything else (a tag, a revision), which keeps none, those the line
-    /// worked on holds now.
+    /// anything else those the line worked on holds now (a revision's:
+    /// [`Session::releases_held`]).
     pub fn route_library_entries_of(&self, name: &str) -> Vec<crate::country::RouteEntry> {
         match self.line_objects_named(name) {
             Ok(objects) => crate::route_entries_of(objects),
@@ -1287,7 +1287,7 @@ impl Session {
             // before).
             let mut objects = base.clone();
             // Its routes on the library releases of their own held now by
-            // the branch worked on: no revision keeps them.
+            // the branch worked on: the pins say which, not the revision.
             objects.extend(self.held_releases());
             (objects, Some((rev, base)))
         };
@@ -1675,6 +1675,7 @@ impl Session {
                 admin,
                 &state,
                 &format!("roll back {line} to {}", short(&rev)),
+                &crate::held_releases::Brought::state(&rev),
             )?;
             let parent = s.branch_revision(line)?;
             if parent.as_deref() != Some(rev.as_str()) {

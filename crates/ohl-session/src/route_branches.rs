@@ -914,11 +914,12 @@ impl Session {
             }
         }
         let same = self.same_routes_of(name, None)?;
-        let said = self.releases_said(&plan.merged, same.as_ref())?;
+        let of = self.brought_by(name, &plan.theirs)?;
+        let said = self.releases_said(&plan.merged, same.as_ref(), &of)?;
         let said = if plan.libraries {
             said
         } else {
-            said.not_checked()
+            said.of_objects_only()
         };
         notes.extend(said.notes());
         plan.notes = notes;
@@ -928,6 +929,17 @@ impl Session {
             diff(&working.only(&plan.keys), &plan.merged.only(&plan.keys))
         };
         Ok(plan)
+    }
+
+    /// The revisions a merge of branch `name` with head `theirs` brings a
+    /// state of: what it changed since it was made.
+    fn brought_by(
+        &self,
+        name: &str,
+        theirs: &str,
+    ) -> Result<crate::held_releases::Brought, SessionError> {
+        let from = self.route_branch(name)?.from;
+        Ok(crate::held_releases::Brought::since(theirs, Some(&from)))
     }
 
     /// The library files of revision `rev` (texts).
@@ -1012,11 +1024,12 @@ impl Session {
         let same = self.same_routes_of(name, None)?;
         let kept_same = std::mem::replace(&mut self.same_routes, same);
         self.route_parents = Some(plan.route_parents.clone());
+        let of = self.brought_by(name, &plan.theirs)?;
         let out = self.unit(|s| {
             let (applied, libraries_changed) = if plan.libraries {
-                s.set_working(user, &plan.merged, &note)?
+                s.set_working(user, &plan.merged, &note, &of)?
             } else {
-                s.set_working_on(user, &plan.merged, &plan.keys, &note)?
+                s.set_working_on(user, &plan.merged, &plan.keys, &note, &of)?
             };
             let revision = s.write_revision(user, parents, &message, Some(MAIN))?;
             record.merged.extend(plan.routes.iter().cloned());
@@ -1217,7 +1230,8 @@ impl Session {
             let same = s.same_routes_of(MAIN, None)?;
             s.unit(|s| {
                 let kept_same = std::mem::replace(&mut s.same_routes, same);
-                let set = s.set_working_on_as(user, &target, &keys, &note, "live");
+                let of = crate::held_releases::Brought::default();
+                let set = s.set_working_on_as(user, &target, &keys, &note, "live", &of);
                 s.same_routes = kept_same;
                 set?;
                 for r in &candidates {

@@ -5333,10 +5333,25 @@ background_credit (kind TEXT PRIMARY KEY, credit TEXT NOT NULL)
 | `stale_routes` | only while a route's results are out of date (phase 8): JSON `{route: Stale}` ([below](#towers-shared-by-several-routes-2026-11-18)) |
 | `route_branches` | only while a branch over routes exists (O17, R2, 2026-12-11): JSON `{name: RouteBranch}` — routes covered, bases per route, parent, state ([above](#branches-over-routes-no-format-step-2026-12-11)) |
 | `branch_scopes` | only while a project line is a branch over a working set (phase 11, 2026-11-20; made on a network's server, kept by an exported model): JSON `{line: {"by": user, "routes": [route, …], "team": [user or group, …]}}` — the rules of shared towers apply to its commands with these routes, its stale marks are written when its changes reach another line |
+| `releases_of:REVISION` | per revision made since 2026-12-31: the hash of the [list of library releases its routes held](#the-library-releases-routes-held-at-a-revision), or `-` (no route held any). None: an older program's revision, *not kept* |
 | `network.name`, `network.line`, `network.position`, `network.working_set` | a working set's replica only (phase 6, 2026-11-19): the network's name, the model, the stream's position it holds (JSON `{seq, step}`, moved by each rows taken), its picks (JSON `WorkingSetSpec`) ([below](#a-working-sets-replica-phase-6-2026-11-19)); an offline working set has them too (phase 12) |
 | `network.offline` | an offline working set only (phase 12, 2026-11-20): JSON `OfflineMeta` — `network`, `model`, `user` (its exporter: the bundle comes back from them), `time`, `base` (the server's revision of the model's main line it was taken from), `export` (the file's first revision: a bundle's base), `spec` (its picks), `routes`, `reach_m` (the checks' reach its neighbours were taken within), `area` (`[x0, y0, x1, y1]`: what its neighbours cover — the working set's bounds grown by the reach and three times the network's largest span margin; a check asking for more says NOT ALL CHECKED), `max_margin` (the network's largest span margin, m), `library_pins` (kind → release), `left_out` (`other_lines`, `this_line`: what its user may not see, counted), `neighbour_lines`, `neighbour_sections` ([below](#an-offline-working-set-phase-12-2026-11-20)) |
 | `network.neighbours` | an offline working set only (phase 12): JSON list of `NeighbourLine` — `model`, `line` (another line's part: what solving its sections within the area reads, structure types resolved — a line JSON as `.ohl.json` holds it), `libraries` (`{kind: {file: text}}`: its wire, weather and load case files), `type_versions?` (since 2026-12-26: `{structure: [text]}` for its towers standing where one of the working set does — what tells the version of their type and of the files beside it from another line's, a hash, the types themselves not in the file; a structure without one: its user may not read the type, or an export of before), `own_versions?` (since 2026-12-31: `{"section" \| "jumper" \| "structure": [id]}`: its objects the network computes with library versions of their routes' own, of which the file holds the line's alone; those of entries its user may not read are counted in `left_out` instead. Missing: an export of before, which does not tell; a program of before leaves the field unread and says nothing) |
 | `network.library_pins` | an exported model (phase 9) and an offline working set (phase 12): JSON, kind → release |
+
+#### The library releases routes held at a revision
+
+Since 2026-12-31 (`ohl_session::revision_releases`; no step of the file format, the database schema or the protocol; no revision's id changes).
+A revision's tree does not hold the [library entries routes have of their own](#what-names-a-route-by-its-id); a list beside it does:
+
+- **The list**, a text of the version store (`vc_blob`): `{"format":"ohl-route-releases","version":1,"entries":[{kind, file, entry, version, routes, text}],"releases":{route: {kind: release}}}`.
+  `text` is the hash of the entry's own text, a text of the store too. `releases` is written on a network only. A text, and so an unchanged list, is stored once.
+- **Which revision has which**: the key `releases_of:REVISION` above (on a network the same key of the line's table `line_meta`).
+- **A bundle** carries the lists and texts among its `blobs` where a route held any, with one text more: `{"format":"ohl-revision-releases","version":1,"revisions":{REVISION: LIST or "-"}}`.
+  A list or text missing refuses the bundle.
+- **Size and time**: [measured](performance.md#which-library-releases-the-routes-held-kept-with-each-revision-2026-12-31).
+- **Into a network** (`ohl network import`) neither goes: the project's revisions stay in the file.
+- **Older programs** leave the key and the texts alone, copy them with the project, and take such a bundle as any other. Revisions they make have no key.
 
 #### The applications' settings (`setting.<key>`)
 

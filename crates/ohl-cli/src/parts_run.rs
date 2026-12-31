@@ -357,12 +357,15 @@ fn compared_line(
                 .resolve_revision(target)
                 .map_err(|e| format!("--against {target}: {e}"))?;
             let state = s.revision_state(&id).map_err(|e| e.to_string())?;
-            // A revision keeps no route's library release: those the routes
-            // hold now, as for the line planned (2026-12-31).
-            let entries = s.route_library_entries();
-            if ohl_session::libraries::releases_said(&entries) {
+            // Its routes on the library releases they held then (of an older
+            // revision, which does not keep them: those held now, said).
+            let held = s
+                .releases_held(ohl_session::revision_releases::HeldAt::Revision(&id))
+                .map_err(|e| e.to_string())?;
+            if ohl_session::libraries::releases_said(&held) {
                 said.push(ohl_session::libraries::RELEASES_NOW.into());
             }
+            let entries = held.entries;
             let own = |kind: &str| -> Result<Vec<(String, String)>, String> {
                 let mut own: Vec<(String, String)> = (state.library_files(kind).into_iter())
                     .map(|(n, t)| (n.to_owned(), t.to_owned()))

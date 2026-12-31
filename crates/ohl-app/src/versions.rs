@@ -34,6 +34,7 @@ use ohl_server::Op;
 use ohl_session::Role;
 use ohl_session::collab::{GRANT_KINDS, Grant, GrantEntry, Review, ReviewState};
 use ohl_session::impact::{Impact, ImpactOptions};
+use ohl_session::revision_releases::{HeldAt, ReleaseChange, Releases, release_changes};
 use ohl_session::versions::{
     Diff, Head, Ref, RefDeletion, RefKind, Revision, State, Status, diff, short,
 };
@@ -126,7 +127,7 @@ pub struct VersionsWindow {
     deleting: Option<Result<(RefDeletion, bool), String>>,
     from: String,
     to: String,
-    changes: Option<Result<(String, Diff, State, State), String>>,
+    changes: Option<Result<Compared, String>>,
     impact: Option<Impact>,
     /// The Merge page: the project line, tag or revision typed or picked.
     pub(crate) other: String,
@@ -868,14 +869,23 @@ impl VersionsWindow {
         let Some(changes) = &self.changes else {
             return;
         };
-        let (title, d, a, b) = match changes {
-            Ok(x) => x,
+        let c = match changes {
+            Ok(c) => c,
             Err(e) => {
                 error(ui, e);
                 return;
             }
         };
-        ui.label(egui::RichText::new(format!("{title}: {}", d.summary())).strong());
+        let d = &c.diff;
+        let mut summary = format!("{}: {}", c.title, d.summary());
+        if !c.releases.is_empty() {
+            let n = c.releases.len();
+            summary.push_str(&format!("; {n} library entry(ies) routes read otherwise"));
+        }
+        ui.label(egui::RichText::new(summary).strong());
+        for why in &c.said {
+            weak(ui, why);
+        }
         crate::check_help::list(
             ui,
             "versions-diff",
@@ -911,20 +921,25 @@ impl VersionsWindow {
                         l.lines.1
                     ));
                 }
+                for x in &c.releases {
+                    ui.label(x.to_string());
+                }
             },
         );
         let case = model.cases.get(r.case).map(|c| c.case.clone());
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(
-                    !d.is_empty() && case.is_some() && r.model.ground_waits().is_none(),
+                    !(d.is_empty() && c.releases.is_empty())
+                        && case.is_some()
+                        && r.model.ground_waits().is_none(),
                     egui::Button::new("Engineering impact"),
                 )
                 .on_hover_text("Solve the sections touched on both sides in the weather case shown")
                 .clicked()
             {
-                let of = [&self.from, &self.to].map(|n| Some(n.trim()).filter(|n| !n.is_empty()));
-                self.impact = impact_between(r, [a, b], of, d);
+                let [a, b] = &c.states;
+                self.impact = impact_between(r, [a, b], [&c.held[0], &c.held[1]], d);
             }
             if let Some(c) = &case {
                 weak(ui, format!("in \"{}\"", c.name));
@@ -1375,12 +1390,22 @@ fn ref_combo(ui: &mut egui::Ui, id: &str, text: &mut String, snap: &Snapshot, hi
         });
 }
 
+/// Two states compared.
+struct Compared {
+    title: String,
+    /// Their differences.
+    diff: Diff,
+    states: [State; 2],
+    /// The library releases of their own that the routes held on each side.
+    held: [Releases; 2],
+    /// What the routes read otherwise through them.
+    releases: Vec<ReleaseChange>,
+    /// Of a side that does not keep them.
+    said: Vec<String>,
+}
+
 /// The states compared and their differences.
-fn compare(
-    s: &ohl_session::Session,
-    from: &str,
-    to: &str,
-) -> Result<(String, Diff, State, State), String> {
+fn compare(s: &ohl_session::Session, from: &str, to: &str) -> Result<Compared, String> {
     let e = |e: ohl_session::SessionError| e.to_string();
     let from = if from.trim().is_empty() {
         "HEAD"
@@ -1395,19 +1420,36 @@ fn compare(
         let id = s.resolve_revision(to).map_err(e)?;
         (short(&id).to_owned(), s.revision_state(&id).map_err(e)?)
     };
-    let d = diff(&a, &b);
-    Ok((format!("{} ➡ {b_name}", short(&a_id)), d, a, b))
+    let to_side = match to.trim() {
+        "" => HeldAt::Working,
+        to => HeldAt::Revision(to),
+    };
+    let held = [
+        s.releases_held(HeldAt::Revision(&a_id)).map_err(e)?,
+        s.releases_held(to_side).map_err(e)?,
+    ];
+    let said = ([short(&a_id), &b_name].iter().zip(&held))
+        .filter(|(_, h)| h.now && !h.entries.is_empty())
+        .map(|(name, _)| format!("{name} {}", ohl_session::libraries::RELEASES_NOW))
+        .collect();
+    Ok(Compared {
+        title: format!("{} ➡ {b_name}", short(&a_id)),
+        diff: diff(&a, &b),
+        releases: release_changes([&a, &b], [&held[0], &held[1]]),
+        states: [a, b],
+        held,
+        said,
+    })
 }
 
 /// The engineering impact of going from state `a` to state `b` (their
 /// differences `d`) in the weather case shown: the sections touched solved
-/// on both sides (at most 200, 10 s). `None`: no weather case is shown. `of`: the
-/// branch, tag or revision each is, whose routes' library releases it is read
-/// with (`None`: the line worked on).
+/// on both sides (at most 200, 10 s). `None`: no weather case is shown. `held`:
+/// the library releases of their own that the routes hold on each side.
 pub(crate) fn impact_between(
     r: &Ready,
     [a, b]: [&State; 2],
-    of: [Option<&str>; 2],
+    held: [&Releases; 2],
     d: &Diff,
 ) -> Option<Impact> {
     let model = &r.model;
@@ -1426,13 +1468,6 @@ pub(crate) fn impact_between(
     // (Refused where a piece of the ground could not be made: no section
     // shown, the reason said.)
     let watch = crate::job::GroundWatch::begin();
-    // (The routes' own library releases: a revision does not keep them.)
-    let held = of.map(|of| {
-        session(model).map_or_else(Vec::new, |s| match of {
-            Some(name) => s.route_library_entries_of(name),
-            None => s.route_library_entries(),
-        })
-    });
     let mut impact = ohl_session::impact::engineering_impact(
         a,
         b,
@@ -1441,7 +1476,7 @@ pub(crate) fn impact_between(
             case,
             cases: &cases,
             fallback_cables: Some(&model.library),
-            route_entries: [&held[0], &held[1]],
+            route_entries: held.map(|h| &h.entries[..]),
             ground: g,
             max_sections: 200,
             time_limit: std::time::Duration::from_secs(10),
