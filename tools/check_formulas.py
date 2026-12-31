@@ -39,7 +39,7 @@ TWICE = re.compile(r"(?<!\\)(?:\\\\)+(?=[A-Za-z,;!%{}])")
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 VOID = {"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
-# The files of KaTeX 0.16.9 as released (docs/formulas/katex), by SHA-256.
+# The files of KaTeX 0.19.1 as released (docs/formulas/katex), by SHA-256.
 KATEX = {
     "766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3": "LICENSE.txt",
     "0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308": "fonts/KaTeX_AMS-Regular.woff2",
@@ -62,8 +62,8 @@ KATEX = {
     "73d591271b1604960cb10bb90fee021670af7297017e0e98480b332d11f51995": "fonts/KaTeX_Size3-Regular.woff2",
     "a4af7d414440a1c1790825cfb700cf9cf43b0f2c4b04f0ebc523011ad9853ec0": "fonts/KaTeX_Size4-Regular.woff2",
     "71d517d67827787cfabdf186914cc3358eda539e37931941f2b2fd4a21f68c0b": "fonts/KaTeX_Typewriter-Regular.woff2",
-    "505d5f829022bb7b4f24dfee0aa1141cd7bba67afe411d1240335f820960b5c3": "katex.min.css",
-    "dc84b296ec3e884de093158f760fd9d45b6c7abe58b5381557f4e138f46a58ae": "katex.min.js",
+    "00e0b094171b07f58422075f469b4feac2b2f7bce1aeec943c08da4d697f4dcf": "katex.min.css",
+    "fa140498b8cfc8302cbe5e7cb1bdbc1f952bc38b3fa258ede09e73edbf9a74bc": "katex.min.js",
 }
 CHANGED = "compare with the released KaTeX and look through it for private names"
 

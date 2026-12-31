@@ -158,11 +158,15 @@ elif [ -z "$DENY_LIST" ] || ! AT=$(git -C "$DENY_LIST" log -1 --format=%ct 2>/de
     skip deny-SKIPPED "no list of known faults on this computer (cargo deny fetch): the libraries NOT looked up"
 else
     AGE="list of $(git -C "$DENY_LIST" log -1 --format=%cs), $(((START - AT) / 86400)) days old"
-    $C deny --offline check advisories > "$OUT/deny.log" 2>&1 && ok "deny-ok ($AGE)" || {
-        grep -E "^error" -A 12 "$OUT/deny.log" | head -60
-        echo "deny-FAILED ($AGE; all output: $OUT/deny.log)"
-        exit 1
-    }
+    # (The programs' and each plugin's: they have a list of libraries each.)
+    for l in $(git ls-files 'Cargo.lock' '*/Cargo.lock'); do
+        $C deny --offline --config deny.toml --manifest-path "$(dirname "$l")/Cargo.toml" check advisories > "$OUT/deny.log" 2>&1 || {
+            grep -E "^error" -A 12 "$OUT/deny.log" | head -60
+            echo "deny-FAILED ($l, $AGE; all output: $OUT/deny.log)"
+            exit 1
+        }
+    done
+    ok "deny-ok ($AGE)"
 fi
 
 $C fmt --all --check && ok fmt-ok || { echo fmt-FAILED; exit 1; }

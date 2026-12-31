@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (outside libraries: three known faults and an old copy of KaTeX replaced)
+
+Built, in active development (not approved yet). No calculation and no file format changes. Decision (2026-12-31): "Go ahead with the downloads".
+
+- **`zbus` 5.19.2, `zvariant` 5.15.2** (with `zbus_macros`, `zvariant_utils`) in place of 5.19.0 and 5.15.0, which the list of known faults has named since these days
+  (RUSTSEC-2026-0724, -0740, -0741). They are in the programs for Linux only, for screen readers.
+- **KaTeX 0.19.1** in place of 0.16.9: the copy that sets the manual's formulas. It is a file of the repository, so no list of the Rust libraries names it.
+- **`tools/check.sh` looks up the plugins' libraries too**, each with a list of its own, not the programs' alone.
+
 ## 2026-12-31 (a project's own libraries in every command)
 
 Built, in active development (not approved yet). [Guide](../user-guide/project.md). No calculation and no file format changes.

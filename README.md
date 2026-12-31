@@ -152,6 +152,6 @@ See also [GOVERNANCE.md](GOVERNANCE.md) and the [Code of Conduct](CODE_OF_CONDUC
 
 The packages hold libraries, fonts and scripts of others: `THIRD-PARTY-NOTICES.txt` beside the programs names each with its licence (**Help › About**; from the sources, `tools/third_party.py` writes it). `deny.toml` lists the licences a library may have.
 
-The manual comes with [KaTeX](https://katex.org) 0.16.9 (`docs/formulas/katex`, in the shipped manual `book/formulas/katex`), which sets its formulas, under the [MIT License](docs/formulas/katex/LICENSE.txt).
+The manual comes with [KaTeX](https://katex.org) 0.19.1 (`docs/formulas/katex`, in the shipped manual `book/formulas/katex`), which sets its formulas, under the [MIT License](docs/formulas/katex/LICENSE.txt).
 
 OpenOHL is an independent project. It is not affiliated with, endorsed by, or derived from any commercial software. All product names are trademarks of their respective owners. A qualified engineer must always verify engineering results.
