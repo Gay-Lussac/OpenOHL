@@ -495,7 +495,10 @@ for a partial solution hold for it word for word.
   wires can come within the reach *r* only if their chords come within
   *r* + both margins; *r* is the largest reach in plan of the rules
   between this line's wires, for every voltage of the line and the
-  highest wire there can be. The sections a checked jumper joins are
+  highest wire there can be, and twice 2 m are added for the subconductors
+  of bundles. A jumper has a bound of its own, made as a span's from the
+  structures it hangs at (tapped on a span: from where that span's wire can
+  be). The sections at both ends of a jumper checked or read are
   solved with it (a jumper is solved from its sections). The targets are
   solved with the checked sections in one solve, as on the whole line;
   every rule is then run on all of them and a result is kept when one of
@@ -580,13 +583,16 @@ solved.
 whole line is solved and the rows of *C* are kept.
 
 **`ohl line --clearance-route`** (and `--clearance-alignment`; 2026-12-30, in
-active development, not approved yet) solves its *C* on the same part of the
-line, by the same code (`crates/ohl-scope/src/part.rs`); the wires, their
-systems, phases and voltages are read from the whole line. It has no targets
-*T*: a rule between the wires of one line compares the wires of *C* with each
-other. The sections that would be targets by the reach above are therefore
-**NOT CHECKED** and named. Tested: the rows and tables are those of the run
-that solves the whole line, to the byte.
+active development, not approved yet) solves its *C* and *T* on the same part
+of the line, by the same code (`crates/ohl-scope/src/part.rs`, `near.rs`); the
+wires, their systems, phases and voltages are read from the whole line. A rule
+between the wires of one line compares the wires of *C* with each other and
+with those of *T*; every other rule takes the wires of *C* alone. Under each
+other [parameter set](route-parameters.md) of the sections of *C* and *T* the
+part is solved again. A section of *T* that does not solve is **NOT CHECKED**,
+by name, and a wire outside its bound is said as above. Tested: the rows are
+those of the run on the whole line in which a wire of *C* takes part, to the
+byte.
 
 Tested bit for bit: every check's rows with each route of three lines worked on
 — three routes, two of them 14 m beside each other, a synthetic country of

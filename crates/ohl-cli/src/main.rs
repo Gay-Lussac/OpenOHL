@@ -2733,6 +2733,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             || !drawing_specs.is_empty()
             || !export.is_empty()
             || level.flexible();
+        prepared.look_beside(&rules_line, &cases);
         if let Some(words) = (!every).then(|| prepared.solve_chosen(&line)).flatten() {
             println!("note: {words}");
         }
@@ -2765,7 +2766,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         // whole line.
         let chosen = prepared.chosen.as_ref();
         let on = chosen.map(chosen::Chosen::sections);
-        let part = chosen.and_then(|c| c.part(&line));
+        let part = chosen.map(|c| c.part(&line));
         let mut out = ohl_clearance::solve_notes::of(
             part.as_ref().map_or(&line, |p| &p.line),
             Some(&library),
@@ -2781,7 +2782,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             &|section, _| on.is_none_or(|on| on.contains(section)),
         ));
         if !all_rules.is_empty() {
-            let part = chosen.and_then(|c| c.part(&rules_line));
+            let part = chosen.map(|c| c.part(&rules_line));
             ohl_clearance::solve_notes::add(
                 &mut out,
                 ohl_clearance::solve_notes::of(
@@ -2790,7 +2791,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     [],
                     ohl_clearance::solve_notes::Check {
                         every_set: true,
-                        sections: on,
+                        sections: chosen.map(chosen::Chosen::sections_read),
                         ..ohl_clearance::solve_notes::Check::below(&groups)
                     },
                 ),
@@ -2850,14 +2851,34 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 "section", "circuit / phase", "spans", "max T (kN)", "max sag", "iter"
             );
             let before = failed.len();
-            let shapes = print_sections(&line, part, &library, case, results, &mut failed);
+            // (With some chosen: what does not solve of those compared with
+            // them.)
+            let mut beside: solved::Failed = Vec::new();
+            let shapes = print_sections(
+                &line,
+                part,
+                &library,
+                case,
+                results,
+                (&mut failed, &mut beside),
+            );
+            let listed =
+                |s: &&ohl_line::solve::SectionShape| part.is_none_or(|p| p.section(&s.section));
             println!(
                 "solved {} of {} sections{} in {elapsed:.1?}",
-                shapes.len(),
+                shapes.iter().filter(listed).count(),
                 part.map_or(line.sections.len(), |p| p.sections()),
                 if part.is_some() { " chosen" } else { "" }
             );
-            let jumpers = print_jumpers(&line, part, jumper_results, &mut failed);
+            let jumpers = print_jumpers(&line, part, jumper_results, (&mut failed, &mut beside));
+            if !own_wires && groups.contains(&None) {
+                for (id, e) in beside {
+                    rules_not_solved.push(format!(
+                        "\"{}\": {id}, to compare the wires chosen with: not solved: {e}",
+                        case.name
+                    ));
+                }
+            }
             own_not_drawn.extend(ohl_drawing::not_drawn(
                 &line.name,
                 &case.name,
@@ -2948,7 +2969,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             &envelope,
             &mut clearance_rows,
             &line,
-            case_wires.iter().flatten().flat_map(|c| &c.wires),
+            case_wires.iter().flatten().flat_map(|c| &c.wires.all),
         );
         for n in clearance_run::still_shape_notes(case_wires.iter().flatten()) {
             println!("note: {n}");
@@ -2956,11 +2977,6 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         // What the rules did not check (2026-12-24).
         let mut not_checked = clearance_run::not_checked(&prepared, case_wires.iter().flatten());
         for text in rules_not_solved {
-            not_checked.other(text);
-        }
-        let names: Vec<&str> = cases.iter().map(|c| c.name.as_str()).collect();
-        let checked = case_wires.iter().flatten().flat_map(|c| &c.wires);
-        if let Some(text) = chosen::others_near(&line, &prepared, &names, checked) {
             not_checked.other(text);
         }
         clearance_run::report_not_checked(&line, &not_checked, &mut clearance_rows);
@@ -4090,19 +4106,31 @@ fn print_stations(line: &ohl_line::Line) -> Result<(), String> {
 /// A weather case's sections as solved, printed (a row each, the slack
 /// strings and the flags); the shapes of those solved, the others with why
 /// in `failed`. `part`: only the sections chosen of it, of which the results
-/// are.
+/// are; those they are compared with are given too, not printed, and what of
+/// them does not solve goes to `beside`.
 fn print_sections(
     line: &ohl_line::Line,
     part: Option<&chosen::Part>,
     library: &ohl_cables::Library,
     case: &ohl_weather::WeatherCase,
     results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
-    failed: &mut solved::Failed,
+    (failed, beside): (&mut solved::Failed, &mut solved::Failed),
 ) -> Vec<ohl_line::solve::SectionShape> {
     let line = part.map_or(line, |p| &p.line);
     let mut shapes = Vec::new();
     for (section, result) in line.sections.iter().zip(results) {
         if part.is_some_and(|p| !p.section(&section.id)) {
+            if part.is_some_and(|p| p.reads_section(&section.id)) {
+                let real = result.map_err(|e| e.to_string()).and_then(|shape| {
+                    let why =
+                        ohl_clearance::implausible::section(line, section, library, case, &shape);
+                    why.map_or(Ok(shape), Err)
+                });
+                match real {
+                    Ok(shape) => shapes.push(shape),
+                    Err(e) => beside.push((format!("section {}", section.id), e)),
+                }
+            }
             continue;
         }
         match result {
@@ -4160,7 +4188,7 @@ fn print_jumpers(
     line: &ohl_line::Line,
     part: Option<&chosen::Part>,
     results: Vec<Result<ohl_line::jumper::JumperShape, ohl_line::LineError>>,
-    failed: &mut solved::Failed,
+    (failed, beside): (&mut solved::Failed, &mut solved::Failed),
 ) -> Vec<ohl_line::jumper::JumperShape> {
     let line = part.map_or(line, |p| &p.line);
     let listed = |j: &ohl_line::Jumper| part.is_none_or(|p| p.jumper(&j.id));
@@ -4170,47 +4198,60 @@ fn print_jumpers(
             "  {:<16} {:>10} {:>9} {:>11}",
             "jumper", "length m", "sag m", "max T (N)"
         );
-        for (jumper, result) in line.jumpers.iter().zip(results).filter(|(j, _)| listed(j)) {
-            match result {
-                Ok(shape) => {
-                    println!(
-                        "  {:<16} {:>10.3} {:>9.3} {:>11.0}{}",
-                        jumper.id,
-                        shape.unstressed_length,
-                        shape.sag,
-                        shape.max_tension,
-                        shape
-                            .supports
-                            .iter()
-                            .flat_map(|s| s.strings.iter().map(|x| (s.clamp, x)))
-                            .map(|(clamp, s)| {
-                                let name = if s.label.is_empty() {
-                                    "support string"
-                                } else {
-                                    s.label.as_str()
-                                };
-                                // A post's force along it and across it.
-                                match s.post_text(clamp) {
-                                    Some(on) => format!("   post {name} {on}"),
-                                    None => format!("   {name} {:.0} N", s.force),
-                                }
-                            })
-                            .collect::<String>()
-                    );
-                    for note in &shape.notes {
-                        println!("  {:<16}   {note}", "");
-                    }
-                    if let Some(why) = ohl_clearance::implausible::jumper(&shape) {
-                        println!("  {:<16} error: {why}", jumper.id);
-                        failed.push((jumper.id.clone(), why));
-                        continue;
-                    }
-                    jumpers.push(shape);
+    }
+    for (jumper, result) in line.jumpers.iter().zip(results) {
+        if !listed(jumper) {
+            if part.is_some_and(|p| p.reads_jumper(&jumper.id)) {
+                let real = result.map_err(|e| e.to_string()).and_then(|shape| {
+                    let why = ohl_clearance::implausible::jumper(&shape);
+                    why.map_or(Ok(shape), Err)
+                });
+                match real {
+                    Ok(shape) => jumpers.push(shape),
+                    Err(e) => beside.push((format!("jumper {}", jumper.id), e)),
                 }
-                Err(error) => {
-                    println!("  {:<16} error: {error}", jumper.id);
-                    failed.push((jumper.id.clone(), error.to_string()));
+            }
+            continue;
+        }
+        match result {
+            Ok(shape) => {
+                println!(
+                    "  {:<16} {:>10.3} {:>9.3} {:>11.0}{}",
+                    jumper.id,
+                    shape.unstressed_length,
+                    shape.sag,
+                    shape.max_tension,
+                    shape
+                        .supports
+                        .iter()
+                        .flat_map(|s| s.strings.iter().map(|x| (s.clamp, x)))
+                        .map(|(clamp, s)| {
+                            let name = if s.label.is_empty() {
+                                "support string"
+                            } else {
+                                s.label.as_str()
+                            };
+                            // A post's force along it and across it.
+                            match s.post_text(clamp) {
+                                Some(on) => format!("   post {name} {on}"),
+                                None => format!("   {name} {:.0} N", s.force),
+                            }
+                        })
+                        .collect::<String>()
+                );
+                for note in &shape.notes {
+                    println!("  {:<16}   {note}", "");
                 }
+                if let Some(why) = ohl_clearance::implausible::jumper(&shape) {
+                    println!("  {:<16} error: {why}", jumper.id);
+                    failed.push((jumper.id.clone(), why));
+                    continue;
+                }
+                jumpers.push(shape);
+            }
+            Err(error) => {
+                println!("  {:<16} error: {error}", jumper.id);
+                failed.push((jumper.id.clone(), error.to_string()));
             }
         }
     }

@@ -37,6 +37,7 @@ use ohl_line::export::ViewerExtras;
 use ohl_line::jumper::JumperShape;
 use ohl_line::solve::SectionShape;
 use ohl_pointcloud::Gaps;
+use ohl_scope::near::{Beside, outside_words};
 use ohl_terrain::Terrain;
 use ohl_weather::WeatherCase;
 
@@ -317,6 +318,9 @@ pub struct Prepared {
     /// (`--route`, `--alignment`; [`ohl_line::Line::wires_on`]); none:
     /// every wire.
     pub scope: Option<WiresOn>,
+    /// With some chosen: the line's others the rules between its wires
+    /// compare them with ([`Prepared::look_beside`]).
+    pub(crate) beside: Beside,
     /// Those alone are solved ([`Prepared::solve_chosen`]); none: every
     /// section.
     pub(crate) chosen: Option<Chosen>,
@@ -461,11 +465,77 @@ impl Prepared {
     }
 
     /// From here on only the sections and jumpers chosen of `line`
-    /// ([`Prepared::scope`]) are solved, where the rest need not be; what to
-    /// say of it.
+    /// ([`Prepared::scope`]) are listed and checked, and the rest solved only
+    /// where they need it; what to say of it.
     pub fn solve_chosen(&mut self, line: &Line) -> Option<String> {
-        self.chosen = (self.scope.as_ref()).and_then(|on| Chosen::of(line, on));
+        let beside = &self.beside;
+        self.chosen = (self.scope.as_ref()).and_then(|on| Chosen::of(line, on, beside));
         self.chosen.as_ref().map(|c| c.words(line))
+    }
+
+    /// With routes or alignments chosen: which other sections and jumpers of
+    /// `line` have a wire that the rules between the wires of one line can
+    /// ask a distance to from one of those chosen, in the weather cases
+    /// `cases`. They are solved and compared with those chosen, not with each
+    /// other (2026-12-30; before, those chosen with each other only).
+    ///
+    /// Expected cost: a pass over the line.
+    pub fn look_beside(&mut self, line: &Line, cases: &[WeatherCase]) {
+        let Some((sections, jumpers)) = &self.scope else {
+            return;
+        };
+        let cases: Vec<&str> = cases.iter().map(|c| c.name.as_str()).collect();
+        let found = Beside::of(
+            line,
+            (&|s| sections.contains(s), &|j| jumpers.contains(j)),
+            &|s| !sections.contains(s),
+            &self.rules,
+            &cases,
+            &self.voltages,
+        );
+        // (Without such a rule none is compared: what a jumper chosen hangs
+        // from is solved with it.)
+        self.beside = match found.reach {
+            Some(_) => found,
+            None => Beside::default(),
+        };
+    }
+
+    /// Whether wire `section` (`jumper:ID` for a jumper) is on the routes and
+    /// alignments chosen.
+    pub(crate) fn takes(&self, section: &str) -> bool {
+        let Some((sections, jumpers)) = &self.scope else {
+            return true;
+        };
+        match section.strip_prefix("jumper:") {
+            Some(j) => jumpers.contains(j),
+            None => sections.contains(section),
+        }
+    }
+
+    /// Whether it is one of those, or compared with them.
+    pub(crate) fn reads(&self, section: &str) -> bool {
+        self.takes(section)
+            || match section.strip_prefix("jumper:") {
+                Some(j) => self.beside.jumpers.contains(j),
+                None => self.beside.sections.contains(section),
+            }
+    }
+
+    /// Whether the pair of the wires `a` and `b` of the line is one of the
+    /// check now: with one of those chosen, and one checked again under the
+    /// parameter set the line is solved under, if it is under another
+    /// ([`check_again`]).
+    fn takes_pair(&self, a: &Wire, b: &Wire) -> bool {
+        let again = |w: &Wire| self.again.as_ref().is_none_or(|x| x.takes(&w.section));
+        (self.takes(&a.section) || self.takes(&b.section)) && (again(a) || again(b))
+    }
+
+    /// Whether some section or jumper chosen is checked again under `set`:
+    /// else it is only the other wire of a pair there.
+    pub(crate) fn takes_some(&self, set: &Again) -> bool {
+        set.sections.iter().any(|s| self.takes(s))
+            || (set.jumpers.iter()).any(|j| self.takes(&format!("jumper:{j}")))
     }
 
     /// The rules.
@@ -952,6 +1022,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         said,
         gone: NotChecked::default(),
         scope: o.scope.clone(),
+        beside: Beside::default(),
         chosen: None,
         again: None,
     })
@@ -1003,7 +1074,7 @@ pub struct CaseWires {
     /// checked again under.
     label: String,
     /// This line's wires.
-    pub wires: Vec<Wire>,
+    pub wires: LineWires,
     /// Other lines' wires.
     pub other: Vec<Wire>,
     /// The jumpers with two shapes without wind that a rule checked here
@@ -1015,12 +1086,15 @@ pub struct CaseWires {
     not_checked: NotChecked,
 }
 
+/// What makes it safe where a wire of a route not chosen may be left out.
+const WHOLE_LINE: &str = "no route or alignment chosen, the whole line checked.";
+
 /// What the rules of `p` did not check in the cases `all`: those found in
 /// each, and the rules none of whose cases is one of them.
 pub fn not_checked<'a>(p: &Prepared, all: impl Iterator<Item = &'a CaseWires>) -> NotChecked {
     let all: Vec<&CaseWires> = all.collect();
     let mut out = ohl_clearance::cases_not_run(&p.rules, all.iter().map(|c| c.case.as_str()));
-    for c in all {
+    for c in &all {
         out.merge(c.not_checked.clone());
     }
     if let Some(n) = &p.without_height {
@@ -1028,6 +1102,10 @@ pub fn not_checked<'a>(p: &Prepared, all: impl Iterator<Item = &'a CaseWires>) -
     }
     if let Some(n) = &p.ahead.unfinished {
         out.other(n.clone());
+    }
+    let wires = (all.iter()).flat_map(|c| &c.wires.all);
+    if let Some(n) = outside_words(wires, &p.beside.bounds, WHOLE_LINE) {
+        out.other(n);
     }
     for words in &p.missing {
         out.other(words.clone());
@@ -1179,22 +1257,40 @@ fn push_rows(csv: &mut String, case: &str, rows: &str) {
     }
 }
 
+/// The wires of a line in a weather case, in its order.
+#[derive(Default)]
+pub struct LineWires {
+    /// Those checked, and with routes or alignments chosen the others they
+    /// are compared with.
+    pub all: Vec<Wire>,
+    /// Those checked, where they are not all of them.
+    own: Option<Vec<Wire>>,
+}
+
+impl LineWires {
+    /// Those checked.
+    pub fn own(&self) -> &[Wire] {
+        self.own.as_deref().unwrap_or(&self.all)
+    }
+}
+
 /// The wires of `line` checked: every one in both shapes, on the routes and
-/// alignments chosen only (decided 2026-10-27).
+/// alignments chosen only (decided 2026-10-27), and the others they are
+/// compared with.
 pub(crate) fn checked_wires(
     p: &Prepared,
     line: &Line,
     shapes: &[SectionShape],
     jumpers: &[JumperShape],
-) -> Vec<Wire> {
-    let mut wires = wires_both_shapes(line, shapes, jumpers);
-    if let Some((sections, jumpers)) = &p.scope {
-        wires.retain(|w| match w.section.strip_prefix("jumper:") {
-            Some(j) => jumpers.contains(j),
-            None => sections.contains(&w.section),
-        });
+) -> LineWires {
+    let mut all = wires_both_shapes(line, shapes, jumpers);
+    if p.scope.is_none() {
+        return LineWires { all, own: None };
     }
-    wires
+    all.retain(|w| p.reads(&w.section));
+    let takes = |w: &&Wire| p.takes(&w.section);
+    let own = (!all.iter().all(|w| takes(&w))).then(|| all.iter().filter(takes).cloned().collect());
+    LineWires { all, own }
 }
 
 /// The other lines in weather case `case`, as the rules of `p` now meet them
@@ -1274,10 +1370,11 @@ pub fn check(
         ),
     };
     // The points and the ground as far as the rules look from these wires.
-    p.read_for(line, &case.name, &wires)?;
+    p.read_for(line, &case.name, wires.own())?;
     let p = &*p;
     let rules = &p.rules;
-    let takes = |w: &Wire| p.again.as_ref().is_none_or(|a| a.takes(&w.section));
+    let again = |w: &Wire| p.again.as_ref().is_none_or(|a| a.takes(&w.section));
+    let takes = |w: &Wire| p.takes(&w.section) && again(w);
     if rules.is_empty() {
         return Ok(CaseWires {
             case: case.name.clone(),
@@ -1291,10 +1388,7 @@ pub fn check(
     }
     let mut lifted = ohl_line::solve::LiftedStrings::default();
     for s in shapes {
-        if p.scope
-            .as_ref()
-            .is_none_or(|(on, _)| on.contains(&s.section))
-        {
+        if p.reads(&s.section) {
             lifted.add(&case.name, s);
         }
     }
@@ -1306,9 +1400,8 @@ pub fn check(
             .filter(|r| ohl_clearance::applies(r, &case.name))
     };
     if applying().any(|r| r.wires.takes("jumper:")) {
-        let on = p.scope.as_ref().map(|(_, jumpers)| jumpers);
         for j in jumpers {
-            if on.is_none_or(|on| on.contains(&j.jumper)) {
+            if p.reads(&format!("jumper:{}", j.jumper)) {
                 still.add(&j.jumper, j);
             }
         }
@@ -1324,7 +1417,7 @@ pub fn check(
     let mut checks = ohl_clearance::case::check_case_with(
         rules,
         &case.name,
-        &wires,
+        wires.own(),
         CaseTargets {
             voltages: &p.voltages,
             other_voltages: &p.other_voltages,
@@ -1337,10 +1430,39 @@ pub fn check(
         },
         pointed,
     )?;
+    // Beside the wires not chosen, the rules between the wires of one line
+    // alone.
+    if wires.own.is_some()
+        && let Some(between) = ohl_clearance::parameter_sets::between(rules)
+    {
+        let with_others = ohl_clearance::check_case(
+            &between,
+            &case.name,
+            &wires.all,
+            CaseTargets {
+                voltages: &p.voltages,
+                other_voltages: &p.other_voltages,
+                ground: None,
+                surfaces: &[],
+                point_classes: &[],
+                points: None,
+                other_wires: &[],
+                min_reach: 0.0,
+            },
+        )?;
+        for c in with_others {
+            if let Some(of) = checks.iter_mut().find(|x| x.rule == c.rule) {
+                *of = c;
+            }
+        }
+    }
     for c in &mut checks {
         let same = matches!(rules[c.rule].target, Target::SameLine { .. });
         if let Outcome::Pairs(pairs) = &mut c.outcome {
-            pairs.retain(|r| takes(&c.wires[r.a]) || (same && takes(&c.wires[r.b])));
+            pairs.retain(|r| match same {
+                true => p.takes_pair(&c.wires[r.a], &c.wires[r.b]),
+                false => takes(&c.wires[r.a]),
+            });
         }
     }
     // Exit clause: the wires' ground once, seconds for a country.
@@ -1469,9 +1591,9 @@ pub fn cross_cases(
     env: &mut ohl_clearance::Envelope,
 ) {
     let top =
-        ohl_clearance::checks::top_of(all.iter().flat_map(|c| c.wires.iter().chain(&c.other)));
+        ohl_clearance::checks::top_of(all.iter().flat_map(|c| c.wires.all.iter().chain(&c.other)));
     let reach = p.rules.iter().map(|r| p.reach(r, top)).fold(0.0, f64::max);
-    let takes = |w: &Wire| p.again.as_ref().is_none_or(|a| a.takes(&w.section));
+    let again = |w: &Wire| p.again.as_ref().is_none_or(|a| a.takes(&w.section));
     for (ri, rule) in p.rules.iter().enumerate() {
         for [ca, cb] in &rule.case_pairs {
             let firsts: Vec<&CaseWires> = all
@@ -1495,11 +1617,15 @@ pub fn cross_cases(
                     println!("{} — {label}", rule_header(rule, p));
                     let mut rows = String::new();
                     // This rule's parts of the wires (exclusion zones).
-                    let a_parts = ohl_clearance::checks::checked_parts(rule, &a.wires);
+                    let a_wires = match &rule.target {
+                        Target::SameLine { .. } => &a.wires.all,
+                        _ => a.wires.own(),
+                    };
+                    let a_parts = ohl_clearance::checks::checked_parts(rule, a_wires);
                     match &rule.target {
                         Target::SameLine { include_same_phase } => {
                             let set = WireSet::new(
-                                ohl_clearance::checks::checked_parts(rule, &b.wires),
+                                ohl_clearance::checks::checked_parts(rule, &b.wires.all),
                                 reach,
                             );
                             let mut pairs = ohl_clearance::checks::wire_pairs(
@@ -1510,7 +1636,7 @@ pub fn cross_cases(
                                     include_same_phase: *include_same_phase,
                                 },
                             );
-                            pairs.retain(|r| takes(&a_parts[r.a]) || takes(&set.wires[r.b]));
+                            pairs.retain(|r| p.takes_pair(&a_parts[r.a], &set.wires[r.b]));
                             report_pairs(
                                 ri,
                                 rule,
@@ -1534,7 +1660,7 @@ pub fn cross_cases(
                                 &set,
                                 PairMode::OtherLines,
                             );
-                            pairs.retain(|r| takes(&a_parts[r.a]));
+                            pairs.retain(|r| again(&a_parts[r.a]));
                             report_pairs(
                                 ri,
                                 rule,
@@ -1586,9 +1712,19 @@ pub fn check_again(
         return Ok(out);
     };
     // Per case its wires under every set.
-    let mut lists: Vec<Vec<Vec<Wire>>> =
-        (drawn.iter()).map(|c| vec![each.drawn(&c.wires)]).collect();
+    let mut lists: Vec<Vec<Vec<Wire>>> = (drawn.iter())
+        .map(|c| vec![each.drawn(&c.wires.all)])
+        .collect();
     for set in checked_again(p, line) {
+        // Of the wires chosen none is checked again under it: the others,
+        // beside them.
+        let all_rules = p.rules.clone();
+        if !p.takes_some(&set) {
+            let Some(between) = ohl_clearance::parameter_sets::between(&all_rules) else {
+                continue;
+            };
+            p.rules = between;
+        }
         println!("note: {}", set.note());
         let under = line.with_parameters(&set.parameters);
         let l = ohl_clearance::calculation::line_for(&under, calc);
@@ -1605,8 +1741,9 @@ pub fn check_again(
         }
         cross_cases(&l, p, &wires, csv, extras, env);
         p.again = None;
+        p.rules = all_rules;
         for (of, c) in lists.iter_mut().zip(&wires) {
-            of.push(EachUnder::under(&set, &c.wires));
+            of.push(EachUnder::under(&set, &c.wires.all));
         }
         out.extend(wires);
     }
@@ -1620,14 +1757,14 @@ pub fn check_again(
 }
 
 /// The other sets of the sections of `line` on routes of different
-/// parameters with the wires checked under each, those without one left out.
+/// parameters with the wires checked under each, and with routes or
+/// alignments chosen those they are compared with; the sets without one left
+/// out.
 pub(crate) fn checked_again(p: &Prepared, line: &Line) -> Vec<Again> {
     let mut sets = again(line);
-    if let Some((sections, jumpers)) = &p.scope {
-        for set in &mut sets {
-            set.sections.retain(|s| sections.contains(s));
-            set.jumpers.retain(|j| jumpers.contains(j));
-        }
+    for set in &mut sets {
+        set.sections.retain(|s| p.reads(s));
+        set.jumpers.retain(|j| p.reads(&format!("jumper:{j}")));
     }
     sets.retain(|set| !(set.sections.is_empty() && set.jumpers.is_empty()));
     sets
@@ -1661,25 +1798,27 @@ fn check_each_under(
         Some(u) if !u.drawn => format!("{case}, {}", each.named(under)),
         _ => case.to_owned(),
     };
-    let mut report = |ri: usize, cases: [&str; 2], a: &[Wire], b: &[Wire], pairs| {
-        for ((x, y), pairs) in ohl_clearance::parameter_sets::by_sets(a, b, pairs) {
-            let label = format!("{} × {}", label(cases[0], x), label(cases[1], y));
-            println!("{} — {label}", rule_header(&rules[ri], p));
-            let mut rows = String::new();
-            report_pairs(
-                ri,
-                &rules[ri],
-                &label,
-                (a, line),
-                (b, Some(line)),
-                &pairs,
-                &mut rows,
-                extras,
-                env,
-            );
-            push_rows(csv, &label, &rows);
-        }
-    };
+    let mut report =
+        |ri: usize, cases: [&str; 2], a: &[Wire], b: &[Wire], mut pairs: Vec<PairResult>| {
+            pairs.retain(|r| p.takes_pair(&a[r.a], &b[r.b]));
+            for ((x, y), pairs) in ohl_clearance::parameter_sets::by_sets(a, b, pairs) {
+                let label = format!("{} × {}", label(cases[0], x), label(cases[1], y));
+                println!("{} — {label}", rule_header(&rules[ri], p));
+                let mut rows = String::new();
+                report_pairs(
+                    ri,
+                    &rules[ri],
+                    &label,
+                    (a, line),
+                    (b, Some(line)),
+                    &pairs,
+                    &mut rows,
+                    extras,
+                    env,
+                );
+                push_rows(csv, &label, &rows);
+            }
+        };
     for (case, wires) in cases {
         let checks = ohl_clearance::check_case(
             &rules,
@@ -1969,12 +2108,11 @@ pub fn for_report(
             continue;
         };
         let name = |w: &Wire| named_wire(&wire_name(w));
-        let Some(a) = all[ka].wires.iter().find(|w| name(w) == f.wire) else {
+        let Some(a) = all[ka].wires.all.iter().find(|w| name(w) == f.wire) else {
             continue;
         };
         let b = f.other.as_ref().and_then(|o| {
-            all[kb]
-                .wires
+            (all[kb].wires.all)
                 .iter()
                 .chain(&all[kb].other)
                 .find(|w| &name(w) == o)
@@ -1985,7 +2123,7 @@ pub fn for_report(
         let mut c = cut(a, b, h.wire, h.target, f.required, zone_width);
         index
             .entry(ka)
-            .or_insert_with(|| WireIndex::new(&all[ka].wires).of_line(line))
+            .or_insert_with(|| WireIndex::new(&all[ka].wires.all).of_line(line))
             .add_wires(&mut c);
         if let Some(g) = &p.ground {
             add_ground(&mut c, g);
@@ -2034,6 +2172,7 @@ pub fn check_cases(
     };
     // Each calculation's rules on its own wires, with its own envelope
     // (its rules' indices).
+    p.look_beside(line, cases);
     crate::rule_stretches::check_ahead(p, line, library, cases)?;
     for calc in ohl_clearance::calculation::of_rules(&all_rules) {
         p.turn_to(&all_rules, calc);

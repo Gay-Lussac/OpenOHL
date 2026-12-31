@@ -155,36 +155,7 @@ impl Joined {
     /// Expected cost: one pass over the line's sections and jumpers.
     pub fn of(line: &Line, index: &LineIndex) -> Self {
         let n = line.sections.len();
-        let mut holding: HashMap<&SectionPoint, Vec<usize>> = HashMap::new();
-        for (k, s) in line.sections.iter().enumerate() {
-            for p in &s.points {
-                let at = holding.entry(p).or_default();
-                if at.last() != Some(&k) {
-                    at.push(k);
-                }
-            }
-        }
-        // Each jumper's sections: at its clamps, its taps' hosts.
-        let ends: Vec<Vec<usize>> = line
-            .jumpers
-            .iter()
-            .map(|j| {
-                let mut at = Vec::new();
-                for end in [&j.from, &j.to] {
-                    match end {
-                        JumperEnd::Wire(p) => {
-                            at.extend(holding.get(p).into_iter().flatten().copied());
-                        }
-                        JumperEnd::Tap { tap } => at.extend(
-                            index
-                                .tap_section(line, tap, 0)
-                                .and_then(|s| index.position(Of::Section, &s.id)),
-                        ),
-                    }
-                }
-                at
-            })
-            .collect();
+        let ends = jumper_ends(line, index);
         // Which jumpers may pull on their clamps, under the line's options
         // or any route's own (solved under each set).
         let sets = line
@@ -277,6 +248,39 @@ impl Joined {
         n.sort_unstable_by(|a, b| b.cmp(a));
         n
     }
+}
+
+/// Each jumper's sections in `line` (indexed by `index`): at its clamps, its
+/// taps' hosts.
+pub(crate) fn jumper_ends(line: &Line, index: &LineIndex) -> Vec<Vec<usize>> {
+    let mut holding: HashMap<&SectionPoint, Vec<usize>> = HashMap::new();
+    for (k, s) in line.sections.iter().enumerate() {
+        for p in &s.points {
+            let at = holding.entry(p).or_default();
+            if at.last() != Some(&k) {
+                at.push(k);
+            }
+        }
+    }
+    line.jumpers
+        .iter()
+        .map(|j| {
+            let mut at = Vec::new();
+            for end in [&j.from, &j.to] {
+                match end {
+                    JumperEnd::Wire(p) => {
+                        at.extend(holding.get(p).into_iter().flatten().copied());
+                    }
+                    JumperEnd::Tap { tap } => at.extend(
+                        index
+                            .tap_section(line, tap, 0)
+                            .and_then(|s| index.position(Of::Section, &s.id)),
+                    ),
+                }
+            }
+            at
+        })
+        .collect()
 }
 
 /// Whether some jumper's own pull may be put on its clamps in `line` (an

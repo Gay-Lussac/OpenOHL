@@ -647,11 +647,6 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("Your rebound factor can be too small where the spans of a section are unequal"),
     ),
     (
-        "compare the wires chosen with each other only",
-        Some(About::Wires),
-        Some("Wires of routes not chosen can come near: not compared with those chosen"),
-    ),
-    (
         "the conductor beyond the reach is not checked",
         Some(About::Wires),
         Some("{of}: conductors farther along the span than the rule's reach are not measured"),
@@ -749,11 +744,6 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("Strung to one design tension over all the spotted spans"),
     ),
     ("targets were read within", Some(About::Ground), None),
-    (
-        "by which the other routes' sections were picked",
-        Some(About::Wires),
-        Some("{}: its wire lies outside the bound the sections near it were picked by"),
-    ),
     (
         "are solved together with a section of another route's parameters",
         Some(About::Values),

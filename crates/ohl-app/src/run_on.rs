@@ -712,16 +712,9 @@ pub fn outside_bound<'a>(
     wires: impl IntoIterator<Item = &'a ohl_clearance::Wire>,
     bounds: &BTreeMap<String, Vec<ohl_scope::SpanChord>>,
 ) -> Option<String> {
-    ohl_scope::near::outside_bound(wires, bounds).map(|w| {
-        format!(
-            "NOT ON THE SAFE SIDE: section {} span {}: its wire lies outside its assumed \
-             bound (a wire at most {} times its ends' distance), by which the other routes' \
-             sections were picked as targets — a wire of another route farther away may have \
-             been left out, so a distance can be smaller than shown. What makes it safe: \
-             every route ticked (Versions › Working on… › All), the whole line checked.",
-            w.section,
-            w.span + 1,
-            ohl_scope::bound::WIRE_LENGTH_FACTOR
-        )
-    })
+    ohl_scope::near::outside_words(
+        wires,
+        bounds,
+        "every route ticked (Versions › Working on… › All), the whole line checked.",
+    )
 }

@@ -270,66 +270,27 @@ fn worked_context(
         return Default::default();
     };
     let checked: BTreeSet<&str> = input.sections.iter().map(String::as_str).collect();
-    let mut read: BTreeSet<String> = BTreeSet::new();
-    // A checked jumper is solved only with every section at its ends.
-    let mut holding: std::collections::HashMap<&ohl_line::SectionPoint, Vec<&str>> =
-        std::collections::HashMap::new();
-    for s in line
-        .sections
-        .iter()
-        .filter(|s| !w.jumpers.is_empty() && w.others.contains_key(&s.id))
-    {
-        for p in &s.points {
-            holding.entry(p).or_default().push(&s.id);
-        }
-    }
-    for j in line.jumpers.iter().filter(|j| w.jumpers.contains(&j.id)) {
-        for end in [&j.from, &j.to] {
-            match end {
-                ohl_line::JumperEnd::Wire(at) => read.extend(
-                    holding
-                        .get(at)
-                        .into_iter()
-                        .flatten()
-                        .map(|s| (*s).to_owned()),
-                ),
-                ohl_line::JumperEnd::Tap { tap } => read.extend(
-                    line.tap_section(tap, 0)
-                        .filter(|s| w.others.contains_key(&s.id))
-                        .map(|s| s.id.clone()),
-                ),
-            }
-        }
-    }
-    let wire_rules: Vec<&Rule> = input
-        .rules
-        .iter()
-        .filter(|r| matches!(r.target, ohl_clearance::Target::SameLine { .. }))
-        .filter(|r| report.cases.iter().any(|c| ohl_clearance::applies(r, c)))
-        .collect();
-    let mut reach = 0.0;
-    let mut bounds: BTreeMap<String, Vec<ohl_scope::SpanChord>> = BTreeMap::new();
-    if !wire_rules.is_empty() {
-        let near = crate::run_on::Near::of(
-            line,
-            &|s: &ohl_line::Section| checked.contains(s.id.as_str()),
-            &|s: &ohl_line::Section| w.others.contains_key(&s.id),
-        );
-        reach = wire_rules
-            .iter()
-            .map(|r| r.reach_in_plan(voltages, voltages, near.top))
-            .fold(0.0, f64::max);
-        let (found, b) = near.within(reach);
-        read.extend(found);
-        bounds = b;
-    }
+    let cases: Vec<&str> = report.cases.iter().map(String::as_str).collect();
+    let ohl_scope::near::Beside {
+        sections: read,
+        reach,
+        bounds,
+        ..
+    } = ohl_scope::near::Beside::of(
+        line,
+        (&|s| checked.contains(s), &|j| w.jumpers.contains(j)),
+        &|s| w.others.contains_key(s),
+        &input.rules,
+        &cases,
+        voltages,
+    );
     let routes: BTreeSet<&str> = read
         .iter()
         .flat_map(|s| w.others.get(s).into_iter().flatten())
         .map(String::as_str)
         .collect();
-    report.neighbours.push(if wire_rules.is_empty() {
-        format!(
+    let words = match reach {
+        None => format!(
             "Working on {}: {} section(s) and {} jumper(s) checked; no rule between this \
              line's wires applies, so no wire of the other routes is needed{}.",
             w.words,
@@ -343,17 +304,15 @@ fn worked_context(
                     read.len()
                 )
             }
-        )
-    } else if read.is_empty() {
-        format!(
+        ),
+        Some(reach) if read.is_empty() => format!(
             "Working on {}: {} section(s) and {} jumper(s) checked; no wire of the other \
              routes within the rules' reach ({reach:.1} m), none read.",
             w.words,
             checked.len(),
             w.jumpers.len()
-        )
-    } else {
-        format!(
+        ),
+        Some(reach) => format!(
             "Working on {}: {} section(s) and {} jumper(s) checked; read as targets, \
              read-only, within the rules' reach ({reach:.1} m): {} section(s) of {} {} — \
              their wires solved in every position checked, their findings with each other \
@@ -364,8 +323,9 @@ fn worked_context(
             read.len(),
             if routes.len() == 1 { "route" } else { "routes" },
             routes.into_iter().collect::<Vec<_>>().join(", ")
-        )
-    });
+        ),
+    };
+    report.neighbours.push(words);
     (read.into_iter().collect(), bounds)
 }
 
@@ -1225,10 +1185,11 @@ fn each_under(input: &Input, report: &mut Report) -> Result<(), String> {
         return Ok(());
     };
     let cases: BTreeSet<&str> = input.states.iter().map(|s| s.name.as_str()).collect();
-    let applying: Vec<&Rule> = (between.iter())
-        .filter(|r| !r.case_pairs.is_empty() || cases.iter().any(|c| ohl_clearance::applies(r, c)))
-        .collect();
-    if applying.is_empty() {
+    let names: Vec<&str> = cases.iter().copied().collect();
+    if (ohl_scope::near::between_wires(&between, &names))
+        .next()
+        .is_none()
+    {
         return Ok(());
     }
     let started = Instant::now();
@@ -1246,31 +1207,18 @@ fn each_under(input: &Input, report: &mut Report) -> Result<(), String> {
     if several.is_empty() {
         return Ok(());
     }
-    // Those near enough to one of them, by the bounds of their spans.
-    let near = crate::run_on::Near::of(line, &|s| several.contains(s.id.as_str()), &|s| {
-        !several.contains(s.id.as_str()) && known(&s.id)
-    });
-    let reach = (applying.iter())
-        .map(|r| r.reach_in_plan(&voltages, &voltages, near.top))
-        .fold(0.0, f64::max);
-    let (found, bounds) = near.within(reach);
-    let mut solve: BTreeSet<String> = found;
+    // Those near enough to one of them, by the bounds of their spans, and
+    // the sections at both ends of their jumpers.
+    let beside = ohl_scope::near::Beside::of(
+        line,
+        (&|s| several.contains(s), &|_| false),
+        &known,
+        &between,
+        &names,
+        &voltages,
+    );
+    let (mut solve, bounds) = (beside.sections, beside.bounds);
     solve.extend(several.iter().map(|s| (*s).to_owned()));
-    // A jumper is solved only with the sections at both of its ends.
-    let index = ohl_line::index::LineIndex::of(line);
-    let joined: Vec<String> = (line.jumpers.iter())
-        .map(|j| -> Vec<&str> {
-            [&j.from, &j.to]
-                .into_iter()
-                .filter_map(|e| index.end_section(line, e, 0))
-                .map(|s| s.id.as_str())
-                .collect()
-        })
-        .filter(|at| at.iter().any(|s| solve.contains(*s)))
-        .flatten()
-        .map(str::to_owned)
-        .collect();
-    solve.extend(joined);
     if !solve.iter().any(|s| is_checked(s)) {
         return Ok(());
     }

@@ -24,7 +24,7 @@ use ohl_line::jumper::JumperShape;
 use ohl_line::solve::SectionShape;
 use ohl_weather::WeatherCase;
 
-use crate::clearance_run::{Prepared, checked_again, checked_wires, other_lines_in};
+use crate::clearance_run::{LineWires, Prepared, checked_again, checked_wires, other_lines_in};
 use crate::solved::{Failed, Raw};
 
 /// Where a point cloud is.
@@ -60,7 +60,7 @@ pub type Key = (Calc, Option<String>, String);
 
 /// The wires in a position and what the points gave.
 pub struct Position {
-    pub wires: Vec<Wire>,
+    pub wires: LineWires,
     pub others: Others,
     pub pointed: PointRules,
 }
@@ -161,7 +161,14 @@ pub fn check_ahead(
         if EachUnder::of(line).is_none() {
             continue;
         }
-        for set in checked_again(p, line) {
+        // (Under a set that only the wires those chosen are compared with
+        // take, no point is checked.)
+        let sets = checked_again(p, line);
+        for set in sets
+            .into_iter()
+            .filter(|set| p.takes_some(set))
+            .collect::<Vec<_>>()
+        {
             let under = line.with_parameters(&set.parameters);
             let l = line_for(&under, calc);
             p.again = Some(set);
@@ -193,7 +200,7 @@ fn solve_ahead(
     let others = other_lines_in(p, library, case)?;
     if let Some(cloud) = &p.cloud {
         let rules = (p.rules.iter()).filter(|r| ohl_clearance::applies(r, &case.name));
-        let width = ohl_clearance::reach::read_width(&cloud.part(&line), rules, &wires);
+        let width = ohl_clearance::reach::read_width(&cloud.part(&line), rules, wires.own());
         reading.width = reading.width.max(width);
     }
     let targets = CaseTargets {
@@ -206,7 +213,7 @@ fn solve_ahead(
         other_wires: &others.wires,
         min_reach: 0.0,
     };
-    let pointed = PointRules::of(&p.rules, &case.name, &wires, &targets);
+    let pointed = PointRules::of(&p.rules, &case.name, wires.own(), &targets);
     let key = p.key(case);
     p.ahead.solved.push((key.clone(), raw));
     let position = Position {
@@ -256,7 +263,7 @@ fn read(p: &mut Prepared, line: &Line, reading: &Reading) -> Result<Option<Strin
         },
         &mut |stretch| {
             for ((_, at), rules) in positions.iter_mut().zip(&rules) {
-                at.pointed.check(rules, &at.wires, stretch)?;
+                at.pointed.check(rules, at.wires.own(), stretch)?;
             }
             Ok(())
         },

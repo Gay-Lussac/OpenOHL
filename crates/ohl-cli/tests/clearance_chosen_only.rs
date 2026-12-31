@@ -3,14 +3,17 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! `ohl line --clearance-route` and `--clearance-alignment` solve only the
-//! sections and jumpers chosen, with what their solution reads (2026-12-30;
-//! before, the whole line). What is found is the same to the byte: the table
-//! of clearances, and every line printed on them. Compared with the same run
-//! asked for the viewer (`--html`), which shows every section and so solves
-//! the whole line. On the synthetic example line and an invented country,
+//! sections and jumpers chosen, with what their solution reads, and the
+//! others near enough to be compared with them (2026-12-30; before, the whole
+//! line, those chosen compared with each other only). What is found is the
+//! same to the byte. The table of clearances and every line printed on them:
+//! as in the same run asked for the viewer (`--html`), which shows every
+//! section and so solves the whole line. And the table's rows: those of the
+//! whole line without a choice in which a wire chosen takes part. On the synthetic example line and an invented country,
 //! with what joins sections in a solve: a string and a spacer shared, jumpers
 //! between towers, tapped, taut and pulling, a set of parameters per route.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use ohl_line::Line;
@@ -180,6 +183,53 @@ fn same_table(what: &str, own: &Ran, whole: &Ran) -> usize {
     left
 }
 
+/// The fields of a row of a table.
+fn fields(row: &str) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let mut quoted = false;
+    for c in row.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            ',' if !quoted => out.push(String::new()),
+            _ => out.last_mut().unwrap().push(c),
+        }
+    }
+    out
+}
+
+/// The sections and jumpers of `line` that `choice` takes.
+fn chosen(line: &Line, choice: &[&str]) -> (BTreeSet<String>, BTreeSet<String>) {
+    let ids = |option: &str| -> Vec<String> {
+        let of = choice.windows(2).filter(|w| w[0] == option);
+        of.map(|w| w[1].to_owned()).collect()
+    };
+    line.wires_on(&ids("--clearance-route"), &ids("--clearance-alignment"))
+}
+
+/// The clearances of `table` in which a wire of `line` on the routes and
+/// alignments of `choice` takes part; without a choice every one.
+fn taking_part(line: &Line, choice: &[&str], table: &str) -> Vec<String> {
+    let every = !choice.iter().any(|a| a.starts_with("--clearance-"));
+    let (sections, jumpers) = chosen(line, choice);
+    // (An envelope's: "S1 span 0", "jumper:J1, other shape".)
+    let takes = |wire: &str| {
+        let wire = wire.split(" span ").next().unwrap();
+        let wire = wire.split(", other shape").next().unwrap();
+        match wire.strip_prefix("jumper:") {
+            Some(j) => jumpers.contains(j),
+            None => sections.contains(wire),
+        }
+    };
+    (table.lines().skip(1))
+        .filter(|r| !r.starts_with("not checked,"))
+        .filter(|r| {
+            let f = fields(r);
+            every || takes(&f[3]) || takes(&f[7])
+        })
+        .map(str::to_owned)
+        .collect()
+}
+
 struct Runs {
     dir: std::path::PathBuf,
 }
@@ -226,8 +276,9 @@ impl Runs {
     }
 
     /// `line` with `choice` alone and with every section solved: the same
-    /// found; what the first printed. `part`: whether the first solves a part.
-    fn same(&self, what: &str, line: &Line, choice: &[&str], part: bool) -> Ran {
+    /// found, and the rows of the whole line without a choice in which a wire
+    /// chosen takes part; what the first printed.
+    fn same(&self, what: &str, line: &Line, choice: &[&str]) -> Ran {
         std::fs::remove_file(self.at("c.csv")).ok();
         let own = self.run(line, choice);
         let page = self.at("v.html");
@@ -236,10 +287,24 @@ impl Runs {
         if same_table(what, &own, &whole) == 0 {
             assert_eq!(own.status, whole.status, "{what}");
         }
-        let words = "only the routes and alignments chosen are solved";
+        let mut all = choice.to_vec();
+        while let Some(k) = all.iter().position(|a| a.starts_with("--clearance-")) {
+            all.drain(k..k + 2);
+        }
+        let all = self.run(line, &all);
+        let (mine, of_all) = (
+            taking_part(line, &[], &own.table),
+            taking_part(line, choice, &all.table),
+        );
+        for (a, b) in mine.iter().zip(&of_all) {
+            assert_eq!(a, b, "{what}: not the whole line's row");
+        }
+        assert_eq!(mine.len(), of_all.len(), "{what}");
+        let (sections, _) = chosen(line, choice);
+        let words = "only the routes and alignments chosen are ";
         assert_eq!(
             own.said.matches(words).count(),
-            usize::from(part),
+            usize::from(sections.len() < line.sections.len()),
             "{what}: {}",
             own.said
         );
@@ -275,9 +340,12 @@ fn the_routes_chosen_are_found_as_with_the_whole_line_solved() {
     let route = |id: &'static str| ["--rules", &rules, "--clearance-route", id];
 
     let far = apart(&line());
-    let ran = runs.same("apart", &far, &[&on_ground[..], &["main"]].concat(), true);
-    let words = "note: only the routes and alignments chosen are solved: 2 sections and 0 jumpers. \
-                 The line's other 1 section is neither listed nor checked.";
+    let ran = runs.same("apart", &far, &[&on_ground[..], &["main"]].concat());
+    let words = "note: only the routes and alignments chosen are listed and checked, on the whole \
+                 line solved, which they need: 2 sections and 0 jumpers; compared with 1 section \
+                 and 0 jumpers of the line's others, all those with a wire that can come within \
+                 14.0 m of them (the rules between the wires of one line). The line's other 1 \
+                 section is neither listed nor checked.";
     assert!(ran.said.contains(words), "{}", ran.said);
     assert!(
         ran.said.contains("solved 2 of 2 sections chosen in"),
@@ -285,7 +353,8 @@ fn the_routes_chosen_are_found_as_with_the_whole_line_solved() {
         ran.said
     );
     assert!(!ran.said.contains("\n  S3 "), "{}", ran.said);
-    let creep = "section(s) S1, S2 computed in the initial condition";
+    // (The wires compared with them too.)
+    let creep = "section(s) S1, S2, S3 computed in the initial condition";
     assert!(ran.said.contains(creep), "{}", ran.said);
     // No other note is lost.
     let page = runs.at("v.html");
@@ -298,25 +367,22 @@ fn the_routes_chosen_are_found_as_with_the_whole_line_solved() {
         assert!(notes.contains(&begin(l)), "{l}");
     }
     let alignment = ["--rules", &rules, "--clearance-alignment", "main"];
-    runs.same("by its alignment", &far, &alignment, true);
+    runs.same("by its alignment", &far, &alignment);
     // Every section on the route: nothing left out.
-    runs.same("the example", &line(), &route("main"), false);
+    runs.same("the example", &line(), &route("main"));
     // The branch hangs at the main route's tower, joined by a jumper that
     // reads the others: every section solved, the branch's checked.
-    runs.same("the branch", &line(), &route("branch"), false);
+    runs.same("the branch", &line(), &route("branch"));
 
     // Beside the main route.
     let two = twin(14.0);
     for id in ["main", "branch", "twin"] {
-        runs.same(&format!("twin, {id}"), &two, &route(id), true);
+        runs.same(&format!("twin, {id}"), &two, &route(id));
     }
     for (what, loads) in [("a jumper", None), ("a jumper pulling", Some("pull"))] {
         let joined = with_jumper(&two, between(), loads);
         for id in ["main", "branch", "twin"] {
-            // (Its tower is on the branch too: with the jumper chosen every
-            // section is read.)
-            let part = id != "branch";
-            runs.same(&format!("{what}, {id}"), &joined, &route(id), part);
+            runs.same(&format!("{what}, {id}"), &joined, &route(id));
         }
     }
     let mut taut = between();
@@ -332,7 +398,7 @@ fn the_routes_chosen_are_found_as_with_the_whole_line_solved() {
     for (what, jumper) in [("taut", taut), ("tapped", tapped)] {
         let joined = with_jumper(&two, jumper, None);
         for id in ["main", "twin"] {
-            runs.same(&format!("{what}, {id}"), &joined, &route(id), true);
+            runs.same(&format!("{what}, {id}"), &joined, &route(id));
         }
     }
 
@@ -351,9 +417,9 @@ fn the_routes_chosen_are_found_as_with_the_whole_line_solved() {
             s.routes = vec!["twin".into(), "branch".into()];
         }
     }
-    let ran = runs.same("two sets", &own, &route("twin"), true);
+    let ran = runs.same("two sets", &own, &route("twin"));
     assert!(ran.said.contains("checked again under"), "{}", ran.said);
-    runs.same("two sets, main", &own, &route("main"), true);
+    runs.same("two sets, main", &own, &route("main"));
 }
 
 #[test]
@@ -381,7 +447,6 @@ fn a_route_of_a_country_is_found_as_with_all_of_it_solved() {
             id,
             &country.line,
             &[&choice[..], &["--case", "glaze ice"]].concat(),
-            true,
         );
     }
 }
@@ -409,7 +474,7 @@ fn what_shows_every_section_solves_every_section() {
             "{more:?}: {}",
             every.said
         );
-        assert!(same_table(&format!("{more:?}"), &own, &every) > 0);
+        assert_eq!(same_table(&format!("{more:?}"), &own, &every), 0);
     }
     let text = std::fs::read_to_string(&spans).unwrap();
     assert!(text.contains("U-S1") && text.contains("S3"), "{text}");
@@ -418,20 +483,57 @@ fn what_shows_every_section_solves_every_section() {
     assert!(none.said.contains("sections"), "{}", none.said);
 
     // The twin's wires and the branch's can come within the 9 m of the rules
-    // and the 5 m they look farther: said once, and in the table; the twin
-    // 2 km away cannot.
-    let near = "that can come within 14.0 m of them (S3, U-S1, U-S2)";
+    // and the 5 m they look farther: compared, and said once; those of the twin
+    // 2 km away are not solved.
+    let near = "; compared with 3 sections and 0 jumpers of the line's others, all those with a \
+                wire that can come within 14.0 m of them";
     assert_eq!(own.said.matches(near).count(), 1, "{}", own.said);
-    assert_eq!(own.table.matches(near).count(), 1);
+    let pairs = |t: &str, other: &str| {
+        let rows = t.lines().map(fields);
+        rows.filter(|f| f.get(7).is_some_and(|o| o == other))
+            .count()
+    };
+    assert!(pairs(&own.table, "U-S1") > 0, "{}", own.table);
+    // The twin's wires, joined by a spacer, do not solve by the ruling span,
+    // which one of the rules asks for: said where they are near.
+    assert!(own.said.contains("U-S1 by "), "{}", own.said);
     assert!(own.said.contains("NOT ALL CHECKED"), "{}", own.said);
     let far = runs.run(&twin(2000.0), &route);
-    let branch = "that can come within 14.0 m of them (S3)";
+    assert!(!far.said.contains("NOT ALL CHECKED"), "{}", far.said);
+    let branch = "; compared with 1 section and 0 jumpers of the line's others";
     assert!(far.said.contains(branch), "{}", far.said);
-    // Both chosen: compared.
-    let both = ran(&["--clearance-route", "twin"]);
-    assert!(both.said.contains(branch), "{}", both.said);
-    assert!(both.table.contains(",U-S1,"), "{}", both.table);
-    let all = ["--clearance-route", "twin", "--clearance-route", "branch"];
-    let all = ran(&all);
-    assert!(!all.said.contains("that can come within"), "{}", all.said);
+    assert!(!far.table.contains("U-S1"), "{}", far.table);
+    let mut alone = twin(2000.0);
+    alone.sections.retain(|s| s.id != "S3");
+    let alone = runs.run(&alone, &route);
+    let none = "; no other wire of the line can come within 14.0 m of them";
+    assert!(alone.said.contains(none), "{}", alone.said);
+}
+
+/// A section near those chosen that does not solve: not all checked; one of
+/// those chosen beside it as before.
+#[test]
+fn a_wire_beside_those_chosen_that_does_not_solve_is_said() {
+    let runs = Runs::new("beside");
+    let rules = runs.at("r.ohlr");
+    let route = ["--rules", &rules, "--clearance-route", "main"];
+    let broken = |off: f64| {
+        changed(&twin(off), |v| {
+            // (Strung so slack that it does not solve.)
+            object(v, "sections", "U-S1")["stringing"]["horizontal_tension"] = json!(100.0);
+            v["spacers"] = json!([]);
+        })
+    };
+    let near = runs.run(&broken(14.0), &route);
+    let said = "\"everyday\": section U-S1, to compare the wires chosen with: not solved: ";
+    assert_eq!(near.said.matches(said).count(), 1, "{}", near.said);
+    assert!(near.said.contains("NOT ALL CHECKED"), "{}", near.said);
+    assert!(
+        near.table.contains("section U-S1, to compare"),
+        "{}",
+        near.table
+    );
+    let far = runs.run(&broken(2000.0), &route);
+    assert!(!far.said.contains("U-S1"), "{}", far.said);
+    assert!(!far.said.contains("NOT ALL CHECKED"), "{}", far.said);
 }

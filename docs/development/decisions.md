@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-30 (`ohl line` with routes chosen measures to the other routes' wires)
+
+Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/terrain.md#only-the-routes-chosen-solved),
+[theory](../theory/scoped-checks.md#checks-run-on-the-routes-worked-on).
+
+- **A rule between the wires of one line** now compares each wire on the routes chosen with every other wire of the line; before, with the other wires
+  chosen only (said since the entry on solving these only: NOT ALL CHECKED). The rows are those of the whole line in which a wire chosen takes part, to the byte.
+- **By OHL-Design's code**, moved to `ohl-scope`: which sections can come near enough is told by the bounds of their spans, before any is solved.
+- **Three gaps of that code closed, so in OHL-Design too:** a jumper has a bound of its own; one read brings the sections at both of its ends (before, a
+  jumper of another route from a section near to one farther off was left out without a word); the subconductors of bundles are counted, 2 m each.
+- **NOT ALL CHECKED** stays where a wire near does not solve, or one solved lies outside its bound.
+
 ## 2026-12-30 (the wire tensions under every set a section's routes give)
 
 Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). Only lines with sections on routes of

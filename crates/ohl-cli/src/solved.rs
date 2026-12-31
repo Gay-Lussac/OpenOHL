@@ -34,7 +34,8 @@ pub fn each(
 #[derive(Clone)]
 pub struct Raw {
     /// The part of the line they are of; none: the whole line. Of its
-    /// sections and jumpers only those chosen are taken.
+    /// sections and jumpers only those chosen are taken, and those they are
+    /// compared with.
     pub part: Option<Part>,
     pub sections: Vec<Result<SectionShape, LineError>>,
     pub jumpers: Vec<Result<JumperShape, LineError>>,
@@ -52,7 +53,7 @@ impl Raw {
         case: &WeatherCase,
     ) -> Self {
         let started = Instant::now();
-        let part = chosen.and_then(|c| c.part(line));
+        let part = chosen.map(|c| c.part(line));
         let line = part.as_ref().map_or(line, |p| &p.line);
         let sections = ohl_line::solve::solve_line(line, library, case);
         let took = started.elapsed();
@@ -78,10 +79,10 @@ impl Raw {
         let (mut shapes, mut not) = real(line, library, case, self.sections);
         let (mut jumpers, mut no_jumper) = real_jumpers(line, self.jumpers);
         if let Some(p) = &self.part {
-            shapes.retain(|s| p.section(&s.section));
-            not.retain(|(id, _)| p.section(id));
-            jumpers.retain(|j| p.jumper(&j.jumper));
-            no_jumper.retain(|(id, _)| p.jumper(id));
+            shapes.retain(|s| p.reads_section(&s.section));
+            not.retain(|(id, _)| p.reads_section(id));
+            jumpers.retain(|j| p.reads_jumper(&j.jumper));
+            no_jumper.retain(|(id, _)| p.reads_jumper(id));
         }
         ((shapes, not), (jumpers, no_jumper))
     }

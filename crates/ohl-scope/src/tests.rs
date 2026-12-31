@@ -2107,3 +2107,75 @@ fn a_routes_jumper_hangs_under_its_parameters_on_the_network() {
     assert!(got.0 == right.0, "the wires of the checks");
     assert!(got.1 == right.1, "the wires of the fields");
 }
+
+/// The wires solved lie within the bounds those beside them are looked for by,
+/// a jumper at a tower and one tapped on a span too; a jumper read brings the
+/// sections at both of its ends (2026-12-30).
+#[test]
+fn what_is_read_beside_lies_within_its_bounds() {
+    let net = two_lines("beside", 0.0, |_, line| {
+        let of = |v: serde_json::Value| serde_json::from_value(v).unwrap();
+        let point = serde_json::json!({"label": "E", "span": 1, "at": {"fraction": 0.97},
+                                       "object": {"kind": "clamp"}});
+        line.sections[0]
+            .span_points
+            .push(serde_json::from_value(point).unwrap());
+        line.jumpers.push(of(serde_json::json!({
+            "id": "J-tap", "cable": "acsr-drake-26-7", "length": 20.0, "temperature": 15.0,
+            "from": {"tap": {"span": {"section": "S1", "point": "E"}}},
+            "to": {"structure": "T3", "set": 2}
+        })));
+    });
+    let line = net.line("A");
+    let voltages = ohl_clearance::voltages_of(line).unwrap();
+    let rules = rules();
+    let case = case(&net, "10 °C");
+    let beside = |sections: &[&str], jumpers: &[&str]| {
+        crate::near::Beside::of(
+            line,
+            (&|s| sections.contains(&s), &|j| jumpers.contains(&j)),
+            &|s| !sections.contains(&s),
+            &rules,
+            &[case.name.as_str()],
+            &voltages,
+        )
+    };
+    let all = beside(&["S1", "S2", "S3"], &["J-T3-branch", "J-tap"]);
+    assert!(all.sections.is_empty() && all.jumpers.is_empty(), "{all:?}");
+    let ids: std::collections::BTreeSet<String> =
+        line.sections.iter().map(|s| s.id.clone()).collect();
+    let solved = crate::solve_wires(line, &net.library, &case, &ids, None);
+    assert!(solved.failed.is_empty(), "{:?}", solved.failed);
+    for j in ["jumper:J-T3-branch", "jumper:J-tap"] {
+        assert!(all.bounds.contains_key(j), "{j}");
+        assert!(solved.wires.iter().any(|w| w.section == j), "{j}");
+    }
+    assert_eq!(crate::near::outside_bound(&solved.wires, &all.bounds), None);
+    let mut far = solved.wires.clone();
+    for w in far.iter_mut().filter(|w| w.section == "jumper:J-tap") {
+        w.points[0][0] += 5000.0;
+    }
+    let said = crate::near::outside_words(&far, &all.bounds, "All.").unwrap();
+    assert!(
+        said.starts_with("NOT ON THE SAFE SIDE: the wire of jumper J-tap lies "),
+        "{said}"
+    );
+    // The branch's jumper hangs at the main route's section too.
+    let branch = beside(&["S3"], &[]);
+    let of = |s: &[&str]| -> std::collections::BTreeSet<String> {
+        s.iter().map(|s| (*s).to_owned()).collect()
+    };
+    assert_eq!(branch.sections, of(&["S1", "S2"]));
+    assert_eq!(branch.jumpers, of(&["J-T3-branch", "J-tap"]));
+    // Without a rule between the wires: what a jumper checked hangs from.
+    let none = crate::near::Beside::of(
+        line,
+        (&|s| s == "S3", &|j| j == "J-T3-branch"),
+        &|s| s != "S3",
+        &[],
+        &[],
+        &voltages,
+    );
+    assert_eq!((none.reach, none.sections), (None, of(&["S1"])));
+    assert!(none.jumpers.is_empty() && none.bounds.is_empty());
+}
