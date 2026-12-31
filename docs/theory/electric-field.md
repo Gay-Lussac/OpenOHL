@@ -681,6 +681,20 @@ largest value and its margin are listed. The margin is computed at the
 points only: between them the field can be higher by what the step
 leaves out.
 
+What is compared with the limit: the largest value of each profile, each
+given point, each grid from above, and each cut at the profiles' height
+above the ground, read on the straight line between its points under and
+over that height (above a field that grows faster and faster upwards: on
+the safe side there). A value larger than the limit is over it; exactly at
+it holds, as in the other checks; the value as computed decides, never the
+digits shown. **NOT ON THE SAFE SIDE:** the rest of the span is not
+compared. A profile lies at the span's lowest point unless a station is
+given; where the ground rises towards the wires, beside another line or
+higher above the ground the field can be larger, and between two points by
+what the step leaves out. Profiles, cuts and points at those places, a
+smaller step and a margin on the limit make it safe. The results say so
+with every verdict.
+
 ![A profile of a field across the line with a limit dashed: the margin at a point as the limit minus the value, and the stretch of the profile at or above the limit](../images/fields/fields-limit.svg)
 
 ### The views and their levels

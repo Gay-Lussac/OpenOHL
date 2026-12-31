@@ -26,6 +26,8 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use eframe::egui;
+use ohl_document::limit;
+use ohl_electrical::limit::{Judged, Kind, Limited};
 use ohl_electrical::magnetic::{
     self, CircuitCurrent, Heights2d, MagneticField, Model as FieldModel, Settings, StationSpec,
 };
@@ -39,6 +41,7 @@ use crate::field_common::{
     self, FieldPage, FieldShared, FieldStart, KeepStep, Spans, Stations, StoredCommon,
     beside_stations,
 };
+use crate::field_limit::{self, Cells};
 use crate::field_results::{self, ResultRow, RowAction};
 use crate::job::save_csv;
 use crate::model::Model;
@@ -60,6 +63,8 @@ pub struct Answer {
     pub wires: Option<Arc<magnetic::Wires3d>>,
     /// The volumes' surfaces (level, mesh), in their order.
     pub meshes: Vec<(f64, Arc<ohl_electrical::contour::Mesh>)>,
+    /// Its places against the limit given (none: no limit).
+    pub judged: Option<Judged>,
     /// The points computed and the pieces, for the speed.
     pub work: f64,
 }
@@ -837,6 +842,7 @@ impl MagneticFieldWindow {
                 },
             )?;
             Ok(Answer {
+                judged: done.field.judged(),
                 field: done.field,
                 case: done.case,
                 page,
@@ -861,7 +867,9 @@ impl MagneticFieldWindow {
             );
         }
         let asked = self.asked(model, self.common.page);
+        field.judge();
         let answer = Answer {
+            judged: field.judged(),
             field,
             case,
             page: self.common.page,
@@ -889,10 +897,11 @@ impl MagneticFieldWindow {
             .map(|p| p.max_ut)
             .fold(0.0, f64::max);
         let summary = format!(
-            "\"{}\": {} profile(s), largest {largest:.2} µT{}; {} cut(s), {} volume(s){}, {} \
-             from above{}",
+            "\"{}\": {} profile(s), largest {} µT{}; {} cut(s), {} volume(s){}, {} \
+             from above{}{}",
             a.case,
             a.field.profiles.len(),
+            limit::shown(largest, a.field.limit_ut, 2),
             a.field
                 .limit_ut
                 .map_or(String::new(), |l| format!(" (limit {l} µT)")),
@@ -904,6 +913,7 @@ impl MagneticFieldWindow {
                 ""
             },
             a.field.grids.len(),
+            field_limit::summary(a.judged.as_ref()),
             crate::field_unsolved::summary(&a.field.notes),
         );
         crate::field_saved::report(
@@ -1517,11 +1527,13 @@ impl MagneticFieldWindow {
     /// Show in 3D.
     fn output_rows(&self, model: &Model, a: &Answer) -> Vec<ResultRow> {
         let mut rows = Vec::new();
+        let judged = a.judged.as_ref();
         for (k, p) in a.field.profiles.iter().enumerate() {
             rows.push(ResultRow {
                 kind: "Profile",
                 place: format!("{}–{} at {:.0} m", p.from, p.to, p.at),
-                max: format!("{:.3} µT", p.max_ut),
+                max: format!("{} µT", limit::shown(p.max_ut, a.field.limit_ut, 3)),
+                over: field_limit::over_text(judged, Kind::Profile, k),
                 note: format!("at {:.0} m from the axis", p.max_offset),
                 button: "Show plot",
                 action: RowAction::Plot(k),
@@ -1529,7 +1541,7 @@ impl MagneticFieldWindow {
             });
         }
         for (k, c) in a.field.cuts.iter().enumerate() {
-            let largest = c.values.values.iter().copied().fold(0.0, f64::max);
+            let (max, note) = field_limit::cut(judged, k, c, "µT", 1);
             rows.push(ResultRow {
                 kind: "Cut",
                 place: format!(
@@ -1542,8 +1554,9 @@ impl MagneticFieldWindow {
                     c.from,
                     c.to
                 ),
-                max: format!("{largest:.1} µT"),
-                note: "at the wires; isolines at the levels".into(),
+                max,
+                over: field_limit::over_text(judged, Kind::Cut, k),
+                note,
                 button: "Open cut",
                 action: field_results::open_cut(c, self.common.cut_width),
                 drawn: Some(k),
@@ -1572,11 +1585,15 @@ impl MagneticFieldWindow {
                 kind: "Volume",
                 place: format!("{}–{}", v.from, v.to),
                 max: format!("{} µT", levels.join(", ")),
-                note: if left > 0 {
-                    format!("{left} thin piece(s) left out")
-                } else {
-                    String::new()
-                },
+                over: None,
+                note: field_limit::volume(
+                    judged,
+                    if left > 0 {
+                        format!("{left} thin piece(s) left out")
+                    } else {
+                        String::new()
+                    },
+                ),
                 button: "Show in 3D",
                 action: match field_results::centre(meshes) {
                     Some(c) => {
@@ -1601,7 +1618,8 @@ impl MagneticFieldWindow {
             rows.push(ResultRow {
                 kind: "From above",
                 place: format!("{}–{}", g.from, g.to),
-                max: format!("{largest:.2} µT"),
+                max: format!("{} µT", limit::shown(largest, a.field.limit_ut, 2)),
+                over: field_limit::over_text(judged, Kind::Grid, k),
                 note: format!("{} × {} points", g.rows, g.columns),
                 button: "Show in 3D",
                 action,
@@ -1622,6 +1640,14 @@ impl MagneticFieldWindow {
         // wires missing from them before that.
         if let Some(Ok(a)) = &self.common.job.result {
             crate::field_unsolved::first(ui, &a.field.notes);
+            if let Some(what) = stale {
+                *run |= crate::revision::banner(ui, what, !self.common.job.running());
+            }
+            // Then what the limit says, and every note before the list: what
+            // is over it, what is not checked.
+            field_limit::verdict(ui, a.judged.as_ref(), &a.field.notes);
+            let notes = (a.field.notes.iter()).filter(|n| !crate::field_unsolved::is(n));
+            crate::field_common::notes_ui(ui, "magnetic-field-notes", notes);
             let rows = self.output_rows(model, a);
             match field_results::list(ui, "magnetic-field", &rows, &mut self.common.hidden) {
                 Some(RowAction::Plot(k)) => {
@@ -1654,9 +1680,6 @@ impl MagneticFieldWindow {
             }
             Some(Ok(a)) => a,
         };
-        if let Some(what) = stale {
-            *run |= crate::revision::banner(ui, what, !self.common.job.running());
-        }
         let m = &answer.field;
         ui.horizontal(|ui| {
             ui.label(format!(
@@ -1724,8 +1747,6 @@ impl MagneticFieldWindow {
                 .small(),
             );
         }
-        let notes = m.notes.iter().filter(|n| !crate::field_unsolved::is(n));
-        crate::field_common::notes_ui(ui, "magnetic-field-notes", notes);
         self.views_results_ui(ui, m, &answer.meshes);
         if !m.profiles.is_empty() {
             ui.separator();
@@ -1789,6 +1810,7 @@ impl MagneticFieldWindow {
                                 "along the line m",
                                 "max µT",
                                 "at m",
+                                "margin µT",
                                 "limit line m",
                                 "",
                             ] {
@@ -1807,8 +1829,10 @@ impl MagneticFieldWindow {
                                 }
                                 ui.label(format!("{:.1}", p.at));
                                 ui.label(format!("{:.1}", p.along_line));
-                                ui.label(format!("{:.3}", p.max_ut));
+                                let largest = Cells::new(p.max_ut, m.limit_ut, 3);
+                                largest.value(ui);
                                 ui.label(format!("{:.1}", p.max_offset));
+                                largest.margin(ui);
                                 ui.label(match p.limit {
                                     Some(l) => format!(
                                         "{:.1} … {:.1}{}",
@@ -1874,22 +1898,10 @@ impl MagneticFieldWindow {
                                 ui.label(format!("{:.2}", p.y));
                                 ui.label(format!("{:.2}", p.z));
                                 ui.label(format!("{:.2}", p.height));
-                                ui.label(format!("{:.4}", p.b_ut));
+                                let value = Cells::new(p.b_ut, m.limit_ut, 4);
+                                value.value(ui);
                                 ui.label(format!("{:.4}", p.major_ut));
-                                match p.margin_ut {
-                                    Some(x) if x < 0.0 => {
-                                        ui.label(
-                                            egui::RichText::new(format!("{x:.4}"))
-                                                .color(ui.visuals().error_fg_color),
-                                        );
-                                    }
-                                    Some(x) => {
-                                        ui.label(format!("{x:.4}"));
-                                    }
-                                    None => {
-                                        ui.label("—");
-                                    }
-                                }
+                                value.margin(ui);
                                 ui.end_row();
                             }
                         });

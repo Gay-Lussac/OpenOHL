@@ -24,7 +24,7 @@ from the wires where they hang in a weather case. On the 2D pages it also
 gives the **conductor surface gradient** (kV/cm), the input of the corona
 noise methods.
 
-![The Electric field window's Results on the synthetic line: the list of the profiles computed with their largest field, the header naming the weather case and the method, and the plot of one profile with the limit dashed](../images/fields/electric-field-results-plot.png)
+![The Electric field window's Results on the synthetic line: the list of the profiles computed with their largest field, the one over the limit in red with by how much, the header naming the weather case and the method, and the plot of one profile with the limit dashed](../images/fields/electric-field-results-plot.png)
 
 *The window's results: a profile per span and the plot of one.*
 
@@ -234,7 +234,7 @@ each is linked in its row.
 | **Ground from** | — | the surface of the checks | the surface of the checks; a terrain surface (TIN layer); the survey's ground points (*no terrain surface in the project*, *no survey point cloud* when there is none) | the ground under the profiles (their height), the cuts' and volumes' bottom and the floor's tiles ([theory](../theory/electric-field.md#where-the-ground-comes-from)); without any, straight between the structures' feet and level across |
 | … **within [m] of the spans** (the survey's points) | m | 250 | 20–2000 | the survey's ground points taken, made into a surface for the run |
 | **Voltage between phases**, per circuit (columns *circuit*, *system*, *voltage between phases*) | kV, rms between phases | the system's highest operating voltage (*the system's highest operating*), else its nominal (*the system's nominal — not on the safe side*, in red) | 0–2000 | each phase at it over √3 to earth, at its system's phase angle: the field grows in proportion ([theory](../theory/electric-field.md#the-voltage)). A typed value shows **highest** / **nominal** to set it back. **0 kV**: *voltage-free*, the circuit's wires at earth potential like the earth wires ([theory](../theory/electric-field.md#the-phase-arrangement-and-a-circuit-voltage-free)). A DC system: *DC: left out* |
-| **Limit [kV/m]**: **given** | kV/m | off (5 kV/m when ticked) | 0.001–1000 | the margin (limit − E) at every point, red below zero; **+ the limit** in 5 Views and levels draws it ([theory](../theory/electric-field.md#the-limit-and-the-margin)) |
+| **Limit [kV/m]**: **given** | kV/m | off (5 kV/m when ticked) | 0.001–1000 | the margin (limit − E) at every point, red below zero, and a verdict over the results; **+ the limit** in 5 Views and levels draws it ([theory](../theory/electric-field.md#the-limit-and-the-margin)) |
 | **Points**: **Points from CSV…**, **Clear** (P) | — | none | a CSV with a header naming `x`, `y` and `z` (elevation) or `height` (above the ground), optionally `name` | the field at each point (e.g. places of sensitive use), listed with its margin; *n points from file* beside it |
 | **Buildings** (C) | — | *none (Checks › Electrical › Buildings sets them up)* | a buildings preset; **Clear** | the cuts and places the Buildings window handed over, computed with the cuts (each cut across the line at its station, each place as a point) |
 
@@ -260,6 +260,8 @@ one that gives the highest field).
 
 **The limit and the margin.** At every point the margin is the limit
 minus E; on a profile its largest value and the margin there are listed.
+The results begin with how many places are over it
+([below](#the-results-column-by-column)).
 
 ![A profile of a field across the line with a limit dashed: the margin at a point as the limit minus the value, and the stretch of the profile at or above the limit](../images/fields/fields-limit.svg)
 
@@ -401,15 +403,35 @@ runs: the step, which floor is being solved, a bar, the time left;
 
 ## The results, column by column
 
-![The Results tab after a run of the 2D profiles page: the list of the profiles with their largest field and Show plot, the header with the weather case and the method, the charges per wire folded, the notes under their closed headings, a profile plotted](../images/fields/electric-field-results.png)
+![The Results tab after a run of the 2D profiles page: the red verdict with how many places are over the limit and the worst, the notes under their closed headings, the list of the profiles with their largest field and Show plot, the one over the limit in red, the header with the weather case and the method, the charges per wire folded, a profile plotted](../images/fields/electric-field-results.png)
 
+- **The verdict** (with a limit given), first: red *n of m places over the
+  limit*, with the worst and by how much, or green *All m places within
+  the limit*. Compared are the largest value of each profile, each given
+  point, and each cut at the height above the ground of 2 Scope; larger
+  than the limit is over it, exactly at it holds. A volume is drawn, not
+  compared. Where wires are missing from the field, an output was not
+  computed or only volumes were, the line says **NOT ALL CHECKED** and is
+  never green. Without a limit there is no verdict.
+- **The notes** under it: *Limits exceeded* names the places over the
+  limit, the worst first; then what was not checked or is not on the safe
+  side, among it that **a span is compared only at the places computed**
+  (one station per profile or cut, at its points): profiles, cuts and
+  points where the ground rises, on a balcony or beside another line, a
+  smaller step and a margin on the limit make up for it. Then what was
+  assumed, the voltages used, the structures' steel taken or left out, DC
+  systems left out.
 - **The list** of everything computed: **3D** (a tick, for what can be
   drawn in the 3D view: drawn or not), **Kind** (*Profile*, *Cut*,
   *Volume*), **Where** (the span and the station, m from its first
   structure), **Largest** (kV/m), **Note** (a profile: where the largest
   value lies, *at x m from the axis*), and **Show plot** (a profile),
   **Open cut** (a cross-section panel on the very plane computed) or
-  **Show in 3D** (a volume).
+  **Show in 3D** (a volume). With a limit a cut's *Largest* is the
+  value compared, at the height of 2 Scope above the ground (beside the
+  wires a field is over any limit); its note gives the largest at the
+  wires and from which height above the ground it is over the limit. **A
+  row over the limit is red** and says *over the limit by …*.
 - **Save in the library of performed checks as** [a name] and **Save in
   Performed checks**: keeps the run with its inputs.
 - **The header**, with **Export CSV…** beside it (every point): *In
@@ -422,17 +444,14 @@ runs: the step, which floor is being solved, a bar, the time left;
 - **Charges per wire** (folded): *section*, *span*, *kV to earth* (the
   phase's voltage to earth), *nC/m* (its charge per metre, the span's
   mean cross-section), *Hz*.
-- **The notes**: what was assumed or left out (red: not computed,
-  not all checked or not on the safe side), the voltages used, the
-  structures' steel taken or left out, DC systems left out.
 - **Profile** (a list: which profile is plotted) and its plot: E
   (kV/m) against the distance from the axis (m, right of the axis
   positive), the limit dashed.
 - **Profiles** (a click on a span shows that profile in the plot):
   *span*, *station m* (from the span's first structure),
   *max kV/m* (the largest E on the profile), *at m* (where: to the right
-  of the axis, looking along the line), *margin kV/m* (limit − max; red
-  below zero).
+  of the axis, looking along the line), *margin kV/m* (limit − max; the
+  value and its margin red over the limit).
 - **Points**: *name*, *x m*, *y m*, *z m* (elevation), *height m* (above
   the ground), *E kV/m*, *margin kV/m*.
 - **The views**: per cut and volume how far its drawings lie off their
@@ -643,5 +662,6 @@ the ground in it).
 
 `ohl electrical electric` runs the same calculation from the command line,
 `ohl electrical gradient` the surface gradient, `ohl electrical fields`
-both fields at once: [Analyses › Electrical: electric
+both fields at once, judged against the limit the same way (exit status
+1: something over it): [Analyses › Electrical: electric
 field](analyses.md#electrical-electric-field).

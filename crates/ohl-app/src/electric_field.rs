@@ -24,7 +24,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use eframe::egui;
+use ohl_document::limit;
 use ohl_electrical::electric::{self, CircuitVoltage, ElectricField, Settings};
+use ohl_electrical::limit::{Judged, Kind, Limited};
 use ohl_electrical::magnetic::{self, Model as FieldModel, StationSpec};
 use ohl_line::electrical::SystemKind;
 
@@ -37,6 +39,7 @@ use crate::field_common::{
     self, FieldPage, FieldShared, FieldStart, KeepStep, Spans, Stations, StoredCommon,
     beside_stations,
 };
+use crate::field_limit::{self, Cells};
 use crate::field_overlay::Level;
 use crate::field_results::{self, ResultRow, RowAction};
 use crate::job::save_csv;
@@ -62,6 +65,8 @@ pub struct Answer {
     pub ground_model: electric::GroundModel,
     /// The volumes' surfaces (level, mesh), in their order.
     pub meshes: Vec<(f64, Arc<ohl_electrical::contour::Mesh>)>,
+    /// Its places against the limit given (none: no limit).
+    pub judged: Option<Judged>,
     /// The points computed and the pieces, for the speed.
     pub work: f64,
     /// The conductor surface gradients of the 2D cross-sections (decided
@@ -713,11 +718,13 @@ impl ElectricFieldWindow {
     /// 3D.
     fn output_rows(&self, model: &Model, a: &Answer) -> Vec<ResultRow> {
         let mut rows = Vec::new();
+        let judged = a.judged.as_ref();
         for (k, p) in a.field.profiles.iter().enumerate() {
             rows.push(ResultRow {
                 kind: "Profile",
                 place: format!("{}–{} at {:.0} m", p.from, p.to, p.at),
-                max: format!("{:.3} kV/m", p.max_kv_m),
+                max: format!("{} kV/m", limit::shown(p.max_kv_m, a.field.limit_kv_m, 3)),
+                over: field_limit::over_text(judged, Kind::Profile, k),
                 note: format!("at {:.0} m from the axis", p.max_offset),
                 button: "Show plot",
                 action: RowAction::Plot(k),
@@ -725,7 +732,7 @@ impl ElectricFieldWindow {
             });
         }
         for (k, c) in a.field.cuts.iter().enumerate() {
-            let largest = c.values.values.iter().copied().fold(0.0, f64::max);
+            let (max, note) = field_limit::cut(judged, k, c, "kV/m", 2);
             rows.push(ResultRow {
                 kind: "Cut",
                 place: format!(
@@ -738,8 +745,9 @@ impl ElectricFieldWindow {
                     c.from,
                     c.to
                 ),
-                max: format!("{largest:.2} kV/m"),
-                note: "at the wires; isolines at the levels".into(),
+                max,
+                over: field_limit::over_text(judged, Kind::Cut, k),
+                note,
                 button: "Open cut",
                 action: field_results::open_cut(c, self.common.cut_width),
                 drawn: Some(k),
@@ -771,11 +779,15 @@ impl ElectricFieldWindow {
                     None => format!("{}–{}", v.from, v.to),
                 },
                 max: format!("{} kV/m", levels.join(", ")),
-                note: if left > 0 {
-                    format!("{left} thin piece(s) left out")
-                } else {
-                    String::new()
-                },
+                over: None,
+                note: field_limit::volume(
+                    judged,
+                    if left > 0 {
+                        format!("{left} thin piece(s) left out")
+                    } else {
+                        String::new()
+                    },
+                ),
                 button: "Show in 3D",
                 action: match field_results::centre(meshes) {
                     Some(c) => {
@@ -1105,6 +1117,7 @@ impl ElectricFieldWindow {
                 },
             )?;
             Ok(Answer {
+                judged: done.field.judged(),
                 field: done.field,
                 case: done.case,
                 page,
@@ -1156,7 +1169,9 @@ impl ElectricFieldWindow {
             .and_then(serde_json::Value::as_f64)
             .unwrap_or(self.ground_radius);
         let asked = self.asked(model, self.common.page);
+        field.judge();
         let answer = Answer {
+            judged: field.judged(),
             field,
             case,
             page: self.common.page,
@@ -1196,9 +1211,10 @@ impl ElectricFieldWindow {
             .map(|p| p.max_kv_m)
             .fold(0.0, f64::max);
         let summary = format!(
-            "\"{}\": {} profile(s), largest {largest:.3} kV/m{}; {} cut(s), {} volume(s){}{}",
+            "\"{}\": {} profile(s), largest {} kV/m{}; {} cut(s), {} volume(s){}{}{}",
             a.case,
             a.field.profiles.len(),
+            limit::shown(largest, a.field.limit_kv_m, 3),
             a.field
                 .limit_kv_m
                 .map_or(String::new(), |l| format!(" (limit {l} kV/m)")),
@@ -1209,6 +1225,7 @@ impl ElectricFieldWindow {
             } else {
                 ""
             },
+            field_limit::summary(a.judged.as_ref()),
             crate::field_unsolved::summary(&a.field.notes),
         );
         crate::field_saved::report(
@@ -1603,6 +1620,14 @@ impl ElectricFieldWindow {
         if let Some(Ok(a)) = &self.common.job.result {
             // Wires missing from the outputs: said before them.
             crate::field_unsolved::first(ui, &a.field.notes);
+            if let Some(what) = stale {
+                *run |= crate::revision::banner(ui, what, !self.common.job.running());
+            }
+            // Then what the limit says, and every note before the list: what
+            // is over it, what is not checked.
+            field_limit::verdict(ui, a.judged.as_ref(), &a.field.notes);
+            let notes = (a.field.notes.iter()).filter(|n| !crate::field_unsolved::is(n));
+            crate::field_common::notes_ui(ui, "electric-field-notes", notes);
             let rows = self.output_rows(model, a);
             match field_results::list(ui, "electric-field", &rows, &mut self.common.hidden) {
                 Some(RowAction::Plot(k)) => {
@@ -1635,9 +1660,6 @@ impl ElectricFieldWindow {
             }
             Some(Ok(a)) => a,
         };
-        if let Some(what) = stale {
-            *run |= crate::revision::banner(ui, what, !self.common.job.running());
-        }
         let m = &answer.field;
         ui.horizontal(|ui| {
             ui.label(format!(
@@ -1688,8 +1710,6 @@ impl ElectricFieldWindow {
                     );
                 });
         }
-        let notes = m.notes.iter().filter(|n| !crate::field_unsolved::is(n));
-        crate::field_common::notes_ui(ui, "electric-field-notes", notes);
         ui.label(
             egui::RichText::new(
                 "Not yet: isolines from above (the plan); places of sensitive use as objects of \
@@ -1769,9 +1789,10 @@ impl ElectricFieldWindow {
                                     self.common.shown = k;
                                 }
                                 ui.label(format!("{:.1}", p.at));
-                                ui.label(format!("{:.3}", p.max_kv_m));
+                                let largest = Cells::new(p.max_kv_m, m.limit_kv_m, 3);
+                                largest.value(ui);
                                 ui.label(format!("{:.1}", p.max_offset));
-                                margin(ui, m.limit_kv_m.map(|l| l - p.max_kv_m));
+                                largest.margin(ui);
                                 ui.end_row();
                             }
                         });
@@ -1809,8 +1830,9 @@ impl ElectricFieldWindow {
                                 ui.label(format!("{:.2}", p.y));
                                 ui.label(format!("{:.2}", p.z));
                                 ui.label(format!("{:.2}", p.height));
-                                ui.label(format!("{:.4}", p.e_kv_m));
-                                margin(ui, p.margin_kv_m);
+                                let value = Cells::new(p.e_kv_m, m.limit_kv_m, 4);
+                                value.value(ui);
+                                value.margin(ui);
                                 ui.end_row();
                             }
                         });
@@ -1900,21 +1922,6 @@ fn gradient_ui(ui: &mut egui::Ui, g: &ohl_electrical::surface_gradient::SurfaceG
             ui.label(egui::RichText::new(n).small().weak());
         }
     });
-}
-
-/// A margin, kV/m: red when below zero, a dash without a limit.
-fn margin(ui: &mut egui::Ui, m: Option<f64>) {
-    match m {
-        Some(x) if x < 0.0 => {
-            ui.label(egui::RichText::new(format!("{x:.4}")).color(ui.visuals().error_fg_color));
-        }
-        Some(x) => {
-            ui.label(format!("{x:.4}"));
-        }
-        None => {
-            ui.label("—");
-        }
-    }
 }
 
 /// Gives every step the steel of `model`'s structures ([`steel_of`]).

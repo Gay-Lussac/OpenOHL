@@ -19,6 +19,7 @@ use ohl_clearance::solve_notes::{self, FieldAt};
 use ohl_electrical::Sources;
 use ohl_electrical::contour::Mesh;
 use ohl_electrical::electric::{self, Charges3d, ElectricField};
+use ohl_electrical::limit::Limited;
 use ohl_electrical::magnetic::{
     self, FieldVolume, MagneticField, Model as FieldModel, Progress, Wires3d,
 };
@@ -33,7 +34,7 @@ use crate::field_unsolved::{self, Taken};
 use crate::model::{Model, Solved};
 
 /// A field and its engine, as a run needs them.
-pub(crate) trait FieldKind: Enveloped {
+pub(crate) trait FieldKind: Enveloped + Limited {
     /// The field in words.
     const WHAT: &'static str;
     /// The magnetic field ([`crate::offline_neighbours::field_notes`]).
@@ -478,6 +479,8 @@ impl Prepared {
         progress.set_stage(String::new());
         say_first(field.notes(), words);
         say_first(field.notes(), missing);
+        // Last, with every value as it is shown: against the limit.
+        field.judge();
         Ok(Done {
             meshes: crate::magnetic_field::views::take_meshes(field.volumes()),
             field,

@@ -89,6 +89,10 @@ fn what_is_over_its_limit() {
     ] {
         assert_eq!(super::category(note, Weight::Red), category, "{note}");
     }
+    // Its heading says that it is over: the short line does not again.
+    let n = "LIMIT EXCEEDED: 1 of 6 places over the limit of 5 kV/m: T2–T3 7.363 kV/m";
+    assert_eq!(super::category(n, Weight::Red), Category::Over);
+    assert_eq!(super::short(n), "1 of 6 places over the limit of 5 kV/m");
     let n = "structure T19: usage 120 %";
     assert_eq!(super::category(n, Weight::Plain), Category::Note);
 }

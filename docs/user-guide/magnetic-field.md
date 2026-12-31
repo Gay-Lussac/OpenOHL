@@ -278,7 +278,9 @@ compensating arrangement add up; compute the directions that occur.
 ![Two plots across the line 1 m above the ground for an invented double circuit: left the magnetic flux density with the phases alike and reversed, lower away from the line when reversed; right the electric field alike, reversed, and reversed with the right circuit voltage-free](../images/fields/fields-phasing.svg)
 
 **The limit, the margin and the limit line.** At every point the margin
-is the limit minus B; on every profile the stretch at or above the limit
+is the limit minus B, and the results begin with how many places are over
+the limit ([below](#the-results-column-by-column)); on every profile the
+stretch at or above the limit
 (the limit line's width at that height), *(beyond)* when it reaches past
 the profile's end — widen the profile.
 
@@ -409,15 +411,35 @@ ends the run.
 
 ## The results, column by column
 
-![The Results tab after a run of the 2D profiles page: the list of the profiles with their largest field and Show plot, the currents used (Example 1 at 800 A, the branch at 400 A), the notes under their closed headings, the profile plotted with the limit dashed](../images/fields/magnetic-field-results-plot.png)
+![The Results tab after a run of the 2D profiles page, scrolled to the plot: the list of the profiles, each over the limit in red with by how much, the currents used (Example 1 at 800 A, the branch at 400 A), the profile plotted with the limit dashed, the table of the profiles with their margins](../images/fields/magnetic-field-results-plot.png)
 
+- **The verdict** (with a limit given), first: red *n of m places over the
+  limit*, with the worst and by how much, or green *All m places within
+  the limit*. Compared are the largest value of each profile, each given
+  point, and each cut at the height above the ground of 2 Scope; larger
+  than the limit is over it, exactly at it holds. A volume is drawn, not
+  compared. Where wires are missing from the field, an output was not
+  computed or only volumes were, the line says **NOT ALL CHECKED** and is
+  never green. Without a limit there is no verdict.
+- **The notes** under it: *Limits exceeded* names the places over the
+  limit, the worst first; then what was not checked or is not on the safe
+  side, among it that **a span is compared only at the places computed**
+  (one station per profile or cut, at its points): profiles, cuts and
+  points where the ground rises, on a balcony or beside another line, a
+  smaller step and a margin on the limit make up for it. Then what was
+  assumed (the balanced currents far from the line among what is not on the
+  safe side).
 - **The list** of everything computed: **3D** (a tick, for what can be
   drawn in the 3D view: drawn or not), **Kind** (*Profile*, *Cut*,
   *Volume*, *From above* — a horizontal grid, which the window no longer
   asks), **Where** (the span and the station), **Largest** (µT), **Note**
   (a profile: where the largest value lies, *at x m from the axis*), and
   **Show plot**, **Open cut** (a cross-section panel on the very plane
-  computed) or **Show in 3D**.
+  computed) or **Show in 3D**. With a limit a cut's *Largest* is the
+  value compared, at the height of 2 Scope above the ground (beside the
+  wires a field is over any limit); its note gives the largest at the
+  wires and from which height above the ground it is over the limit. **A
+  row over the limit is red** and says *over the limit by …*.
 - **Save in the library of performed checks as** [a name] and **Save in
   Performed checks**: keeps the run with its inputs.
 - **The header**, with **Export CSV…** beside it (every point): *In
@@ -428,9 +450,6 @@ ends the run.
   current in the notes); with the earth wires on, *earth wire S T1–T2: x
   A at y°* per span and *structure T: x A at y° into the ground through
   R Ω* (*(assumed)*: the 10 Ω).
-- **The notes**: what was assumed or left out (red: not computed,
-  not all checked or not on the safe side — the balanced currents far
-  from the line among them).
 - **Profile** (a list: which profile is plotted) and its plot: B (µT)
   against the distance from the axis (m, right of the axis positive),
   the largest over the cycle as a thinner line under it, the limit
@@ -439,7 +458,8 @@ ends the run.
   *span*, *station m* (from the span's first structure),
   *along the line m* (from the line's first structure, the spans' lengths
   summed), *max µT* (the largest B), *at m* (where: to the right of the
-  axis, looking along the line), *limit line m* (from … to, m from the
+  axis, looking along the line), *margin µT* (limit − max; the value and
+  its margin red over the limit), *limit line m* (from … to, m from the
   axis, where B is at or above the limit; *(beyond)*: past the profile's
   end; *below the limit*), and **⚠ n** (warnings: 2D near an angle or a
   change of arrangement, the line too short for five times the reach —
@@ -596,5 +616,6 @@ unsafe and what makes it safe:
 ## Without the window
 
 `ohl electrical magnetic` runs the same calculation from the command line
-(`ohl electrical fields` runs both fields at once):
+(`ohl electrical fields` runs both fields at once), judged against the
+limit the same way (exit status 1: something over it):
 [Analyses › Electrical: magnetic field](analyses.md#electrical-magnetic-field).

@@ -515,6 +515,23 @@ fn apart<'b>(a: &str, b: &'b str) -> Option<(usize, usize, &'b str)> {
 /// `{pulls}`: the names or the numbers in it).
 const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
     (
+        "a span is compared with the limit only at the places computed",
+        Some(About::Values),
+        Some(
+            "The limit is compared at one station per span, at points: more elsewhere is not seen",
+        ),
+    ),
+    (
+        "not every place asked was compared with the limit",
+        Some(About::Values),
+        Some("Not every place asked was compared with the limit"),
+    ),
+    (
+        "nothing was compared with the limit",
+        Some(About::Values),
+        Some("Nothing was compared with the limit"),
+    ),
+    (
         "the wire is too slack to be solved",
         Some(About::Wires),
         Some("Not sagged: so low a tension makes the wire too slack to be solved"),
@@ -1361,6 +1378,8 @@ const MARKS: [&str; 3] = [NOT_ALL_CHECKED, NOT_CHECKED, NOT_SAFE];
 
 fn said(note: &str) -> Said {
     let note = note.trim_start().trim_start_matches("• ");
+    // (Its heading says it, or [`Category::lead`].)
+    let note = note.strip_prefix("LIMIT EXCEEDED: ").unwrap_or(note);
     let mark = |s: &str| {
         (MARKS.iter())
             .filter_map(|m| s.find(m).map(|k| (k, k + m.len())))

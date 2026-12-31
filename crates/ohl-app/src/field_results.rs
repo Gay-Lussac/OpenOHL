@@ -54,6 +54,8 @@ pub struct ResultRow {
     pub place: String,
     /// Its largest value, with its unit.
     pub max: String,
+    /// By how much it is over the limit given: the row is red.
+    pub over: Option<String>,
     /// What else to know.
     pub note: String,
     /// Its button's text and what it does.
@@ -124,9 +126,20 @@ pub fn list(
                             }
                         }
                         ui.label(r.kind);
-                        ui.label(&r.place);
-                        ui.label(&r.max);
-                        ui.label(egui::RichText::new(&r.note).small().weak());
+                        match &r.over {
+                            Some(by) => {
+                                let red = ui.visuals().error_fg_color;
+                                ui.colored_label(red, &r.place);
+                                ui.colored_label(red, &r.max);
+                                let note = format!("{by}; {}", r.note);
+                                ui.label(egui::RichText::new(note).small().color(red));
+                            }
+                            None => {
+                                ui.label(&r.place);
+                                ui.label(&r.max);
+                                ui.label(egui::RichText::new(&r.note).small().weak());
+                            }
+                        }
                         let enabled = r.action != RowAction::None;
                         if ui
                             .add_enabled(enabled, egui::Button::new(r.button).small())

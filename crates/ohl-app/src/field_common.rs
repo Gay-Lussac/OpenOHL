@@ -1358,11 +1358,12 @@ pub fn steps_planned(kinds: &[(usize, usize)], unsolved: bool, more: usize) -> u
 }
 
 /// How a note of a field run or of an offline working set is written: what was
-/// not computed, not checked or is not on the safe side and a stale export red,
+/// not computed, over the limit, not checked or not on the safe side and a stale export red,
 /// an export's "may be stale" in the warning colour, the others plain.
 fn note_tone(n: &str) -> crate::check_help::Tone {
     use crate::check_help::Tone;
-    if n.starts_with("NOT COMPUTED") || ohl_document::is_warning(n) || n.contains("STALE") {
+    let red = ["NOT COMPUTED", "LIMIT EXCEEDED"];
+    if red.iter().any(|w| n.starts_with(w)) || ohl_document::is_warning(n) || n.contains("STALE") {
         Tone::Red
     } else if n.starts_with("They may be stale") {
         Tone::Warning
