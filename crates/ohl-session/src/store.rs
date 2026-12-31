@@ -460,6 +460,8 @@ pub trait Store: Send {
     fn mark_undone_after(&self, by: i64, seq: i64, line: &str) -> Result<(), SessionError>;
     /// Every entry, oldest first.
     fn entries(&self) -> Result<Vec<EntryRow>, SessionError>;
+    /// The commands (JSON) of the entries of kind `kind`, oldest first.
+    fn commands_of(&self, kind: &str) -> Result<Vec<String>, SessionError>;
     /// Entry `seq`.
     fn entry(&self, seq: i64) -> Result<Option<EntryRow>, SessionError>;
     /// The objects of entry `seq` (JSON).

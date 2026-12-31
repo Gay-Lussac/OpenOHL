@@ -30,7 +30,7 @@ const KEEP_LIVE: std::time::Duration = std::time::Duration::from_secs(2);
 /// An edit's report with the routes outside the working set it made out of
 /// date, on a line of its own ([`crate::notices::plain`] keeps it in the
 /// short sentence).
-fn with_notice(report: String, notice: Option<String>) -> String {
+pub(crate) fn with_notice(report: String, notice: Option<String>) -> String {
     match notice {
         Some(n) => format!("{report}\n{n}"),
         None => report,

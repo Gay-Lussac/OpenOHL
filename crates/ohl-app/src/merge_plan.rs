@@ -818,6 +818,11 @@ fn revert(s: &Session, revision: &str, choices: &Choices) -> Result<Raw, String>
     let settled = conflicts.iter().all(|c| c.chosen.is_some());
     let nothing = settled && merged == working;
     let changes = diff(&working, &merged);
+    let notes = if nothing {
+        Vec::new()
+    } else {
+        s.releases_notes(&merged).map_err(text)?
+    };
     Ok(Raw {
         names: Names::revert(s.current_line(), rev.short()),
         headline: if nothing {
@@ -840,7 +845,7 @@ fn revert(s: &Session, revision: &str, choices: &Choices) -> Result<Raw, String>
         conflicts,
         before: None,
         merged: Some((merged, changes)),
-        notes: Vec::new(),
+        notes,
         refusal: uncommitted(s)?,
         nothing,
         here: true,

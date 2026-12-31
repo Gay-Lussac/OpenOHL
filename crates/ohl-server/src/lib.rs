@@ -2890,6 +2890,8 @@ mod feed_tests;
 #[cfg(test)]
 mod hardening_tests;
 #[cfg(all(test, feature = "network"))]
+mod held_releases_tests;
+#[cfg(all(test, feature = "network"))]
 mod library_tests;
 #[cfg(test)]
 mod mark_tests;

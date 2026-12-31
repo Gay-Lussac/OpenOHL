@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (a state brought back leaves the routes' library releases)
+
+Built, in active development (not approved yet). [Guide](../user-guide/versions.md#routes-on-library-releases-of-their-own). No file format, protocol or schema
+changes.
+
+- **What was wrong:** a revert, a branch rolled back to a revision, a merge where library files differ and a bundle imported into a branch deleted the entries of the
+  library releases that routes hold of their own, because no revision keeps them. The route was then read with the line's own wires, structure types and insulators,
+  and nothing said so; on a network its pins still named the release. A branch made from a tag or an older revision started without them too.
+- **Now** the entries stay as the branch holds them, as for a comparison with a revision, and that is said in the plan of the merge or revert, with the result and in the log. A
+  branch made from a tag or a revision takes those the branch worked on holds.
+- **A route that comes back** and has none any more, though the log shows it held some, is said **NOT CHECKED** in red and, on the main branch, marked out of date. It is
+  not taken for a route of the line's own libraries.
+- **On a network** whoever brought the state back is told, by the notice message there is.
+
 ## 2026-12-31 (a look at the points and their export only read the project)
 
 Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/project.md). No calculation and no file format changes.

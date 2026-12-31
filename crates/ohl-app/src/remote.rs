@@ -721,8 +721,17 @@ impl Model {
         let user = e.user.clone();
         let line = e.session.current_line().to_owned();
         match ohl_server::execute(&mut e.session, &user, &line, &op)? {
-            Some(applied) => self.sync(what, applied, started),
-            None => Ok(what.to_owned()),
+            Some(applied) => {
+                let notice = applied.notice.clone();
+                self.sync(what, applied, started)
+                    .map(|m| crate::edit::with_notice(m, notice))
+            }
+            // (A branch not worked on rolled back: what it says.)
+            None => {
+                let said = matches!(op, Op::RollBackLine { .. })
+                    .then(|| e.session.said_of_roll_back().map(str::to_owned));
+                Ok(crate::edit::with_notice(what.to_owned(), said.flatten()))
+            }
         }
     }
 
@@ -741,6 +750,18 @@ impl Model {
         // What it edits of the working set, to name what someone else takes
         // out of it before the answer.
         let network = r.network.is_some();
+        // A state brought back: what it says is told with the result.
+        let rolls_back = matches!(op, Op::RollBackLine { .. });
+        let brings_back = rolls_back
+            || matches!(
+                op,
+                Op::Merge { .. }
+                    | Op::MergeReview { .. }
+                    | Op::MergeRouteBranch { .. }
+                    | Op::Revert { .. }
+                    | Op::BringIn { .. }
+            );
+        let mut told = Vec::new();
         let edited: Vec<(ohl_session::Kind, String)> = (op.targets().filter(|_| network))
             .into_iter()
             .flatten()
@@ -769,6 +790,9 @@ impl Model {
             };
             match r.link.recv_timeout(Duration::from_millis(50)) {
                 Some(Incoming::Msg(m)) => {
+                    if let (true, ServerMsg::Notice { text }) = (brings_back, &m) {
+                        told.push(text.clone());
+                    }
                     if let Some(a) = self.take(m, Some(id), &mut applied, &mut others) {
                         break a;
                     }
@@ -782,12 +806,20 @@ impl Model {
                 None => {}
             }
         };
+        // (A project's server: its copy here carried it out, last.)
+        if brings_back && !network {
+            let own = applied.last().and_then(|a| a.notice.clone());
+            let of_branch = (self.session().filter(|_| rolls_back))
+                .and_then(|s| s.said_of_roll_back().map(str::to_owned));
+            told.extend(of_branch.or(own));
+        }
+        let told = (!told.is_empty()).then(|| told.join("\n"));
         let synced = match merge(applied) {
             Some(a) => Some(self.sync(what, a, started)?),
             None => None,
         };
         match answer {
-            Ok(done) => Ok(synced.unwrap_or(done)),
+            Ok(done) => Ok(crate::edit::with_notice(synced.unwrap_or(done), told)),
             Err(e) => {
                 let gone: Vec<(ohl_session::Kind, String)> = (edited.into_iter())
                     .filter(|(k, id)| self.session().is_some_and(|s| !s.has_object(*k, id)))

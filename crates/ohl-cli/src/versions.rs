@@ -1133,6 +1133,9 @@ fn outcome(what: &str, o: &MergeOutcome) {
             a.objects.len(),
             a.sections.len()
         );
+        for l in a.notice.iter().flat_map(|n| n.lines()) {
+            println!("  {l}");
+        }
     }
     if o.libraries_changed {
         println!("  library files changed");

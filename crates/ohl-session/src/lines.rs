@@ -1285,7 +1285,10 @@ impl Session {
             // The revision's line with its library files (decided
             // 2026-10-23; lines made from a revision started without them
             // before).
-            let objects = base.clone();
+            let mut objects = base.clone();
+            // Its routes on the library releases of their own held now by
+            // the branch worked on: no revision keeps them.
+            objects.extend(self.held_releases());
             (objects, Some((rev, base)))
         };
         let revision = base.as_ref().map(|(rev, _)| rev.clone());
@@ -1330,7 +1333,15 @@ impl Session {
                 Some(p) if base.as_ref().is_some_and(|(rev, _)| *rev == p.revision) => {
                     let p = *p;
                     self.trees_lock().insert(name.clone(), p.tree);
-                    p.state
+                    let mut state = p.state;
+                    let held = self.held_releases();
+                    if !held.is_empty() {
+                        state.objects.extend(held);
+                        let entries = crate::route_entries_of(&state.objects);
+                        state.line.route_libraries =
+                            std::sync::Arc::new(crate::route_libraries_from(&entries));
+                    }
+                    state
                 }
                 _ => self.line_state(&name, objects, false)?,
             }
@@ -1669,6 +1680,7 @@ impl Session {
             if parent.as_deref() != Some(rev.as_str()) {
                 s.record(admin, &format!("Rolled back to {}", short(&rev)))?;
             }
+            s.roll_back_said = applied.as_ref().and_then(|a| a.notice.clone());
             Ok(applied)
         })
     }

@@ -913,6 +913,13 @@ impl Session {
                 plan.problem = plan.merged.line().err().map(|e| e.to_string());
             }
         }
+        let said = self.releases_said(&plan.merged)?;
+        let said = if plan.libraries {
+            said
+        } else {
+            said.not_checked()
+        };
+        notes.extend(said.notes());
         plan.notes = notes;
         plan.changes = if plan.libraries {
             diff(&working, &plan.merged)

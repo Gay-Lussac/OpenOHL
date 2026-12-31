@@ -521,3 +521,53 @@ fn a_review_with_a_conflict_is_settled_and_merged_into_its_target() {
         .position;
     assert_eq!((p[0], p[1]), (start[0] + 4.0, start[1]), "phase 1's T3");
 }
+
+/// A revert leaves a route on the library release of its own: said in its
+/// plan and with its result, the line read with the route's wire as before.
+#[test]
+fn a_revert_says_that_the_routes_releases_stay() {
+    let m = synthetic_project("revert-held-releases");
+    let sources = m.sources.clone();
+    drop(m);
+    let mut s = ohl_session::Session::open(&sources.file).unwrap();
+    let file = "acsr-examples.ohlw";
+    let text = std::fs::read_to_string(root().join("libraries/cables").join(file)).unwrap();
+    // (A wire 25 % heavier than the model's of that name: INVENTED.)
+    let entry = ohl_session::country::RouteEntry {
+        kind: "cables".into(),
+        file: file.into(),
+        entry: "acsr-drake-26-7".into(),
+        version: "0123456789abcdef".into(),
+        text: text.replace("\"1.094 lbm/ft\"", "\"1.3675 lbm/ft\""),
+        routes: vec!["branch".into()],
+    };
+    let entries = [(entry.id(), Some(entry))];
+    s.library_pins_update_with("tester", &[], &entries, &Default::default(), "pinned")
+        .unwrap()
+        .unwrap();
+    s.commit("tester", "pinned").unwrap();
+    let p = s.line().structure("T2").unwrap().position;
+    let moved = ohl_session::Command::MoveStructure {
+        id: "T2".into(),
+        position: [p[0] + 2.0, p[1], p[2]],
+    };
+    s.apply("tester", moved).unwrap();
+    let revision = s.commit("tester", "T2 moved").unwrap().id;
+    drop(s);
+
+    let mut m = solved_all(model::load(sources, &|_| {}).unwrap());
+    let stay = "The library releases of their own that route branch holds stay as they are now";
+    let source = Source::Revert { revision };
+    let none = Default::default();
+    let plan = crate::merge_plan::work_out(&source, m.session().unwrap(), &none).unwrap();
+    assert!(
+        plan.notes.iter().any(|n| n.contains(stay)),
+        "{:?}",
+        plan.notes
+    );
+    let (what, op) = source.op("main", &none, None);
+    let said = m.project_op(&what, op).unwrap();
+    assert!(said.contains(stay), "{said}");
+    assert_eq!(m.line.structure("T2").unwrap().position, p);
+    assert_eq!(m.line.route_libraries.of_route("branch"), 1);
+}

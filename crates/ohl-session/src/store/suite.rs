@@ -1102,6 +1102,10 @@ pub fn session_transcript(open: Open<'_>, name: &str) -> String {
                 .map(|n| n.split(':').next().unwrap_or_default().split(' ').next())
         );
     }
+    let pins: Vec<Command> = (s.conn.commands_of("library_pins").unwrap().iter())
+        .map(|c| serde_json::from_str(c).unwrap())
+        .collect();
+    let _ = writeln!(out, "commands of the pins: {pins:?}");
     for r in s.refs().unwrap() {
         let _ = writeln!(out, "ref {} {:?}", r.name, r.kind);
     }

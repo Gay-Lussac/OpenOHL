@@ -774,6 +774,14 @@ impl Store for PgStore {
             .collect())
     }
 
+    fn commands_of(&self, kind: &str) -> Result<Vec<String>, SessionError> {
+        let rows = self.rows(
+            "SELECT command FROM oplog WHERE line_id = $1 AND kind = $2 ORDER BY seq",
+            &[&self.line, &kind],
+        )?;
+        Ok(rows.iter().map(|r| r.get(0)).collect())
+    }
+
     fn entry(&self, seq: i64) -> Result<Option<EntryRow>, SessionError> {
         Ok(self
             .row(ENTRY, &[&self.line, &seq])?

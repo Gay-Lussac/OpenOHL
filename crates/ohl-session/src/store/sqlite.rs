@@ -994,6 +994,14 @@ impl Store for SqliteStore {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    fn commands_of(&self, kind: &str) -> Result<Vec<String>, SessionError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT command FROM oplog WHERE kind = ?1 ORDER BY seq")?;
+        let rows = stmt.query_map(params![kind], |r| r.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     fn entry(&self, seq: i64) -> Result<Option<EntryRow>, SessionError> {
         Ok(self
             .conn

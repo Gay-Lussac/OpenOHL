@@ -4294,6 +4294,9 @@ impl NetHost {
         {
             self.notify_stale(code, user, a.seq);
         }
+        if let Some((client, _)) = answers {
+            self.tell_brought_back(client, code, &rights, op, applied.as_ref());
+        }
         // Protocol 5: the routes out of date, to who works on them (read
         // again but after an edit that marked none).
         if applied.as_ref().is_none_or(|a| a.notice.is_some())
@@ -4319,6 +4322,40 @@ impl NetHost {
             started.elapsed().as_secs_f64() * 1e3,
         );
         Ok(())
+    }
+
+    /// Tells `client`, who brought a state of model `code` back with `op`,
+    /// what the session said of it: the library releases the routes hold
+    /// stay as they are, or a route came back without its own.
+    fn tell_brought_back(
+        &mut self,
+        client: u64,
+        code: &str,
+        rights: &UserRights,
+        op: &Op,
+        applied: Option<&ohl_session::Applied>,
+    ) {
+        let said = match op {
+            // (Of whichever branch.)
+            Op::RollBackLine { .. } => {
+                (self.models.get(code)).and_then(|m| m.session.said_of_roll_back())
+            }
+            Op::Merge { .. }
+            | Op::MergeReview { .. }
+            | Op::MergeRouteBranch { .. }
+            | Op::Revert { .. }
+            | Op::BringIn { .. } => applied.and_then(|a| a.notice.as_deref()),
+            _ => None,
+        };
+        let Some(said) = said.map(str::to_owned) else {
+            return;
+        };
+        let text = if self.sanitise(rights, &said) == said {
+            said
+        } else {
+            "it reaches routes you may not see: what it says of them is in the log".to_owned()
+        };
+        self.push(client, None, None, Some(ServerMsg::Notice { text }));
     }
 
     /// Tells the owners of the routes log entry `seq` of model `code` made

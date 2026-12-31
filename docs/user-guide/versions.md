@@ -152,6 +152,27 @@ command in the working state and a revision with two parents.
 `revert` works the same way: the changes of one revision are taken out of
 the working state; changes made to the same fields since are conflicts.
 
+### Routes on library releases of their own
+
+A route of a network's line may be [pinned to library releases of its
+own](ohl-server.md#the-library-pins-of-a-route-window). No revision keeps
+them. A state brought back — a revert, a branch rolled back, a merge where
+library files differ, a bundle imported — therefore leaves the routes on the
+releases they hold **now**, and says so before (in the merge's or revert's
+window), with the result and in the log (*The library releases of their own that route R holds stay as
+they are now*). A branch made from a tag or an older revision starts with those
+the branch worked on holds. To go back to an earlier release, choose it for the
+route again.
+
+A route that was deleted and comes back this way may have lost its releases
+meanwhile (the next change of the line's pins drops those of routes that are not
+there). It is then read with the line's own libraries, and that is said in red:
+*NOT CHECKED: route R is back without the library releases it once held
+(wires)*. On the main branch its results are marked out of date. Why it
+matters: with a lighter wire or a weaker type than its own, its sags,
+tensions and loads can come out too low. Choose its releases again, then check
+the route.
+
 ## Branches and tags
 
 `ohl project branch example.ohl NAME --user U [--at REV]` makes a branch;

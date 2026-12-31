@@ -5405,7 +5405,10 @@ takes which entries (`Line::route_libraries`, not stored in the line
 file: made from these rows when the line is read). The rows change only
 with the pins (`Session::library_pins_update_with`, one log entry of kind
 `library_pins`; a user's command putting or deleting one is refused) and
-always the whole way (the line made again). Marked out of date are the
+always the whole way (the line made again). No revision or tree holds
+them: a state brought back (`Session::set_working`) leaves the rows as the
+branch has them, and a branch made from a revision takes those of the
+branch worked on (since 2026-12-31). Marked out of date are the
 routes of every element using a changed entry **and of the structures it
 stands on** (since 2026-12-27; before, a route's pins marked that route
 alone). The rights read a row as the entry of its library file

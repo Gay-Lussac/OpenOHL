@@ -2553,8 +2553,10 @@ impl Session {
 
     /// Makes `target` the working state: one logged, undoable command for
     /// the line; library files replaced (not logged, as all library
-    /// changes). Returns the command applied (`None`: the line did not
-    /// change) and whether library files changed.
+    /// changes). The library releases of their own that the routes hold stay
+    /// ([`crate::held_releases`]): no state keeps them. Returns the command
+    /// applied (`None`: the line did not change) and whether library files
+    /// changed.
     pub(crate) fn set_working(
         &mut self,
         user: &str,
@@ -2597,7 +2599,8 @@ impl Session {
             }
         }
         for key in self.objects.keys() {
-            if !target_objects.contains_key(key) {
+            let of_a_route = key.0 == Kind::Library && crate::country::is_route_entry_id(&key.1);
+            if !of_a_route && !target_objects.contains_key(key) {
                 prims.push(Command::Delete {
                     kind: key.0,
                     id: key.1.clone(),
@@ -2608,9 +2611,10 @@ impl Session {
         let applied = if prims.is_empty() {
             None
         } else {
+            let said = self.releases_said(target)?;
             // The command and its note: one unit.
             Some(self.unit(|s| {
-                let a = s.apply_as(
+                let mut a = s.apply_as(
                     user,
                     Command::Batch { commands: prims },
                     "do",
@@ -2618,7 +2622,7 @@ impl Session {
                     false,
                     false,
                 )?;
-                s.conn.set_entry_note(a.seq, note)?;
+                s.say_releases(user, &mut a, note, &said)?;
                 Ok(a)
             })?)
         };
@@ -2671,8 +2675,9 @@ impl Session {
         if prims.is_empty() {
             return Ok((None, false));
         }
+        let said = self.releases_said(target)?.not_checked();
         let applied = self.unit(|s| {
-            let a = s.apply_as(
+            let mut a = s.apply_as(
                 user,
                 Command::Batch { commands: prims },
                 kind,
@@ -2680,7 +2685,7 @@ impl Session {
                 false,
                 false,
             )?;
-            s.conn.set_entry_note(a.seq, note)?;
+            s.say_releases(user, &mut a, note, &said)?;
             Ok(a)
         })?;
         Ok((Some(applied), false))
@@ -2740,6 +2745,7 @@ impl Session {
             plan.merged = self.revision_state(&theirs)?;
             plan.changes = diff(&working, &plan.merged);
             plan.problem = plan.merged.line().err().map(|e| e.to_string());
+            plan.notes.extend(self.releases_said(&plan.merged)?.notes());
             return Ok(plan);
         };
         // The history read once for the plan's walks.
@@ -2862,6 +2868,12 @@ impl Session {
             Some(keys) => diff(&working.only(keys), &plan.merged.only(keys)),
             None => diff(&working, &plan.merged),
         };
+        let said = self.releases_said(&plan.merged)?;
+        let said = match &plan.local {
+            Some(_) => said.not_checked(),
+            None => said,
+        };
+        plan.notes.extend(said.notes());
         Ok(plan)
     }
 
