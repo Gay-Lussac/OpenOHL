@@ -461,6 +461,9 @@ fn surface_name(source: &str) -> String {
 /// Why the model has no ground from its LiDAR points, in words (none
 /// without a point cloud).
 fn no_lidar_ground(model: &Model) -> Option<String> {
+    if let Some(why) = crate::cloud_choice::words(model.clouds_unchosen()) {
+        return Some(why);
+    }
     model.cloud.as_ref()?;
     if let Some(why) = model.checks_wait() {
         return Some(why);

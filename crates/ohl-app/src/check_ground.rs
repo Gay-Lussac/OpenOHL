@@ -195,22 +195,34 @@ pub fn of_checks(model: &Model) -> Ground {
 /// where files of an import are lost and gone on without
 /// ([`Model::points_missing`]), in the words of a list of what was not
 /// checked: the files not in the cloud, and those that were not as one of
-/// the surfaces was built. Empty: nothing.
+/// the surfaces was built. First that no points are read, where the project
+/// has several clouds and none is chosen ([`crate::cloud_choice`]). Empty:
+/// nothing.
 pub fn missing<'a>(
     model: &Model,
     on: impl IntoIterator<Item = Option<&'a str>>,
     points: bool,
 ) -> Vec<String> {
     use ohl_pointcloud::importing::{built_without_words, without_words};
-    missing_in(model, on, points, without_words, built_without_words)
+    let unchosen = crate::cloud_choice::words;
+    missing_in(
+        model,
+        on,
+        points,
+        unchosen,
+        without_words,
+        built_without_words,
+    )
 }
 
-/// [`missing`] in the words `of_points` of the files not in the cloud and
-/// `of_surface` of those a surface was built without.
+/// [`missing`] in the words `unchosen` of the clouds of which none is
+/// chosen, `of_points` of the files not in the cloud and `of_surface` of
+/// those a surface was built without.
 fn missing_in<'a>(
     model: &Model,
     on: impl IntoIterator<Item = Option<&'a str>>,
     points: bool,
+    unchosen: impl Fn(&[String]) -> Option<String>,
     of_points: impl Fn(&[String]) -> Option<String>,
     of_surface: impl Fn(&str, &[String]) -> Option<String>,
 ) -> Vec<String> {
@@ -221,6 +233,9 @@ fn missing_in<'a>(
             .any(|n| names(std::slice::from_ref(n)) == f.as_str())
     };
     let mut lidar = points;
+    // (Of several clouds none is read, and there is no ground: it would be
+    // made of the one chosen.)
+    let mut none_read = points;
     let mut built = Vec::new();
     for own in on {
         let stored = own
@@ -228,6 +243,7 @@ fn missing_in<'a>(
             .or_else(|| model.ground_source.strip_prefix("surface "));
         let Some(name) = stored else {
             lidar |= model.ground_from_lidar && model.ground_source.is_empty();
+            none_read |= model.ground.is_none();
             continue;
         };
         let Some(source) = crate::surfaces::source_of(model, name) else {
@@ -245,7 +261,10 @@ fn missing_in<'a>(
     }
     built.dedup();
     let now = lidar.then(|| of_points(now)).flatten();
-    now.into_iter().chain(built).collect()
+    let none = none_read
+        .then(|| unchosen(model.clouds_unchosen()))
+        .flatten();
+    none.into_iter().chain(now).chain(built).collect()
 }
 
 /// [`missing`] as notes with a result.
@@ -254,11 +273,13 @@ pub fn missing_notes<'a>(
     on: impl IntoIterator<Item = Option<&'a str>>,
     points: bool,
 ) -> Vec<String> {
+    let none = crate::cloud_choice::words(model.clouds_unchosen());
     let words = missing(model, on, points);
-    words
-        .iter()
-        .map(|w| ohl_pointcloud::importing::as_note(w))
-        .collect()
+    let note = |w: &String| match none.as_ref() == Some(w) {
+        true => crate::cloud_choice::note(model),
+        false => Some(ohl_pointcloud::importing::as_note(w)),
+    };
+    words.iter().filter_map(note).collect()
 }
 
 /// [`missing_notes`] of what is drawn: on the ground shown and the checks'
@@ -280,6 +301,7 @@ pub fn missing_drawn(model: &Model, points: bool) -> Option<String> {
         model,
         on,
         points,
+        crate::cloud_choice::short_words,
         short_words,
         built_short_words,
     ));
@@ -356,6 +378,7 @@ pub fn is_ground_line(note: &str) -> bool {
         || note.starts_with(&format!("{PREFIX} of rule"))
         || note.starts_with(&format!("{PREFIX} — NOT ON THE SAFE SIDE"))
         || ohl_pointcloud::importing::is_note(note)
+        || crate::cloud_choice::is_note(note)
 }
 
 /// Shows the lines of `notes` that name the ground, small; a NOT ON THE

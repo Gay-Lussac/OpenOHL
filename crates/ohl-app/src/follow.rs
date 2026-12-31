@@ -440,7 +440,8 @@ impl Follow {
             }
         }
         let Some(spec) = model.cloud.clone() else {
-            self.status = "no point cloud in this project".into();
+            self.status = crate::cloud_choice::words(model.clouds_unchosen())
+                .unwrap_or_else(|| "no point cloud in this project".into());
             return None;
         };
         let lines = subject.lines(model, case);

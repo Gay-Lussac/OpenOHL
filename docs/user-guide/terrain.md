@@ -768,7 +768,7 @@ are.
 | `--measure vertical\|radial` | The measure, for a rule file with both. |
 | `--weather FILE` | Weather cases (`.ohlwc`; for a project, also the name of one of its own). Default: the file of the same name as the rule file, next to it or in a `weather` folder beside it (a design code's preset), else the project's weather case file used last, else the project's first weather case file. A file used last that is not in the project is not read: the answer says so, give it here. |
 | `--case NAME` | Only these weather cases (wildcards; repeatable). Default: every case the rules name. |
-| `--cloud SPEC` | Point cloud: `FILE.ohl`, `FILE.ohl#name` or `FILE.copc.laz`. Default: the project's own point cloud, if it holds one. `--no-cloud` reads none. |
+| `--cloud SPEC` | Point cloud: `FILE.ohl`, `FILE.ohl#name` or `FILE.copc.laz`. Default: the project's own point cloud, if it holds one; of several one has to be named. `--no-cloud` reads none. |
 | `--terrain FILE`, `--surface NAME` | The ground: survey points, or a surface stored in the project. Default: the project's surface of the checks, else its active surface (as set by an earlier build), else the ground classes of the point cloud along the spans (lowest point per square metre, triangles of up to 50 m) — as the program builds it. |
 | `--lidar-classes FILE` | Class scheme (`.ohlc`); default the point cloud's own, else ASPRS. |
 | `--library`, `--structures`, `--insulators` | As for `ohl line`: for a project, the libraries it keeps with its current line; else (and for a kind the project holds none of) the shipped wire and insulator libraries, the `Structures` folder next to the file. |

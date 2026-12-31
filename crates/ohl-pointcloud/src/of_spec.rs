@@ -12,7 +12,39 @@ use std::path::Path;
 use ohl_lidar::ClassScheme;
 
 use crate::importing::Mark;
-use crate::{PointSource, Store};
+use crate::{CloudInfo, PointSource, Store};
+
+/// The names of clouds as a message gives them: `"a", "b"`.
+pub fn quoted(names: &[String]) -> String {
+    let each: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+    each.join(", ")
+}
+
+/// The cloud `name` of the project's `clouds`, the only one where none is
+/// named. Where that does not say which: the clouds there are, and how to
+/// name one.
+pub(crate) fn the_one(mut clouds: Vec<CloudInfo>, name: Option<&str>) -> Result<CloudInfo, String> {
+    let at = match name {
+        Some(n) => clouds.iter().position(|c| c.name == n),
+        None => (clouds.len() == 1).then_some(0),
+    };
+    if let Some(k) = at {
+        return Ok(clouds.swap_remove(k));
+    }
+    let names: Vec<String> = clouds.into_iter().map(|c| c.name).collect();
+    let there = quoted(&names);
+    let what = match name {
+        None if names.is_empty() => return Err("the project has no point cloud".into()),
+        Some(n) if names.is_empty() => {
+            return Err(format!("no point cloud \"{n}\": the project has none"));
+        }
+        None => format!("the project has several point clouds ({there}) and none is named"),
+        Some(n) => format!("no point cloud \"{n}\" in the project, which has {there}"),
+    };
+    Err(format!(
+        "{what}: name the one to read, FILE.ohl#NAME (`ohl pointcloud`: --name NAME)"
+    ))
+}
 
 /// The point clouds in the project file at `path`, by name (none: it has
 /// none). Opened to read only: the file stays as it is.
@@ -44,12 +76,7 @@ pub fn mark_of(spec: &str) -> Result<Option<Mark>, String> {
     }
     let conn = ohl_project_file::open_read_only(file)?;
     let clouds = crate::clouds_in(&conn).map_err(|e| e.to_string())?;
-    let cloud = match name {
-        Some(n) => clouds.iter().find(|c| c.name == n),
-        None => clouds.first().filter(|_| clouds.len() == 1),
-    };
-    let cloud =
-        cloud.ok_or_else(|| format!("no point cloud, or several and none named: {spec}"))?;
+    let cloud = the_one(clouds, name)?;
     crate::importing::mark(&conn, cloud.id)
         .map(Some)
         .map_err(|e| e.to_string())

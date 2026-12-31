@@ -369,7 +369,7 @@ impl WireFitWindow {
         }
         self.scan_of = model.imports;
         let Some(spec) = model.cloud.clone() else {
-            self.scan.result = Some(Err(check_ui::NO_CLOUD.into()));
+            self.scan.result = Some(Err(crate::cloud_choice::no_cloud(model)));
             return;
         };
         let mut classes: Vec<u8> = ["conductor", "shield_wire"]
@@ -475,7 +475,7 @@ impl WireFitWindow {
             return;
         }
         let Some(spec) = model.cloud.clone() else {
-            self.job.result = Some(Err(check_ui::NO_CLOUD.into()));
+            self.job.result = Some(Err(crate::cloud_choice::no_cloud(model)));
             return;
         };
         let mut classes: Vec<u8> = ["conductor", "shield_wire"]
@@ -623,7 +623,7 @@ impl WireFitWindow {
         let why = model
             .cloud
             .is_none()
-            .then(|| check_ui::NO_CLOUD.to_owned())
+            .then(|| crate::cloud_choice::no_cloud(model))
             .or_else(|| self.scope.why_not_on(model));
         let scope_words = check_ui::run_words(ctx, WINDOW, model, &self.scope, true, true);
         // About six section solves a span, each read against the cloud.

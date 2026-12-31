@@ -76,7 +76,7 @@ pub fn frame(ctx: &egui::Context, r: &mut Ready) {
                 again: false,
             });
             m.import_noticed();
-            r.status = Some((format!("the imported points were not read: {e}"), true));
+            r.status = Some((format!("the LiDAR points were not read: {e}"), true));
         }
     }
 }
@@ -118,10 +118,17 @@ pub fn apply(r: &mut Ready, read: CloudRead, log: Vec<String>) {
     r.visible.insert(Layer::Points);
     r.status = Some((
         if m.counts_wait.is_some() {
-            "the point cloud is read again after the import, by place as it is drawn".to_owned()
+            "the point cloud is read again, by place as it is drawn".to_owned()
         } else {
-            format!("{n} points shown of the point cloud, read again after the import")
+            format!("{n} points shown of the point cloud, read again")
         },
         false,
     ));
+    if m.cloud.is_none() {
+        // (The ground made of the points read before is not theirs now.)
+        crate::lidar_edit::no_points_any_more(r);
+        if let Some(why) = crate::cloud_choice::words(r.model.clouds_unchosen()) {
+            r.status = Some((why, true));
+        }
+    }
 }

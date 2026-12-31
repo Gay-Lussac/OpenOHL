@@ -6515,6 +6515,7 @@ Example (synthetic):
 | `weather` | given `.ohlwc`, else one case at 15 °C (a new project made with the New project tick holds the default weather cases, 2026-11-15) |
 | `load_cases` | the project's own, else the first `.ohllc` next to the file |
 | `rules`, `terrain`, `pointcloud`, `class_scheme` | clearance rules, survey points, point cloud, LiDAR classes |
+| `cloud` (2026-12-31) | the name of the project's own cloud that is read, where it has several: this user's choice (`ViewPrefs::cloud`, on the computer, never in the project); none: no points are read, and every result on them says so (`crate::cloud_choice`) |
 | `parts` (2026-12-13) | the project's parts libraries (their working copies' folder), else the `.ohlparts` files next to the file; none shipped |
 
 A project line keeps its libraries as `library` objects; on opening, kinds

@@ -509,10 +509,7 @@ fn write_block(
 
 /// The cloud `name` of the project file `conn`.
 pub fn cloud_named(conn: &Connection, name: &str) -> Result<CloudInfo, StoreError> {
-    crate::clouds_in(conn)?
-        .into_iter()
-        .find(|c| c.name == name)
-        .ok_or_else(|| err(format!("no point cloud \"{name}\"")))
+    crate::of_spec::the_one(crate::clouds_in(conn)?, Some(name)).map_err(err)
 }
 
 fn units_of(cloud: &CloudInfo) -> i64 {

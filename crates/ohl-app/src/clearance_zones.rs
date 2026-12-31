@@ -787,7 +787,7 @@ impl ZoneWindow {
         for words in crate::check_ground::missing(
             model,
             grounds.map(|r| r.surface.as_deref()),
-            cloud.is_some() && !classes.is_empty(),
+            model.has_cloud() && !classes.is_empty(),
         ) {
             gone.other(words);
         }

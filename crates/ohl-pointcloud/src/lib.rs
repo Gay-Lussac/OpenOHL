@@ -788,23 +788,7 @@ impl Store {
 
     /// The cloud named `name`, or the only cloud when `name` is `None`.
     pub fn cloud(&self, name: Option<&str>) -> Result<CloudInfo, StoreError> {
-        let clouds = self.clouds()?;
-        match name {
-            Some(n) => clouds
-                .into_iter()
-                .find(|c| c.name == n)
-                .ok_or_else(|| err(format!("no point cloud \"{n}\""))),
-            None if clouds.len() == 1 => Ok(clouds.into_iter().next().expect("one")),
-            None if clouds.is_empty() => Err(err("the project has no point cloud")),
-            None => Err(err(format!(
-                "several point clouds ({}): choose one by name",
-                clouds
-                    .iter()
-                    .map(|c| c.name.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ))),
-        }
+        of_spec::the_one(self.clouds()?, name).map_err(err)
     }
 
     /// Keeps notes with a cloud (what its import warned about: a

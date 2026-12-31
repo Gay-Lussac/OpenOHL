@@ -1795,25 +1795,7 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
             // points no longer there goes, 2026-12-28: it stayed the ground
             // of the checks.)
             Some(Ok(GroundMade { tiles: None, .. })) => {
-                r.model.ground_wait = None;
-                r.lidar_ground_for.outdated = false;
-                if r.model.ground_source.is_empty() && r.model.ground.is_some() {
-                    crate::off_thread::dropped((
-                        r.model.ground.take(),
-                        r.model.ground_tiles.take(),
-                    ));
-                    // (Not tried again for the same points.)
-                    r.lidar_ground_tried = Some((
-                        r.model.revisions.ground_points,
-                        r.model.scheme.codes_with_role("ground"),
-                    ));
-                    r.model.revisions.ground_made = crate::revision::fresh();
-                    r.clearances.stale = true;
-                    r.drawings.invalidate_preview();
-                    r.view3d
-                        .dirty
-                        .extend([Layer::Ground, Layer::GroundLines, Layer::Alignment]);
-                    r.xsections.invalidate();
+                if no_ground_any_more(r) {
                     r.status = Some((
                         "no ground any more: the LiDAR points hold too few of a ground class"
                             .into(),
@@ -1829,6 +1811,40 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
     r.profile.ground_now(r.model.ground.as_ref());
     pieces_for_the_routes(ctx, r);
     crate::check_ui::tell_ground_waits(ctx, r.model.checks_wait());
+}
+
+/// The ground made from the LiDAR points goes, with what was drawn and
+/// computed on it; whether there was one.
+fn no_ground_any_more(r: &mut crate::app::Ready) -> bool {
+    use crate::scene::Layer;
+    r.model.ground_wait = None;
+    r.lidar_ground_for.outdated = false;
+    if !r.model.ground_source.is_empty() || r.model.ground.is_none() {
+        return false;
+    }
+    crate::off_thread::dropped((r.model.ground.take(), r.model.ground_tiles.take()));
+    // (Not tried again for the same points.)
+    r.lidar_ground_tried = Some((
+        r.model.revisions.ground_points,
+        r.model.scheme.codes_with_role("ground"),
+    ));
+    r.model.revisions.ground_made = crate::revision::fresh();
+    r.clearances.stale = true;
+    r.drawings.invalidate_preview();
+    r.view3d
+        .dirty
+        .extend([Layer::Ground, Layer::GroundLines, Layer::Alignment]);
+    r.xsections.invalidate();
+    true
+}
+
+/// No point cloud is read any more (several now, and none chosen; or none
+/// there): the ground made from the points before goes too, and none of them
+/// is made any more.
+pub(crate) fn no_points_any_more(r: &mut crate::app::Ready) {
+    r.lidar_ground.stop();
+    r.lidar_ground_again = false;
+    no_ground_any_more(r);
 }
 
 /// Other routes are worked on than the ground's pieces were made for: those

@@ -24,6 +24,7 @@ mod check_shots;
 mod check_windows;
 mod checks_spacers;
 mod clearances;
+mod clouds_named;
 mod connect;
 mod contours;
 mod country_view;

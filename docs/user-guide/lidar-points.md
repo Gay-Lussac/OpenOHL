@@ -230,6 +230,37 @@ round the structures, not a band along the spans.
 
 ![The export area in plan: the structures of the line, their bounding rectangle, grown by the margin on every side; the points inside it are written](../images/terrain/export-area.svg)
 
+## Several point clouds in a project
+
+*Since 2026-12-31; built, in active development, not approved yet.* A project
+with one point cloud is read with it. Where it keeps **several**, OHL-Design
+reads the one you choose, and none until you did: it does not pick one, the
+checks would run against points nobody chose.
+
+- **Choose it** in *Project › Terrain › Survey data › **Point cloud***, or in
+  the status bar: while none is chosen, **no point cloud chosen** stands there
+  in red; a click on it lists the clouds.
+- The choice is **yours, on this computer**, as the ground you look at. It is
+  not kept in the project and changes nothing for others. It stays until you
+  choose another one or the cloud is deleted.
+- **Until one is chosen** the project opens and can be worked on, without
+  points. Everything that would read them says in red *NOT CHECKED: no LiDAR
+  points are read*, with the clouds there are: the clearance checks with rules
+  to points, the checks on a ground that would be made from the points, the
+  thermal rating's clearances, spotting, the building fields, the reports, the
+  drawings and the cuts. The vegetation check and the as-built wires, which are
+  nothing without points, do not start and say the same.
+- That is **not on the safe side**: a tree, a building or a ground that only
+  the points show can be too near a wire without being found. Choose the cloud
+  and run the check again.
+- **A second cloud imported** into a project with one, here or by another
+  program: from then on none is chosen, and the points shown before go, with
+  the ground made from them.
+
+`ohl` and `ohl-design --pointcloud` take the cloud as `FILE.ohl#NAME`. A
+command that needs one and is not told which, or is told one that is not
+there, stops and names those the project has.
+
 ## Survey data display options
 
 ![The Survey data display options window: Classes shown with All, None and Invert, the kinds ticked, the filter, the class list with a class hidden, the share of points shown near the camera, Apply and Revert with changes not applied](../images/terrain/survey-data-display-options.png)

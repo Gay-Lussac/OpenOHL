@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (several point clouds in a project, none chosen)
+
+Built, in active development (not approved yet). [Guide](../user-guide/lidar-points.md#several-point-clouds-in-a-project).
+
+- **What was wrong:** a project with two point clouds **did not open in OHL-Design**, unless it was started with `--pointcloud FILE.ohl#NAME`. A second cloud imported while it was open
+  left the points of the first on the screen and every check refused.
+- **Now it opens without points**, with a red note in the status bar and with every result that would read them: *NOT CHECKED: no LiDAR points are read*, the clouds by name, where to
+  choose one. None is picked, not even the newest: the checks would run against points nobody chose.
+- **The choice** is the user's, on their computer (Project › Terrain › Survey data › Point cloud, or the status bar), as the ground they look at. No key in the project file. A choice
+  for everybody's checks, as terrain surfaces have one, would need such a key: not done.
+- **`ohl`** refuses as before, but names the clouds and how to name one, `FILE.ohl#NAME`, also where the name given is not there. Before it said *no point cloud, or several and none
+  named*.
+
 ## 2026-12-31 (offline: a neighbour's own library versions are said)
 
 Built, in active development (not approved yet). [Guide](../user-guide/offline-working-set.md#checks-with-the-exports-neighbours),

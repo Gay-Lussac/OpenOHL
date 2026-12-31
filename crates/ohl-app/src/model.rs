@@ -37,6 +37,9 @@ pub struct Sources {
     /// COPC file (`FILE.copc.laz`);
     /// default: the project's own, if it has one.
     pub pointcloud: Option<String>,
+    /// Which of the project's own point clouds is read, by name, where it
+    /// has several (this user's choice, [`crate::cloud_choice`]).
+    pub cloud: Option<String>,
     /// Most LiDAR points shown (the ground surface uses all ground points).
     pub point_budget: usize,
     /// Half width of the corridor around the spans for LiDAR, m.
@@ -122,6 +125,10 @@ pub struct ViewPrefs {
     /// Class scheme file used instead of the point cloud's own.
     #[serde(default)]
     pub class_scheme: Option<PathBuf>,
+    /// Which of the project's point clouds is read, where it has several
+    /// ([`crate::cloud_choice`]); none: not chosen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud: Option<String>,
     /// What is written next to the wires in each view.
     #[serde(default)]
     pub section_display: crate::annotations::SectionDisplay,
@@ -3741,6 +3748,7 @@ impl Model {
             lidar_percent: Some(self.points_percent),
             hidden_classes: self.hidden_classes.clone(),
             class_scheme: self.sources.class_scheme.clone(),
+            cloud: self.sources.cloud.clone(),
             section_display: self.section_display.clone(),
             cases_shown: self.cases_shown,
             hidden_backgrounds: self.hidden_backgrounds.clone(),
@@ -5118,8 +5126,26 @@ pub fn read_cloud(
         Some(c) => Some(c.clone()),
         // (Whether it has one is not known: not taken for none.)
         None if ohl_core::files::is_project_file(&sources.file) => {
-            let has = !ohl_pointcloud::of_spec::clouds_of(&sources.file)?.is_empty();
-            has.then(|| sources.file.display().to_string())
+            let clouds = ohl_pointcloud::of_spec::clouds_of(&sources.file)?;
+            let own = sources.file.display().to_string();
+            let chosen = sources.cloud.as_ref();
+            if let Some(n) = chosen.filter(|n| !clouds.contains(n)) {
+                step(format!(
+                    "the point cloud \"{n}\", chosen on this computer, is not in the project"
+                ));
+            }
+            match (&clouds[..], chosen.filter(|n| clouds.contains(n))) {
+                ([], _) => None,
+                ([_], _) => Some(own),
+                (_, Some(n)) => Some(format!("{own}#{n}")),
+                // (Never one nobody chose, `crate::cloud_choice`.)
+                (_, None) => {
+                    crate::cloud_choice::words(&clouds)
+                        .into_iter()
+                        .for_each(&mut *step);
+                    None
+                }
+            }
         }
         None => None,
     };
@@ -5358,6 +5384,9 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     };
     let started = Instant::now();
     let wanted = sources.view.as_ref().and_then(|v| v.line.clone());
+    if sources.cloud.is_none() {
+        sources.cloud = sources.view.as_ref().and_then(|v| v.cloud.clone());
+    }
     let (mut line, mut session) = load_line(&sources.file, wanted.as_deref())?;
     step(
         format!(

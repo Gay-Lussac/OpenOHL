@@ -34,6 +34,8 @@ pub enum PointsWritten {
     Applying,
     /// The points are being read again after an import.
     Reading,
+    /// Another of the project's point clouds was chosen and is being read.
+    Choosing,
 }
 
 impl PointsWritten {
@@ -43,6 +45,7 @@ impl PointsWritten {
             Self::Importing => "LiDAR points are still being imported into the project",
             Self::Applying => "an action on the LiDAR points is still being applied",
             Self::Reading => "the LiDAR points are still being read again after the import",
+            Self::Choosing => "the point cloud chosen is still being read",
         }
         .to_owned()
     }
@@ -56,23 +59,40 @@ pub struct Seen {
     /// When the look began.
     pub at: Instant,
     /// The cloud's mark; none: there is no cloud (or a COPC file, which is
-    /// not imported into).
+    /// not imported into), or several and none of them chosen.
     pub mark: Option<Mark>,
+    /// The point clouds of the project, by name.
+    pub clouds: Vec<String>,
 }
 
 impl Seen {
     /// The cloud `spec` of the project `file` now.
     pub fn now(file: &Path, spec: Option<&str>) -> Result<Self, String> {
+        use ohl_pointcloud::of_spec::{clouds_of, mark_of};
         let at = Instant::now();
-        let mark = match spec {
-            Some(s) => ohl_pointcloud::of_spec::mark_of(s)?,
-            // (Its first cloud may come.)
-            None if !ohl_core::files::is_project_file(file) => None,
-            None if ohl_pointcloud::of_spec::clouds_of(file)?.is_empty() => None,
-            None => ohl_pointcloud::of_spec::mark_of(&file.display().to_string())?,
+        let clouds = match ohl_core::files::is_project_file(file) {
+            true => clouds_of(file)?,
+            false => Vec::new(),
+        };
+        let own = file.display().to_string();
+        // Which one is meant, still there and still the only one where it is
+        // not named; without one, its first cloud may come.
+        let there = match spec.map(ohl_lidar::cloud_spec) {
+            Some((f, _)) if f != file => true,
+            Some((_, Some(name))) => clouds.iter().any(|c| c == name),
+            Some((_, None)) | None => clouds.len() == 1,
+        };
+        let mark = match there {
+            true => mark_of(spec.unwrap_or(&own))?,
+            false => None,
         };
         let of = spec.map(str::to_owned);
-        Ok(Self { of, at, mark })
+        Ok(Self {
+            of,
+            at,
+            mark,
+            clouds,
+        })
     }
 
     /// The files of an import that are not in yet.
@@ -142,7 +162,7 @@ impl Looking {
     fn start(
         ctx: &egui::Context,
         of: (PathBuf, Option<String>),
-        known: Option<Option<Mark>>,
+        known: Option<(Option<Mark>, Vec<String>)>,
     ) -> Self {
         let (stop, stopped) = channel::<()>();
         let (tx, rx) = channel();
@@ -157,13 +177,15 @@ impl Looking {
                 let written = written(&at);
                 // (Files missing: looked at again though nothing is written,
                 // an import ends without a word where its program does.)
-                let waits = told.iter().flatten().any(|m| !m.unfinished.is_empty());
+                let waits = (told.iter())
+                    .any(|(m, _)| m.as_ref().is_some_and(|m| !m.unfinished.is_empty()));
                 if last.as_ref() != Some(&written) || waits {
                     // (Being written, or gone: looked at again.)
                     if let Ok(seen) = Seen::now(&file, spec.as_deref()) {
                         last = Some(written);
-                        if told.as_ref() != Some(&seen.mark) {
-                            told = Some(seen.mark.clone());
+                        let now = (seen.mark.clone(), seen.clouds.clone());
+                        if told.as_ref() != Some(&now) {
+                            told = Some(now);
                             if tx.send(seen).is_err() {
                                 return;
                             }
@@ -314,7 +336,7 @@ pub fn frame(ctx: &egui::Context, r: &mut Ready) {
         watch.looking = None;
         watch.last = None;
         let known = r.model.points_seen.as_ref().filter(|s| s.of == of.1);
-        let known = known.map(|s| s.mark.clone());
+        let known = known.map(|s| (s.mark.clone(), s.clouds.clone()));
         watch.looking = Some(Looking::start(ctx, of, known));
     }
     if let Some(seen) = (watch.looking.as_ref()).and_then(|l| l.rx.try_iter().last()) {
@@ -351,7 +373,11 @@ pub fn frame(ctx: &egui::Context, r: &mut Ready) {
         (None, None) => false,
         _ => true,
     };
-    if other {
+    // (Which there are: said and offered where none is read; else offered.)
+    let others = now.clouds != here.clouds;
+    if other || others && m.cloud.is_none() {
         crate::cloud_reload::start(ctx, r);
+    } else if others {
+        r.model.points_seen = Some(now.clone());
     }
 }

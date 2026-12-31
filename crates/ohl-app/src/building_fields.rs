@@ -131,8 +131,9 @@ pub struct BuildingFieldsWindow {
     pub(crate) save_plan: Option<PlanEdit>,
     /// A plan saved under the name of another one: asked first.
     plan_taken: Option<(Box<Waiting>, PlanEdit)>,
-    /// The model has no point cloud (said in the setup).
-    cloud_missing: bool,
+    /// The model has no point cloud, or none chosen, in words (said in the
+    /// setup).
+    cloud_missing: Option<&'static str>,
     /// The survey file's codes, by its path.
     codes: Option<(PathBuf, Result<Vec<String>, String>)>,
     /// The preset handed to the field windows (taken by the app).
@@ -303,6 +304,7 @@ impl BuildingFieldsWindow {
         let routes = model.routes_of();
         let weather = solved.case.clone();
         let cloud = model.cloud.clone();
+        let unchosen = crate::cloud_choice::note(model);
         let survey = model.sources.terrain.clone();
         // The classes' roles as the window shows them: of the class scheme
         // the project uses, which may be another than the cloud's own.
@@ -320,7 +322,7 @@ impl BuildingFieldsWindow {
                 jumpers = s.jumpers;
                 failed = s.failed;
             }
-            // A wire without a solution: said first.
+            // A wire without a solution, points not read: said first.
             let missing = crate::field_unsolved::note(&crate::field_unsolved::Taken {
                 line: &line,
                 shapes: &shapes,
@@ -343,7 +345,9 @@ impl BuildingFieldsWindow {
                 survey.as_deref(),
                 &cancel,
             )?;
-            found.notes.splice(0..0, missing);
+            found
+                .notes
+                .splice(0..0, missing.into_iter().chain(unchosen));
             Ok(found)
         });
     }
@@ -352,7 +356,10 @@ impl BuildingFieldsWindow {
     /// folder).
     pub fn ui(&mut self, ctx: &egui::Context, model: &Model, plugins: &[(String, PathBuf)]) {
         self.job.poll();
-        self.cloud_missing = model.cloud.is_none();
+        self.cloud_missing = (model.cloud.is_none()).then(|| match model.clouds_unchosen() {
+            [] => "No point cloud in the project",
+            _ => "No point cloud chosen (Project › Terrain › Survey data › Point cloud)",
+        });
         if !self.open {
             return;
         }
@@ -466,12 +473,11 @@ impl BuildingFieldsWindow {
     /// ground (decided 2026-11-03: "a tickable list from the survey data
     /// classes. same for the ground").
     fn classes_ui(&mut self, ui: &mut egui::Ui, model: &Model, plugins: &[(String, PathBuf)]) {
-        if self.cloud_missing {
+        if let Some(none) = self.cloud_missing {
             ui.label(
-                egui::RichText::new(
-                    "No point cloud in the project: the buildings come from the survey codes \
-                     only",
-                )
+                egui::RichText::new(format!(
+                    "{none}: the buildings come from the survey codes only"
+                ))
                 .color(ui.visuals().warn_fg_color),
             );
             return;
@@ -623,12 +629,11 @@ impl BuildingFieldsWindow {
 
     fn plugin_ui(&mut self, ui: &mut egui::Ui, plugins: &[(String, PathBuf)]) {
         // Not blocking: the plugin says what it found without one.
-        if self.cloud_missing {
+        if let Some(none) = self.cloud_missing {
             ui.label(
-                egui::RichText::new(
-                    "No point cloud in the project: a plugin finding the buildings from its \
-                     classes finds none",
-                )
+                egui::RichText::new(format!(
+                    "{none}: a plugin finding the buildings from its classes finds none"
+                ))
                 .color(ui.visuals().warn_fg_color),
             );
         }

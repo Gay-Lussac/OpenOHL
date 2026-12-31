@@ -37,6 +37,7 @@ mod class_colors;
 mod clearance;
 mod clearance_zones;
 mod clipping_offsets;
+mod cloud_choice;
 mod cloud_counts;
 mod cloud_reload;
 mod cloud_watch;
@@ -391,6 +392,7 @@ fn main() -> std::process::ExitCode {
         weather: args.weather,
         terrain: args.terrain,
         pointcloud: args.pointcloud,
+        cloud: None,
         point_budget: args.points,
         corridor: args.corridor,
         user: args.user,

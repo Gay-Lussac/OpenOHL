@@ -391,7 +391,7 @@ pub(crate) fn missing_points(model: &Model, rules: &[Rule]) -> Vec<String> {
     crate::check_ground::missing(
         model,
         ground.map(|r| r.surface.as_deref()),
-        model.cloud.is_some() && rules.iter().any(points),
+        model.has_cloud() && rules.iter().any(points),
     )
 }
 

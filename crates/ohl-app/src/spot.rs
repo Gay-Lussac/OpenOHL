@@ -579,6 +579,7 @@ impl SpotWindow {
         let rules_path = self.rules_path.clone();
         let survey = model.survey.clone();
         let cloud = model.cloud.clone();
+        let unchosen = crate::cloud_choice::note(model);
         let scheme = model.scheme.clone();
         let token = CancelToken::new();
         let cancel = token.clone();
@@ -612,7 +613,7 @@ impl SpotWindow {
                         path,
                         &line,
                         survey.as_deref(),
-                        cloud.as_deref(),
+                        cloud.as_deref().ok_or(unchosen.as_deref()),
                         &scheme,
                         &cancel,
                         &progress.progress.read,
@@ -1220,14 +1221,15 @@ pub(crate) fn point_rule_files(model: &Model) -> Vec<PathBuf> {
 /// The obstacles of rule file `path` added to `rp`: the survey's coded
 /// points and the point cloud's of the point rules' classes, read within
 /// the width they can reach (Stop cancels the reading; `read` counts the
-/// points read as it goes).
+/// points read as it goes). No `cloud`: what is said where point rules look
+/// for its points (none: there is none).
 #[allow(clippy::too_many_arguments)]
 fn add_obstacles(
     rp: &mut RouteProblem,
     path: &std::path::Path,
     line: &ohl_line::Line,
     survey: Option<&crate::model::Survey>,
-    cloud: Option<&str>,
+    cloud: Result<&str, Option<&str>>,
     scheme: &ohl_lidar::ClassScheme,
     cancel: &CancelToken,
     read: &std::sync::atomic::AtomicU64,
@@ -1252,7 +1254,12 @@ fn add_obstacles(
         coded().for_each(|t| take(t.xyz, t.class));
         let coded = coded().count() as u64;
         let mut points = 0u64;
-        if let Some(spec) = cloud.filter(|_| !wanted.is_empty()) {
+        if !wanted.is_empty()
+            && let Err(Some(why)) = cloud
+        {
+            notes.push(why.to_owned());
+        }
+        if let Some(spec) = cloud.ok().filter(|_| !wanted.is_empty()) {
             let source = ohl_pointcloud::of_spec::open_whole(spec)?;
             let corridor = ohl_lidar::Corridor::new(&[centre], width);
             let budget = ohl_core::budget::Budget::new()

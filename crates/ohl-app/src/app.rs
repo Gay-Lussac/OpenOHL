@@ -978,6 +978,7 @@ impl App {
                 weather: None,
                 terrain: None,
                 pointcloud: None,
+                cloud: None,
                 rules: None,
                 ..template
             },
@@ -3892,6 +3893,7 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
                 }
                 None => {}
             }
+            crate::cloud_choice::status(ui, ready);
             crate::cloud_counts::status(ui, ready);
             if ready.hotbar.tool().measuring()
                 && let Some(text) = ready.measuring.readout()

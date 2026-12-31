@@ -92,7 +92,11 @@ pub fn ui(ui: &mut egui::Ui, id: &str, model: &Model, g: &mut FieldGround) {
                         *g = v;
                     }
                 } else {
-                    ui.label(egui::RichText::new("no survey point cloud").weak());
+                    let none = match model.clouds_unchosen() {
+                        [] => "no survey point cloud",
+                        _ => "no survey point cloud chosen",
+                    };
+                    ui.label(egui::RichText::new(none).weak());
                 }
             });
         if let FieldGround::Survey(d) = g {
@@ -116,10 +120,10 @@ pub fn ui(ui: &mut egui::Ui, id: &str, model: &Model, g: &mut FieldGround) {
 }
 
 /// The ground of the checks, and what is said where it could not be read or
-/// nobody chose it.
-fn of_checks(model: &Model) -> Source {
+/// nobody chose it; `points`: taken in the place of the LiDAR points'.
+fn of_checks(model: &Model, points: bool) -> Source {
     let warning = crate::check_ground::warning(model);
-    let missing = crate::check_ground::missing_notes(model, [None], false);
+    let missing = crate::check_ground::missing_notes(model, [None], points);
     Source::Held(
         model.ground_for_checks(),
         joined(warning.into_iter().chain(missing)),
@@ -134,7 +138,7 @@ fn joined(notes: impl Iterator<Item = String>) -> Option<String> {
 /// The source of `g` in `model`, to read in the background.
 pub fn source(model: &Model, g: &FieldGround) -> Source {
     match g {
-        FieldGround::Checks => of_checks(model),
+        FieldGround::Checks => of_checks(model, false),
         FieldGround::Surface(n) => {
             // Held already: shared.
             let (held, _) = model.held_surfaces(std::slice::from_ref(n));
@@ -150,7 +154,7 @@ pub fn source(model: &Model, g: &FieldGround) -> Source {
                 classes: model.scheme.codes_with_role("ground"),
                 corridor: ohl_lidar::Corridor::along_spans(&model.line, *d),
             },
-            None => of_checks(model),
+            None => of_checks(model, true),
         },
     }
 }

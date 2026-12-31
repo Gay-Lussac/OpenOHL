@@ -1306,7 +1306,7 @@ impl VegetationWindow {
             return;
         }
         let Some(spec) = model.cloud.clone() else {
-            self.job.result = Some(Err(check_ui::NO_CLOUD.into()));
+            self.job.result = Some(Err(crate::cloud_choice::no_cloud(model)));
             return;
         };
         let classes = self.settings.classes_of(&model.scheme);
@@ -2001,7 +2001,7 @@ impl VegetationWindow {
     /// Why the check cannot run, if it cannot ("Before Run: …").
     pub fn why_not_run(&self, model: &Model) -> Option<String> {
         if model.cloud.is_none() {
-            return Some(check_ui::NO_CLOUD.into());
+            return Some(crate::cloud_choice::no_cloud(model));
         }
         if self.settings.classes_of(&model.scheme).is_empty() {
             return Some(format!(

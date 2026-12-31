@@ -742,7 +742,9 @@ impl ExportDialog {
             .show(ctx, |ui| {
                 crate::help::guide_button(ui, "Export LAS/LAZ", EXPORT_HELP);
                 let Some((file, name)) = crate::chunks::cloud_of(model) else {
-                    crate::menu::error_label(ui, "no point cloud in this project");
+                    let none = crate::cloud_choice::words(model.clouds_unchosen());
+                    let none = none.unwrap_or_else(|| "no point cloud in this project".into());
+                    crate::menu::error_label(ui, none);
                     return;
                 };
                 ui.radio_value(&mut self.only_shown, false, "every class");

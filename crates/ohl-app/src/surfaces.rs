@@ -1089,7 +1089,11 @@ impl SurfacesWindow {
                     ui.add_enabled_ui(has_points, |ui| {
                         if !has_points {
                             ui.label(
-                                egui::RichText::new("The model has no LiDAR points.").weak(),
+                                egui::RichText::new(match model.clouds_unchosen() {
+                                    [] => "The model has no LiDAR points.",
+                                    _ => "No point cloud is chosen (Survey data › Point cloud).",
+                                })
+                                .weak(),
                             );
                         }
                         let mut chosen = self.lidar.chosen(&classes);
