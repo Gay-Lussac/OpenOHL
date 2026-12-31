@@ -378,6 +378,245 @@ fn delete_selected_deletes_all_in_one_command() {
     }
 }
 
+/// The example with points on a jumper and on a section, a jumper with a
+/// point of its own tapped on each, and a spacer.
+fn with_parts(line: &mut ohl_line::Line) {
+    let clamp = || Some(ohl_line::LineObject::clamp(20.0));
+    for (k, points) in [(0, ["A", "B", "C"].as_slice()), (1, &["A"])] {
+        for (i, label) in points.iter().enumerate() {
+            line.sections[k].span_points.push(ohl_line::SpanPoint {
+                label: (*label).into(),
+                span: 0,
+                at: ohl_line::SpanPlace::at_fraction(0.3 + 0.2 * i as f64),
+                description: String::new(),
+                object: clamp(),
+            });
+        }
+    }
+    let end = |section: &str| ohl_line::SpanPointRef {
+        section: section.into(),
+        point: "A".into(),
+    };
+    line.spacers.push(ohl_line::Spacer {
+        id: "SP".into(),
+        a: end("S1"),
+        b: end("S2"),
+        compression: Some(10_000.0),
+        ..Default::default()
+    });
+    let along = |label: &str, at: f64| ohl_line::JumperPoint {
+        label: label.into(),
+        at: ohl_line::JumperPlace::Fraction(at),
+        description: String::new(),
+        object: clamp(),
+    };
+    let host = &mut line.jumpers[0];
+    host.points = vec![along("A", 0.3), along("B", 0.5), along("C", 0.7)];
+    let mut tapped = host.clone();
+    tapped.points = vec![along("A", 0.5)];
+    tapped.set_supports(Vec::new());
+    tapped.set_support(None);
+    tapped.sag = None;
+    tapped.length = Some(12.0);
+    for (id, on) in [
+        (
+            "K",
+            ohl_line::Tap::Jumper {
+                jumper: host.id.clone(),
+                point: "A".into(),
+            },
+        ),
+        (
+            "L",
+            ohl_line::Tap::Span(ohl_line::SpanPointRef {
+                section: "S1".into(),
+                point: "B".into(),
+            }),
+        ),
+    ] {
+        let mut j = tapped.clone();
+        j.id = id.into();
+        j.from = ohl_line::JumperEnd::tap(on);
+        line.jumpers.push(j);
+    }
+}
+
+/// Whether `of` is in the line.
+fn is_there(line: &ohl_line::Line, of: &Selection) -> bool {
+    match of {
+        Selection::Structure(id) => line.structure(id).is_some(),
+        Selection::Jumper(id) => line.jumpers.iter().any(|j| &j.id == id),
+        Selection::Spacer(id) => line.spacers.iter().any(|s| &s.id == id),
+        Selection::Span { section, .. } => line.sections.iter().any(|s| &s.id == section),
+        Selection::JumperPoint { jumper, label } => (line.jumpers.iter())
+            .any(|j| &j.id == jumper && j.points.iter().any(|p| &p.label == label)),
+        Selection::SpanPoint { section, label } => (line.sections.iter())
+            .any(|s| &s.id == section && s.span_points.iter().any(|p| &p.label == label)),
+        Selection::Attachment { structure, set } => {
+            (line.structure(structure)).is_some_and(|s| s.wire_at_set(*set).is_some())
+        }
+        Selection::String { structure, label } => {
+            (line.structure(structure)).is_some_and(|s| s.string(label).is_some())
+        }
+        Selection::AlignmentPoint { id } => line.alignment_point(id).is_some(),
+        _ => panic!("{of:?}"),
+    }
+}
+
+/// Delete selected deletes every one selected, a part together with what it
+/// is on too, and nothing else than what they take with them; one Undo has
+/// all of it again.
+#[test]
+fn delete_selected_leaves_none_of_them() {
+    let jumper = |id: &str| Selection::Jumper(id.into());
+    let on_jumper = |id: &str, label: &str| Selection::JumperPoint {
+        jumper: id.into(),
+        label: label.into(),
+    };
+    let on_span = |id: &str, label: &str| Selection::SpanPoint {
+        section: id.into(),
+        label: label.into(),
+    };
+    let section = |id: &str| Selection::Span {
+        section: id.into(),
+        span: 0,
+    };
+    let wire = |id: &str, set: u32| Selection::Attachment {
+        structure: id.into(),
+        set,
+    };
+    let string = |id: &str, label: &str| Selection::String {
+        structure: id.into(),
+        label: label.into(),
+    };
+    let point = |id: &str| Selection::AlignmentPoint { id: id.into() };
+    let host = "J-T3-branch";
+    // What is selected, and what of the rest stays.
+    let cases: Vec<(Vec<Selection>, Vec<Selection>)> = vec![
+        (
+            vec![jumper(host), on_jumper(host, "B")],
+            vec![jumper("L"), section("S1")],
+        ),
+        (
+            vec![on_jumper(host, "B"), on_jumper(host, "C")],
+            vec![jumper(host), on_jumper(host, "A"), jumper("K")],
+        ),
+        // A point takes the jumper tapped on it, whose own point is selected.
+        (
+            vec![on_jumper(host, "A"), on_jumper("K", "A"), jumper("K")],
+            vec![jumper(host), on_jumper(host, "B"), jumper("L")],
+        ),
+        (
+            vec![
+                on_jumper(host, "A"),
+                on_jumper(host, "B"),
+                on_jumper("L", "A"),
+            ],
+            vec![jumper(host), on_jumper(host, "C"), jumper("L")],
+        ),
+        (
+            vec![section("S1"), on_span("S1", "C")],
+            vec![section("S2"), section("S3")],
+        ),
+        (
+            vec![on_span("S1", "A"), on_span("S1", "B"), on_span("S2", "A")],
+            vec![section("S1"), on_span("S1", "C"), jumper(host)],
+        ),
+        (
+            vec![on_span("S1", "B"), on_jumper("L", "A"), jumper("L")],
+            vec![
+                section("S1"),
+                on_span("S1", "A"),
+                Selection::Spacer("SP".into()),
+            ],
+        ),
+        (
+            vec![
+                Selection::Spacer("SP".into()),
+                on_span("S1", "A"),
+                section("S2"),
+            ],
+            vec![section("S1"), on_span("S1", "B"), jumper("L")],
+        ),
+        // Wire points of one structure, with the structure and without.
+        (
+            vec![wire("T4", 1), wire("T4", 11)],
+            vec![st("T4"), section("S3")],
+        ),
+        (
+            vec![wire("T4", 1), wire("T4", 11), wire("T3", 2), wire("T3", 1)],
+            vec![st("T4"), st("T3"), wire("T3", 11)],
+        ),
+        (vec![wire("T4", 1), st("T4")], vec![st("T3"), section("S3")]),
+        (
+            vec![string("T4", "S1"), string("T4", "S11"), wire("T3", 2)],
+            vec![st("T4"), wire("T3", 11)],
+        ),
+        // Points of one alignment, the structure one of them is tied to.
+        (vec![point("P1"), point("P3")], vec![point("P2"), st("T3")]),
+        (
+            vec![point("P2"), st("T3"), point("P1")],
+            vec![point("P3"), st("T4")],
+        ),
+        (
+            vec![
+                st("T3"),
+                on_jumper(host, "B"),
+                on_span("S1", "C"),
+                jumper("K"),
+            ],
+            vec![st("T1"), st("T6")],
+        ),
+    ];
+    let model = synthetic_project_with("multi-select-parts", with_parts);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    let r = h.state_mut().ready().unwrap();
+    let before = r.model.session().unwrap().line().clone();
+    let mut faults = Vec::new();
+    for (selected, stay) in cases {
+        for one in selected.iter().chain(&stay) {
+            assert!(is_there(&before, one), "{one:?}");
+        }
+        for turned in [false, true] {
+            let mut list = selected.clone();
+            if turned {
+                list.reverse();
+            }
+            let what = format!("{list:?}");
+            let Ok(action) = crate::app::delete_all_action(&r.model.line, &list) else {
+                panic!("{what}");
+            };
+            let done = r.perform(action);
+            let done = match r.confirm.take() {
+                Some((_, action)) => r.perform(action),
+                None => done,
+            };
+            if !done {
+                faults.push(format!("{what}: refused: {:?}", r.status));
+                continue;
+            }
+            let line = r.model.session().unwrap().line().clone();
+            for one in &list {
+                if is_there(&line, one) {
+                    faults.push(format!("{what}: {one:?} is still there"));
+                }
+            }
+            for one in &stay {
+                if !is_there(&line, one) {
+                    faults.push(format!("{what}: {one:?} is gone too"));
+                }
+            }
+            r.model.undo().unwrap();
+            let back = r.model.session().unwrap().line();
+            assert_eq!(*back, before, "{what}: undone");
+        }
+    }
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
+}
+
 /// The rule itself: add, the same again, toggle out (the selection: the
 /// last of the others follows), a click on nothing.
 #[test]

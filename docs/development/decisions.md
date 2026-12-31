@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (Delete selected: parts of one object together)
+
+Built, in active development (not approved yet). [Guide](../user-guide/desktop-app.md). No file format changes.
+
+- **What was wrong:** with a jumper and one of its points selected, or a section and one of its span points, the point went and the jumper or section stayed. Of several
+  points of one jumper or section, and of several strings or wire points of one structure, only the last went. Two points of one alignment were refused. Each deletion
+  wrote the whole object as it was before all of them.
+- **Now** the points of one jumper or section are taken off it in one write, before anything is deleted, so what is deleted whole is not written again.
+- **In the session, for every program:** what a deletion changes on an object that an earlier step of the same batch wrote, it changes on what that step wrote. This holds for a point
+  off its alignment, a route off its structures, a structure off its alignment points and a set off its structure.
+
 ## 2026-12-31 (a tool's window keeps its Apply and Cancel in sight)
 
 Built, in active development (not approved yet). [The rules](tool-pages.md).

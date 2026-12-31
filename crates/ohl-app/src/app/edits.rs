@@ -5,6 +5,8 @@
 //! Edits performed: jumpers added, actions performed (strings labelled,
 //! library entries written), the views refreshed, objects deleted.
 
+use std::collections::BTreeMap;
+
 use super::*;
 
 impl Ready {
@@ -763,27 +765,74 @@ pub(super) fn span_delete_action(
     })
 }
 
-/// The deletion of a clicked object: a structure, a string, a span's
-/// section, a jumper.
+/// The deletion of points `labels` of jumper `jumper`, with the jumpers
+/// tapped on them: one command.
+fn jumper_points_action(
+    line: &ohl_line::Line,
+    jumper: &str,
+    labels: &[String],
+) -> Option<crate::edit::Action> {
+    use ohl_session::{Command, Kind};
+    let mut j = line.jumpers.iter().find(|j| j.id == jumper)?.clone();
+    j.points.retain(|p| !labels.contains(&p.label));
+    let tapped: Vec<&str> = (line.jumpers.iter())
+        .filter(|x| {
+            x.taps().any(|t| {
+                matches!(t, ohl_line::Tap::Jumper { jumper: h, point } if h == jumper && labels.contains(point))
+            })
+        })
+        .map(|x| x.id.as_str())
+        .collect();
+    let mut commands: Vec<Command> = (tapped.iter())
+        .map(|id| Command::Delete {
+            kind: Kind::Jumper,
+            id: (*id).to_owned(),
+            confirm: true,
+        })
+        .collect();
+    commands.push(Command::Put {
+        kind: Kind::Jumper,
+        id: j.id.clone(),
+        value: serde_json::to_value(&j).ok()?,
+        ord: None,
+    });
+    let mut what = format!("deleted point {} of jumper {jumper}", labels.join(", "));
+    if !tapped.is_empty() {
+        what.push_str(&format!(" and the jumpers on it: {}", tapped.join(", ")));
+    }
+    Some(crate::edit::Action::Command {
+        what,
+        command: Command::Batch { commands },
+    })
+}
+
 /// One command deleting every object of `targets` (spans of one section
 /// deleting it once; sections, jumpers, spacers and points before the
 /// structures, which take theirs with them); asks for a confirmation when
 /// any takes others ([`crate::edit::Action::confirmed`]). Refused for a
 /// span point or spread with spreads (deleted one by one, asked first).
+///
+/// Points of a section or a jumper are taken off it together, in one write
+/// of it, before anything is deleted: what is deleted as a whole too, or
+/// goes with another, is not written again after it.
 pub(crate) fn delete_all_action(
     line: &ohl_line::Line,
     targets: &[Selection],
 ) -> Result<crate::edit::Action, String> {
     use crate::edit::Action;
+    use ohl_session::Command;
     let mut ordered: Vec<&Selection> = targets.iter().collect();
     // Structures last, then sets: what hangs on them goes first.
     ordered.sort_by_key(|t| match t {
         Selection::Structure(_) => 2,
-        Selection::Attachment { .. } => 1,
+        Selection::Attachment { .. } | Selection::String { .. } => 1,
         _ => 0,
     });
-    let mut commands: Vec<ohl_session::Command> = Vec::new();
+    let mut deletes: Vec<Command> = Vec::new();
     let mut names = Vec::new();
+    let mut on_jumpers: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    let mut on_sections: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    let cannot = |t: &Selection| format!("{}: cannot be deleted", t.describe());
     for t in ordered {
         if matches!(t, Selection::Spread { .. })
             || matches!(t, Selection::SpanPoint { section, label }
@@ -794,35 +843,71 @@ pub(crate) fn delete_all_action(
                 t.describe()
             ));
         }
-        let command = match delete_action(line, t) {
-            Some(Action::Delete { kind, id, confirm }) => {
-                ohl_session::Command::Delete { kind, id, confirm }
+        let points = match t {
+            Selection::JumperPoint { jumper, label } => Some((&mut on_jumpers, jumper, label)),
+            Selection::SpanPoint { section, label } => Some((&mut on_sections, section, label)),
+            _ => None,
+        };
+        if let Some((on, of, label)) = points {
+            let labels = on.entry(of.as_str()).or_default();
+            if !labels.contains(label) {
+                labels.push(label.clone());
+                names.push(t.describe());
             }
+            continue;
+        }
+        let command = match delete_action(line, t) {
+            Some(Action::Delete { kind, id, confirm }) => Command::Delete { kind, id, confirm },
             Some(Action::DeleteAttachment {
                 structure,
                 set,
                 confirm,
-            }) => ohl_session::Command::DeleteAttachment {
+            }) => Command::DeleteAttachment {
                 structure,
                 set,
                 phase: None,
                 confirm,
             },
-            Some(Action::Command { command, .. }) => command,
-            _ => return Err(format!("{}: cannot be deleted", t.describe())),
+            _ => return Err(cannot(t)),
         };
         // A section once (several of its spans selected).
-        if !commands.contains(&command) {
-            commands.push(command);
+        if !deletes.contains(&command) {
+            deletes.push(command);
             names.push(t.describe());
         }
     }
+    let mut writes = Vec::new();
+    let mut with_points = Vec::new();
+    for (jumper, labels) in &on_jumpers {
+        with_points.push(jumper_points_action(line, jumper, labels));
+    }
+    for (section, labels) in &on_sections {
+        with_points.push(span_delete_action(line, section, labels, &[]));
+    }
+    for action in with_points {
+        let Some(Action::Command {
+            command: Command::Batch { commands },
+            ..
+        }) = action
+        else {
+            return Err("a point selected is no longer in the line".into());
+        };
+        for c in commands {
+            match c {
+                Command::Put { .. } => writes.push(c),
+                c => deletes.insert(0, c),
+            }
+        }
+    }
+    writes.extend(deletes);
     Ok(Action::Command {
         what: format!("deleted {} objects: {}", names.len(), names.join(", ")),
-        command: ohl_session::Command::Batch { commands },
+        command: Command::Batch { commands: writes },
     })
 }
 
+/// The deletion of a clicked object: a structure, a string, a span's
+/// section, a jumper.
 pub(super) fn delete_action(
     line: &ohl_line::Line,
     target: &Selection,
@@ -841,46 +926,7 @@ pub(super) fn delete_action(
         Selection::Spacer(id) => del(Kind::Spacer, id),
         // The jumper without it, and the jumpers hanging on it (a tap).
         Selection::JumperPoint { jumper, label } => {
-            let mut j = line.jumpers.iter().find(|j| &j.id == jumper)?.clone();
-            j.points.retain(|p| &p.label != label);
-            let hanging: Vec<&ohl_line::Jumper> = line
-                .jumpers
-                .iter()
-                .filter(|x| {
-                    x.taps().any(|t| {
-                        matches!(t, ohl_line::Tap::Jumper { jumper: h, point } if h == jumper && point == label)
-                    })
-                })
-                .collect();
-            let mut commands: Vec<ohl_session::Command> = hanging
-                .iter()
-                .map(|x| ohl_session::Command::Delete {
-                    kind: Kind::Jumper,
-                    id: x.id.clone(),
-                    confirm: true,
-                })
-                .collect();
-            commands.push(ohl_session::Command::Put {
-                kind: Kind::Jumper,
-                id: j.id.clone(),
-                value: serde_json::to_value(&j).ok()?,
-                ord: None,
-            });
-            Action::Command {
-                what: if hanging.is_empty() {
-                    format!("deleted point {label} of jumper {jumper}")
-                } else {
-                    format!(
-                        "deleted point {label} of jumper {jumper} and the jumpers on it: {}",
-                        hanging
-                            .iter()
-                            .map(|x| x.id.as_str())
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )
-                },
-                command: ohl_session::Command::Batch { commands },
-            }
+            jumper_points_action(line, jumper, std::slice::from_ref(label))?
         }
         // The section without it, and the spacers clamped on it (a
         // spread's end: asked first, [`Ready::delete_object`]).

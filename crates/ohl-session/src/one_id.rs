@@ -16,7 +16,10 @@
 //!
 //! What a deletion or a rename only takes along (the sections of a
 //! structure renamed, a structure's alignment points) and an earlier step
-//! deleted stays deleted; deleting it again is no fault.
+//! deleted stays deleted; deleting it again is no fault. What a deletion
+//! changes of an object an earlier step wrote (a point taken off its
+//! alignment, a set off its structure), it changes on what that step wrote:
+//! two points of one alignment deleted together are both off it.
 //!
 //! A put after a rename onto the same id changes the renamed object, and a
 //! put after a deletion makes a new one: as one after the other. Two puts
@@ -28,7 +31,9 @@
 
 use std::collections::BTreeMap;
 
-use super::{Command, Kind, Session, SessionError, refused};
+use serde_json::Value;
+
+use super::{Command, Kind, Session, SessionError, json, refused, without_set};
 
 type Key = (Kind, String);
 
@@ -40,6 +45,57 @@ struct Ids {
     came: BTreeMap<Key, Option<String>>,
     /// Of an id: its object deleted (`None`), or the id it has now.
     gone: BTreeMap<Key, Option<String>>,
+    /// Where the last put of an object is among those planned.
+    put: BTreeMap<Key, usize>,
+}
+
+/// What a deletion takes off the objects that stay.
+enum Taken {
+    /// The object of this kind and id.
+    Object(Kind, String),
+    /// A set of a structure.
+    Set(u32),
+}
+
+impl Taken {
+    fn by(command: &Command) -> Option<Self> {
+        match command {
+            Command::Delete { kind, id, .. } => Some(Self::Object(*kind, id.clone())),
+            Command::DeleteStructure { id, .. } => Some(Self::Object(Kind::Structure, id.clone())),
+            Command::DeleteAttachment { set, phase, .. } => Some(Self::Set(
+                phase.map_or(*set, |p| ohl_line::assembly::set_from_v1(*set, p)),
+            )),
+            _ => None,
+        }
+    }
+
+    /// Object `value` of `kind`, as an earlier step wrote it, without what
+    /// is taken off it.
+    fn off(&self, kind: Kind, mut value: Value) -> Result<Value, SessionError> {
+        let mut out_of = |list: &str, id: &str| {
+            if let Some(l) = value.get_mut(list).and_then(Value::as_array_mut) {
+                l.retain(|x| x.as_str() != Some(id));
+            }
+        };
+        match (self, kind) {
+            (Self::Object(Kind::AlignmentPoint, id), Kind::Alignment) => out_of("points", id),
+            (Self::Object(Kind::Route, id), Kind::Structure) => out_of("routes", id),
+            (Self::Object(Kind::Structure, id), Kind::AlignmentPoint) => {
+                if value.get("structure").and_then(Value::as_str) == Some(id)
+                    && let Some(o) = value.as_object_mut()
+                {
+                    o.remove("structure");
+                }
+            }
+            (Self::Set(set), Kind::Structure) => {
+                let s = serde_json::from_value(value)
+                    .map_err(|e| refused(format!("invalid structure: {e}")))?;
+                return Ok(json(&without_set(s, *set)));
+            }
+            _ => {}
+        }
+        Ok(value)
+    }
 }
 
 /// Whether `command` renames or deletes: it writes other objects only
@@ -137,8 +193,9 @@ impl Session {
         if let Command::Put { kind, id, .. } = &command {
             let key = (*kind, id.clone());
             if ids.gone.remove(&key).is_some() || !self.objects.contains_key(&key) {
-                ids.came.entry(key).or_insert(None);
+                ids.came.entry(key.clone()).or_insert(None);
             }
+            ids.put.insert(key, out.len());
             return self.primitives(command, out, notes, true);
         }
         // Every object of the line put anew.
@@ -147,6 +204,7 @@ impl Session {
             return self.primitives(command, out, notes, true);
         }
         let along = takes_along(&command);
+        let taken = Taken::by(&command);
         let target = target(&command).map(|(k, id, to)| (k, id.to_owned(), to.map(str::to_owned)));
         if let Some((kind, id, new)) = &target {
             if new.is_some() || ids.gone.get(&(*kind, id.clone())) != Some(&None) {
@@ -162,7 +220,18 @@ impl Session {
             (target.as_ref())
                 .is_some_and(|(kind, id, new)| k == *kind && (i == id || new.as_deref() == Some(i)))
         };
-        for c in step {
+        for mut c in step {
+            if let (
+                Some(taken),
+                Command::Put {
+                    kind, id, value, ..
+                },
+            ) = (&taken, &mut c)
+                && let Some(&at) = ids.put.get(&(*kind, id.clone()))
+                && let Command::Put { value: written, .. } = &out[at]
+            {
+                *value = taken.off(*kind, written.clone())?;
+            }
             match &c {
                 Command::Put { kind, id, .. } | Command::Delete { kind, id, .. }
                     if !own(*kind, id) =>
@@ -177,6 +246,15 @@ impl Session {
                         ids.came.remove(&key);
                         ids.gone.insert(key, None);
                     }
+                }
+                _ => {}
+            }
+            match &c {
+                Command::Put { kind, id, .. } => {
+                    ids.put.insert((*kind, id.clone()), out.len());
+                }
+                Command::Delete { kind, id, .. } => {
+                    ids.put.remove(&(*kind, id.clone()));
                 }
                 _ => {}
             }

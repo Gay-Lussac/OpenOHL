@@ -1726,6 +1726,16 @@ fn starts_renamed_in(
     changed.then(|| starts_put(&meta.circuit_starts))
 }
 
+/// Structure `s` without its wire point of set `set` and the strings
+/// holding it alone; a set its type gives stays out.
+fn without_set(mut s: ohl_line::Structure, set: u32) -> ohl_line::Structure {
+    remove_set(&mut s, set);
+    if s.structure_type.is_some() && !s.omit_sets.contains(&set) {
+        s.omit_sets.push(set);
+    }
+    s
+}
+
 /// Removes the structure's own wire point with set `set` and what hangs
 /// only for it: its strings and the wire points without a set between them
 /// (strings and points other wire points still need stay).
@@ -3456,15 +3466,8 @@ impl Session {
                 for sec in &impact.sections {
                     out.push(del(Kind::Section, sec));
                 }
-                let mut s = self
-                    .line
-                    .structure(&structure)
-                    .expect("checked by the impact")
-                    .clone();
-                remove_set(&mut s, set);
-                if s.structure_type.is_some() && !s.omit_sets.contains(&set) {
-                    s.omit_sets.push(set);
-                }
+                let s = self.line.structure(&structure);
+                let s = without_set(s.expect("checked by the impact").clone(), set);
                 out.push(Command::Put {
                     kind: Kind::Structure,
                     id: structure,

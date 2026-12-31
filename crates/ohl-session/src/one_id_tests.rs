@@ -272,3 +272,71 @@ fn what_is_deleted_is_not_brought_back_by_another_step() {
     s.undo("ana").unwrap();
     assert_eq!(*s.line(), before);
 }
+
+/// Deletions of one batch that change the same object: each works on what
+/// the ones before it left, as one after the other.
+#[test]
+fn deletions_on_one_object_add_up() {
+    let mut s = project("add-up");
+    // P1 on both routes.
+    let mut p1 = s.line().structure("P1").unwrap().clone();
+    p1.routes = vec!["main".into(), "branch".into()];
+    s.apply("ana", put(Kind::Structure, "P1", &p1)).unwrap();
+    let before = s.line().clone();
+    let set = |set: u32| Command::DeleteAttachment {
+        structure: "T4".into(),
+        set,
+        phase: None,
+        confirm: true,
+    };
+    let point = |id: &str| delete_of(Kind::AlignmentPoint, id);
+    let steps = |s: &mut Session, commands: Vec<Command>| -> Line {
+        for c in commands {
+            s.apply("ana", c).unwrap();
+        }
+        s.line().clone()
+    };
+    // The point under T3 tied to P2 (the pylon replaced), then T3 deleted.
+    let mut tied = (before.alignment_points.iter())
+        .find(|p| p.structure.as_deref() == Some("T3"))
+        .unwrap()
+        .clone();
+    // The point described, its pylon then deleted: free, the words kept.
+    let mut described = tied.clone();
+    described.description = "corner".into();
+    tied.structure = Some("P2".into());
+    tied.position = before.structure("P2").unwrap().position;
+    // An alignment without its first point, then the last deleted.
+    let mut shorter = before.alignments[0].clone();
+    shorter.points.remove(0);
+    let last = shorter.points.last().unwrap().clone();
+    let first = before.alignments[0].points[0].clone();
+    let cases: Vec<Vec<Command>> = vec![
+        vec![set(1), set(11)],
+        vec![set(11), set(1)],
+        vec![point(&first), point(&last)],
+        vec![
+            delete_of(Kind::Route, "main"),
+            delete_of(Kind::Route, "branch"),
+        ],
+        vec![put(Kind::AlignmentPoint, &tied.id, &tied), delete("T3")],
+        vec![
+            put(Kind::AlignmentPoint, &described.id, &described),
+            delete("T3"),
+        ],
+        vec![put(Kind::Alignment, &shorter.id, &shorter), point(&last)],
+    ];
+    for commands in cases {
+        let what = format!("{commands:?}");
+        let mut one_by_one = project("add-up-steps");
+        one_by_one
+            .apply("ana", put(Kind::Structure, "P1", &p1))
+            .unwrap();
+        let want = steps(&mut one_by_one, commands.clone());
+        s.apply("ana", batch(commands))
+            .unwrap_or_else(|e| panic!("{what}: {e}"));
+        assert_eq!(*s.line(), want, "{what}");
+        s.undo("ana").unwrap();
+        assert_eq!(*s.line(), before, "{what}: undone");
+    }
+}
