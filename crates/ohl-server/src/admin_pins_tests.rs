@@ -669,6 +669,210 @@ fn entries_lost_are_listed_and_put_back() {
     server.stop();
 }
 
+/// Which pinned routes lack their entries is kept over an edit that touches
+/// neither library, routes nor pins, and read again after one that does; on
+/// the server, a library file changed there and back tells it each time.
+#[test]
+fn the_lost_entries_are_read_again_when_they_may_have_changed() {
+    let Some((_cluster, url)) = one_model("lostagain", 240) else {
+        return;
+    };
+    let net = Network::connect(&url).unwrap();
+    let line = "CH".to_owned();
+    let m = model(&url, &line);
+    let r1 = m.routes[0].clone();
+    let base = wires("1.108 in", "1.108 in", 0);
+    let theirs = wires("1.120 in", "1.108 in", 0);
+    release(&net, "P0", base.clone());
+    release(&net, "P1", theirs.clone());
+    {
+        let net = Network::connect_writer(&url).unwrap();
+        let mut s =
+            ohl_session::Session::open_on(Box::new(net.store(&line).unwrap()), &line).unwrap();
+        let put = |s: &mut ohl_session::Session, text: &str| {
+            s.put_library_file("admin", "cables", "acsr.ohlw", text)
+                .unwrap()
+        };
+        put(&mut s, &base);
+        let pin = |r: &str, on: bool| {
+            let pins = on.then(|| ("cables".to_owned(), "P1".to_owned()));
+            net.set_route_pins(&line, r, &pins.into_iter().collect())
+                .unwrap()
+        };
+        let mut kept = None;
+        let mut read = |s: &ohl_session::Session| net.pins_lost_kept(&line, s, &mut kept).unwrap();
+        assert!(read(&s).is_empty());
+        // A pin.
+        pin(&r1, true);
+        let lost = read(&s);
+        assert_eq!(lost.keys().collect::<Vec<_>>(), [&r1]);
+        assert_eq!(*lost, net.pins_lost(&line, &s).unwrap());
+        // A tower moved: the same answer, not read again.
+        let (id, (_, p)) = m.structures.iter().next().unwrap();
+        let to = ohl_session::Command::MoveStructure {
+            id: id.clone(),
+            position: [p[0] + 0.1, p[1], p[2]],
+        };
+        s.apply("admin", to).unwrap();
+        assert!(std::sync::Arc::ptr_eq(&read(&s), &lost));
+        // The line's file as the release has it, and back by an undo.
+        put(&mut s, &theirs);
+        assert!(read(&s).is_empty());
+        s.undo("admin").unwrap();
+        assert_eq!(read(&s), lost);
+        // An entry of the route's own, and gone.
+        let files = |t: &str| vec![("acsr.ohlw".to_owned(), t.to_owned())];
+        let own = ohl_session::country::route_entries(
+            &[("cables".to_owned(), files(&base))].into(),
+            &[(r1.clone(), [("cables".to_owned(), files(&theirs))].into())].into(),
+        )
+        .unwrap();
+        let entry = |s: &mut ohl_session::Session, there: bool| {
+            let e: Vec<_> = (own.iter())
+                .map(|e| (e.id(), there.then(|| e.clone())))
+                .collect();
+            s.library_pins_update_with("admin", &[], &e, &BTreeMap::new(), "entries")
+                .unwrap();
+        };
+        entry(&mut s, true);
+        assert!(read(&s).is_empty());
+        entry(&mut s, false);
+        assert_eq!(read(&s), lost);
+        // A pinned route not there, then made.
+        pin("R-new", true);
+        assert_eq!(read(&s), lost);
+        let route = ohl_session::Command::Put {
+            kind: ohl_session::Kind::Route,
+            id: "R-new".into(),
+            value: serde_json::json!({"id": "R-new"}),
+            ord: None,
+        };
+        s.apply("admin", route).unwrap();
+        assert_eq!(read(&s).len(), 2);
+        // The pins taken off.
+        pin("R-new", false);
+        pin(&r1, false);
+        assert!(read(&s).is_empty());
+        pin(&r1, true);
+    }
+    let server = Server::start_network(local("lost-again"), net_options(&url)).unwrap();
+    let mut admin = join(&server, "admin");
+    let missing = |j: &mut Joined| page(j).lines[0].routes[0].kinds[0].missing;
+    assert!(missing(&mut admin));
+    let file = |text: &str| Op::PutLibrary {
+        kind: "cables".into(),
+        name: "acsr.ohlw".into(),
+        text: text.into(),
+    };
+    for (id, (op, there)) in [(file(&theirs), false), (Op::Undo, true)]
+        .into_iter()
+        .enumerate()
+    {
+        let id = 900 + id as u64;
+        crate::rights_tests::edit_on(&admin, &mut Vec::new(), id, &line, "main", op).unwrap();
+        assert_eq!(missing(&mut admin), there);
+    }
+    drop(admin);
+    server.stop();
+}
+
+/// On the synthetic country (12 000 pylons), a wire library of 3 000
+/// entries and 200 routes (or all there are) pinned to a release of it:
+/// what an edit that marks a route out of date holds the server up for, one
+/// user working. By hand.
+#[test]
+#[ignore = "a measure: minutes"]
+fn measure_an_edit_with_a_large_library_and_many_pinned_routes() {
+    let Some((cluster, url)) = one_model("lost12k", 12_000) else {
+        return;
+    };
+    let line = "CH".to_owned();
+    let m = model(&url, &line);
+    let base = wires("1.108 in", "1.108 in", 3000);
+    let theirs = wires("1.120 in", "1.108 in", 3000);
+    let on: Vec<String> = m.routes.iter().take(200).cloned().collect();
+    {
+        let net = Network::connect(&url).unwrap();
+        release(&net, "P0", base.clone());
+        release(&net, "P1", theirs.clone());
+        let net = Network::connect_writer(&url).unwrap();
+        let mut s =
+            ohl_session::Session::open_on(Box::new(net.store(&line).unwrap()), &line).unwrap();
+        s.put_library_file("admin", "cables", "acsr.ohlw", &base)
+            .unwrap();
+        let files = |t: &str| vec![("acsr.ohlw".to_owned(), t.to_owned())];
+        let own = ohl_session::country::route_entries(
+            &[("cables".to_owned(), files(&base))].into(),
+            &[(
+                on[0].clone(),
+                [("cables".to_owned(), files(&theirs))].into(),
+            )]
+            .into(),
+        )
+        .unwrap();
+        let entries: Vec<_> = (own.into_iter())
+            .map(|mut e| {
+                e.routes = on.clone();
+                (e.id(), Some(e))
+            })
+            .collect();
+        s.library_pins_update_with("admin", &[], &entries, &BTreeMap::new(), "entries")
+            .unwrap();
+        for r in &on {
+            let pins = [("cables".to_owned(), "P1".to_owned())];
+            net.set_route_pins(&line, r, &pins.into()).unwrap();
+        }
+    }
+    cluster.wait_for_locks_gone("net");
+    let (id, (routes, p)) = (m.structures.iter())
+        .find(|(_, (r, _))| r.len() == 2)
+        .unwrap();
+    let server = Server::start_network(local("lost-12k"), net_options(&url)).unwrap();
+    let on_route = NetJoin {
+        working_set: Some(ohl_session::working_set::WorkingSetSpec {
+            name: String::new(),
+            model: line.clone(),
+            picks: vec![ohl_session::working_set::Pick::Route {
+                route: routes[0].clone(),
+            }],
+        }),
+        file: Some(cluster.scratch().join("one.ohl")),
+        ..NetJoin::default()
+    };
+    let j = join_network(
+        &server.invitation_for("admin"),
+        "admin",
+        &on_route,
+        &mut |_| {},
+    )
+    .unwrap();
+    for k in 0..15u32 {
+        let to = crate::network_tests::moved(id, [p[0] + 0.01 * f64::from(k + 1), p[1], p[2]]);
+        crate::rights_tests::edit_on(&j, &mut Vec::new(), 900 + u64::from(k), &line, "main", to)
+            .unwrap();
+    }
+    let stats: serde_json::Value =
+        serde_json::from_str(&server.probe(crate::network::Probe::Stats).unwrap()).unwrap();
+    let last = |k: &str, by: f64| {
+        let v = stats[k].as_array().unwrap();
+        let mut v: Vec<f64> = (v[v.len() - 15..].iter())
+            .map(|x| x.as_f64().unwrap() * by)
+            .collect();
+        v.sort_by(f64::total_cmp);
+        format!("{:.1} (largest {:.1}) ms", v[7], v[14])
+    };
+    println!(
+        "{} structures, {} routes, {} pinned, 3 000 wires: the telling {}, the whole edit {}",
+        m.structures.len(),
+        m.routes.len(),
+        on.len(),
+        last("told_us", 1e-3),
+        last("applied_ms", 1.0)
+    );
+    drop(j);
+    server.stop();
+}
+
 #[test]
 fn an_older_app_and_server_are_understood() {
     // A line's pins as an older server writes them, and none written where

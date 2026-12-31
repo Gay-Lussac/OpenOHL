@@ -7089,6 +7089,22 @@ Apple M1 Max, PostgreSQL on the same computer, other builds running (load 10 to 
 - **Read with care:** the two runs differ widely where other programs were busy (the row with 1 000 routes shows both). The first run's
   edits at the first row took ten times as long and are not shown.
 
+### Pinned routes whose library entries are missing (2026-12-31)
+
+Who works on a route is told, with the routes out of date, which pinned ones lack their release's entries. The server worked that out again after every edit
+that marked a route: the files of each pinned release read and parsed. It now keeps the answer until a pin, a library file, a route's entry or which of the
+pinned routes there are has changed. A synthetic country of 12 000 structures, all of its 147 routes pinned to a release of 3 000 wires, one user on a route,
+15 moves of a tower on two routes (median, largest; Apple M1 Max, one other build lane open, load 6 to 9):
+
+| | Before | Now |
+|---|---|---|
+| Telling who works on it | 102.6 ms (106.0) | 0.3 ms (0.8) |
+| The whole edit on the server's thread | 127 ms (141) | 20 ms (58) |
+
+```bash
+cargo test --profile bench-fast -p ohl-server --lib --features ohl-server/network -- --ignored --nocapture measure_an_edit_with_a_large
+```
+
 ## A working set fed only as far as a change reaches (2026-12-28)
 
 First the steps of the working out were timed, before anything was changed: the same country and designers as above, a structure of one route moved (the

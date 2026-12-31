@@ -59,6 +59,7 @@
 //! command line while no server runs).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use ohl_session::country::{self, REFERENCED_KINDS};
 use ohl_session::rights::{NoModels, Permission, Placement, Target, UserRights};
@@ -1027,12 +1028,20 @@ fn release_files(
 pub type RoutePins = BTreeMap<String, BTreeMap<String, BTreeMap<String, String>>>;
 
 fn all_route_pins(c: &mut Conn) -> Result<RoutePins, postgres::Error> {
-    Ok(c.query_opt(
+    Ok(route_pins_in(route_pins_text(c)?.as_deref()))
+}
+
+/// The pins as they are written.
+fn route_pins_text(c: &mut Conn) -> Result<Option<String>, postgres::Error> {
+    let row = c.query_opt(
         "SELECT value FROM net_meta WHERE key = 'route_library_pins'",
         &[],
-    )?
-    .and_then(|r| serde_json::from_str(&r.get::<_, String>(0)).ok())
-    .unwrap_or_default())
+    )?;
+    Ok(row.map(|r| r.get(0)))
+}
+
+fn route_pins_in(text: Option<&str>) -> RoutePins {
+    (text.and_then(|t| serde_json::from_str(t).ok())).unwrap_or_default()
 }
 
 /// The routes' library entries wanted for the routes' pins `pins` (route →
@@ -1087,6 +1096,19 @@ pub struct Lost {
 /// The routes of a line pinned to a release whose entries the line lacks:
 /// route → kind → what is missing.
 pub type PinsLost = BTreeMap<String, BTreeMap<String, Lost>>;
+
+/// An answer of [`Network::pins_lost_kept`] and what it was read of.
+#[derive(Clone)]
+pub struct LostKept {
+    /// Every model's pins as written.
+    text: Option<String>,
+    /// The model's.
+    pins: BTreeMap<String, BTreeMap<String, String>>,
+    /// Which of their routes the model has.
+    there: Vec<bool>,
+    library: ohl_session::LibraryHeld,
+    lost: Arc<PinsLost>,
+}
 
 /// Of the routes' pins `pins`, those whose entries `session` lacks: an
 /// entry of the release at another version than the model's files hold it,
@@ -2420,6 +2442,50 @@ impl Network {
     pub fn pins_lost(&self, code: &str, session: &Session) -> Result<PinsLost, NetError> {
         let pins = self.route_pins(code)?;
         pins_lost(&mut lock(&self.conn), session, &pins)
+    }
+
+    /// [`Network::pins_lost`], read again only where something it depends on
+    /// is not as in `kept`: the pins, which of their routes there are, the
+    /// line's library files and routes' entries (a release never changes).
+    /// Else the answer kept, for the price of comparing them; the releases'
+    /// files, some thousand entries, are then neither read nor parsed.
+    pub fn pins_lost_kept(
+        &self,
+        code: &str,
+        session: &Session,
+        kept: &mut Option<LostKept>,
+    ) -> Result<Arc<PinsLost>, NetError> {
+        let text = route_pins_text(&mut lock(&self.conn))?;
+        let there = |pins: &BTreeMap<String, _>| -> Vec<bool> {
+            (pins.keys())
+                .map(|r| session.has_object(Kind::Route, r))
+                .collect()
+        };
+        let pins = match kept.as_ref().filter(|k| k.text == text) {
+            Some(k)
+                if k.there == there(&k.pins)
+                    && (k.pins.is_empty() || session.holds_library(&k.library)) =>
+            {
+                return Ok(k.lost.clone());
+            }
+            Some(k) => k.pins.clone(),
+            None => route_pins_in(text.as_deref())
+                .remove(code)
+                .unwrap_or_default(),
+        };
+        let lost = Arc::new(pins_lost(&mut lock(&self.conn), session, &pins)?);
+        let pinned_any = !pins.is_empty();
+        *kept = Some(LostKept {
+            there: there(&pins),
+            text,
+            pins,
+            library: match pinned_any {
+                true => session.library_held(),
+                false => Default::default(),
+            },
+            lost: lost.clone(),
+        });
+        Ok(lost)
     }
 
     /// [`Network::pins_lost`] of line `code` as `viewer` may know it: of

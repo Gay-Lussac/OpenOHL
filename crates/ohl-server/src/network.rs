@@ -543,6 +543,9 @@ struct Model {
     /// Protocol 5: its routes out of date, as read last (`None`: to be
     /// read again).
     stale: Option<Marks>,
+    /// Which pinned routes lack their release's entries, and what that was
+    /// read of: kept over the edits that touch none of it.
+    lost: Option<ohl_store_pg::library::LostKept>,
 }
 
 impl Model {
@@ -745,7 +748,10 @@ struct FedWhole {
 
 /// A model's routes out of date, as read last, and those pinned to a
 /// library release whose entries it lacks.
-type Marks = Arc<(BTreeMap<String, Stale>, ohl_store_pg::library::PinsLost)>;
+type Marks = Arc<(
+    BTreeMap<String, Stale>,
+    Arc<ohl_store_pg::library::PinsLost>,
+)>;
 
 impl Ws {
     fn new(
@@ -1284,6 +1290,7 @@ impl NetHost {
                     plugins,
                     plugins_refused: Vec::new(),
                     stale: None,
+                    lost: None,
                 },
                 seq,
             ))
@@ -4509,7 +4516,8 @@ impl NetHost {
         };
         if m.stale.is_none() {
             let stale = m.session.stale_routes().map_err(|e| e.to_string())?;
-            let lost = (self.net.pins_lost(code, &m.session)).map_err(|e| e.to_string())?;
+            let lost = (self.net.pins_lost_kept(code, &m.session, &mut m.lost))
+                .map_err(|e| e.to_string())?;
             m.stale = Some(Arc::new((stale, lost)));
         }
         Ok(m.stale.clone())

@@ -128,6 +128,11 @@ fn deleted_once(prims: &mut Vec<Command>) {
     });
 }
 
+/// The library objects of a line at some time ([`Session::library_held`]),
+/// their values shared, not copied.
+#[derive(Clone, Default)]
+pub struct LibraryHeld(Vec<(String, Json)>);
+
 /// The object id of library file `name` of `kind`.
 pub(crate) fn library_id(kind: &str, name: &str) -> String {
     format!("{kind}/{name}")
@@ -2815,6 +2820,34 @@ impl Session {
     /// routes, in the order of their ids.
     pub fn route_library_entries(&self) -> Vec<country::RouteEntry> {
         route_entries_of(&self.objects)
+    }
+
+    /// The library objects (files and routes' entries) as they are now, to
+    /// tell later whether one changed ([`Session::holds_library`]).
+    pub fn library_held(&self) -> LibraryHeld {
+        LibraryHeld(
+            (self.library_objects())
+                .map(|(id, v)| (id.to_owned(), v.clone()))
+                .collect(),
+        )
+    }
+
+    /// Whether the library objects are those of `held`, whatever changed
+    /// them meanwhile and back. No text is read where a value is the one
+    /// shared then.
+    pub fn holds_library(&self, held: &LibraryHeld) -> bool {
+        let mut then = held.0.iter();
+        self.library_objects().all(|(id, v)| {
+            then.next()
+                .is_some_and(|(was, w)| was == id && Json::same(w, v))
+        }) && then.next().is_none()
+    }
+
+    fn library_objects(&self) -> impl Iterator<Item = (&str, &Json)> {
+        self.objects
+            .range((Kind::Library, String::new())..)
+            .take_while(|((k, _), _)| *k == Kind::Library)
+            .map(|((_, id), o)| (id.as_str(), &o.value))
     }
 
     /// The library files of `kind` the engine reads (O17, C3's question
