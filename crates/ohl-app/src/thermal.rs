@@ -40,7 +40,7 @@ use ohl_core::budget::CancelToken;
 use ohl_line::local::Purpose;
 use ohl_reports::thermal_limit::Drawn;
 use ohl_thermal::limit::{Governing, Limit, LimitOptions, SectionCheck, SectionLimit, Targets};
-use ohl_thermal::sections::{Conductors, Current, SectionHeat};
+use ohl_thermal::sections::{Conductors, Current, RatedAs, SectionHeat};
 use ohl_thermal::{AmbientCases, Method};
 use ohl_weather::WeatherCase;
 
@@ -197,6 +197,9 @@ pub struct StepCurve {
     pub bundle: u32,
     /// The sections.
     pub sections: Vec<String>,
+    /// Another curve is of the same wire type, bundle and current, under
+    /// other parameters: named with its first section.
+    pub alike: bool,
     /// From and to, A per phase.
     pub from: f64,
     pub to: f64,
@@ -210,11 +213,16 @@ pub struct StepCurve {
 impl StepCurve {
     /// Its name in the plot and the table.
     pub fn label(&self) -> String {
-        if self.bundle > 1 {
-            format!("{} ×{}, {:.0} A", self.cable, self.bundle, self.to)
-        } else {
-            format!("{}, {:.0} A", self.cable, self.to)
-        }
+        let bundle = match self.bundle {
+            0 | 1 => String::new(),
+            n => format!(" ×{n}"),
+        };
+        let of = match self.sections.as_slice() {
+            [one] if self.alike => format!(" ({one})"),
+            [first, ..] if self.alike => format!(" ({first}, …)"),
+            _ => String::new(),
+        };
+        format!("{}{bundle}, {:.0} A{of}", self.cable, self.to)
     }
 
     /// The first time it reaches `t` °C, s.
@@ -253,6 +261,9 @@ type Rating = (String, String, Option<f64>);
 /// A result made again only when what it comes from changed: its key, it,
 /// and how long it took.
 type Kept<T> = std::cell::RefCell<Option<(u64, T, Duration)>>;
+
+/// The ways each section is rated ([`ohl_thermal::sections::rated_as`]).
+type Ways = Arc<Vec<Vec<RatedAs>>>;
 
 /// The Thermal rating window's state.
 pub struct ThermalWindow {
@@ -328,6 +339,7 @@ pub struct ThermalWindow {
     /// The pages' results as last computed.
     ratings: Kept<Vec<Vec<Rating>>>,
     heats: Kept<Vec<SectionHeat>>,
+    ways: std::cell::RefCell<Option<(u64, Ways)>>,
     steps: Kept<Vec<StepCurve>>,
     /// The pages' table rows as last built.
     rows: PageRows,
@@ -402,6 +414,7 @@ impl Default for ThermalWindow {
             drawn: None,
             ratings: Default::default(),
             heats: Default::default(),
+            ways: Default::default(),
             steps: Default::default(),
             rows: Default::default(),
             ground_notes: Vec::new(),
@@ -832,7 +845,7 @@ impl ThermalWindow {
             let line = line_by(on.line(&copy.line), by).into_owned();
             drop(copy);
             let sections = match mode {
-                // (Each version of a section's wire on its own.)
+                // (Each way a section is rated on its own.)
                 ClearanceMode::Limit => ohl_thermal::sections::ratings(&line, only.as_ref()),
                 ClearanceMode::AtCurrent => {
                     let on = temps.iter().map(|(id, _)| id.clone()).collect();
@@ -1025,25 +1038,32 @@ impl ThermalWindow {
         });
     }
 
+    /// The ways the line's sections are rated, made again when the line
+    /// changed.
+    fn ways_now(&self, model: &Model) -> Ways {
+        let key = key_of(&[&model.line_version]);
+        let mut kept = self.ways.borrow_mut();
+        match &*kept {
+            Some((k, ways)) if *k == key => ways.clone(),
+            _ => {
+                let ways = Arc::new(ohl_thermal::sections::rated_as(&model.line));
+                *kept = Some((key, ways.clone()));
+                ways
+            }
+        }
+    }
+
     /// Per section in scope: its conductor (the bundle's subconductor), one
-    /// per version of its wire its routes' library sets hold, or why there is
-    /// none.
+    /// per way it is rated, or why there is none.
     fn conductors<'a>(
         &self,
         model: &'a Model,
     ) -> Vec<(&'a ohl_line::Section, Result<Conductors, String>)> {
         let ids = self.scope.sections_on(model);
-        let wires = model.line.route_wires();
-        model
-            .line
-            .sections
-            .iter()
-            .zip(&wires.section_each)
+        let ways = self.ways_now(model);
+        (model.line.sections.iter().zip(&*ways))
             .filter(|(s, _)| ids.contains(&s.id))
-            .map(|(s, w)| {
-                let c = ohl_thermal::sections::conductors_of(&model.line, &model.library, w);
-                (s, c)
-            })
+            .map(|(s, w)| (s, ohl_thermal::sections::conductors_of(&model.library, w)))
             .collect()
     }
 
@@ -1155,23 +1175,27 @@ impl ThermalWindow {
             only,
         );
         let mut curves: Vec<StepCurve> = Vec::new();
-        // (A section on routes of several versions of its wire: a curve of
-        // each.)
+        let mut conductors: Vec<Result<ohl_thermal::Conductor, String>> = Vec::new();
+        // (A section rated in several ways: a curve of each.)
         let each = heats
             .into_iter()
             .flat_map(|h| h.wires.clone().into_iter().map(move |w| (w, h.clone())));
-        for (cable, h) in each {
+        for (way, h) in each {
             let Ok(to) = h.current else { continue };
-            if let Some(c) = curves
-                .iter_mut()
-                .find(|c| c.cable == cable && c.bundle == h.bundle && c.to == to)
+            let conductor = way.conductor(&model.library);
+            let cable = way.wire;
+            let same = |c: &StepCurve| c.cable == cable && c.bundle == h.bundle && c.to == to;
+            if let Some(k) =
+                (0..curves.len()).find(|&k| same(&curves[k]) && conductors[k] == conductor)
             {
-                c.sections.push(h.section);
+                if !curves[k].sections.contains(&h.section) {
+                    curves[k].sections.push(h.section);
+                }
                 continue;
             }
+            let alike = curves.iter_mut().filter(|c| same(c));
+            let alike = alike.map(|c| c.alike = true).count() > 0;
             let n = f64::from(h.bundle.max(1));
-            let conductor =
-                ohl_thermal::sections::conductor_of(&model.line, &model.library, &cable);
             let budget = ohl_thermal::default_steady_budget();
             let steady = |i: f64| -> Result<f64, String> {
                 let c = conductor.as_ref().map_err(Clone::clone)?;
@@ -1198,12 +1222,14 @@ impl ThermalWindow {
                 cable,
                 bundle: h.bundle,
                 sections: vec![h.section],
+                alike,
                 from: self.step_from,
                 to,
                 start,
                 end,
                 points,
             });
+            conductors.push(conductor);
         }
         curves
     }
@@ -2119,19 +2145,17 @@ fn results(
     )
 }
 
-/// The wire type `cable` a row's values are of: which of the section's
-/// versions of it, `wires`, on hover where there are several.
-fn wire_cell(line: &ohl_line::Line, cable: &str, wires: &[String]) -> Cell {
-    let cell = Cell::text(cable);
-    if wires.len() < 2 {
-        return cell;
+/// The wire type `cable` a row's values are of, with the parameters `under`
+/// they are of where the section was rated in several ways (`ways` of them).
+fn wire_cell(cable: &str, under: Option<&str>, ways: usize) -> Cell {
+    match under {
+        Some(_) => Cell::text(ohl_thermal::sections::named(cable, under)).tip(format!(
+            "The section is on routes of different parameters or library sets (Criteria › \
+             Parameters per route) and was rated with the values of each of the {ways}: the row \
+             is of the worst"
+        )),
+        None => Cell::text(cable),
     }
-    cell.tip(format!(
-        "Rated as each of the {} versions of its wire its routes' library sets hold; the row is \
-         of {}",
-        wires.len(),
-        ohl_thermal::sections::version_words(line, cable)
-    ))
 }
 
 /// The least ampacity of one subconductor of `conductors` in `ambient` at `t`:
@@ -2154,7 +2178,7 @@ fn rating(
                     String::new()
                 };
                 let of = version.map_or(String::new(), |v| {
-                    format!("the least of the versions of its wire, {v}; ")
+                    format!("the least of its routes' parameters, {v}; ")
                 });
                 (
                     format!("{phase:.0} A"),
@@ -2271,7 +2295,7 @@ fn temperature_table(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) -> Opt
             .map(|h| {
                 let mut cells = vec![
                     Cell::text(&h.section),
-                    wire_cell(&model.line, &h.cable, &h.wires),
+                    wire_cell(&h.cable, h.under.as_deref(), h.wires.len()),
                     Cell::num(Some(f64::from(h.bundle)), 0),
                 ];
                 match &h.current {
@@ -2617,7 +2641,7 @@ fn limit_table(
                 };
                 let mut cells = vec![
                     Cell::text(&l.section),
-                    wire_cell(&model.line, &l.cable, &l.wires),
+                    wire_cell(&l.cable, l.under.as_deref(), l.wires.len()),
                 ];
                 cells.push(match &l.result {
                     Ok(Limit::At(t)) => Cell::num(Some(*t), 1),
@@ -2644,8 +2668,7 @@ fn limit_table(
                     .iter()
                     .find(|s| s.id == l.section)
                     .map_or(1, |s| s.bundle);
-                let conductor =
-                    ohl_thermal::sections::conductors_of(&model.line, &model.library, &l.wires);
+                let conductor = ohl_thermal::sections::conductors_of(&model.library, &l.wires);
                 for c in cases {
                     cells.push(match t {
                         Some(t) => {
@@ -2764,8 +2787,11 @@ fn check_table(
                 let found = checks.iter().find(|c| c.section == h.section);
                 let mut cells = vec![
                     Cell::text(&h.section),
-                    // (The version its clearance is of.)
-                    wire_cell(line, found.map_or(&h.cable, |c| &c.cable), &h.wires),
+                    // (The way its clearance is of.)
+                    match found {
+                        Some(c) => wire_cell(&c.cable, c.under.as_deref(), h.wires.len()),
+                        None => wire_cell(&h.cable, h.under.as_deref(), h.wires.len()),
+                    },
                     match &h.current {
                         Ok(i) => Cell::num(Some(*i), 0),
                         Err(e) => Cell::text("—").tip(e.as_str()),
@@ -2841,6 +2867,40 @@ impl ThermalWindow {
             .map(|k| k.1.clone())
             .unwrap_or_default()
     }
+}
+
+/// Per section of `model`, in the sun at 35 °C: its temperature at `current`
+/// A (none: earthed), its ampacity at `t` °C, whose of several ways it is
+/// rated the temperature is (tests).
+#[cfg(test)]
+pub fn rated_for_tests(
+    model: &Model,
+    current: f64,
+    t: f64,
+) -> Vec<(Option<f64>, f64, Option<String>)> {
+    let sun = ohl_thermal::Ambient {
+        sun: ohl_thermal::Sun::Flux(1000.0),
+        ..ohl_thermal::Ambient::still("sun", 35.0)
+    };
+    let w = ThermalWindow {
+        current: Some(current),
+        ambient: Some(Ok(AmbientCases {
+            name: String::new(),
+            cases: vec![sun.clone()],
+        })),
+        ..ThermalWindow::default()
+    };
+    let ampacity = |c: &Result<Conductors, String>| {
+        let of = c.as_ref().unwrap().ampacity(w.method, &sun, t);
+        of.unwrap().0.current
+    };
+    let conductors = w.conductors(model);
+    (w.temperatures(model).into_iter().zip(&conductors))
+        .map(|(h, (s, c))| {
+            assert_eq!(h.section, s.id);
+            (h.in_case(0), ampacity(c), h.under.clone())
+        })
+        .collect()
 }
 
 #[cfg(test)]

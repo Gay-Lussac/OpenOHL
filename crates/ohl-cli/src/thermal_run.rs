@@ -756,15 +756,17 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         } else {
             ""
         };
+        // (Whose of several versions of its wire.)
+        let wire = ohl_thermal::sections::named(&s.cable, s.under.as_deref());
         let head = format!(
-            "  {:<12} {:<20} {:<18} {governing}{part}",
-            s.section, s.cable, status
+            "  {:<12} {wire:<20} {status:<18} {governing}{part}",
+            s.section
         );
         println!("{}", head.trim_end());
         let mut row = format!(
             "{},{},{},{},",
             csv_field(&s.section),
-            csv_field(&s.cable),
+            csv_field(&wire),
             limit.map_or(String::new(), |t| format!("{t:.2}")),
             match &s.result {
                 Ok(Limit::At(_)) => "limited",
@@ -792,7 +794,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
             }
             None => row.push_str(",,,,,,"),
         }
-        let conductors = ohl_thermal::sections::conductors_of(&line, &library, &s.wires);
+        let conductors = ohl_thermal::sections::conductors_of(&library, &s.wires);
         // Per phase, as OHL-Design gives it (2026-12-24; before, per
         // subconductor).
         let bundle = line
@@ -802,12 +804,14 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
             .map_or(1.0, |x| f64::from(x.bundle.max(1)));
         for c in &ambient {
             let rating = match (limit, &conductors) {
-                (Some(t), Ok(of)) => of.ampacity(method, c, t).map(|(b, _)| b.current * bundle),
+                (Some(t), Ok(of)) => of
+                    .ampacity(method, c, t)
+                    .map(|(b, whose)| (b.current * bundle, whose)),
                 (_, Err(e)) => Err(e.clone()),
                 (None, _) => Err("no limit".into()),
             };
             match &rating {
-                Ok(i) => {
+                Ok((i, whose)) => {
                     // Above the range: the rating at its top, a lower bound.
                     let at_least = if s.result == Ok(Limit::AboveRange) {
                         "at least "
@@ -815,9 +819,10 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
                         ""
                     };
                     println!(
-                        "      {:<24} {at_least}{i:.0} A per phase ({})",
+                        "      {:<24} {at_least}{i:.0} A per phase ({}{})",
                         c.name,
-                        method.title()
+                        method.title(),
+                        whose.map_or(String::new(), |w| format!(", the least: {w}"))
                     );
                     let _ = write!(row, ",{i:.1}");
                 }
@@ -985,10 +990,11 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
             "fail" => failed += 1,
             _ => {}
         }
+        // (Whose of several ways it is rated.)
+        let wire = ohl_thermal::sections::named(&h.cable, h.under.as_deref());
         let head = format!(
-            "  {:<12} {:<20} {:>8} {:>9} {:<5} {}",
+            "  {:<12} {wire:<20} {:>8} {:>9} {:<5} {}",
             h.section,
-            h.cable,
             h.current
                 .as_ref()
                 .map_or("—".into(), |i| format!("{i:.0} A")),
@@ -1005,7 +1011,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
             csv,
             "{},{},{},{},{},{},{status},",
             csv_field(&h.section),
-            csv_field(&h.cable),
+            csv_field(&wire),
             h.current.as_ref().map_or(String::new(), |i| format!("{i}")),
             h.bundle,
             temp.map_or(String::new(), |t| format!("{t:.2}")),

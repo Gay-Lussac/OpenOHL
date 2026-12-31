@@ -824,3 +824,48 @@ fn a_jumpers_default_values_are_its_routes() {
         format!("{d:.0}° / {d:.0}° below the conductor (the line's default)")
     );
 }
+
+/// **The default values of the rating** (emissivity, solar absorptivity) a
+/// route has of its own rate its sections in the thermal window (2026-12-31;
+/// before, the line's for all of them): the hotter of the two on both routes,
+/// the row naming whose it is, the ampacity the less.
+#[test]
+fn the_thermal_window_takes_a_routes_own_default_values() {
+    let mut m = synthetic();
+    // (Its wire types without the emissivity and absorptivity they give.)
+    let shipped = root().join("libraries/cables/acsr-examples.ohlw");
+    let text = std::fs::read_to_string(&shipped).unwrap();
+    let given = |l: &&str| l.starts_with("emissivity") || l.starts_with("solar_absorptivity");
+    let bare: Vec<&str> = text.lines().filter(|l| !given(l)).collect();
+    m.library = ohl_cables::Library::default();
+    m.library.add_toml(&shipped, &bare.join("\n")).unwrap();
+    let both: Vec<String> = m.line.routes.iter().map(|r| r.id.clone()).collect();
+    for s in &mut m.line.structures {
+        s.routes.clone_from(&both);
+    }
+    let own = m.line.parameters();
+    let mut hot = own.clone();
+    hot.defaults.thermal_emissivity = 0.3;
+    let on = |m: &mut model::Model, p: [&ohl_line::parameters::Parameters; 2]| {
+        for (r, p) in m.line.routes.iter_mut().zip(p) {
+            r.parameters = Some(p.clone());
+        }
+        m.line_version += 1;
+        crate::thermal::rated_for_tests(m, 900.0, 80.0)
+    };
+    let (a, b) = (on(&mut m, [&own, &own]), on(&mut m, [&hot, &hot]));
+    let mixed = on(&mut m, [&own, &hot]);
+    let words = format!("route {}'s parameters", both[1]);
+    assert_eq!((a.len(), b.len()), (mixed.len(), mixed.len()));
+    let mut rated = 0;
+    for ((a, b), m) in a.iter().zip(&b).zip(&mixed) {
+        assert_eq!((m.0, m.1), (b.0, b.1), "the hotter, the less ampacity");
+        assert_eq!((&a.2, &b.2), (&None, &None), "one set, nothing named");
+        if a.0.is_some() {
+            rated += 1;
+            assert!(b.0 > a.0 && b.1 < a.1, "{a:?} {b:?}");
+            assert_eq!(m.2.as_deref(), Some(words.as_str()));
+        }
+    }
+    assert!(rated > 0);
+}

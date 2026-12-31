@@ -1067,8 +1067,8 @@ plugin's building; `CutSpec` has a `Default` for struct update
 syntax)}], `volumes` [`VolumeSpec` {`from`,
 `to`, `width`, `above`, `step`}], `levels` (µT, ascending; display
 only). `thermal_currents` gives the circuits' thermal ratings (the
-least over a circuit's sections of bundle × ampacity, in an ambient case
-and at a temperature given). A circuit given no current takes its
+least over a circuit's sections, each in every way it is rated, of bundle ×
+ampacity, in an ambient case and at a temperature given). A circuit given no current takes its
 system's operating current (`System.current_a`, 2026-11-04; a note says
 so), else 0 A. Results `MagneticField`: `currents`
 [`CurrentUsed`], `earth_wires` [`EarthWireCurrent` {`section`, `from`,
@@ -1129,7 +1129,12 @@ window's results and the CLI's CSV (`ohl thermal clearance-check`:
 clearance_m, required_m, margin_m`). Since 2026-12-24 `SectionLimit` and
 `SectionCheck` carry `not_checked` (`NotChecked`, below), `Limit` has
 `NotChecked` (nothing of the section checked) and the CSVs the status
-`not_checked`.
+`not_checked`. Since 2026-12-31 `SectionHeat` and `SectionLimit` carry `wires`
+([`RatedAs` {`wire`, `set`, `under`}]: every way the section is rated, one per
+parameter set of its own routes with another version of its wire or other default
+values) and the three `under` (whose the values are, "route B's parameters";
+none where there is one way); `sections::rated_as(line)` gives the ways,
+`conductors_of(library, ways)` their conductors.
 
 **What a check did not check** (`ohl_clearance::not_checked`, 2026-12-24;
 in memory, in no file): `NotChecked` {`entries`: [`Entry` {`rule` (empty:

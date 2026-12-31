@@ -71,20 +71,29 @@ The results are the shared table
 ([The results table everywhere](desktop-app.md#the-results-table-everywhere));
 a row clicked selects the section's spans. Nothing in the model changes.
 
-### A wire of several versions
+### A section on routes of different parameters
 
-*Built 2026-12-26, in active development, not approved yet.* Routes may be
-[pinned to releases of their own](library-editors.md) of the wire types. A
-section that lies on two such routes can then have two versions of its wire. It
-is rated as each of them, and the worst is kept: the least ampacity, the
-hottest temperature, the lowest clearance limit, the least margin.
+*Built 2026-12-26 for the library sets, 2026-12-31 for the default values; in
+active development, not approved yet.* A route may have
+[parameters of its own](route-parameters.md), among them the default emissivity,
+absorptivity, albedo and roughness, and may be [pinned to releases of its
+own](library-editors.md) of the wire types. A section is rated with those of its
+own route. One that lies on two routes that differ in them is rated with each,
+and the worst is kept: the least ampacity, the hottest temperature, the lowest
+clearance limit, the least margin.
 
-- **Wire type** names the version the row is of, with the library set it comes
-  from on hover. The ampacity's cells name it on hover.
-- The note above the results lists these sections with every version.
-- **Step change** draws a curve of each version.
-- A version that cannot be rated leaves the section without a result (*—*, why
-  on hover), so that the other version's result is not taken for both.
+- **Wire type** names whose values the row has: *AL1 under route B's
+  parameters*. The ampacity's cells name it on hover.
+- The note above the results lists these sections with every way they are rated.
+- **Step change** draws a curve of each.
+- Where one of them cannot be rated, the section has no result (*—*, why on
+  hover), so that the other's is not taken for both.
+- `ohl thermal` and the report *Temperatures limited by the clearances* name it
+  in their tables too.
+
+Before 2026-12-31 every section took the line's default values: ratings of
+sections on routes with values of their own have to be made again ([how
+much](../theory/route-parameters.md#sections-on-routes-of-different-parameters-the-worst-kept)).
 
 `ohl thermal clearance-limit` and `clearance-check` do the same.
 

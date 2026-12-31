@@ -179,7 +179,7 @@ solves, the structure loads, the thermal ratings, the bill of materials
 wire clearances, the fields, the tables, the exports and the properties
 of a picked span or jumper. A section on routes whose sets hold different
 versions of its wire is taken under each and the worst kept, in the
-[thermal rating](thermal-rating.md#a-wire-of-several-versions) too (since
+[thermal rating](thermal-rating.md#a-section-on-routes-of-different-parameters) too (since
 2026-12-26). A structure on routes whose sets
 hold different versions of its type or of one of its insulator assemblies
 is resolved under each: each route's sections hang from their own

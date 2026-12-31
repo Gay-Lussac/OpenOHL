@@ -12,17 +12,20 @@
 //! and get none. The formulas are those of [`crate::temperature`]; only
 //! the current per subconductor is found here.
 //!
-//! **A section on routes whose library sets hold different versions of its
-//! wire** is rated as each of them (`readings`, 2026-12-26): the hottest
-//! temperature, the lowest limit and the least ampacity are kept, named with
-//! the version they are of. One that cannot be rated leaves the section
-//! without a value: the others' would not hold for it.
+//! **A section on routes of different parameters** (Criteria › Parameters per
+//! route: the wire's default emissivity, absorptivity and roughness, the
+//! ground's albedo) **or of different library sets** (another version of its
+//! wire) is rated with the values of each of them ([`rated_as`], 2026-12-31; before,
+//! a route's own default values were not read): the hottest temperature, the
+//! lowest limit and the least ampacity are kept, named with the parameters
+//! they are under. Where one of them gives no value the section has none: the
+//! others' would not hold for it.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_cables::Library;
-use ohl_line::Line;
+use ohl_line::{Defaults, Line};
 
 use crate::{Ambient, Conductor, HeatBalance, Method};
 
@@ -41,19 +44,21 @@ pub enum Current {
 pub struct SectionHeat {
     /// Section id.
     pub section: String,
-    /// Its wire type: of several versions, the hottest's.
+    /// Its wire type: rated in several ways, the hottest's.
     pub cable: String,
-    /// Every version of its wire it was rated as (`readings`), its
-    /// governing route's first; one for most sections.
-    pub wires: Vec<String>,
+    /// The parameters that is under, in words ([`RatedAs::under`]).
+    pub under: Option<String>,
+    /// Every way it was rated ([`rated_as`]), the one it is drawn with first;
+    /// one for most sections.
+    pub wires: Vec<RatedAs>,
     /// Subconductors.
     pub bundle: u32,
     /// The phase current, A rms, or why there is none (earthed, its
     /// system gives none).
     pub current: Result<f64, String>,
     /// Per ambient case: the heat balance of one subconductor at its
-    /// steady temperature, or why there is none; of several versions of its
-    /// wire the hottest's in that case, none where one of them has none.
+    /// steady temperature, or why there is none; rated in several ways the
+    /// hottest in that case, none where one of them has none.
     pub cases: Vec<Result<HeatBalance, String>>,
 }
 
@@ -81,77 +86,218 @@ impl SectionHeat {
     }
 }
 
-/// The conductor of wire type `cable` for the thermal rating (the line's
-/// default values where the wire type gives none), or why there is none.
-pub fn conductor_of(line: &Line, library: &Library, cable: &str) -> Result<Conductor, String> {
-    let c = library
-        .get(cable)
-        .ok_or_else(|| format!("wire type {cable} not in the library"))?;
-    Conductor::from_cable(c)
-        .map(|c| c.with_defaults(&line.defaults))
-        .map_err(|e| e.to_string())
+/// One of the ways a section is rated: under one of the parameter sets its own
+/// routes give.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RatedAs {
+    /// Its wire, as that set's library has it.
+    pub wire: String,
+    /// The set's place among the line's
+    /// ([`ohl_line::parameters::ParameterSets::sets`]).
+    pub set: usize,
+    /// The set in words, "route B's parameters" (none: the section's routes
+    /// give one alone).
+    pub under: Option<String>,
+    /// The set's default values: those of the wire where its type gives none.
+    defaults: Defaults,
 }
 
-/// `line` as its sections' wires are read ([`Line::reading_wires`]), and the
-/// sections it is for: first each section's wire under its governing set
-/// (`None`: every section), then, for the sections on routes whose sets hold
-/// further versions of their wire ([`Line::sections_of_several_wires`]), each
-/// of those. One reading, borrowed, for a line without any.
-pub(crate) fn readings(line: &Line) -> Vec<(Cow<'_, Line>, Option<BTreeSet<String>>)> {
-    let first = line.reading_wires();
-    let several = line.sections_of_several_wires();
-    let most = several
-        .iter()
-        .map(|(_, each)| each.len())
-        .max()
-        .unwrap_or(1);
-    let mut out = vec![(first, None)];
-    for n in 1..most {
-        let nth: BTreeMap<String, String> = (several.iter())
-            .filter_map(|(s, each)| Some((s.clone(), each.get(n)?.clone())))
-            .collect();
-        let read = with_wires(&out[0].0, &nth).into_owned();
-        out.push((Cow::Owned(read), Some(nth.into_keys().collect())));
+impl RatedAs {
+    /// "AL1 under route B's parameters", the wire alone where there is one
+    /// way.
+    pub fn words(&self) -> String {
+        named(&self.wire, self.under.as_deref())
     }
+
+    /// What of the wire's surface it is rated with.
+    fn surface(&self) -> [f64; 4] {
+        let d = &self.defaults;
+        [
+            d.thermal_emissivity,
+            d.thermal_absorptivity,
+            d.thermal_albedo,
+            d.thermal_roughness,
+        ]
+    }
+
+    /// `e`, why there is no value, with the way it is of where there are
+    /// several.
+    pub(crate) fn said(&self, e: String) -> String {
+        match self.under {
+            Some(_) => format!("{}: {e}", self.words()),
+            None => e,
+        }
+    }
+
+    /// The conductor for the thermal rating (the default values where the
+    /// wire type gives none), or why there is none.
+    pub fn conductor(&self, library: &Library) -> Result<Conductor, String> {
+        let c = (library.get(&self.wire))
+            .ok_or_else(|| format!("wire type {} not in the library", self.wire))?;
+        Conductor::from_cable(c)
+            .map(|c| c.with_defaults(&self.defaults))
+            .map_err(|e| e.to_string())
+    }
+}
+
+/// A section's `wire`, with the parameters `under` which its values are where
+/// it was rated in several ways: "AL1 under route B's parameters".
+pub fn named(wire: &str, under: Option<&str>) -> String {
+    match under {
+        Some(set) => format!("{wire} under {set}"),
+        None => wire.to_owned(),
+    }
+}
+
+/// The ways each section of `line` is rated, in the line's order: under each
+/// parameter set its own routes give, the one it is drawn with first; sets that
+/// give the same wire and the same default values for its rating are one.
+///
+/// Expected cost: a pass over the sections; the line's parameter sets once
+/// where its routes carry some.
+pub fn rated_as(line: &Line) -> Vec<Vec<RatedAs>> {
+    let libs = &line.route_libraries;
+    if !line.has_route_parameters() {
+        let one = |s: &ohl_line::Section| {
+            vec![RatedAs {
+                wire: match libs.has_wires() {
+                    true => libs.wire_in(libs.own, &s.cable).to_owned(),
+                    false => s.cable.clone(),
+                },
+                set: 0,
+                under: None,
+                defaults: line.defaults,
+            }]
+        };
+        return line.sections.iter().map(one).collect();
+    }
+    let sets = line.parameter_sets();
+    let words: Vec<String> = (0..sets.sets.len()).map(|i| sets.words(i)).collect();
+    (line.sections.iter().zip(&sets.own))
+        .map(|(s, own)| {
+            let way = |&i: &usize| {
+                let of = &sets.sets[i].0;
+                RatedAs {
+                    wire: libs.wire_in(of.library, &s.cable).to_owned(),
+                    set: i,
+                    under: (own.len() > 1).then(|| words[i].clone()),
+                    defaults: of.defaults,
+                }
+            };
+            let mut each: Vec<RatedAs> = Vec::with_capacity(own.len());
+            for way in own.iter().map(way) {
+                let same = |r: &RatedAs| r.wire == way.wire && r.surface() == way.surface();
+                if !each.iter().any(same) {
+                    each.push(way);
+                }
+            }
+            if let [one] = each.as_mut_slice() {
+                one.under = None;
+            }
+            each
+        })
+        .collect()
+}
+
+/// `line` as sections of it are read: `set` none, every one with its wire as
+/// the set it is drawn with has it; else those of `on` with that set's version
+/// of their wire. (Solved with the parameters they are drawn with either way.)
+pub(crate) struct Reading<'a> {
+    pub line: Cow<'a, Line>,
+    pub set: Option<usize>,
+    on: BTreeSet<String>,
+}
+
+impl Reading<'_> {
+    /// Whether section `id` is solved on it.
+    pub fn takes(&self, id: &str) -> bool {
+        self.set.is_none() || self.on.contains(id)
+    }
+
+    /// Of the ways `each` its section is rated, the one this is.
+    pub fn way<'r>(&self, each: &'r [RatedAs]) -> Option<&'r RatedAs> {
+        match self.set {
+            Some(i) => each.iter().find(|r| r.set == i),
+            None => each.first(),
+        }
+    }
+}
+
+/// Of the ways `each` a section is rated, those with a version of its wire that
+/// none before them has: each is a solve of its own.
+fn of_other_wires(each: &[RatedAs]) -> impl Iterator<Item = &RatedAs> {
+    let new = |k: &usize| each[..*k].iter().all(|r| r.wire != each[*k].wire);
+    (1..each.len()).filter(new).map(|k| &each[k])
+}
+
+/// The lines the sections of `line` (those in `only`; none: every one) are
+/// solved on: one, borrowed, for a line whose routes hold one version of each
+/// wire; else one more per set that has another.
+pub(crate) fn readings<'a>(line: &'a Line, only: Option<&BTreeSet<String>>) -> Vec<Reading<'a>> {
+    let mut wires: BTreeMap<usize, BTreeMap<String, String>> = BTreeMap::new();
+    for (s, each) in line.sections.iter().zip(rated_as(line)) {
+        if only.is_none_or(|o| o.contains(&s.id)) {
+            for way in of_other_wires(&each) {
+                let of = wires.entry(way.set).or_default();
+                of.insert(s.id.clone(), way.wire.clone());
+            }
+        }
+    }
+    let first = line.reading_wires();
+    let others = wires.into_iter().map(|(set, of)| {
+        let mut read = Line::clone(&first);
+        for s in &mut read.sections {
+            if let Some(w) = of.get(&s.id) {
+                s.cable.clone_from(w);
+            }
+        }
+        Reading {
+            line: Cow::Owned(read),
+            set: Some(set),
+            on: of.into_keys().collect(),
+        }
+    });
+    let mut out: Vec<Reading<'a>> = others.collect();
+    out.insert(
+        0,
+        Reading {
+            line: first,
+            set: None,
+            on: BTreeSet::new(),
+        },
+    );
     out
 }
 
-/// `line` with the wires `wires` (section id → wire id) on their sections, as
-/// one of its readings has them ([`Line::reading_wires`]); borrowed where they
-/// are its own.
-pub fn with_wires<'a>(line: &'a Line, wires: &BTreeMap<String, String>) -> Cow<'a, Line> {
-    let other = |s: &ohl_line::Section| wires.get(&s.id).filter(|w| **w != s.cable);
-    if line.sections.iter().all(|s| other(s).is_none()) {
-        return Cow::Borrowed(line);
-    }
-    let mut out = line.clone();
-    for s in &mut out.sections {
-        if let Some(w) = other(s).cloned() {
-            s.cable = w;
-        }
-    }
-    Cow::Owned(out)
-}
-
-/// How many times the sections of `line` (of `only` when given) are rated:
-/// once, those of several versions of their wire once each (`readings`).
+/// How many times the sections of `line` (of `only` when given) are solved at a
+/// temperature: once, and once more per further version of their wire.
 pub fn ratings(line: &Line, only: Option<&BTreeSet<String>>) -> usize {
-    let on = |id: &str| only.is_none_or(|o| o.contains(id));
-    let more = line.sections_of_several_wires().into_iter();
-    line.sections.iter().filter(|s| on(&s.id)).count()
-        + (more.filter(|(id, _)| on(id)))
-            .map(|(_, each)| each.len() - 1)
-            .sum::<usize>()
+    let on = |s: &&ohl_line::Section| only.is_none_or(|o| o.contains(&s.id));
+    let more: usize = if line.has_route_parameters() {
+        (line.sections.iter().zip(rated_as(line)))
+            .filter(|(s, _)| on(s))
+            .map(|(_, each)| of_other_wires(&each).count())
+            .sum()
+    } else {
+        0
+    };
+    line.sections.iter().filter(on).count() + more
 }
 
-/// That sections of `line` are rated as several versions of their wire
-/// (`readings`), naming them; none where no section is.
-fn versions_note(line: &Line) -> Option<String> {
-    let several = line.sections_of_several_wires();
+/// That sections of `line` are rated in several ways ([`rated_as`]), naming
+/// them; none where no section is.
+fn ways_note(line: &Line) -> Option<String> {
+    if !line.has_route_parameters() {
+        return None;
+    }
+    let ways = rated_as(line);
+    let several: Vec<_> = (line.sections.iter().zip(&ways))
+        .filter(|(_, each)| each.len() > 1)
+        .collect();
     let mut named: Vec<String> = (several.iter().take(10))
         .map(|(s, each)| {
-            let each: Vec<String> = each.iter().map(|w| version_words(line, w)).collect();
-            format!("{s}: {}", each.join(", "))
+            let each: Vec<String> = each.iter().map(RatedAs::words).collect();
+            format!("{}: {}", s.id, each.join(", "))
         })
         .collect();
     if several.len() > named.len() {
@@ -159,49 +305,28 @@ fn versions_note(line: &Line) -> Option<String> {
     }
     (!several.is_empty()).then(|| {
         format!(
-            "Library sets per route: {} section(s) on routes whose sets hold different versions of \
-             their wire are rated as each of them; the hottest temperature, the lowest limit and \
-             the least ampacity are kept, and the wire type listed is the version they are of: {}",
+            "Parameters per route: {} section(s) on routes of different parameters or library \
+             sets are rated with the default values (emissivity, absorptivity, roughness) and the \
+             version of their wire of each; the hottest temperature, the lowest limit and the \
+             least ampacity are kept, with whose they are: {}",
             several.len(),
             named.join("; ")
         )
     })
 }
 
-/// Version `wire` of a section's wire in words, with whose it is: "AL1__0123
-/// (the library set of route B)".
-pub fn version_words(line: &Line, wire: &str) -> String {
-    let libs = &line.route_libraries;
-    let holds = |s: &ohl_line::route_libraries::RouteLibrary| {
-        (s.entries.get("cables")).is_some_and(|m| m.values().any(|w| w == wire))
-    };
-    let k = libs.sets.iter().position(holds).map_or(0, |k| k + 1);
-    format!("{wire} ({})", libs.words(k))
-}
-
-/// The conductors of a section's wire, one per version of it.
+/// The conductors of a section, one per way it is rated.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Conductors(Vec<(String, Conductor)>);
+pub struct Conductors(Vec<(Option<String>, Conductor)>);
 
-/// The conductors of the versions `wires` of a section's wire
-/// ([`conductor_of`]); one that has none: why, naming it.
-pub fn conductors_of(
-    line: &Line,
-    library: &Library,
-    wires: &[String],
-) -> Result<Conductors, String> {
-    let of = |w: &String| {
-        if wires.len() == 1 {
-            return Ok((String::new(), conductor_of(line, library, w)?));
-        }
-        let words = version_words(line, w);
-        match conductor_of(line, library, w) {
-            Ok(c) => Ok((words, c)),
-            Err(e) => Err(format!("{words}: {e}")),
-        }
+/// The conductors of the ways `each` a section is rated ([`rated_as`]); where
+/// one has none: why, naming it.
+pub fn conductors_of(library: &Library, each: &[RatedAs]) -> Result<Conductors, String> {
+    let of = |r: &RatedAs| match r.conductor(library) {
+        Ok(c) => Ok((r.under.is_some().then(|| r.words()), c)),
+        Err(e) => Err(r.said(e)),
     };
-    wires
-        .iter()
+    each.iter()
         .map(of)
         .collect::<Result<_, _>>()
         .map(Conductors)
@@ -209,7 +334,7 @@ pub fn conductors_of(
 
 impl Conductors {
     /// The least ampacity of one subconductor at temperature `t`, °C, in `a`,
-    /// and the version it is of, in words (none: there is one).
+    /// and the way it is of, in words (none: there is one).
     pub fn ampacity(
         &self,
         method: Method,
@@ -218,7 +343,7 @@ impl Conductors {
     ) -> Result<(HeatBalance, Option<&str>), String> {
         let mut least: Option<(HeatBalance, Option<&str>)> = None;
         for (words, c) in &self.0 {
-            let words = (!words.is_empty()).then_some(words.as_str());
+            let words = words.as_deref();
             let b = crate::ampacity(method, c, a, t).map_err(|e| match words {
                 Some(w) => format!("{w}: {e}"),
                 None => e.to_string(),
@@ -242,83 +367,10 @@ pub fn section_temperatures(
     current: Current,
     only: Option<&BTreeSet<String>>,
 ) -> Vec<SectionHeat> {
-    let readings = readings(line);
-    let of = |k: usize| {
-        let (read, on): &(Cow<Line>, _) = &readings[k];
-        let both = on.as_ref().map(|on| match only {
-            Some(only) => on & only,
-            None => on.clone(),
-        });
-        temperatures_read(
-            read,
-            library,
-            method,
-            ambient,
-            current,
-            both.as_ref().or(only),
-        )
-    };
-    let mut out = of(0);
-    for k in 1..readings.len() {
-        let more = of(k);
-        let mut place = 0;
-        for h in more {
-            // (In the line's order, as the first reading's.)
-            while out[place].section != h.section {
-                place += 1;
-            }
-            out[place].or_hotter(line, h);
-            place += 1;
-        }
-    }
-    out
-}
-
-impl SectionHeat {
-    /// This, or `other`, the same section as another version of its wire: per
-    /// case the hotter, none where one of them has none.
-    fn or_hotter(&mut self, line: &Line, other: SectionHeat) {
-        // (Why the first version has none, naming it as the others are.)
-        if self.wires.len() == 1 && self.current.is_ok() {
-            let words = version_words(line, &self.cable);
-            for e in self.cases.iter_mut().filter_map(|c| c.as_mut().err()) {
-                *e = format!("{words}: {e}");
-            }
-        }
-        if other.hottest().map(|x| x.1) > self.hottest().map(|x| x.1) {
-            self.cable.clone_from(&other.cable);
-        }
-        for (mine, theirs) in self.cases.iter_mut().zip(other.cases) {
-            match (&*mine, theirs) {
-                (Err(_), _) => {}
-                (Ok(a), Ok(b)) => {
-                    if b.temperature > a.temperature {
-                        *mine = Ok(b);
-                    }
-                }
-                (Ok(_), Err(e)) => {
-                    *mine = Err(format!("{}: {e}", version_words(line, &other.cable)));
-                }
-            }
-        }
-        self.wires.extend(other.wires);
-    }
-}
-
-/// [`section_temperatures`] of a line as its wires are read.
-fn temperatures_read(
-    line: &Line,
-    library: &Library,
-    method: Method,
-    ambient: &[Ambient],
-    current: Current,
-    only: Option<&BTreeSet<String>>,
-) -> Vec<SectionHeat> {
     let phases = line.section_phases().unwrap_or_default();
-    line.sections
-        .iter()
-        .filter(|s| only.is_none_or(|o| o.contains(&s.id)))
-        .map(|s| {
+    (line.sections.iter().zip(rated_as(line)))
+        .filter(|(s, _)| only.is_none_or(|o| o.contains(&s.id)))
+        .filter_map(|(s, wires)| {
             let system = phases.get(&s.id).copied().flatten().map(|(k, _)| k);
             let current = match (system, current) {
                 (None, _) => Err("earthed: no operating current".to_owned()),
@@ -331,32 +383,51 @@ fn temperatures_read(
                 }),
             };
             let bundle = s.bundle.max(1);
-            let conductor = conductor_of(line, library, &s.cable);
-            let cases = ambient
-                .iter()
-                .map(|a| {
+            let one = |way: &RatedAs| {
+                let conductor = way.conductor(library);
+                let in_case = |a: &Ambient| {
                     let i = current.as_ref().map_err(Clone::clone)?;
-                    let c = conductor.as_ref().map_err(Clone::clone)?;
-                    crate::temperature(
-                        method,
-                        c,
-                        a,
-                        i / f64::from(bundle),
-                        &crate::default_steady_budget(),
-                    )
-                    .map_err(|e| e.to_string())
-                })
-                .collect();
-            SectionHeat {
-                section: s.id.clone(),
-                cable: s.cable.clone(),
-                wires: vec![s.cable.clone()],
-                bundle,
-                current,
-                cases,
-            }
+                    let c = conductor.as_ref().map_err(|e| way.said(e.clone()))?;
+                    let budget = crate::default_steady_budget();
+                    crate::temperature(method, c, a, i / f64::from(bundle), &budget)
+                        .map_err(|e| way.said(e.to_string()))
+                };
+                SectionHeat {
+                    section: s.id.clone(),
+                    cable: way.wire.clone(),
+                    under: way.under.clone(),
+                    wires: Vec::new(),
+                    bundle,
+                    current: current.clone(),
+                    cases: ambient.iter().map(in_case).collect(),
+                }
+            };
+            let heat = wires.iter().map(one).reduce(SectionHeat::or_hotter)?;
+            Some(SectionHeat { wires, ..heat })
         })
         .collect()
+}
+
+impl SectionHeat {
+    /// This, or `other`, the same section rated in another way: per case the
+    /// hotter, none where one of them has none.
+    fn or_hotter(mut self, other: SectionHeat) -> Self {
+        if other.hottest().map(|x| x.1) > self.hottest().map(|x| x.1) {
+            self.cable = other.cable;
+            self.under = other.under;
+        }
+        for (mine, theirs) in self.cases.iter_mut().zip(other.cases) {
+            let colder = match (&*mine, &theirs) {
+                (Err(_), _) => false,
+                (Ok(a), Ok(b)) => b.temperature > a.temperature,
+                (Ok(_), Err(_)) => true,
+            };
+            if colder {
+                *mine = theirs;
+            }
+        }
+        self
+    }
 }
 
 /// What the thermal results of `line` leave out, not on the safe side
@@ -423,7 +494,7 @@ pub fn not_safe_notes(line: &Line, library: &Library) -> Vec<String> {
             .into_iter()
             .filter(|n| n.starts_with("NOT ON THE SAFE SIDE: ")),
     );
-    notes.extend(versions_note(line));
+    notes.extend(ways_note(line));
     notes
 }
 
@@ -562,7 +633,7 @@ mod tests {
         assert_eq!(s1.current, Ok(900.0));
         let (k, t) = s1.hottest().unwrap();
         // The same as the conductor alone at 900 A per subconductor.
-        let c = conductor_of(&line, &library, &s1.cable).unwrap();
+        let c = s1.wires[0].conductor(&library).unwrap();
         let b = crate::temperature(
             Method::Ieee738,
             &c,

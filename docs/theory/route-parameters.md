@@ -192,18 +192,25 @@ A section on routes of several sets is read under each
 where the reader keeps the worst: the structure loads (each other set's
 variant, the larger usage kept, as for the parameters), the wire
 clearances (each set checked), the fields (each set's variant), the
-circuits' thermal currents (the least rating of the versions), the
+circuits' thermal currents (the least rating, as for the sections below), the
 bimetallic notes (every version) and the thermal ratings of the sections.
 
-**A section's thermal rating** (C3's question 33; built 2026-12-26, in
-active development, not approved yet): a section on routes whose sets hold
-different versions of its wire is rated as **each** of them, and the worst is
-kept: per ambient case the hottest temperature, the lowest temperature limited
-by the clearances, the least margin of the clearance at the current. The row
-names the version it is of, the notes name every version and the library set it
-is from. A version that cannot be rated (not in the library, a value missing)
-leaves the section without a result, with why: the other version's would not
-hold for it. A section of one version is rated once, as before, bit for bit.
+**A section's thermal rating** (C3's question 33; the library sets built
+2026-12-26, the default values 2026-12-31; in active development, not approved
+yet): a section is rated with the emissivity, the solar absorptivity, the
+ground's albedo and the surface roughness of **its own routes** (Default values;
+used where the wire type and the ambient case give none) and with their version
+of its wire. On routes that differ in these it is rated as **each** of them, and
+the worst is kept: per ambient case the hottest temperature, the least ampacity,
+the lowest temperature limited by the clearances, the least margin of the
+clearance at the current. The row names whose it is, the notes name every one.
+One that cannot be rated (a wire type not in the library, a value missing)
+leaves the section without a result, with why: the other's would not hold for
+it. A section rated in one way is rated once.
+
+- For the clearances the wires are solved once per **version of the wire**, with
+  the other parameters of the set they are drawn with; the result says so, **NOT
+  ON THE SAFE SIDE** ([below](#sections-on-routes-of-different-parameters-the-worst-kept)).
 
 - **Conservative:** the ampacity at the limit is the least of the versions' at
   the section's **lowest** limit. Each version has a limit of its own that is
@@ -604,6 +611,41 @@ modelled for), the envelope may miss the mixed state.
   it concerns: *what is left out:* the other sets of their routes; *why it
   can be unsafe:* the check can fail under one of them; *what makes it
   safe:* the same parameters on the routes sharing the section.
+
+**Corrected 2026-12-31: a route's own values for the thermal rating.** Until
+then every section was rated with the **line's** emissivity, absorptivity,
+albedo and roughness, also one on a route with values of its own, without a
+word; and the thermal rating as the currents of a magnetic field (`ohl
+electrical magnetic --thermal`) took the program's values, whatever the line
+gives. Only wire types that give no emissivity or absorptivity of their own are
+concerned (the roughness: the CIGRE methods, every wire type). **Not on the safe
+side** where the route's emissivity is lower or its absorptivity higher than the
+line's: rated too high, computed too cold. The other way round the rating was
+too low, on the safe side; the magnetic field at that current is then too low,
+which is not. How much, for the example's steel-cored wire of 28 mm on a line with the
+program's 0.8 and 0.8, by IEEE 738 in the example case *summer noon* (35 °C, 0.6
+m/s across the wire, full sun):
+
+| The route's emissivity / absorptivity | Ampacity at 80 °C: with the line's 0.8 / 0.8 | with its own | Rated by the line's | Temperature at 1000 A: with the line's | with its own | Computed by the line's |
+|---|---|---|---|---|---|---|
+| 0.5 / 0.8 | 840 A | 771 A | 9 % too high | 95 °C | 104 °C | 9 K too cold |
+| 0.3 / 0.8 | 840 A | 721 A | 16 % too high | 95 °C | 112 °C | 17 K too cold |
+| 0.3 / 0.9 (the worst here) | 840 A | 698 A | 20 % too high | 95 °C | 114 °C | 19 K too cold |
+| 0.3 / 0.3 (a bright new wire) | 840 A | 827 A | 2 % too high | 95 °C | 101 °C | 7 K too cold |
+| 0.9 / 0.9 (a dark old wire) | 840 A | 842 A | 0.2 % too low | 95 °C | 94 °C | 1 K too hot |
+| 0.9 / 0.5 | 840 A | 917 A | 8 % too low | 95 °C | 88 °C | 7 K too hot |
+
+In little wind the surface counts for more: in the case *summer still air* (0.2
+m/s at 20° to the wire) 0.3 / 0.9 gives 395 A instead of 611 A at 80 °C, rated 55
+% too high by the line's.
+
+A line and a route the other way round (the route with 0.8 and 0.8) have the
+same differences in A and K with the other sign. The **temperature** the
+clearances allow does not depend on these values; the current at it does, as the
+ampacity here. The one type of the shipped wire library that can be rated
+(with an AC resistance) gives both values; one of your own without them is
+concerned. Ratings of lines whose routes have default values of their own have to
+be made again; every other line keeps its results.
 
 **Corrected 2026-12-24.** Until then only OHL-Design checked under each
 set. The command line and a network's checks took the first route's set for

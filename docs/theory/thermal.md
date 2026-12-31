@@ -322,7 +322,8 @@ long one with LiDAR points; the budget counts every solution
 (`limit::default_budget`) and stops after 30 minutes; the desktop app can
 cancel. The ampacity at the limit then follows per ambient case. A section
 on routes that hold different versions of its wire is searched as each, the
-lowest limit kept ([Library sets per
+lowest limit kept, and the ampacity at it is the least with each route's default
+values ([Library sets per
 route](route-parameters.md#library-sets-per-route)).
 
 **The clearance at a current** (`limit::clearance_at`) is the

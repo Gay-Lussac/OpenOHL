@@ -69,19 +69,11 @@ pub fn drawn(
 ) -> Result<Vec<Option<Drawn>>, String> {
     let mut taken = order(limits);
     taken.truncate(MAX_CUTS);
-    let at: Vec<(String, f64)> = (taken.iter())
-        .filter_map(|&k| {
-            let l = &limits[k];
-            Some((l.section.clone(), l.governing.as_ref()?.temperature))
-        })
+    let at: Vec<(&SectionLimit, f64)> = (taken.iter())
+        .filter_map(|&k| Some((&limits[k], limits[k].governing.as_ref()?.temperature)))
         .collect();
-    // (Each with the version of its wire the limit is of.)
-    let of_limit = (limits.iter())
-        .map(|l| (l.section.clone(), l.cable.clone()))
-        .collect();
-    let read = line.reading_wires();
-    let read = ohl_thermal::sections::with_wires(&read, &of_limit);
-    let wires = ohl_thermal::limit::wires_read_at(&read, library, base, &at, budget)?;
+    // (Each as the version of its wire the limit is of.)
+    let wires = ohl_thermal::limit::wires_of_limits(line, library, base, &at, budget)?;
     let of: std::collections::HashMap<(&str, usize), &ohl_clearance::Wire> = (wires.iter())
         .map(|w| ((w.section.as_str(), w.span), w))
         .collect();
@@ -200,7 +192,7 @@ fn open(l: &SectionLimit) -> bool {
 fn ampacity(inp: &Inputs<'_>, l: &SectionLimit, a: &Ambient) -> Result<(f64, bool), String> {
     let t = temperature(l, inp.options).ok_or("no limit")?;
     let least = matches!(l.result, Ok(Limit::AboveRange));
-    let c = ohl_thermal::sections::conductors_of(inp.line, inp.library, &l.wires)?;
+    let c = ohl_thermal::sections::conductors_of(inp.library, &l.wires)?;
     let bundle = (inp.line.section_by_id(&l.section)).map_or(1, |s| s.bundle.max(1));
     let (b, _) = c.ampacity(inp.method, a, t)?;
     Ok((b.current * f64::from(bundle), least))
@@ -249,7 +241,7 @@ fn table(inp: &Inputs<'_>, numbers: &[Option<usize>]) -> Table {
             n.map_or(String::new(), |n| n.to_string()),
             circuit,
             phase,
-            l.cable.clone(),
+            ohl_thermal::sections::named(&l.cable, l.under.as_deref()),
             limit_words(l, inp.options),
         ];
         match &l.governing {
@@ -414,6 +406,14 @@ pub fn definitions(inp: &Inputs<'_>) -> Vec<String> {
             inp.method.title(),
             o.max_temperature
         ));
+    }
+    if inp.limits.iter().any(|l| l.wires.len() > 1) {
+        out.push(
+            "Sections on routes of different parameters or library sets (Criteria › Parameters \
+             per route): the limit is the lowest of the versions of their wire, the ampacity at \
+             it the least with the default values and the version of each."
+                .into(),
+        );
     }
     if inp.drawn.iter().any(Option::is_some) {
         out.push(

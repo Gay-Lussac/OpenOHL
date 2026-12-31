@@ -182,6 +182,27 @@ fn checks_by_wire(m: &model::Model, line: &ohl_line::Line) -> [(&'static str, St
     ]
 }
 
+/// The sections of `line` at 600 A. A set's place in its line's list is no
+/// result (the lines compared have lists of their own): left out.
+fn rated(
+    line: &ohl_line::Line,
+    library: &ohl_cables::Library,
+    ambient: &[ohl_thermal::Ambient],
+) -> Vec<ohl_thermal::sections::SectionHeat> {
+    let mut heat = ohl_thermal::sections::section_temperatures(
+        line,
+        library,
+        ohl_thermal::Method::default(),
+        ambient,
+        ohl_thermal::sections::Current::Given(600.0),
+        None,
+    );
+    for way in heat.iter_mut().flat_map(|h| &mut h.wires) {
+        way.set = 0;
+    }
+    heat
+}
+
 /// Each family's output on `line`, as text.
 fn families(m: &mut model::Model, line: &ohl_line::Line) -> Vec<(&'static str, String)> {
     let weather: Vec<ohl_weather::WeatherCase> = m.cases.iter().map(|c| c.case.clone()).collect();
@@ -193,21 +214,13 @@ fn families(m: &mut model::Model, line: &ohl_line::Line) -> Vec<(&'static str, S
         &ohl_loads::default_budget(),
     );
     let ambient = [ohl_thermal::Ambient::still("still", 35.0)];
-    let heat = ohl_thermal::sections::section_temperatures(
-        line,
-        &m.library,
-        ohl_thermal::Method::default(),
-        &ambient,
-        ohl_thermal::sections::Current::Given(600.0),
-        None,
-    );
+    let heat = rated(line, &m.library, &ambient);
     let currents = ohl_electrical::magnetic::thermal_currents(
         line,
         &m.library,
         ohl_thermal::Method::default(),
         &ambient[0],
         80.0,
-        &line.defaults,
     );
     let bom = ohl_bom::bill_of_materials(line, &m.library, &ohl_bom::cost::Hardware::default());
     let saved = std::mem::replace(&mut m.line, line.clone().into());
@@ -300,16 +313,7 @@ fn a_route_on_a_heavier_wire_reads_it_on_its_sections() {
     // The thermal ratings per section: the route's on its sections, the
     // model's elsewhere.
     let ambient = [ohl_thermal::Ambient::still("still", 35.0)];
-    let heat = |l: &ohl_line::Line| {
-        ohl_thermal::sections::section_temperatures(
-            l,
-            &m.library,
-            ohl_thermal::Method::default(),
-            &ambient,
-            ohl_thermal::sections::Current::Given(600.0),
-            None,
-        )
-    };
+    let heat = |l: &ohl_line::Line| rated(l, &m.library, &ambient);
     let (mixed, model_only, heavy_only) = (heat(&line), heat(&m.line), heat(&read_alone));
     for k in 0..mixed.len() {
         let want = if on[k] {

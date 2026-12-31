@@ -1503,14 +1503,7 @@ fn currents(
             .next()
             .ok_or_else(|| format!("no ambient case {name}"))?;
         let t = o.max_temp.unwrap_or_default();
-        for mut c in magnetic::thermal_currents(
-            line,
-            library,
-            method,
-            &ambient,
-            t,
-            &ohl_line::Defaults::default(),
-        )? {
+        for mut c in magnetic::thermal_currents(line, library, method, &ambient, t)? {
             c.reverse = o.reverse.contains(&c.circuit);
             sources.push((
                 c.circuit.clone(),

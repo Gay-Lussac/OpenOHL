@@ -336,7 +336,8 @@ neither conservative nor not in general.
 - the circuit's **thermal rating** (`--thermal` on the command line): the
   steady-state ampacity of each section's wire ([Thermal
   rating](thermal.md)) times its subconductors, at a conductor
-  temperature and in an ambient case **you give** — the least over the
+  temperature and in an ambient case **you give**, with the default emissivity
+  and absorptivity of each section's own routes — the least over the
   circuit's sections (the weakest section governs, as the guide's 2.4.1
   says for a line of mixed conductors). The guide's governing current is
   the thermal limit current at the ambient conditions it names (2.4.1);

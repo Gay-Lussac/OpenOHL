@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (the thermal rating takes a route's own default values)
+
+Built, in active development (not approved yet). [Theory and size](../theory/route-parameters.md#sections-on-routes-of-different-parameters-the-worst-kept),
+[guide](../user-guide/thermal-rating.md#a-section-on-routes-of-different-parameters).
+
+- **What was wrong:** where a wire type gives no emissivity or absorptivity, a section on a route with default values of its own was rated with the line's, in OHL-Design's Thermal
+  rating, in `ohl thermal` and in the report of the temperature limits: **NOT ON THE SAFE SIDE** where the route's emissivity is lower or its absorptivity higher. `ohl electrical
+  magnetic --thermal` even took the program's values where the line gives others.
+- **Now** each section is rated with the values of its own routes; on routes that differ, with each: the hottest temperature and the least ampacity are kept, and the row says whose
+  they are. Ground albedo and surface roughness likewise.
+- **How much:** a common steel-cored wire of 28 mm in the sun at 35 °C, the line with 0.8 for both, the route with an emissivity of 0.3 and an absorptivity of 0.9: 840 A instead of 698 A at 80 °C (20 %
+  too high), 95 °C instead of 114 °C at 1000 A. In nearly still air 55 % too high. An emissivity of 0.5: 9 % too high. A route of 0.9 and 0.5: 8 % too low, on the safe side (the magnetic field at that current: not).
+- **Whom it concerns:** only lines whose routes have default values of their own for the rating (and `ohl electrical magnetic --thermal` on lines that change the program's). Their
+  ratings are to be made again; every other result is the same.
+- **The clearances:** the temperature a section may reach does not depend on these values; the current at it does, and so does the clearance at a given current.
+
 ## 2026-12-31 (a route's library releases, and the lists of routes, follow a rename)
 
 Built, in active development (not approved yet). [Guide](../user-guide/versions.md#a-route-renamed-deleted-or-made-anew), [what follows and what does not](data-model.md#what-names-a-route-by-its-id). No file format, protocol or schema changes.
@@ -3105,7 +3121,7 @@ Built, in active development (not approved yet): roadmap O17, question 32 of C3.
 ## 2026-12-26 (a section rated as each version of its wire)
 
 Built, in active development (not approved yet): roadmap O17, question 33 of C3.
-[Theory](../theory/route-parameters.md#library-sets-per-route), [guide](../user-guide/thermal-rating.md#a-wire-of-several-versions).
+[Theory](../theory/route-parameters.md#library-sets-per-route), [guide](../user-guide/thermal-rating.md#a-section-on-routes-of-different-parameters).
 
 - **A section on routes that hold different versions of its wire is rated as each**, the worst kept and named with its
   library set. The mark NOT ON THE SAFE SIDE it had is gone: nothing is left out any more. Its results can only become

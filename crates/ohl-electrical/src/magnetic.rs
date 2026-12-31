@@ -1045,24 +1045,25 @@ pub(crate) fn matches(c: &CircuitKey, name: &str) -> bool {
 /// Each circuit's thermal rating, A: the least over its sections of the
 /// bundle's subconductors times one subconductor's ampacity
 /// ([`ohl_thermal::ampacity`]) at `max_temperature_c` in `ambient` — the
-/// weakest section governs. The ambient case and the temperature are
-/// inputs (an ordinance's conditions come from its parameter file, none is
-/// built in). Returns the currents (forward) and notes.
+/// weakest section governs, rated with the default values and the version of
+/// its wire of each of its own routes ([`ohl_thermal::sections::rated_as`],
+/// 2026-12-31; before, with one set of default values for every section). The
+/// ambient case and the temperature are inputs (an ordinance's conditions
+/// come from its parameter file, none is built in). Returns the currents (forward) and notes.
 pub fn thermal_currents(
     line: &ohl_line::Line,
     library: &ohl_cables::Library,
     method: ohl_thermal::Method,
     ambient: &ohl_thermal::Ambient,
     max_temperature_c: f64,
-    defaults: &ohl_line::Defaults,
 ) -> Result<Vec<CircuitCurrent>, String> {
     let phases = line.section_phases().map_err(|e| e.to_string())?;
     let mut least: BTreeMap<String, (f64, String)> = BTreeMap::new();
     let mut order = Vec::new();
-    // C3's question 24: each version of a section's wire its routes'
-    // library sets hold, the least rating kept (the safe side).
-    let wires = line.route_wires();
-    for (s, each) in line.sections.iter().zip(&wires.section_each) {
+    // C3's question 24: each way its routes' sets rate a section, the least
+    // kept: the current it can carry on all of them.
+    let ways = ohl_thermal::sections::rated_as(line);
+    for (s, each) in line.sections.iter().zip(&ways) {
         let Some(Some((ks, _))) = phases.get(&s.id) else {
             continue;
         };
@@ -1078,13 +1079,9 @@ pub fn thermal_currents(
         if !order.contains(&label) {
             order.push(label.clone());
         }
-        for id in each {
-            let cable = library
-                .get(id)
-                .ok_or_else(|| format!("section {}: wire type {id} not in the library", s.id))?;
-            let conductor = ohl_thermal::Conductor::from_cable(cable)
-                .map_err(|e| format!("section {}: {e}", s.id))?
-                .with_defaults(defaults);
+        for way in each {
+            let conductor =
+                (way.conductor(library)).map_err(|e| format!("section {}: {e}", s.id))?;
             let b = ohl_thermal::ampacity(method, &conductor, ambient, max_temperature_c)
                 .map_err(|e| format!("section {}: {e}", s.id))?;
             let amps = b.current * f64::from(s.bundle.max(1));
