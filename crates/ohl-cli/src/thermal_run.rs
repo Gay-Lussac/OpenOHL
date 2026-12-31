@@ -104,18 +104,21 @@ pub struct AmpacityArgs {
 pub struct TargetArgs {
     /// Line file (.ohl.json) or project file (.ohl).
     pub(crate) file: PathBuf,
-    /// Wire library (default: the shipped libraries/cables).
+    /// Wire library (default: a project's own, else the shipped
+    /// libraries/cables).
     #[arg(long)]
     pub(crate) library: Option<PathBuf>,
-    /// Structure type directory (default: the `Structures` folder next to
-    /// the line).
+    /// Structure type directory (default: a project's own, else the
+    /// `Structures` folder next to the line).
     #[arg(long)]
     pub(crate) structures: Option<PathBuf>,
-    /// Insulator library directory (default: libraries/insulators).
+    /// Insulator library directory (default: a project's own, else
+    /// libraries/insulators).
     #[arg(long)]
     pub(crate) insulators: Option<PathBuf>,
-    /// Weather case file (.ohlwc): the base case (--case) whose temperature
-    /// is varied; default still air without ice.
+    /// Weather case file (.ohlwc, or the name of one of the project's own):
+    /// the base case (--case) whose temperature is varied; default still air
+    /// without ice.
     #[arg(long)]
     pub(crate) weather: Option<PathBuf>,
     /// The base weather case, by name.
@@ -424,22 +427,23 @@ fn scope_of(
 /// The [`Inputs`] `a` asks for; the base case without `--weather` is
 /// still air at `still` °C (its temperature is replaced).
 fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
-    let line = crate::project::load_line(&a.file)?;
-    let insulators = a
-        .insulators
-        .clone()
-        .unwrap_or_else(|| shipped_library("insulators"));
-    let structures = a
-        .structures
-        .clone()
-        .unwrap_or_else(|| ohl_core::files::dir_of(&a.file).join("Structures"));
-    let mut line = ohl_session::libraries::resolved(line, &structures, &insulators)?.0;
-    let library = crate::wires::load(
-        &a.library
-            .clone()
-            .unwrap_or_else(|| shipped_library("cables")),
+    let libs = crate::project::Libraries::resolve(
+        &a.file,
+        crate::project::GivenLibraries {
+            cables: a.library.as_deref(),
+            structures: a.structures.as_deref(),
+            insulators: a.insulators.as_deref(),
+            sections: None,
+        },
     )?;
-    let base = match &a.weather {
+    libs.print_project(&a.file, &["cables", "structures", "insulators"]);
+    // (A project's own weather cases, rules and ambient cases by name.)
+    let named = |kind: &str, given: &Option<PathBuf>| given.as_ref().map(|p| libs.named(kind, p).0);
+    let (weather, rules) = (named("weather", &a.weather), named("rules", &a.rules));
+    let line = crate::project::load_line(&a.file)?;
+    let mut line = ohl_session::libraries::resolved(line, &libs.structures, &libs.insulators)?.0;
+    let library = crate::wires::load(&libs.cables)?;
+    let base = match &weather {
         Some(path) => {
             let set = ohl_weather::WeatherCases::load(path)?;
             crate::reference_run::give_weather(&mut line, &set.cases);
@@ -465,7 +469,7 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
     ) {
         println!("note: {n}");
     }
-    let ambient: Vec<Ambient> = match &a.ambient {
+    let ambient: Vec<Ambient> = match &named("ambient", &a.ambient) {
         Some(p) => AmbientCases::load(p)?.select(&a.ambient_case)?,
         None => Vec::new(),
     };
@@ -487,14 +491,14 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             corridor_option: Some("--corridor"),
             max_edge: a.max_edge,
             thin: a.thin,
-            rules: a.rules.as_deref(),
+            rules: rules.as_deref(),
             clearance: a.clearance,
             cases: std::slice::from_ref(&base),
             // (Its wires are the spans': the jumpers are not checked.)
             wires: &ohl_clearance::WiresChecked::of(&line, &on, None).spans_only(),
             other_lines: &[],
-            structures: &structures,
-            insulators: &insulators,
+            structures: &libs.structures,
+            insulators: &libs.insulators,
             // Its terrain surfaces, for the ground rules naming one.
             project: crate::project::is_project(&a.file).then_some(a.file.as_path()),
             scope: scope.clone(),

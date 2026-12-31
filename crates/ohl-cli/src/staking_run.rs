@@ -13,19 +13,17 @@
 
 use std::path::PathBuf;
 
-use ohl_core::files::shipped_library;
-
 /// Arguments of `ohl staking`.
 #[derive(clap::Args)]
 pub struct StakingArgs {
     /// Line file (.ohl.json) or project file (.ohl).
     file: PathBuf,
-    /// Structure type directory (.ohls) for the feet (default: the
-    /// `Structures` folder next to the line).
+    /// Structure type directory (.ohls) for the feet (default: a
+    /// project's own, else the `Structures` folder next to the line).
     #[arg(long)]
     structures: Option<PathBuf>,
-    /// Insulator assembly library directory (.ohli) (default: the shipped
-    /// libraries/insulators).
+    /// Insulator assembly library directory (.ohli) (default: a
+    /// project's own, else the shipped libraries/insulators).
     #[arg(long)]
     insulators: Option<PathBuf>,
     /// Terrain file (survey points CSV / XYZ, LandXML) for the ground
@@ -102,12 +100,16 @@ pub struct StakingArgs {
 
 /// `ohl staking`.
 pub fn run(a: &StakingArgs) -> Result<(), String> {
-    let structures = crate::project::structures_dir(&a.file, a.structures.as_deref());
-    let insulators = a
-        .insulators
-        .clone()
-        .unwrap_or_else(|| shipped_library("insulators"));
-    let (line, types) = crate::project::load_resolved(&a.file, &structures, &insulators)?;
+    let libs = crate::project::Libraries::resolve(
+        &a.file,
+        crate::project::GivenLibraries {
+            structures: a.structures.as_deref(),
+            insulators: a.insulators.as_deref(),
+            ..Default::default()
+        },
+    )?;
+    libs.print_project(&a.file, &["structures", "insulators"]);
+    let (line, types) = crate::project::load_resolved(&a.file, &libs.structures, &libs.insulators)?;
     let project = a.file.extension().is_some_and(|e| e == "ohl");
     let terrain = match (&a.terrain, &a.surface) {
         (Some(path), _) => Some(ohl_terrain::Terrain::load(path).map_err(|e| e.to_string())?),

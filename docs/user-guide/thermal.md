@@ -136,7 +136,10 @@ ground rule) that apply to that case, against `--terrain`, `--lidar` or
 terrain surface of the project (`surface = "name"`, see
 [Terrain](terrain.md)) is checked against that surface, read from the
 project file the line comes from; a name the project does not hold
-stops the search with an error. The result per section:
+stops the search with an error. Of a project the wires, structure types and
+insulator assemblies are [its own](project.md) (since 2026-12-31; before, the
+shipped ones and the `Structures` folder next to it), a route's own versions on its
+sections. The result per section:
 
 - the limiting temperature (to `--tolerance`, 0.5 °C) with the governing
   span, rule and clearance just above it;

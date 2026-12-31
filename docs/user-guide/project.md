@@ -32,17 +32,23 @@ ohl project export example.ohl --out example.ohl.json      # back to a line file
 ohl line example.ohl --temperature 80     # every command taking a line file takes a project too
 ```
 
-**`ohl line` and `ohl zones` read the project's libraries.** Given a
-project file, they take the libraries the project keeps with its current
+**Every command that takes a line reads the project's libraries.** Given a
+project file, it takes the libraries the project keeps with its current
 line, as the desktop application does: the wire library, structure types
 (with their poles and structure models), insulator assemblies and section
 library — written to a temporary folder for the run and removed at its
-end. A library given on the command line (`--library`, `--structures`,
-`--insulators`, `--sections`) wins; a kind the project holds none of is
+end. (Since 2026-12-31 also `ohl thermal`, the thermal-limit report, `ohl
+staking`, `ohl bom`, `ohl spot`, `ohl structures points` and `ohl project apply
+--solve`. Before, they read the shipped files and the `Structures` folder next to
+the project: a wire type of the project's own with the name of a shipped one was
+computed with the shipped values, without a word.)
+A library given on the command line (`--library`, `--structures`,
+`--insulators`, `--sections`) wins, and the command says so (`note: cables: PATH
+taken, not the project's own (1 file)`); a kind the project holds none of is
 looked up as for a line file (the shipped wire and insulator libraries,
 the `Structures` and `Sections` folders next to the file). `--weather`,
 `--load-cases` and `--rules` also take the name of one of the project's
-own files (`--weather cases.ohlwc`), and `ohl zones` falls back on the
+own files (`--weather cases.ohlwc`; `ohl thermal` as well, `--ambient` too), and `ohl zones` falls back on the
 project's first weather case file. The summary says where each library
 came from (`cables: the project's (2 files)`).
 

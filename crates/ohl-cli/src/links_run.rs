@@ -10,7 +10,6 @@
 
 use std::path::{Path, PathBuf};
 
-use ohl_core::files::shipped_library;
 use ohl_line::links::{linked, match_points, unlinked};
 use ohl_line::{Line, Structure, StructurePoint};
 use ohl_structures::{InsulatorLibrary, StructureLibrary};
@@ -31,10 +30,12 @@ pub struct PointsArgs {
     /// With --to: the new type's extension.
     #[arg(long)]
     extension: Option<String>,
-    /// Structure type folder (default: Structures next to the file).
+    /// Structure type folder (default: a project's own, else Structures
+    /// next to the file).
     #[arg(long)]
     structures: Option<PathBuf>,
-    /// Insulator assembly folder (default: the shipped libraries/insulators).
+    /// Insulator assembly folder (default: a project's own, else the
+    /// shipped libraries/insulators).
     #[arg(long)]
     insulators: Option<PathBuf>,
 }
@@ -81,11 +82,18 @@ fn libraries(
     structures: Option<&Path>,
     insulators: Option<&Path>,
 ) -> Result<(StructureLibrary, InsulatorLibrary), String> {
-    let dir = crate::project::structures_dir(file, structures);
-    let types = StructureLibrary::load_dir(&dir).map_err(|e| e.to_string())?;
-    let insulators = insulators.map_or_else(|| shipped_library("insulators"), Path::to_path_buf);
-    let insulators = if insulators.is_dir() {
-        InsulatorLibrary::load_dir(&insulators).map_err(|e| e.to_string())?
+    let libs = crate::project::Libraries::resolve(
+        file,
+        crate::project::GivenLibraries {
+            structures,
+            insulators,
+            ..Default::default()
+        },
+    )?;
+    libs.print_project(file, &["structures", "insulators"]);
+    let types = StructureLibrary::load_dir(&libs.structures).map_err(|e| e.to_string())?;
+    let insulators = if libs.insulators.is_dir() {
+        InsulatorLibrary::load_dir(&libs.insulators).map_err(|e| e.to_string())?
     } else {
         InsulatorLibrary::default()
     };

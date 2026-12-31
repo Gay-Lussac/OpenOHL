@@ -8,23 +8,23 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ohl_core::files::shipped_library;
+use crate::project::{GivenLibraries, Libraries};
 
 /// Arguments of `ohl bom`.
 #[derive(clap::Args)]
 pub struct BomArgs {
     /// Line file (.ohl.json) or project file (.ohl).
     file: PathBuf,
-    /// Wire library: .ohlw file or directory (default: the shipped
-    /// libraries/cables).
+    /// Wire library: .ohlw file or directory (default: a project's own,
+    /// else the shipped libraries/cables).
     #[arg(long)]
     library: Option<PathBuf>,
-    /// Structure type directory (.ohls) (default: the `Structures` folder
-    /// next to the line).
+    /// Structure type directory (.ohls) (default: a project's own, else
+    /// the `Structures` folder next to the line).
     #[arg(long)]
     structures: Option<PathBuf>,
-    /// Insulator assembly library directory (.ohli) (default: the shipped
-    /// libraries/insulators).
+    /// Insulator assembly library directory (.ohli) (default: a
+    /// project's own, else the shipped libraries/insulators).
     #[arg(long)]
     insulators: Option<PathBuf>,
     /// Unit costs (.ohlcost): price the bill of materials.
@@ -83,13 +83,16 @@ pub struct SpotArgs {
     #[arg(long)]
     voltage: Option<f64>,
     /// Structure type directory (.ohls): the candidates are the types (and
-    /// extensions) the cost file prices.
+    /// extensions) the cost file prices (default: a project's own, else the
+    /// `Structures` folder next to the line).
     #[arg(long)]
     types: Option<PathBuf>,
-    /// Insulator assembly library directory (.ohli).
+    /// Insulator assembly library directory (.ohli) (default: a project's
+    /// own, else the shipped libraries/insulators).
     #[arg(long)]
     insulators: Option<PathBuf>,
-    /// Wire library: .ohlw file or directory.
+    /// Wire library: .ohlw file or directory (default: a project's own,
+    /// else the shipped libraries/cables).
     #[arg(long)]
     library: Option<PathBuf>,
     /// Unit costs (.ohlcost).
@@ -162,16 +165,28 @@ pub struct SpotArgs {
     report: Option<PathBuf>,
 }
 
-fn structure_dir(file: &Path, given: Option<&PathBuf>) -> PathBuf {
-    given
-        .cloned()
-        .unwrap_or_else(|| file.parent().unwrap_or(Path::new(".")).join("Structures"))
-}
-
+/// The libraries of `file` with those given ([`Libraries::resolve`]), where
+/// they come from said for a project.
 fn libraries(
     file: &Path,
+    cables: Option<&PathBuf>,
     structures: Option<&PathBuf>,
     insulators: Option<&PathBuf>,
+) -> Result<Libraries, String> {
+    let given = GivenLibraries {
+        cables: cables.map(PathBuf::as_path),
+        structures: structures.map(PathBuf::as_path),
+        insulators: insulators.map(PathBuf::as_path),
+        sections: None,
+    };
+    let libs = Libraries::resolve(file, given)?;
+    libs.print_project(file, &["cables", "structures", "insulators"]);
+    Ok(libs)
+}
+
+/// The structure types and insulator assemblies of `libs`.
+fn types_of(
+    libs: &Libraries,
 ) -> Result<
     (
         ohl_structures::StructureLibrary,
@@ -179,37 +194,31 @@ fn libraries(
     ),
     String,
 > {
-    let types = ohl_structures::StructureLibrary::load_dir(&structure_dir(file, structures))
-        .map_err(|e| e.to_string())?;
-    let ins = insulators
-        .cloned()
-        .unwrap_or_else(|| shipped_library("insulators"));
-    let ins = ohl_structures::InsulatorLibrary::load_dir(&ins).map_err(|e| e.to_string())?;
-    Ok((types, ins))
-}
-
-fn cables(library: Option<&PathBuf>) -> Result<ohl_cables::Library, String> {
-    let path = library
-        .cloned()
-        .unwrap_or_else(|| shipped_library("cables"));
-    crate::wires::load(&path)
+    let types = ohl_structures::StructureLibrary::load_dir(&libs.structures);
+    let ins = ohl_structures::InsulatorLibrary::load_dir(&libs.insulators);
+    Ok((
+        types.map_err(|e| e.to_string())?,
+        ins.map_err(|e| e.to_string())?,
+    ))
 }
 
 /// `ohl bom`.
 pub fn bom(args: &BomArgs) -> Result<(), String> {
     let mut line = crate::project::load_line(&args.file)?;
+    let libs = libraries(
+        &args.file,
+        args.library.as_ref(),
+        args.structures.as_ref(),
+        args.insulators.as_ref(),
+    )?;
     let mut equipment = ohl_bom::equipment::OfLine::default();
     if ohl_session::libraries::needed(&line) {
-        let (types, ins) = libraries(
-            &args.file,
-            args.structures.as_ref(),
-            args.insulators.as_ref(),
-        )?;
+        let (types, ins) = types_of(&libs)?;
         line = line.resolve(&types, &ins).map_err(|e| e.to_string())?;
         let versions = ohl_loads::route_types::TypeVersions::of(&line);
         equipment = ohl_bom::equipment::OfLine::read(&line, &types, |s| versions.type_of(s));
     }
-    let library = cables(args.library.as_ref())?;
+    let library = crate::wires::load(&libs.cables)?;
     let cost = args
         .cost
         .as_deref()
@@ -257,6 +266,44 @@ fn range(text: &str) -> Result<[f64; 2], String> {
     if b > a { Ok([a, b]) } else { Err(bad()) }
 }
 
+/// The library set of alignment `route`'s route.
+fn route_set(line: &ohl_line::Line, route: &str) -> usize {
+    let of = line.alignments.iter().find(|a| a.id == route);
+    line.route_libraries
+        .of_route(of.map_or(route, |a| a.route.as_str()))
+}
+
+/// The wire `id` as library set `set` of the project `file` holds it, alone
+/// in a library; none where the set has no version of its own of it, or a
+/// wire library was `given`.
+fn own_wire(
+    file: &Path,
+    line: &ohl_line::Line,
+    set: usize,
+    id: &str,
+    given: bool,
+) -> Result<Option<ohl_cables::Library>, String> {
+    if given || line.route_libraries.qualified(set, "cables", id).is_none() {
+        return Ok(None);
+    }
+    let Some(of) = line.route_libraries.set(set) else {
+        return Ok(None);
+    };
+    let session = crate::project::open_read_only(file)?;
+    let entries = session.route_library_entries();
+    let own = (entries.iter())
+        .find(|e| {
+            e.kind == "cables" && e.entry == id && e.routes.iter().any(|r| of.routes.contains(r))
+        })
+        .ok_or_else(|| format!("wire type {id}: the route's own version is not in the project"))?;
+    let mut library = ohl_cables::Library::default();
+    library
+        .add_toml(Path::new(&own.file), &own.text)
+        .map_err(|e| e.to_string())?;
+    crate::wires::say_left_out(&library);
+    Ok(Some(library))
+}
+
 /// `ohl spot`.
 pub fn spot(args: &SpotArgs) -> Result<(), String> {
     let line = crate::project::load_line(&args.file)?;
@@ -268,8 +315,40 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
             .map(|r| r.id.clone())
             .ok_or("the line has no route")?,
     };
-    let (types, ins) = libraries(&args.file, args.types.as_ref(), args.insulators.as_ref())?;
-    let library = cables(args.library.as_ref())?;
+    let libs = libraries(
+        &args.file,
+        args.library.as_ref(),
+        args.types.as_ref(),
+        args.insulators.as_ref(),
+    )?;
+    let (every_type, every_ins) = types_of(&libs)?;
+    let mut library = crate::wires::load(&libs.cables)?;
+    // The route's own versions, under the ids they have in its library set.
+    let set = route_set(&line, &route);
+    // (Not where an option gives the library.)
+    let (mut types, mut ins) =
+        (line.route_libraries).structure_libraries(set, &every_type, &every_ins);
+    if args.types.is_some() {
+        types = std::borrow::Cow::Borrowed(&every_type);
+    }
+    if args.insulators.is_some() {
+        ins = std::borrow::Cow::Borrowed(&every_ins);
+    }
+    if let Some(wire) = own_wire(&args.file, &line, set, &args.cable, args.library.is_some())? {
+        library = wire;
+    }
+    if set > 0 {
+        let given = args.types.is_some() || args.insulators.is_some() || args.library.is_some();
+        println!(
+            "note: spotted with {}{}",
+            line.route_libraries.words(set),
+            if given {
+                ", but for the libraries given"
+            } else {
+                ""
+            }
+        );
+    }
     let cost = ohl_bom::CostData::load(&args.cost)?;
     // Points: a project's point cloud or LAS/LAZ tiles.
     let source: Option<Box<dyn ohl_pointcloud::PointSource>> = match (&args.pointcloud, &args.lidar)
@@ -495,7 +574,7 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
     }
     if let Some(path) = &args.out {
         spotted
-            .resolve(&types, &ins)
+            .resolve(&every_type, &every_ins)
             .map_err(|e| format!("the spotted line: {e}"))?;
         ohl_files::write_whole(path, spotted.to_json().as_bytes())
             .map_err(|e| format!("{}: {e}", path.display()))?;

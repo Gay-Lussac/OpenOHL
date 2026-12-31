@@ -280,7 +280,8 @@ ohl staking examples/synthetic-line/synthetic-line-typed.ohl.json --terrain exam
 
 It prints both tables and the notes; the options below add the rest
 (without them the output is as above). The structure types come from
-`--structures` (default: the `Structures` folder next to the line). The
+`--structures` (default: the project's own, else the `Structures` folder next to
+the line). The
 ground comes from `--terrain` (a survey file) or `--surface` (a terrain
 surface of the project); for a project without either, its surface of the
 checks; else the ground columns stay empty and the command says so.

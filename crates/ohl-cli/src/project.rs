@@ -191,7 +191,8 @@ pub enum ProjectCommand {
         /// touched, and report both (what the application does live).
         #[arg(long)]
         solve: bool,
-        /// Wire library for --solve (default: the shipped libraries/cables).
+        /// Wire library for --solve (default: the project's own, else the
+        /// shipped libraries/cables).
         #[arg(long)]
         library: Option<PathBuf>,
         /// Wire temperature for --solve, °C.
@@ -841,8 +842,14 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
                 report(&s.apply(&user, command).map_err(|e| e.to_string())?);
                 return Ok(());
             }
-            let library = library.unwrap_or_else(|| ohl_core::files::shipped_library("cables"));
-            let library = crate::wires::load(&library)?;
+            let given = GivenLibraries {
+                cables: library.as_deref(),
+                ..Default::default()
+            };
+            // (Its folder is there until the wires are read.)
+            let libs = Libraries::resolve(&project, given)?;
+            let library = crate::wires::load(&libs.cables)?;
+            drop(libs);
             let case = ohl_weather::WeatherCase::still(
                 "state",
                 ohl_core::units::Temperature::from_celsius(temperature),
@@ -1134,7 +1141,7 @@ pub struct GivenLibraries<'a> {
     pub sections: Option<&'a Path>,
 }
 
-/// The libraries of `ohl line` and `ohl zones`: for a project file, those
+/// The libraries a command reads for a line: for a project file, those
 /// it keeps with its current line (as the desktop application reads
 /// them), written to a working folder that is removed when this is
 /// dropped; a library given on the command line wins, and a kind the
@@ -1168,6 +1175,23 @@ impl Drop for Libraries {
 /// "1 file", "2 files".
 fn files(n: usize) -> String {
     format!("{n} file{}", if n == 1 { "" } else { "s" })
+}
+
+/// Says that library `kind` is the one given, `path`, and not the `n` files
+/// the project holds: on the standard error, once in a run (as
+/// [`crate::wires::say_left_out`]).
+fn say_not_the_projects(kind: &str, path: &Path, n: usize) {
+    use std::collections::BTreeSet;
+    static SAID: std::sync::Mutex<BTreeSet<String>> = std::sync::Mutex::new(BTreeSet::new());
+    let said = format!(
+        "note: {kind}: {} taken, not the project's own ({})",
+        path.display(),
+        files(n)
+    );
+    let mut before = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    if before.insert(said.clone()) {
+        eprintln!("{said}");
+    }
 }
 
 impl Libraries {
@@ -1289,6 +1313,16 @@ impl Libraries {
             },
         };
         sources.push(line);
+        for (kind, option) in [
+            ("cables", given.cables),
+            ("structures", given.structures),
+            ("insulators", given.insulators),
+            ("sections", given.sections),
+        ] {
+            if let (Some(p), Some(n)) = (option, held(kind)) {
+                say_not_the_projects(kind, p, n);
+            }
+        }
         Ok(Libraries {
             work,
             cables,
@@ -1352,6 +1386,14 @@ impl Libraries {
             .collect();
         f.sort();
         f.into_iter().next()
+    }
+
+    /// [`Libraries::print`] for a project file, whose own libraries are read;
+    /// for a line file nothing.
+    pub fn print_project(&self, file: &Path, kinds: &[&str]) {
+        if is_project(file) {
+            self.print(kinds);
+        }
     }
 
     /// Prints where each library came from.

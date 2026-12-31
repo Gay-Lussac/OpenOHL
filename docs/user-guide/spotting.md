@@ -39,8 +39,8 @@ ohl spot examples/synthetic-line/synthetic-line-typed.ohl.json --route main \
 | `--lidar-classes FILE` | the point cloud's, else ASPRS LAS 1.4 | Class scheme (`.ohlc`): the survey codes' classes and the rules' roles. |
 | `--pointcloud SPEC`, `--lidar PATH` | none | The LiDAR points of the rules' classes, read along the route within the width the rules can reach (a project's cloud `FILE.ohl[#name]` or a COPC file; or LAS/LAZ tiles). Need `--rules`. |
 | `--voltage KV` | the largest of the line's systems | The nominal voltage for rules by voltage; none: a table's largest distance (said). |
-| `--types` | `Structures/` next to the line | Candidates: the types the cost file prices. |
-| `--insulators`, `--library` | shipped libraries | Insulator assemblies, wire library. |
+| `--types` | the project's own, else `Structures/` next to the line | Candidates: the types the cost file prices. |
+| `--insulators`, `--library` | the project's own, else the shipped libraries | Insulator assemblies, wire library. On a route with [versions of its own](library-editors.md) of the types, assemblies or the wire, those (said). |
 | `--cost` | | Unit costs. |
 | `--wire-type`, `--tension` | | Wire type id (`--cable` still read); horizontal tension in kN in the design condition. |
 | `--temperature` | 80 °C | −50 to 250 °C. Temperature of the still-air design condition: the sections of the new line are strung to `--tension` at it, in still air. Not read with `--case`. |

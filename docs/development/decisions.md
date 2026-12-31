@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (a project's own libraries in every command)
+
+Built, in active development (not approved yet). [Guide](../user-guide/project.md). No calculation and no file format changes.
+
+- **What was wrong:** `ohl thermal clearance-limit` and `clearance-check`, the thermal-limit report, `ohl staking`, `ohl bom`, `ohl spot`, `ohl structures points` and `ohl project
+  apply --solve` read the shipped wires and insulator assemblies and the `Structures` folder next to the file, also of a project that keeps its own. A name found in neither was an
+  error; **a name found in both was computed with the other library's values, without a word**: NOT ON THE SAFE SIDE where the project's own wire is heavier, its string longer or
+  its arms lower. On the example line with a wire 25 % heavier under the shipped name, the limit of a section was 110 °C instead of 51 °C.
+- **Now** they take the project's own by the code of `ohl line`, and say where each came from. Temperature limits, wire lengths and spottings made before from a project with
+  libraries of its own are to be made again.
+- **A route's own versions** are read too: in the temperature limits and the bill on its sections, in the spotting along the route.
+- **A library given by an option** still wins; that it stands in for the project's own is said once, on the standard error, by every command.
+
 ## 2026-12-31 (`ohl thermal` for the routes chosen)
 
 Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/thermal.md#highest-temperature-the-clearances-allow). No calculation and no file format changes.
