@@ -919,7 +919,7 @@ pub(crate) fn project_ground(
     let Some(spec) = crate::zones_run::project_cloud(file)? else {
         return straight();
     };
-    let source = ohl_pointcloud::of_spec::open_whole(&spec)?;
+    let source = ohl_pointcloud::of_spec::open_whole_read_only(&spec)?;
     let all: Vec<(String, String)> = ohl_electrical::cross_section::line_spans(line)
         .into_iter()
         .map(|s| (s.from, s.to))
@@ -2393,9 +2393,9 @@ fn preset_from_plugin(c: &FieldCommonArgs, s: &Solved) -> Result<Option<PresetRu
     let wants_cloud = !table.roles.is_empty() || !table.ground_roles.is_empty();
     let cloud = match (&a.cloud, wants_cloud) {
         (_, false) => None,
-        (Some(spec), true) => Some(ohl_pointcloud::of_spec::open_whole(spec)?),
+        (Some(spec), true) => Some(ohl_pointcloud::of_spec::open_whole_read_only(spec)?),
         (None, true) => crate::zones_run::project_cloud(file)?
-            .map(|spec| ohl_pointcloud::of_spec::open_whole(&spec))
+            .map(|spec| ohl_pointcloud::of_spec::open_whole_read_only(&spec))
             .transpose()?,
     };
     let survey = match terrain {
@@ -2563,9 +2563,9 @@ fn plan_extras(
     let classes: Vec<u8> = plan.cut.classes.iter().map(|k| k.class).collect();
     let cloud = match (&c.plugin.cloud, classes.is_empty()) {
         (_, true) => None,
-        (Some(spec), false) => Some(ohl_pointcloud::of_spec::open_whole(spec)?),
+        (Some(spec), false) => Some(ohl_pointcloud::of_spec::open_whole_read_only(spec)?),
         (None, false) => crate::zones_run::project_cloud(file)?
-            .map(|spec| ohl_pointcloud::of_spec::open_whole(&spec))
+            .map(|spec| ohl_pointcloud::of_spec::open_whole_read_only(&spec))
             .transpose()?,
     };
     if let Some(n) = cloud.as_ref().and_then(|c| c.missing()) {
@@ -2592,12 +2592,10 @@ fn plan_extras(
     let drawing = match plan.cut.background {
         Background::Dxf => {
             in_project("drawing", &plan.cut.drawing)?;
-            let store = ohl_background::Store::open(file).map_err(|e| e.0)?;
-            Some(
-                store
-                    .drawing(&plan.cut.drawing)
-                    .map_err(|e| format!("field plan: drawing {}: {}", plan.cut.drawing, e.0))?,
-            )
+            let store = ohl_background::Store::open_read_only(file).map_err(|e| e.0)?;
+            let read =
+                (store.drawing(&plan.cut.drawing)).and_then(|d| store.unchanged().map(|()| d));
+            Some(read.map_err(|e| format!("field plan: drawing {}: {}", plan.cut.drawing, e.0))?)
         }
         _ => None,
     };

@@ -21,8 +21,8 @@
 //! virtual tables, generated columns, and every trigger but those of
 //! [`TRIGGERS`].
 
-use std::path::Path;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use rusqlite::{Connection, OpenFlags};
 
@@ -181,6 +181,54 @@ pub fn open_as_it_is(path: &Path) -> Result<(Connection, bool), String> {
     let conn = Connection::open_with_flags(read_only_uri(path, immutable), flags)
         .map_err(|e| at(e.to_string()))?;
     Ok((take(conn).map_err(at)?, immutable))
+}
+
+/// Makes the `tables` (name, columns) that the file of `conn` does not have
+/// empty ones in this connection's memory, so that a file of an earlier
+/// build, opened to read it only, is read as one that keeps nothing there.
+pub fn empty_where_missing(conn: &Connection, tables: &[(&str, &str)]) -> rusqlite::Result<()> {
+    conn.execute_batch("PRAGMA temp_store = MEMORY;")?;
+    for (name, columns) in tables {
+        let has = conn
+            .prepare_cached("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ?1")?
+            .exists([name])?;
+        if !has {
+            conn.execute_batch(&format!("CREATE TEMP TABLE {name} ({columns});"))?;
+        }
+    }
+    Ok(())
+}
+
+/// A file's size and the time it was changed last: whether one read as
+/// immutable ([`open_as_it_is`]) is still what it was.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileNow {
+    path: PathBuf,
+    size: u64,
+    changed: SystemTime,
+}
+
+impl FileNow {
+    /// Of the file at `path`.
+    pub fn of(path: &Path) -> Result<Self, String> {
+        let at = |e: std::io::Error| format!("{}: {e}", path.display());
+        let of = std::fs::metadata(path).map_err(at)?;
+        Ok(Self {
+            path: path.to_owned(),
+            size: of.len(),
+            changed: of.modified().map_err(at)?,
+        })
+    }
+
+    /// The file.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Whether the file is as it was. Cost: a look at its size and time.
+    pub fn still(&self) -> Result<bool, String> {
+        Ok(Self::of(&self.path)? == *self)
+    }
 }
 
 /// The SQLite URI reading `path` read-only (`immutable`: as a file no

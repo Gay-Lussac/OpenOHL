@@ -16287,7 +16287,12 @@ of a route at 160 points a m²):
     those of routes not chosen: it does since 2026-12-30, as OHL-Design does
     with the routes worked on (built, in active development, not approved
     yet);
-  - [ ] `ohl thermal` holds them all still;
+  - [x] `ohl thermal` held them all: more than 4 million are read again along
+    each section as it is searched since 2026-12-31, as in the Thermal rating
+    window (built, in active development, not approved yet);
+  - [ ] `ohl line` and `ohl thermal` make the ground of their rules whole,
+    without `--thin` of every point: that, not the points of the rules, is
+    what fills the memory on a long route. In pieces, as OHL-Design has it;
   - [x] an import of many files that runs for more than three hours counted
     as cut off; its time begins again with each file since 2026-12-29, and
     the limit of two hours is each file's (built, in active development,

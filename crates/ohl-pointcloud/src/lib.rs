@@ -88,6 +88,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ohl_core::budget::Budget;
 use ohl_lidar::{Corridor, LidarPoint};
+use ohl_project_file::FileNow;
 pub use ohl_terrain::scan::Gaps;
 use ohl_terrain::scan::Scanned;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -514,7 +515,7 @@ pub struct Store {
     /// Opened to read it only ([`Store::open_read_only`]).
     read_only: bool,
     /// Read as a file that does not change: where it is and as it was.
-    immutable: Option<(PathBuf, FileNow)>,
+    immutable: Option<FileNow>,
 }
 
 impl fmt::Debug for Store {
@@ -614,18 +615,6 @@ const TABLES: [(&str, &str); 4] = [
     ),
 ];
 
-/// A file's size and the time it was changed last.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct FileNow(u64, std::time::SystemTime);
-
-impl FileNow {
-    fn of(path: &Path) -> Result<Self, StoreError> {
-        let at = |e: std::io::Error| err(format!("{}: {e}", path.display()));
-        let of = std::fs::metadata(path).map_err(at)?;
-        Ok(Self(of.len(), of.modified().map_err(at)?))
-    }
-}
-
 /// Points of one block being imported (absolute integer coordinates).
 #[derive(Default)]
 struct Pending {
@@ -716,9 +705,8 @@ impl Store {
     /// it did not is for the reader to look at ([`Store::unchanged`];
     /// [`CloudSource`] does at every reading).
     pub fn open_read_only(path: &Path) -> Result<Self, StoreError> {
-        let as_it_was = FileNow::of(path)?;
+        let as_it_was = FileNow::of(path).map_err(StoreError)?;
         let (conn, immutable) = ohl_project_file::open_as_it_is(path).map_err(StoreError)?;
-        conn.execute_batch("PRAGMA temp_store = MEMORY;")?;
         let has = |name: &str| -> Result<bool, StoreError> {
             let mut stmt = conn
                 .prepare_cached("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1")?;
@@ -739,15 +727,11 @@ impl Store {
                 )));
             }
         }
-        for (name, columns) in TABLES {
-            if !has(name)? {
-                conn.execute_batch(&format!("CREATE TEMP TABLE {name} ({columns});"))?;
-            }
-        }
+        ohl_project_file::empty_where_missing(&conn, &TABLES)?;
         Ok(Self {
             conn,
             read_only: true,
-            immutable: immutable.then(|| (path.to_owned(), as_it_was)),
+            immutable: immutable.then_some(as_it_was),
         })
     }
 
@@ -762,10 +746,10 @@ impl Store {
     /// whatever is written.) Cost: a look at the file's size and time.
     pub fn unchanged(&self) -> Result<(), StoreError> {
         match &self.immutable {
-            Some((path, as_it_was)) if FileNow::of(path)? != *as_it_was => Err(err(format!(
+            Some(as_it_was) if !as_it_was.still().map_err(StoreError)? => Err(err(format!(
                 "NOT CHECKED: {} was changed by another program while its points were being \
                  read, so what was read may be partly of before and partly of after: run again",
-                path.display()
+                as_it_was.path().display()
             ))),
             _ => Ok(()),
         }
@@ -2875,20 +2859,25 @@ impl CloudSource {
             .whole_only()
     }
 
-    /// As [`CloudSource::open_whole`], the project file opened to read it only
+    /// As [`CloudSource::open`], the project file opened to read it only
     /// ([`Store::open_read_only`]): a reading during which the file was
     /// written is refused at its end.
+    pub fn open_read_only(path: &Path, name: Option<&str>) -> Result<Self, StoreError> {
+        let store = Store::open_read_only(path)?;
+        let cloud = store.cloud(name)?;
+        Ok(Self {
+            store,
+            cloud,
+            whole: None,
+        })
+    }
+
+    /// As [`CloudSource::open_whole`], opened by
+    /// [`CloudSource::open_read_only`].
     pub fn open_whole_read_only(path: &Path, name: Option<&str>) -> Result<Self, String> {
-        let open = || -> Result<Self, StoreError> {
-            let store = Store::open_read_only(path)?;
-            let cloud = store.cloud(name)?;
-            Ok(Self {
-                store,
-                cloud,
-                whole: None,
-            })
-        };
-        open().map_err(|e| e.to_string())?.whole_only()
+        Self::open_read_only(path, name)
+            .map_err(|e| e.to_string())?
+            .whole_only()
     }
 
     fn whole_only(self) -> Result<Self, String> {
@@ -2910,7 +2899,9 @@ impl CloudSource {
         if let Some(mark) = &self.whole {
             let now = match &self.store.immutable {
                 // (This connection need not see what others wrote.)
-                Some((path, _)) => Store::open_read_only(path).and_then(|s| s.mark(&self.cloud)),
+                Some(as_it_was) => {
+                    Store::open_read_only(as_it_was.path()).and_then(|s| s.mark(&self.cloud))
+                }
                 None => self.store.mark(&self.cloud),
             };
             mark.same(&now.map_err(said)?)?;

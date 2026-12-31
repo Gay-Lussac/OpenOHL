@@ -48,7 +48,26 @@ impl Mosaic {
     /// every layer), in layer and name order (the last drawn over the
     /// others). None when there is no such image.
     pub fn open(file: &Path, layers: Option<&[String]>) -> Result<Option<Self>, BackgroundError> {
-        let store = Store::open(file)?;
+        Self::of(Store::open(file)?, layers)
+    }
+
+    /// As [`Mosaic::open`], the project file opened to read it only
+    /// ([`Store::open_read_only`]); the tiles are read as they are asked for,
+    /// so whoever drew them looks at the end ([`Mosaic::unchanged`]).
+    pub fn open_read_only(
+        file: &Path,
+        layers: Option<&[String]>,
+    ) -> Result<Option<Self>, BackgroundError> {
+        Self::of(Store::open_read_only(file)?, layers)
+    }
+
+    /// [`Store::unchanged`].
+    pub fn unchanged(&self) -> Result<(), BackgroundError> {
+        let store = self.store.lock().unwrap_or_else(|e| e.into_inner());
+        store.unchanged()
+    }
+
+    fn of(store: Store, layers: Option<&[String]>) -> Result<Option<Self>, BackgroundError> {
         let images: Vec<ImageInfo> = store
             .images()?
             .into_iter()

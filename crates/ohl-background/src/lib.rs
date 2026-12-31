@@ -207,27 +207,35 @@ pub struct DrawingInfo {
     pub bounds: Option<([f64; 3], [f64; 3])>,
 }
 
-/// Tables of the backgrounds.
-const SCHEMA: &str = "PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
-    CREATE TABLE IF NOT EXISTS background_image (
-        id INTEGER PRIMARY KEY, layer TEXT NOT NULL, name TEXT NOT NULL,
-        source TEXT NOT NULL, crs TEXT NOT NULL DEFAULT '',
-        x0 REAL NOT NULL, y0 REAL NOT NULL, px REAL NOT NULL, py REAL NOT NULL,
-        width INTEGER NOT NULL, height INTEGER NOT NULL, levels INTEGER NOT NULL,
-        created TEXT NOT NULL DEFAULT (datetime('now')),
-        UNIQUE (layer, name));
-    CREATE TABLE IF NOT EXISTS background_tile (
-        image INTEGER NOT NULL REFERENCES background_image(id) ON DELETE CASCADE,
-        level INTEGER NOT NULL, tx INTEGER NOT NULL, ty INTEGER NOT NULL,
-        data BLOB NOT NULL,
-        PRIMARY KEY (image, level, tx, ty));
-    CREATE TABLE IF NOT EXISTS background_layer (
-        layer TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'orthophoto');
-    CREATE TABLE IF NOT EXISTS background_drawing (
-        name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NULL DEFAULT '',
-        items INTEGER NOT NULL, bounds TEXT NOT NULL, data BLOB NOT NULL,
-        created TEXT NOT NULL DEFAULT (datetime('now')));";
+/// Tables of the backgrounds, by name with their columns.
+const TABLES: [(&str, &str); 4] = [
+    (
+        "background_image",
+        "id INTEGER PRIMARY KEY, layer TEXT NOT NULL, name TEXT NOT NULL, \
+        source TEXT NOT NULL, crs TEXT NOT NULL DEFAULT '', \
+        x0 REAL NOT NULL, y0 REAL NOT NULL, px REAL NOT NULL, py REAL NOT NULL, \
+        width INTEGER NOT NULL, height INTEGER NOT NULL, levels INTEGER NOT NULL, \
+        created TEXT NOT NULL DEFAULT (datetime('now')), \
+        UNIQUE (layer, name)",
+    ),
+    (
+        "background_tile",
+        "image INTEGER NOT NULL REFERENCES background_image(id) ON DELETE CASCADE, \
+        level INTEGER NOT NULL, tx INTEGER NOT NULL, ty INTEGER NOT NULL, \
+        data BLOB NOT NULL, \
+        PRIMARY KEY (image, level, tx, ty)",
+    ),
+    (
+        "background_layer",
+        "layer TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'orthophoto'",
+    ),
+    (
+        "background_drawing",
+        "name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NULL DEFAULT '', \
+        items INTEGER NOT NULL, bounds TEXT NOT NULL, data BLOB NOT NULL, \
+        created TEXT NOT NULL DEFAULT (datetime('now'))",
+    ),
+];
 
 /// The backgrounds project file `path` holds, one by one: what each is
 /// (`background image`, `drawing`, `height model`) and what tells it from
@@ -305,6 +313,8 @@ impl LayerKind {
 /// The backgrounds of a project file.
 pub struct Store {
     conn: Connection,
+    /// The file as it was, where it is read as one that does not change.
+    immutable: Option<ohl_project_file::FileNow>,
 }
 
 impl std::fmt::Debug for Store {
@@ -488,8 +498,45 @@ impl Store {
     /// Opens (or creates) the project file and its background tables.
     pub fn open(path: &Path) -> Result<Self, BackgroundError> {
         let conn = ohl_project_file::open(path).map_err(err)?;
-        conn.execute_batch(SCHEMA)?;
-        Ok(Self { conn })
+        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
+        for (name, columns) in TABLES {
+            conn.execute_batch(&format!("CREATE TABLE IF NOT EXISTS {name} ({columns});"))?;
+        }
+        Ok(Self {
+            conn,
+            immutable: None,
+        })
+    }
+
+    /// Opens the existing project file at `path` to read its backgrounds
+    /// only (2026-12-31: the sheets of `ohl line`): nothing of it is written,
+    /// neither its bytes nor a `-wal` or `-shm` beside it. A file without
+    /// their tables has none. What writes fails.
+    ///
+    /// That a file no program had open did not change meanwhile is for the
+    /// reader to look at ([`Store::unchanged`]).
+    pub fn open_read_only(path: &Path) -> Result<Self, BackgroundError> {
+        let as_it_was = ohl_project_file::FileNow::of(path).map_err(err)?;
+        let (conn, immutable) = ohl_project_file::open_as_it_is(path).map_err(err)?;
+        ohl_project_file::empty_where_missing(&conn, &TABLES)?;
+        Ok(Self {
+            conn,
+            immutable: immutable.then_some(as_it_was),
+        })
+    }
+
+    /// Refused where the file, read as one that does not change
+    /// ([`Store::open_read_only`]), was written since: what was read of it may
+    /// then be partly of before and partly of after.
+    pub fn unchanged(&self) -> Result<(), BackgroundError> {
+        match &self.immutable {
+            Some(as_it_was) if !as_it_was.still().map_err(err)? => Err(err(format!(
+                "{} was changed by another program while its backgrounds were being read, so \
+                 what is drawn of them may be partly of before and partly of after: run again",
+                as_it_was.path().display()
+            ))),
+            _ => Ok(()),
+        }
     }
 
     /// The images kept, by layer and name.
@@ -899,6 +946,61 @@ mod tests {
         assert!(e.0.contains("not georeferenced"), "{e}");
         assert_eq!(store.delete_image_layer("Ortho").unwrap(), 1);
         assert!(store.images().unwrap().is_empty());
+    }
+
+    /// Read only: the same images, tiles and drawings, the file and its folder
+    /// as they were; one that keeps none has none; changed meanwhile, refused.
+    #[test]
+    fn read_only_reads_the_same_and_writes_nothing() {
+        let dir = scratch("read-only");
+        let path = dir.join("p.ohl");
+        let none = dir.join("none.ohl");
+        (ohl_project_file::open(&none).unwrap())
+            .execute_batch("CREATE TABLE other (a);")
+            .unwrap();
+        let bare = Store::open_read_only(&none).unwrap();
+        assert!(bare.images().unwrap().is_empty() && bare.drawings().unwrap().is_empty());
+        assert!(bare.map_layers().unwrap().is_empty());
+        assert!(bare.tile(1, 0, 0, 0).unwrap().is_none());
+        assert!(Mosaic::open_read_only(&none, None).unwrap().is_none());
+        assert!(Store::open_read_only(&dir.join("missing.ohl")).is_err());
+
+        let png = dir.join("photo.png");
+        photo().save(&png).unwrap();
+        std::fs::write(dir.join("photo.pgw"), "0.5\n0\n0\n-0.5\n0\n0\n").unwrap();
+        let mut store = Store::open(&path).unwrap();
+        store
+            .import_image("Map", "m", &png, "", "", None, &Budget::new(), |_| {})
+            .unwrap();
+        store.set_layer_kind("Map", LayerKind::Map).unwrap();
+        let drawing = Drawing::default();
+        store.put_drawing("d", "", "", &drawing).unwrap();
+        let of = |s: &Store| {
+            let images = s.images().unwrap();
+            let tile = s.tile(images[0].id, images[0].levels - 1, 0, 0);
+            let tile = tile.unwrap().unwrap();
+            let drawn = s.drawing("d").unwrap();
+            (images, tile, s.map_layers().unwrap(), drawn)
+        };
+        let want = of(&store);
+        drop(store);
+        let as_it_is = || {
+            let beside = std::fs::read_dir(&dir).unwrap().count();
+            let now = ohl_project_file::FileNow::of(&path).unwrap();
+            (std::fs::read(&path).unwrap(), now, beside)
+        };
+        let before = as_it_is();
+        let read = Store::open_read_only(&path).unwrap();
+        assert!(of(&read) == want);
+        assert!(read.delete_drawing("d").is_err());
+        let mosaic = Mosaic::open_read_only(&path, None).unwrap().unwrap();
+        mosaic.unchanged().unwrap();
+        assert!(as_it_is() == before);
+        drop(read);
+
+        Store::open(&path).unwrap().delete_drawing("d").unwrap();
+        let e = mosaic.unchanged().unwrap_err();
+        assert!(e.0.contains("run again"), "{e}");
     }
 
     #[test]

@@ -53,9 +53,12 @@ command taking a project as its line, `ohl project export`, `log`, `tiles`,
 leave the file as it is — its bytes and its modification time unchanged, no
 `project.ohl-wal` or `project.ohl-shm` made next to it. Since 2026-12-30 this
 holds for `ohl line` with the project's own LiDAR points too
-(`--pointcloud project.ohl`): the file can lie where you cannot write. Should
-another program write the file while its points are read, the run ends with
-`NOT CHECKED: … was changed by another program …: run again`. A project file of an
+(`--pointcloud project.ohl`) and for `ohl thermal`, and since 2026-12-31 for `ohl
+zones`, `ohl electrical`, `ohl spot`, the reports and the drawings and
+orthophotos under a plan: the file can lie where you cannot write. Should
+another program write the file while its points or backgrounds are read, the
+run ends with `… was changed by another program …: run again` (for points with
+`NOT CHECKED` before it). A project file of an
 older build is upgraded in memory for the run only, without its LiDAR points,
 which are read from the file (2026-12-30) (the desktop
 application, or a command that writes, upgrades the file itself). A project

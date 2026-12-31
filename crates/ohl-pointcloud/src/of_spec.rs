@@ -66,6 +66,17 @@ pub fn open_whole(spec: &str) -> Result<Box<dyn PointSource + Send>, String> {
     Ok(Box::new(crate::CloudSource::open_whole(file, name)?))
 }
 
+/// As [`crate::open_source`], the project file opened to read it only
+/// ([`Store::open_read_only`]).
+pub fn open_read_only(spec: &str) -> Result<Box<dyn PointSource + Send>, String> {
+    let (file, name) = ohl_lidar::cloud_spec(spec);
+    if crate::copc::is_copc(file) {
+        return crate::open_source(spec);
+    }
+    let source = crate::CloudSource::open_read_only(file, name).map_err(|e| e.to_string())?;
+    Ok(Box::new(source))
+}
+
 /// As [`open_whole`], the project file opened to read it only: nothing of it
 /// is written ([`Store::open_read_only`]).
 pub fn open_whole_read_only(spec: &str) -> Result<Box<dyn PointSource + Send>, String> {

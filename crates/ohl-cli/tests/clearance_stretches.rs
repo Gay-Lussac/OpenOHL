@@ -7,7 +7,8 @@
 //! that of every point held; ended at its time limit it says so. The
 //! synthetic example line, with its jumper and its angle at T3 where the
 //! branch leaves, every structure on both routes and one of them with
-//! parameters of its own, over an invented forest.
+//! parameters of its own, over an invented forest. The temperature limits of
+//! `ohl thermal` along each section likewise (2026-12-31).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -232,6 +233,80 @@ fn stretches_print_and_find_what_the_points_held_do() {
     let want = run(&dir, &tile, usize::MAX, &[]);
     assert!(want.2.contains(",Trees,"));
     assert!(run(&dir, &tile, 400, &[]) == want);
+}
+
+/// `ohl thermal`: the limits, the checks at a current, what is printed and
+/// every row of the CSV are the same whether the points are held or read again
+/// along each section, in still air and in wind, read farther out than asked
+/// for too, from a project and from a LAS tile.
+#[test]
+fn the_temperature_limits_are_those_of_the_points_held() {
+    let dir = folder("thermal");
+    let at = |n: &str| dir.join(n).display().to_string();
+    // (The rules of one calculation: these checks take no others.)
+    let rules = RULES.split("[[rule]]\nname = \"Trees by FE\"").next();
+    std::fs::write(dir.join("r.ohlr"), rules.unwrap()).unwrap();
+    let thermal = |points: [&str; 2], held: usize, more: &[&str]| {
+        let args = [
+            more[0],
+            &at("l.ohl.json"),
+            "--structures",
+            &example("Structures").display().to_string(),
+            "--insulators",
+            &example("Insulators").display().to_string(),
+            "--library",
+            &root().join("libraries/cables").display().to_string(),
+            "--weather",
+            &at("w.ohlwc"),
+            "--ambient",
+            &example("thermal-ambient.ohlta").display().to_string(),
+            "--rules",
+            &at("r.ohlr"),
+            "--csv",
+            &at("t.csv"),
+            "--held-points",
+            &held.to_string(),
+        ]
+        .map(str::to_owned);
+        let given = ["thermal".to_owned()].into_iter().chain(args);
+        let rest = points.iter().chain(&more[1..]).map(|m| (*m).to_owned());
+        let out = ohl(&given.chain(rest).collect::<Vec<_>>());
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(!err.contains("error:"), "{more:?}: {err}");
+        // (But for the times.)
+        let said: Vec<String> = String::from_utf8(out.stdout)
+            .unwrap()
+            .lines()
+            .map(|l| match l.rsplit_once(['(', ';']) {
+                Some((head, t)) if t.ends_with("s)") || t.ends_with("s):") => head.to_owned(),
+                _ => l.to_owned(),
+            })
+            .collect();
+        let rows = std::fs::read_to_string(dir.join("t.csv")).unwrap();
+        (out.status.code().unwrap(), said.join("\n"), rows)
+    };
+    let scan = at("scan.ohl") + "#scan";
+    let cloud = ["--pointcloud", &scan];
+    let limit = ["clearance-limit", "--max-temp", "120", "--case"];
+    let check = ["clearance-check", "--current", "900", "--case"];
+    for (of, case) in [(limit, "hot"), (limit, "wind"), (check, "hot")] {
+        let more = [&of[..], &[case]].concat();
+        let want = thermal(cloud, usize::MAX, &more);
+        assert!(want.2.contains(",Trees,"), "{more:?}: {}", want.1);
+        for held in [100, 9_000] {
+            let got = thermal(cloud, held, &more);
+            assert!(got == want, "{more:?}, {held}: {}", got.1);
+        }
+        let more = [&more[..], &["--corridor", "12"]].concat();
+        let want = thermal(cloud, usize::MAX, &more);
+        assert!(want.1.contains("as far as the check looks"), "{}", want.1);
+        assert!(thermal(cloud, 100, &more) == want, "{more:?}");
+    }
+    let tile = example("synthetic-lidar.las").display().to_string();
+    let tile = ["--lidar", tile.as_str()];
+    let more = [&limit[..], &["hot"]].concat();
+    let want = thermal(tile, usize::MAX, &more);
+    assert!(thermal(tile, 100, &more) == want);
 }
 
 /// Ended at its time limit the points not compared are said, in the CSV too,

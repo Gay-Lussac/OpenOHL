@@ -13,6 +13,7 @@
 //! follow from what was found before, holds them where they are few, else
 //! those along the section it searches ([`RunPoints::beside`]).
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -107,6 +108,42 @@ impl From<Unfinished> for String {
 /// What a thread gave (its panic goes on here).
 fn joined<T>(thread: std::thread::ScopedJoinHandle<'_, T>) -> T {
     (thread.join()).unwrap_or_else(|e| std::panic::resume_unwind(e))
+}
+
+/// The spans whose points are read together ([`RunPoints::beside`]): those of
+/// the sections between the same two structures (the phases of a route).
+pub struct Beside {
+    /// The group of each section.
+    of: HashMap<String, usize>,
+    /// The chords of each group in plan.
+    groups: Vec<Vec<Vec<[f64; 2]>>>,
+}
+
+impl Beside {
+    /// Of the sections of `line`.
+    pub fn of(line: &ohl_line::Line) -> Self {
+        let mut ends: HashMap<[&str; 2], usize> = HashMap::new();
+        let (mut of, mut groups) = (HashMap::new(), Vec::new());
+        for (s, chords) in line.sections.iter().zip(Corridor::chords(line)) {
+            let mut key =
+                [s.points.first(), s.points.last()].map(|p| p.map_or("", |p| p.structure.as_str()));
+            key.sort_unstable();
+            let k = *ends.entry(key).or_insert(groups.len());
+            if k == groups.len() {
+                groups.push(Vec::new());
+            }
+            groups[k].push(chords);
+            of.insert(s.id.clone(), k);
+        }
+        Self { of, groups }
+    }
+
+    /// The number and the chords of the spans read with section `id`.
+    #[allow(clippy::type_complexity)]
+    pub fn along(&self, id: &str) -> Result<(usize, &[Vec<[f64; 2]>]), String> {
+        let k = (self.of.get(id)).ok_or_else(|| format!("{id}: no spans to read points along"))?;
+        Ok((*k, &self.groups[*k]))
+    }
 }
 
 /// The points of a run: every position is checked against them. The point
@@ -204,6 +241,14 @@ impl<'a> RunPoints<'a> {
     /// `ohl line` has read the cloud once before.
     pub fn in_millimetres(mut self, origin: [f64; 3]) -> Self {
         (self.origin, self.looks) = (Some(origin), false);
+        self
+    }
+
+    /// The same, the cloud read before as far as `width` m beside the spans'
+    /// chords and its points more than are held: they are read again along
+    /// each section ([`RunPoints::beside`]).
+    pub fn along_each(mut self, width: f64) -> Self {
+        (self.read, self.points) = (Some(width), Held::Beside(Vec::new()));
         self
     }
 

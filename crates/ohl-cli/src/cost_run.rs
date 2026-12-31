@@ -274,9 +274,8 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
     // Points: a project's point cloud or LAS/LAZ tiles.
     let source: Option<Box<dyn ohl_pointcloud::PointSource>> = match (&args.pointcloud, &args.lidar)
     {
-        (Some(spec), _) => {
-            Some(ohl_pointcloud::of_spec::open_whole(spec)? as Box<dyn ohl_pointcloud::PointSource>)
-        }
+        (Some(spec), _) => Some(ohl_pointcloud::of_spec::open_whole_read_only(spec)?
+            as Box<dyn ohl_pointcloud::PointSource>),
         (None, Some(dir)) => Some(Box::new(ohl_pointcloud::TileSource {
             tiles: ohl_lidar::tiles_in(dir).map_err(|e| e.to_string())?,
             scheme: None,

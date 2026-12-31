@@ -10,7 +10,12 @@
 //! ([`check_ahead`]). The checks that follow ([`crate::clearance_run`]) take
 //! the solutions and what the points gave from here ([`Ahead`]): the results,
 //! what is printed and its order are those of every point held.
+//!
+//! The temperatures tried by `ohl thermal` follow from what was found before,
+//! so no position is known ahead: its points are read again along each section
+//! as it is searched ([`EachSection`]).
 
+use std::cell::RefCell;
 use std::path::PathBuf;
 
 use ohl_clearance::calculation::{Calc, line_for, of_rules};
@@ -18,7 +23,7 @@ use ohl_clearance::parameter_sets::EachUnder;
 use ohl_clearance::stretches::PointRules;
 use ohl_clearance::{CaseTargets, Rule, Wire};
 use ohl_core::budget::CancelToken;
-use ohl_io::rule_points::{self, ReadLimit, RunPoints, Unfinished};
+use ohl_io::rule_points::{self, Beside, ReadLimit, RunPoints, Unfinished};
 use ohl_line::Line;
 use ohl_line::jumper::JumperShape;
 use ohl_line::solve::SectionShape;
@@ -231,9 +236,6 @@ fn read(p: &mut Prepared, line: &Line, reading: &Reading) -> Result<Option<Strin
     let (Some(cloud), positions) = (&p.cloud, &mut p.ahead.positions) else {
         return Err("more points than are held, and no point cloud".into());
     };
-    let mut wanted = cloud.needed.clone();
-    wanted.sort_unstable();
-    wanted.dedup();
     let rules: Vec<&[Rule]> = (positions.iter())
         .map(|((calc, _, _), _)| {
             let of = reading.rules.iter().find(|(c, _)| c == calc);
@@ -245,7 +247,7 @@ fn read(p: &mut Prepared, line: &Line, reading: &Reading) -> Result<Option<Strin
     let ended = RunPoints::new(
         Some(cloud.place.cloud()),
         Vec::new(),
-        &wanted,
+        &cloud.needed,
         cloud.read,
         cloud.noise.clone(),
         (cloud.held.max(1), 0),
@@ -275,6 +277,89 @@ fn read(p: &mut Prepared, line: &Line, reading: &Reading) -> Result<Option<Strin
         Err(Unfinished::Failed(e)) => Err(e),
         Err(Unfinished::Limit { checked, limit, .. }) => {
             Ok(Some(not_compared(checked, p.count, limit)))
+        }
+    }
+}
+
+/// The points of the rules for a search that goes from section to section
+/// (`ohl thermal`): those held, or, where they are more, those along the
+/// section searched, read as it comes up; as OHL-Design's temperature window
+/// takes them. The results are those of every point held.
+///
+/// Expected cost: a reading of the points along each pair of ends, about a
+/// second per 10⁷; the phases between the same two structures share one.
+/// Memory: the points along a section, and of those before it no more than
+/// half as many as are held. Exit clause: [`ReadLimit`] for each; ended there
+/// the search ends with it.
+pub struct EachSection<'p> {
+    prepared: &'p Prepared,
+    /// None: they are held.
+    read: Option<(RefCell<RunPoints<'p>>, Beside)>,
+}
+
+impl<'p> EachSection<'p> {
+    /// Those of `prepared` for the sections of `line`.
+    pub fn of(prepared: &'p Prepared, line: &Line) -> Result<Self, String> {
+        if !prepared.in_stretches() {
+            return Ok(Self {
+                prepared,
+                read: None,
+            });
+        }
+        let cloud = (prepared.cloud.as_ref()).ok_or("more points than are held, and no cloud")?;
+        cloud.as_it_was.still()?;
+        let points = RunPoints::new(
+            Some(cloud.place.cloud()),
+            Vec::new(),
+            &cloud.needed,
+            cloud.read,
+            cloud.noise.clone(),
+            (cloud.held.max(1), cloud.held),
+        )
+        .in_millimetres(prepared.origin)
+        .along_each(cloud.read);
+        Ok(Self {
+            prepared,
+            read: Some((RefCell::new(points), Beside::of(line))),
+        })
+    }
+
+    /// Section `id` is searched next.
+    pub fn next(&self, id: &str) -> Result<(), String> {
+        let Some((points, beside)) = &self.read else {
+            return Ok(());
+        };
+        let (key, chords) = beside.along(id)?;
+        points.borrow_mut().beside(
+            key,
+            chords,
+            &ReadLimit {
+                count: self.prepared.count,
+                most: None,
+                positions: 1,
+                cancel: &CancelToken::new(),
+                progress: None,
+            },
+        )
+    }
+
+    /// Feeds the points of `classes` to `visit`.
+    pub fn feed(
+        &self,
+        classes: &[u8],
+        visit: &mut dyn FnMut(f64, f64, f64, u8),
+    ) -> Result<(), String> {
+        match &self.read {
+            Some((points, _)) => points.borrow().feed(classes, visit),
+            None => self.prepared.feed_points(classes, visit),
+        }
+    }
+
+    /// Refused where points were imported or changed since the first reading.
+    pub fn whole(&self) -> Result<(), String> {
+        match (&self.read, &self.prepared.cloud) {
+            (Some(_), Some(cloud)) => cloud.as_it_was.still(),
+            _ => Ok(()),
         }
     }
 }

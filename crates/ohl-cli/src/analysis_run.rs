@@ -1062,7 +1062,9 @@ fn source(
     let source: Box<dyn ohl_pointcloud::PointSource> = match (&p.pointcloud, &p.lidar) {
         (Some(spec), _) => {
             let (file, name) = ohl_lidar::cloud_spec(spec);
-            Box::new(ohl_pointcloud::CloudSource::open_whole(file, name)?)
+            Box::new(ohl_pointcloud::CloudSource::open_whole_read_only(
+                file, name,
+            )?)
         }
         (None, Some(dir)) => Box::new(ohl_pointcloud::TileSource {
             tiles: ohl_lidar::tiles_in(dir).map_err(|e| e.to_string())?,
@@ -1143,7 +1145,7 @@ pub fn classify(a: ClassifyArgs) -> Result<(), String> {
     let is_cloud = a.input.contains('#') || ohl_core::files::is_project_file(Path::new(&a.input));
     let (crs, scheme_text) = if is_cloud {
         let (file, name) = ohl_lidar::cloud_spec(&a.input);
-        let src = ohl_pointcloud::CloudSource::open_whole(file, name)?;
+        let src = ohl_pointcloud::CloudSource::open_whole_read_only(file, name)?;
         ohl_pointcloud::PointSource::visit(
             &src,
             corridor.as_ref(),

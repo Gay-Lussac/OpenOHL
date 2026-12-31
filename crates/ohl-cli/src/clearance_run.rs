@@ -379,7 +379,7 @@ impl Prepared {
         }
         let (ground, found) = cloud.take(line, self.origin, &self.scheme.name)?;
         self.ground = Some(ground);
-        (self.points, self.gaps) = (found.points, found.gaps);
+        (self.points, self.count, self.gaps) = (found.points, found.count, found.gaps);
         Ok(())
     }
 
@@ -793,12 +793,13 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     // The classes of the others are not read.
     let applies =
         |r: &Rule| o.wires.takes(r) && o.cases.iter().any(|c| ohl_clearance::applies(r, &c.name));
-    let needed: Vec<u8> = rules
+    let needed: BTreeSet<u8> = rules
         .iter()
         .zip(&point_classes)
         .filter(|(r, _)| applies(r))
         .flat_map(|(_, classes)| classes.iter().copied())
         .collect();
+    let needed = Vec::from_iter(needed);
 
     // The withheld points of the classes read (O41): the point rules' and
     // the ground's.

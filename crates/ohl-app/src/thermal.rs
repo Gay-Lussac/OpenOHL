@@ -26,7 +26,7 @@
 //! The model is not changed.
 
 use std::borrow::Cow;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -150,42 +150,6 @@ enum Answer {
         Result<Vec<Option<Drawn>>, String>,
     ),
     Checks(Result<Vec<SectionCheck>, String>),
-}
-
-/// The spans whose points are read together
-/// ([`crate::run_points::RunPoints::beside`]): those of the sections between
-/// the same two structures (the phases of a route).
-struct Beside {
-    /// The group of each section.
-    of: HashMap<String, usize>,
-    /// The chords of each group in plan.
-    groups: Vec<Vec<Vec<[f64; 2]>>>,
-}
-
-impl Beside {
-    fn of(line: &ohl_line::Line) -> Self {
-        let mut ends: HashMap<[&str; 2], usize> = HashMap::new();
-        let (mut of, mut groups) = (HashMap::new(), Vec::new());
-        for (s, chords) in line.sections.iter().zip(ohl_lidar::Corridor::chords(line)) {
-            let mut key =
-                [s.points.first(), s.points.last()].map(|p| p.map_or("", |p| p.structure.as_str()));
-            key.sort_unstable();
-            let k = *ends.entry(key).or_insert(groups.len());
-            if k == groups.len() {
-                groups.push(Vec::new());
-            }
-            groups[k].push(chords);
-            of.insert(s.id.clone(), k);
-        }
-        Self { of, groups }
-    }
-
-    /// The number and the chords of the spans read with section `id`.
-    #[allow(clippy::type_complexity)]
-    fn along(&self, id: &str) -> Result<(usize, &[Vec<[f64; 2]>]), String> {
-        let k = (self.of.get(id)).ok_or_else(|| format!("{id}: no spans to read points along"))?;
-        Ok((*k, &self.groups[*k]))
-    }
 }
 
 /// A clearance run under way.
@@ -968,7 +932,7 @@ impl ThermalWindow {
                     )?;
                 }
                 // Too many to be held: those along the section searched.
-                let beside = Beside::of(&on.along(&line));
+                let beside = ohl_io::rule_points::Beside::of(&on.along(&line));
                 let gaps = points.gaps().cloned();
                 let any = points.any();
                 let points = std::cell::RefCell::new(points);

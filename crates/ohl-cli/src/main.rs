@@ -3572,6 +3572,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     spec.out.display()
                 );
             }
+            plan_backgrounds.unchanged()?;
         }
         if let (Some(name), Some(spec)) = (one_pdf, drawing_specs.first()) {
             if set_pages.is_empty() {

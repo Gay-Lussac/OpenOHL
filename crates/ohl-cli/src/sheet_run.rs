@@ -545,10 +545,7 @@ pub struct PlanBackgrounds {
     /// project): name, drawing.
     pub map_drawings: Vec<(String, ohl_background::Drawing)>,
     /// The orthophotos: their layers in words, where they are read.
-    pub photo: Option<(
-        String,
-        std::sync::Arc<dyn ohl_drawing::background::PhotoSource>,
-    )>,
+    pub photo: Option<(String, std::sync::Arc<ohl_background::Mosaic>)>,
 }
 
 impl PlanBackgrounds {
@@ -569,6 +566,12 @@ impl PlanBackgrounds {
         if let Some((name, source)) = &self.photo {
             d.set_photo(name, Some(source.clone()));
         }
+    }
+
+    /// Once everything is written: refused where the project file changed
+    /// while the orthophotos were read from it.
+    pub fn unchanged(&self) -> Result<(), String> {
+        (self.photo.iter()).try_for_each(|(_, m)| m.unchanged().map_err(|e| e.to_string()))
     }
 }
 
@@ -646,8 +649,8 @@ pub fn plan_backgrounds(
         );
         return Ok((options, out));
     };
+    let store = ohl_background::Store::open_read_only(file).map_err(|e| e.to_string())?;
     if key_drawings {
-        let store = ohl_background::Store::open(file).map_err(|e| e.to_string())?;
         for info in store.drawings().map_err(|e| e.to_string())? {
             let d = store.drawing(&info.name).map_err(|e| e.to_string())?;
             out.key_drawings.push((info.name.clone(), d));
@@ -658,14 +661,12 @@ pub fn plan_backgrounds(
         );
     }
     if args.plans {
-        let store = ohl_background::Store::open(file).map_err(|e| e.to_string())?;
         for info in store.drawings().map_err(|e| e.to_string())? {
             let d = store.drawing(&info.name).map_err(|e| e.to_string())?;
             out.map_drawings.push((info.name.clone(), d));
         }
     }
     if drawings.on() {
-        let store = ohl_background::Store::open(file).map_err(|e| e.to_string())?;
         let infos = store.drawings().map_err(|e| e.to_string())?;
         for n in drawings.names().unwrap_or_default() {
             if !infos.iter().any(|i| &i.name == n) {
@@ -685,9 +686,7 @@ pub fn plan_backgrounds(
         // The plan's layers as named; the key map's and the route and
         // situation plans' alone: the maps, when the project has any,
         // else every layer (2026-10-25, roadmap O16).
-        let maps = ohl_background::Store::open(file)
-            .and_then(|s| s.map_layers())
-            .map_err(|e| e.to_string())?;
+        let maps = store.map_layers().map_err(|e| e.to_string())?;
         let layers = if photos.on() {
             photos.names()
         } else if maps.is_empty() {
@@ -695,7 +694,7 @@ pub fn plan_backgrounds(
         } else {
             Some(&maps[..])
         };
-        match ohl_background::Mosaic::open(file, layers).map_err(|e| e.to_string())? {
+        match ohl_background::Mosaic::open_read_only(file, layers).map_err(|e| e.to_string())? {
             Some(m) => {
                 let name = m.layers().join(", ");
                 println!(
@@ -707,6 +706,7 @@ pub fn plan_backgrounds(
             None => println!("  warning: the project has no orthophoto of the layers asked for"),
         }
     }
+    store.unchanged().map_err(|e| e.to_string())?;
     Ok((options, out))
 }
 

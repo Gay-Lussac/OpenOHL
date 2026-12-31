@@ -16,6 +16,7 @@ use ohl_core::text::csv_field;
 use ohl_thermal::limit::{Limit, LimitOptions, SectionLimit, Targets};
 use ohl_thermal::{Ambient, AmbientCases, Conductor, HeatBalance, Method};
 
+use crate::rule_stretches::EachSection;
 use crate::verdict::{self, Verdict};
 
 /// Thermal rating commands.
@@ -159,6 +160,10 @@ pub struct TargetArgs {
     /// Thin the LiDAR ground points: lowest point per cell of this size, m.
     #[arg(long)]
     pub(crate) thin: Option<f64>,
+    /// The most points of the rules held in memory (13 bytes each): more are
+    /// read again along each section, with the same results.
+    #[arg(long, hide = true, default_value_t = ohl_io::rule_points::STRETCH)]
+    pub(crate) held_points: usize,
     /// Write one row per section as CSV.
     #[arg(long)]
     pub(crate) csv: Option<PathBuf>,
@@ -440,8 +445,7 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             project: crate::project::is_project(&a.file).then_some(a.file.as_path()),
             scope: None,
             whole_ground: false,
-            // (Asked for again at every temperature tried.)
-            held: usize::MAX,
+            held: a.held_points,
             time_limit: None,
         },
     )?;
@@ -547,15 +551,16 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
         .iter()
         .map(|(n, t)| (n.clone(), t))
         .collect();
-    let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-        prepared.feed_points(classes, visit)
-    };
+    let points = EachSection::of(&prepared, &line)?;
+    let mut feed =
+        |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| points.feed(classes, visit);
+    let mut at_section = |id: &str| points.next(id);
     let mut targets = Targets {
         ground: prepared.ground.as_ref(),
         surfaces: &surfaces,
         point_classes: prepared.point_classes(),
         points: prepared.has_points.then_some(&mut feed as _),
-        at_section: None,
+        at_section: Some(&mut at_section),
         gaps: prepared.gaps.as_ref(),
     };
     let started = std::time::Instant::now();
@@ -571,6 +576,7 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
         &budget,
         &mut |_, _| {},
     )?;
+    points.whole()?;
     let took = started.elapsed();
     for l in &mut limits {
         for words in prepared.missing() {
@@ -819,15 +825,16 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         .iter()
         .map(|(n, t)| (n.clone(), t))
         .collect();
-    let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-        prepared.feed_points(classes, visit)
-    };
+    let points = EachSection::of(&prepared, &line)?;
+    let mut feed =
+        |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| points.feed(classes, visit);
+    let mut at_section = |id: &str| points.next(id);
     let mut targets = Targets {
         ground: prepared.ground.as_ref(),
         surfaces: &surfaces,
         point_classes: prepared.point_classes(),
         points: prepared.has_points.then_some(&mut feed as _),
-        at_section: None,
+        at_section: Some(&mut at_section),
         gaps: prepared.gaps.as_ref(),
     };
     let started = std::time::Instant::now();
@@ -841,6 +848,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         &ohl_thermal::limit::check_budget(ohl_thermal::sections::ratings(&line, None)),
         &mut |_, _| {},
     )?;
+    points.whole()?;
     let mut notes = prepared.said().to_vec();
     let on = checks.iter().map(|c| c.section.clone()).collect();
     println!(
@@ -1029,6 +1037,7 @@ mod tests {
             corridor: 60.0,
             max_edge: 50.0,
             thin: None,
+            held_points: ohl_io::rule_points::STRETCH,
             csv,
         }
     }

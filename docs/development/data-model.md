@@ -4895,14 +4895,21 @@ themselves are read from the file. A command that writes fails on a read-only se
 that change it, `ohl surface import`, `rename`, `delete`, writing tensions
 back, …) keep `Session::open`.
 **The points read-only** (`ohl_pointcloud::Store::open_read_only`,
-2026-12-30: `ohl line`, its rules and its drawings' points, and the count of
-withheld points everywhere): the same opening. No table and no index is made:
-one that an older file lacks is an empty temporary table of the connection.
+2026-12-30: `ohl line`, its rules and its drawings' points, `ohl thermal`, and
+the count of withheld points everywhere; since 2026-12-31 also `ohl zones`,
+`electrical`, `spot`, `report` and the analyses of the points): the same
+opening. No table and no index is made: one that an older file lacks is an
+empty temporary table of the connection
+(`ohl_project_file::empty_where_missing`).
 A file read as `immutable` is compared before and after each reading by its
 size and modification time, and the cloud by its mark on a fresh connection:
 where another program wrote in between, the reading is refused (`NOT CHECKED:
-… run again`). The desktop application, the imports, `ohl thermal` and the
-reports open with `Store::open`, which writes.
+… run again`). The desktop application, the imports and the other `ohl
+pointcloud` commands open with `Store::open`, which writes.
+**The backgrounds read-only** (`ohl_background::Store::open_read_only` and
+`Mosaic::open_read_only`, 2026-12-31: the sheets of the command line and the
+drawings under a field plan's cut): the same. An orthophoto's tiles are read
+as the sheets need them, so the file is compared once they are written.
 Upgrading rewrites no object of a line: schema 5 and 6 add nothing to
 convert. `ohl_pointcloud::Store::open` refuses a `pointcloud_schema`
 above 2; a file of version 1 is read as it is and gets its levels of

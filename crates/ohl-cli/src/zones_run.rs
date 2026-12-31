@@ -477,7 +477,7 @@ fn cloud_ground(
     width: f64,
     budget: &Budget,
 ) -> Result<Option<Terrain>, String> {
-    let source = ohl_pointcloud::of_spec::open_whole(spec)?;
+    let source = ohl_pointcloud::of_spec::open_whole_read_only(spec)?;
     let corridor = ohl_lidar::Corridor::along_spans(line, width.max(GROUND_CORRIDOR));
     let mut lowest = ohl_lidar::LowestPerCell::new(Some(1.0));
     source.visit(Some(&corridor), Some(classes), budget, &mut |x, y, z, _| {
@@ -561,9 +561,9 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     let cloud = cloud_of(args)?;
     let scheme = match (&args.lidar_classes, &cloud) {
         (Some(p), _) => ohl_lidar::ClassScheme::load(p)?,
-        (None, Some(spec)) => {
-            ohl_pointcloud::of_spec::scheme_of(ohl_pointcloud::open_source(spec)?.as_ref())?
-        }
+        (None, Some(spec)) => ohl_pointcloud::of_spec::scheme_of(
+            ohl_pointcloud::of_spec::open_read_only(spec)?.as_ref(),
+        )?,
         (None, None) => ohl_lidar::ClassScheme::asprs(),
     };
     let imported = zone::from_rule_set(
@@ -729,7 +729,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     // The time limit: given, else scaled with the LiDAR points of the
     // rules' classes (decided 2026-10-27).
     let points: u64 = match cloud.as_deref().filter(|_| wants_points) {
-        Some(spec) => ohl_pointcloud::open_source(spec)
+        Some(spec) => ohl_pointcloud::of_spec::open_read_only(spec)
             .ok()
             .and_then(|s| s.class_counts())
             .unwrap_or_default()
@@ -924,16 +924,15 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         ] {
             a.store(0, Ordering::Relaxed);
         }
-        ohl_pointcloud::visit_around_with(
-            spec,
-            polylines,
-            reach,
-            classes,
-            budget,
-            Some(&read_progress),
-            visit,
-        )
-        .map(|_| ())
+        ohl_pointcloud::of_spec::open_whole_read_only(spec)?
+            .visit_with(
+                Some(&ohl_lidar::Corridor::new(polylines, reach)),
+                Some(classes),
+                budget,
+                Some(&read_progress),
+                visit,
+            )
+            .map(|_| ())
     };
     // A cloud's ground, read once the wires are solved: as far beside them
     // as the check looks.
@@ -946,7 +945,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     // Where the cloud has no points around the wires, as far.
     let noise = scheme.codes_with_role("noise");
     let look_for_gaps = |chords: &[Vec<[f64; 2]>], width: f64| match cloud.as_deref() {
-        Some(spec) => ohl_pointcloud::of_spec::open_whole(spec)?
+        Some(spec) => ohl_pointcloud::of_spec::open_whole_read_only(spec)?
             .gaps(&ohl_lidar::Corridor::new(chords, width), &noise, &budget)
             .map(Some),
         None => Ok(None),

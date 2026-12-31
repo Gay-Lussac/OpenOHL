@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (the reports and the plan backgrounds only read the project; the temperature limits of `ohl thermal` along each section)
+
+Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/project.md). No calculation and no file format changes.
+
+- **Read only:** `ohl zones`, `ohl electrical`, `ohl spot`, the analyses of the points, the reports and the drawings and orthophotos under a plan leave the
+  project file as it is, make no file beside it and work where nothing can be written. Before, reading points or backgrounds opened it to write, and
+  made the tables an older file did not have. Changed by another program meanwhile, the run ends with an error. (`ohl thermal` and the report of the
+  wire clearances do so since `ohl line` does, whose reading they share; the guide did not say it.)
+- **`ohl thermal` holds no more than 4 million points of its rules**: more are read again along each section as it is searched, as the Thermal rating window does and
+  by its code. The temperatures tried follow from what was found before, so the points cannot be gone through once for all of them, as for the
+  clearances of `ohl line`.
+- **Faster as well** where there are more: each temperature tried is checked against the points along its own section, no longer against those of
+  the whole line. The search ends after 30 minutes, as before, so a long line that ran into that limit gets further.
+- **Not solved: the ground stays whole in memory**, here and in `ohl line`, several hundred bytes a point, and is by far the larger part. Without `--thin` it is
+  made of every ground point, and a long route in a dense survey takes more memory than a computer has. `--thin 1` keeps the lowest point of each
+  square metre, which is not on the safe side and is said so; a rule to the points of the ground classes beside it takes every one.
+- **The same results to the last bit**, everything printed and its order too (tested for the limits and the check at a current, in still air and in
+  wind, from a project and from a LAS tile).
+
 ## 2026-12-30 (a jumper on a jumper is named; the force in a phase spacer printed)
 
 Built, in active development (not approved yet). No number changes.
