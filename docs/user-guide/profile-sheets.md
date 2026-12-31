@@ -688,7 +688,7 @@ or at or above a limit:
 | Vegetation | the spans | section, span, required (m), grow-in, fall-in, nearest (m) | — |
 | Ice shedding | the pairs, smallest margin first | span, other wire (each *section span n*, counted from 1), case, jump (m), before (m), after (m), required (m) | after the jump below the required clearance |
 | Safety volume | the volumes | volume, circuit, voltage (kV), distance (m), volume (m³) | — |
-| Magnetic field | the profiles | span, station (m), along the line (m), max (µT), at (m), limit line (m) — from … to, or *below the limit* | at or above the limit |
+| Magnetic field | the profiles | span, station (m), along the line (m), max (µT), at (m), margin (µT) to the limit, limit line (m) — from … to, or *below the limit* | over the limit |
 | Electric field | the profiles | span, station (m), max (kV/m), at (m), margin (kV/m) to the limit | over the limit |
 
 Left out on a sheet, kept in the window: the rule's number and where along

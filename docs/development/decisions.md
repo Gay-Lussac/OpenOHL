@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (a field over its limit: red, counted and said)
+
+Built, in active development (not approved yet). Guide: [electric](../user-guide/electric-field.md#the-results-column-by-column) and
+[magnetic field](../user-guide/magnetic-field.md#the-results-column-by-column). No field is computed otherwise and no file format changes.
+
+- **What was wrong:** with a limit of 5 kV/m a profile of 7.4 kV/m stood in the list in plain colour; only its plot and a margin below the notes showed it. `ohl electrical
+  electric`, `magnetic` and `fields` left the cuts out of the comparison: a run whose cut was over the limit near the ground ended with exit status 0.
+- **Now one place decides** (`ohl_electrical::limit`) for both windows, the commands, saved checks and the tables on sheets: the largest value of each profile, each given point,
+  each grid, and **each cut at the run's height above the ground** (beside a wire every field is over any limit). A row over the limit is red and says by how much; the results
+  begin with the verdict and *Limits exceeded*, by the rules of the other check windows. A volume is drawn, not compared; alone it is *NOT CHECKED*.
+- **Larger than the limit is over it, exactly at it holds**, as in the other checks; the value as computed decides. Where its digits would read as the limit's, more are shown.
+  On a sheet the magnetic field's rows were bold at the limit too: now over it only, with a margin column.
+- **NOT ON THE SAFE SIDE, said with every verdict:** a span is compared only at the places computed, one station per profile, at points.
+- **Scripts:** a cut or a grid over the limit now gives 1 where it gave 0.
+
 ## 2026-12-31 (several point clouds in a project, none chosen)
 
 Built, in active development (not approved yet). [Guide](../user-guide/lidar-points.md#several-point-clouds-in-a-project).

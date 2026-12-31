@@ -14,6 +14,8 @@ use std::path::PathBuf;
 use clap::{Args, Subcommand};
 use ohl_clearance::solve_notes::FieldAt;
 use ohl_core::units::Temperature;
+use ohl_document::limit::{margin, shown};
+use ohl_electrical::limit::{Judged, Kind, Limited};
 use ohl_line::electrical::{EarthReturn, MeanHeight};
 
 use crate::analysis_run::{ModelArgs, load};
@@ -31,15 +33,19 @@ pub enum ElectricalCommand {
     /// the line (every span's lowest point by default, ±100 m, 1 m above
     /// the ground), grids, given points; 3D from the wires as solved
     /// (Biot–Savart, finite segments) or 2D; an optional limit with the
-    /// margin and the limit line's width. Exit status with a limit: 1
-    /// above it, 3 not above but a wire without a solution left out.
+    /// margin and the limit line's width. Exit status with a limit: 0 all
+    /// within it, 1 something over it, 3 nothing over it but not all
+    /// checked (a wire without a solution). Compared are the profiles,
+    /// grids, points, and the cuts at --height above the ground.
     Magnetic(Box<MagneticArgs>),
     /// Electric field strength (kV/m) of the line's voltages: profiles
     /// across the line (every span's lowest point by default, ±50 m, 1 m
     /// above the ground), given points, cuts, volumes; 3D from the wires as
     /// solved with their images in the ground under each point, or 2D; an
-    /// optional limit with the margin. Exit status with a limit: 1 above
-    /// it, 3 not above but a wire without a solution left out.
+    /// optional limit with the margin. Exit status with a limit: 0 all
+    /// within it, 1 something over it, 3 nothing over it but not all
+    /// checked (a wire without a solution). Compared are the profiles,
+    /// points, and the cuts at --height above the ground.
     Electric(Box<ElectricArgs>),
     /// Both fields in one run (2026-10-31): the magnetic field of the
     /// currents and the electric field of the voltages at the same
@@ -517,38 +523,52 @@ pub fn run(command: ElectricalCommand) -> std::process::ExitCode {
     }
 }
 
-/// The profiles and given points of a field run above its `limit`.
-fn above(limit: Option<f64>, values: impl Iterator<Item = f64>) -> usize {
-    limit.map_or(0, |l| values.filter(|v| v.is_nan() || *v > l).count())
-}
-
-/// Where a magnetic field run is above its limit, and an electric one.
-fn above_magnetic(m: &ohl_electrical::magnetic::MagneticField) -> usize {
-    let profiles = m.profiles.iter().map(|p| p.max_ut);
-    above(m.limit_ut, profiles.chain(m.points.iter().map(|p| p.b_ut)))
-}
-
-fn above_electric(e: &ohl_electrical::electric::ElectricField) -> usize {
-    let profiles = e.profiles.iter().map(|p| p.max_kv_m);
-    above(
-        e.limit_kv_m,
-        profiles.chain(e.points.iter().map(|p| p.e_kv_m)),
-    )
-}
-
-/// The verdict of a run: `above` places above a limit; of `fields`, each
-/// field's limit and notes, what those with a limit leave out. Without a
-/// limit nothing is judged.
-fn judged(above: usize, fields: &[(Option<f64>, &[String])]) -> Verdict {
-    let of = || (fields.iter().filter(|f| f.0.is_some())).map(|f| f.1);
-    let missing = (of().flatten()).filter(|n| ohl_electrical::unsolved::is(n));
-    let left_out: usize = of().map(ohl_clearance::not_checked::left_out).sum();
-    let left_out = left_out + missing.count();
-    let words = crate::verdict::left_out_words(left_out);
-    if !words.is_empty() {
-        println!("{above} places above the limit{words}");
+/// What the limits say of the fields run ([`ohl_electrical::limit`], as in
+/// the windows): a line for each with a limit, and the exit status. Without
+/// a limit nothing is judged.
+fn judged(fields: &[(&str, Option<Judged>, &[String])]) -> Verdict {
+    let (mut broken, mut left_out) = (0, 0);
+    for (field, judged, notes) in fields {
+        let Some(j) = judged else {
+            continue;
+        };
+        // (The windows have the notes below the verdict.)
+        let line = j.verdict(notes).1.replace("see below", "see the notes");
+        println!("{field}: {}", line.trim_start_matches(['✔', '✖', ' ']));
+        broken += j.all_over().len();
+        left_out += ohl_clearance::not_checked::left_out(notes);
     }
-    Verdict::of(above, left_out)
+    Verdict::of(broken, left_out)
+}
+
+/// What a row adds of the limit: by how much output `k` of `kind` is over it.
+fn over(j: Option<&Judged>, kind: Kind, k: usize) -> String {
+    j.and_then(|j| j.over(kind, k)).map_or(String::new(), |by| {
+        format!("  {}", by.replacen("over the limit", "OVER THE LIMIT", 1))
+    })
+}
+
+/// What a cut's line adds of the limit: the value compared, at the run's
+/// height above the ground, not the largest, which is beside a wire.
+fn cut_over(j: Option<&Judged>, k: usize) -> String {
+    let Some(j) = j else {
+        return String::new();
+    };
+    match j.places.get(&(Kind::Cut, k)) {
+        Some(p) => format!(
+            "; {} m above the ground {} {}{}",
+            j.height,
+            shown(p.value, Some(j.limit), 3),
+            j.unit,
+            over(Some(j), Kind::Cut, k)
+        ),
+        None => "; not compared with the limit: no ground known under it".into(),
+    }
+}
+
+/// What a volume's line adds of the limit.
+fn volume_over(j: Option<&Judged>) -> &'static str {
+    j.map_or("", |_| "; drawn, not compared with the limit")
 }
 
 /// `ohl electrical gradient`: the conductor surface gradients of the 2D
@@ -1783,6 +1803,7 @@ fn magnetic(a: &MagneticArgs) -> Result<Verdict, String> {
     };
     let mut m = magnetic::run(&src, &settings, None)?;
     s.say(&mut m.notes, FieldAt::Around, settings.jumpers);
+    m.judge();
     print_magnetic(&s, &m, &settings, &sources, a.common.all_points);
     if let Some(path) = &a.csv {
         std::fs::write(path, magnetic::csv(&m)).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -1802,7 +1823,7 @@ fn magnetic(a: &MagneticArgs) -> Result<Verdict, String> {
     );
     write_results(&a.common, &s.line.name, json, preset, plan.as_ref(), ground)?;
     not_computed(&[&m.notes])?;
-    Ok(judged(above_magnetic(&m), &[(m.limit_ut, &m.notes)]))
+    Ok(judged(&[("Magnetic field", m.judged(), &m.notes)]))
 }
 
 fn electric(a: &ElectricArgs) -> Result<Verdict, String> {
@@ -1848,6 +1869,7 @@ fn electric(a: &ElectricArgs) -> Result<Verdict, String> {
     };
     let mut e = electric::run(&src, &settings, None)?;
     s.say(&mut e.notes, FieldAt::Around, settings.jumpers);
+    e.judge();
     print_electric(&s, &e, &settings, a.common.all_points);
     if let Some(path) = &a.csv {
         std::fs::write(path, electric::csv(&e)).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -1863,7 +1885,7 @@ fn electric(a: &ElectricArgs) -> Result<Verdict, String> {
     );
     write_results(&a.common, &s.line.name, json, preset, plan.as_ref(), ground)?;
     not_computed(&[&e.notes])?;
-    Ok(judged(above_electric(&e), &[(e.limit_kv_m, &e.notes)]))
+    Ok(judged(&[("Electric field", e.judged(), &e.notes)]))
 }
 
 /// `ohl electrical fields`: both fields on the same places and ground,
@@ -1933,9 +1955,11 @@ fn fields(a: &FieldsArgs) -> Result<Verdict, String> {
     };
     let mut m = magnetic::run(&src, &ms, None)?;
     s.say(&mut m.notes, FieldAt::Around, ms.jumpers);
+    m.judge();
     print_magnetic(&s, &m, &ms, &sources, a.common.all_points);
     let mut e = electric::run(&src, &es, None)?;
     s.say(&mut e.notes, FieldAt::Around, es.jumpers);
+    e.judge();
     print_electric(&s, &e, &es, a.common.all_points);
     if let Some(path) = &a.csv_magnetic {
         std::fs::write(path, magnetic::csv(&m)).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -1956,10 +1980,10 @@ fn fields(a: &FieldsArgs) -> Result<Verdict, String> {
     );
     write_results(&a.common, &s.line.name, json, preset, plan.as_ref(), ground)?;
     not_computed(&[&m.notes, &e.notes])?;
-    Ok(judged(
-        above_magnetic(&m) + above_electric(&e),
-        &[(m.limit_ut, &m.notes), (e.limit_kv_m, &e.notes)],
-    ))
+    Ok(judged(&[
+        ("Magnetic field", m.judged(), &m.notes),
+        ("Electric field", e.judged(), &e.notes),
+    ]))
 }
 
 /// A run that left something not computed (a cut that failed, the
@@ -2026,6 +2050,8 @@ fn print_magnetic(
     sources: &[(String, String)],
     all_points: bool,
 ) {
+    let judged = m.judged();
+    let j = judged.as_ref();
     println!(
         "Magnetic flux density of {} in \"{}\" ({:.1} °C): {}, {} m above the ground{}",
         s.line.name,
@@ -2085,7 +2111,7 @@ fn print_magnetic(
         "{:<16} {:>9} {:>9} {:>9} {:>9} {:>20}",
         "profile", "station m", "along m", "max µT", "at m", "limit line m"
     );
-    for p in &m.profiles {
+    for (k, p) in m.profiles.iter().enumerate() {
         let limit = match p.limit {
             Some(l) => format!(
                 "{:.1} … {:.1}{}",
@@ -2097,13 +2123,14 @@ fn print_magnetic(
             None => String::new(),
         };
         println!(
-            "{:<16} {:>9.1} {:>9.1} {:>9.3} {:>9.1} {:>20}",
+            "{:<16} {:>9.1} {:>9.1} {:>9} {:>9.1} {:>20}{}",
             format!("{}–{}", p.from, p.to),
             p.at,
             p.along_line,
-            p.max_ut,
+            shown(p.max_ut, m.limit_ut, 3),
             p.max_offset,
-            limit
+            limit,
+            over(j, Kind::Profile, k)
         );
         for w in &p.warnings {
             println!("    warning: {w}");
@@ -2121,11 +2148,16 @@ fn print_magnetic(
             }
         }
     }
-    for g in &m.grids {
+    for (k, g) in m.grids.iter().enumerate() {
         let max = g.points.iter().map(|p| p.b_ut).fold(0.0, f64::max);
         println!(
-            "grid {}–{}: {} × {} points, max {max:.3} µT",
-            g.from, g.to, g.rows, g.columns
+            "grid {}–{}: {} × {} points, max {} µT{}",
+            g.from,
+            g.to,
+            g.rows,
+            g.columns,
+            shown(max, m.limit_ut, 3),
+            over(j, Kind::Grid, k)
         );
     }
     let off = |d: &Option<ohl_electrical::field_views::Deviation>| match d {
@@ -2150,23 +2182,25 @@ fn print_magnetic(
     };
     for (k, c) in m.cuts.iter().enumerate() {
         println!(
-            "{}; {} pieces{}",
+            "{}; {} pieces{}{}",
             cut_line(&s.line, settings.cuts.get(k), c, "µT"),
             c.pieces,
-            left(&c.left_out)
+            left(&c.left_out),
+            cut_over(j, k)
         );
     }
     for vol in &m.volumes {
         let v = &vol.values;
         println!(
-            "volume {}–{}: {} of {} lattice points computed ({} m apart); {} pieces{}",
+            "volume {}–{}: {} of {} lattice points computed ({} m apart); {} pieces{}{}",
             vol.from,
             vol.to,
             v.computed,
             v.full,
             v.bounds.step,
             vol.pieces,
-            left(&vol.left_out)
+            left(&vol.left_out),
+            volume_over(j)
         );
         for (k, ((l, mesh), d)) in v.surfaces.iter().zip(&v.deviation).enumerate() {
             println!(
@@ -2182,16 +2216,17 @@ fn print_magnetic(
             "{:<16} {:>12} {:>12} {:>8} {:>8} {:>9} {:>9}",
             "point", "x", "y", "z", "h m", "B µT", "margin"
         );
-        for p in &m.points {
+        for (k, p) in m.points.iter().enumerate() {
             println!(
-                "{:<16} {:>12.2} {:>12.2} {:>8.2} {:>8.2} {:>9.4} {:>9}",
+                "{:<16} {:>12.2} {:>12.2} {:>8.2} {:>8.2} {:>9} {:>9}{}",
                 p.name,
                 p.x,
                 p.y,
                 p.z,
                 p.height,
-                p.b_ut,
-                p.margin_ut.map_or("—".into(), |x| format!("{x:.4}"))
+                shown(p.b_ut, m.limit_ut, 4),
+                m.limit_ut.map_or("—".into(), |l| margin(p.b_ut, l, 4)),
+                over(j, Kind::Point, k)
             );
         }
     }
@@ -2204,6 +2239,8 @@ fn print_electric(
     settings: &ohl_electrical::electric::Settings,
     all_points: bool,
 ) {
+    let judged = m.judged();
+    let j = judged.as_ref();
     println!(
         "Electric field strength of {} in \"{}\" ({:.1} °C): {}, {} m above the ground{}",
         s.line.name,
@@ -2223,20 +2260,16 @@ fn print_electric(
         "{:<16} {:>9} {:>10} {:>9} {:>12} {:>7}",
         "profile", "station m", "max kV/m", "at m", "ground off m", "tiles"
     );
-    for p in &m.profiles {
+    for (k, p) in m.profiles.iter().enumerate() {
         println!(
-            "{:<16} {:>9.1} {:>10.4} {:>9.1} {:>12.2} {:>7}{}",
+            "{:<16} {:>9.1} {:>10} {:>9.1} {:>12.2} {:>7}{}",
             format!("{}–{}", p.from, p.to),
             p.at,
-            p.max_kv_m,
+            shown(p.max_kv_m, m.limit_kv_m, 4),
             p.max_offset,
             p.ground_departure,
             p.tiles.map_or(String::new(), |n| n.to_string()),
-            if above(m.limit_kv_m, std::iter::once(p.max_kv_m)) > 0 {
-                "  ABOVE THE LIMIT"
-            } else {
-                ""
-            }
+            over(j, Kind::Profile, k)
         );
         if all_points {
             for q in &p.points {
@@ -2251,13 +2284,22 @@ fn print_electric(
         }
     }
     for (k, c) in m.cuts.iter().enumerate() {
-        println!("{}", cut_line(&s.line, settings.cuts.get(k), c, "kV/m"));
+        println!(
+            "{}{}",
+            cut_line(&s.line, settings.cuts.get(k), c, "kV/m"),
+            cut_over(j, k)
+        );
     }
     for vol in &m.volumes {
         let v = &vol.values;
         println!(
-            "volume {}–{}: {} of {} lattice points computed ({} m apart)",
-            vol.from, vol.to, v.computed, v.full, v.bounds.step
+            "volume {}–{}: {} of {} lattice points computed ({} m apart){}",
+            vol.from,
+            vol.to,
+            v.computed,
+            v.full,
+            v.bounds.step,
+            volume_over(j)
         );
         for (k, ((l, mesh), d)) in v.surfaces.iter().zip(&v.deviation).enumerate() {
             println!(
@@ -2278,16 +2320,17 @@ fn print_electric(
             "{:<16} {:>12} {:>12} {:>8} {:>8} {:>9} {:>9}",
             "point", "x", "y", "z", "h m", "E kV/m", "margin"
         );
-        for p in &m.points {
+        for (k, p) in m.points.iter().enumerate() {
             println!(
-                "{:<16} {:>12.2} {:>12.2} {:>8.2} {:>8.2} {:>9.4} {:>9}",
+                "{:<16} {:>12.2} {:>12.2} {:>8.2} {:>8.2} {:>9} {:>9}{}",
                 p.name,
                 p.x,
                 p.y,
                 p.z,
                 p.height,
-                p.e_kv_m,
-                p.margin_kv_m.map_or("—".into(), |x| format!("{x:.4}"))
+                shown(p.e_kv_m, m.limit_kv_m, 4),
+                m.limit_kv_m.map_or("—".into(), |l| margin(p.e_kv_m, l, 4)),
+                over(j, Kind::Point, k)
             );
         }
     }

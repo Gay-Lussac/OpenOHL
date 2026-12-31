@@ -764,7 +764,7 @@ of the line's voltages, from the wires where they hang in a weather case.
 Methods, assumptions (each marked conservative or not) and validation:
 [Electric field](../theory/electric-field.md).
 
-![The Electric field window on the example line, circuit Example 1 at 400 kV and the branch at the 220 kV of its system: the profiles across each span with their largest field, the red notes opened to their short lines, and the plot of one profile against a limit of 5 kV/m](../images/user-guide/electric-field-window.png)
+![The Electric field window on the example line, circuit Example 1 at 400 kV and the branch at the 220 kV of its system: the profiles across each span with their largest field, the verdict over the limit of 5 kV/m with Limits exceeded opened to its short line, the span over it in red, and the plot of one profile against a limit of 5 kV/m](../images/user-guide/electric-field-window.png)
 
 **What it needs:** the sections' systems and phases (Project › Electrical
 systems; the circuits are the phases of a system in one named circuit;
@@ -833,6 +833,12 @@ ohl electrical electric synthetic-line.ohl.json --two-d --voltage '*=220' \
 profile          station m   max kV/m      at m ground off m
 T2–T3                185.0     4.6270      -7.0         2.30
 ```
+
+With `--limit`, every row over it says *OVER THE LIMIT by …*, and the last
+line how many places are over the limit and the worst, or that all are
+within it (for the magnetic field and in `ohl electrical fields` too; the
+[exit status](getting-started.md#what-a-checks-exit-status-says)). A cut is
+compared at `--height` above the ground, not beside its wires.
 
 In general `ohl electrical electric LINE.ohl.json|PROJECT.ohl`
 with the voltages, profiles, points, cuts and volumes as options

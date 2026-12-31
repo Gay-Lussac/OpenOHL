@@ -4447,6 +4447,7 @@ dependencies = [
  "ohl-construction",
  "ohl-core",
  "ohl-crs",
+ "ohl-document",
  "ohl-drawing",
  "ohl-electrical",
  "ohl-files",

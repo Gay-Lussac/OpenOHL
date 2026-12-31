@@ -24,7 +24,7 @@
 //! drawing`, and the structures' material lists in their text blocks
 //! (roadmap O26 item 4, [`materials`]).
 
-use ohl_document::{Column, Table};
+use ohl_document::{Column, Table, limit};
 use ohl_drawing::annotation::Source;
 use ohl_drawing::inset::{SheetTable, Tables};
 use ohl_line::Line;
@@ -609,13 +609,47 @@ fn span_of(r: &Value, _: &Value) -> String {
     format!("{}–{}", text(&r["from"], 0), text(&r["to"], 0))
 }
 
+/// Where a field's saved results have a profile's largest value and the
+/// limit.
+type OfField = (&'static str, &'static str);
+const MAGNETIC: OfField = ("max_ut", "limit_ut");
+const ELECTRIC: OfField = ("max_kv_m", "limit_kv_m");
+
+/// `said` of a profile's largest value and the limit, if one was given.
+fn against(
+    r: &Value,
+    all: &Value,
+    (value, limit): OfField,
+    said: fn(f64, Option<f64>) -> String,
+) -> String {
+    (r[value].as_f64()).map_or(String::new(), |v| said(v, all["field"][limit].as_f64()))
+}
+
+/// The margin to the limit (without one: empty).
+fn margin(value: f64, limit: Option<f64>) -> String {
+    limit.map_or(String::new(), |l| limit::margin(value, l, 3))
+}
+
+/// Whether a profile is over the limit, as its window judges it.
+fn over_limit(r: &Value, all: &Value, (value, limit): OfField) -> bool {
+    matches!(
+        (r[value].as_f64(), all["field"][limit].as_f64()),
+        (Some(v), Some(l)) if limit::over(v, l)
+    )
+}
+
 /// The magnetic field's profiles (its window's table).
-const MAGNETIC_FIELD: [Col; 6] = [
+const MAGNETIC_FIELD: [Col; 7] = [
     ("Span", false, span_of),
     ("Station (m)", true, |r, _| text(&r["at"], 1)),
     ("Along the line (m)", true, |r, _| text(&r["along_line"], 1)),
-    ("Max (µT)", true, |r, _| text(&r["max_ut"], 3)),
+    ("Max (µT)", true, |r, all| {
+        against(r, all, MAGNETIC, |v, l| limit::shown(v, l, 3))
+    }),
     ("At (m)", true, |r, _| text(&r["max_offset"], 1)),
+    ("Margin (µT)", true, |r, all| {
+        against(r, all, MAGNETIC, margin)
+    }),
     ("Limit line (m)", false, |r, all| {
         let l = &r["limit"];
         if l.is_object() {
@@ -641,19 +675,18 @@ const MAGNETIC_FIELD: [Col; 6] = [
 const ELECTRIC_FIELD: [Col; 5] = [
     ("Span", false, span_of),
     ("Station (m)", true, |r, _| text(&r["at"], 1)),
-    ("Max (kV/m)", true, |r, _| text(&r["max_kv_m"], 3)),
+    ("Max (kV/m)", true, |r, all| {
+        against(r, all, ELECTRIC, |v, l| limit::shown(v, l, 3))
+    }),
     ("At (m)", true, |r, _| text(&r["max_offset"], 1)),
     ("Margin (kV/m)", true, |r, all| {
-        match (all["field"]["limit_kv_m"].as_f64(), r["max_kv_m"].as_f64()) {
-            (Some(l), Some(e)) => format!("{:.3}", l - e),
-            _ => String::new(),
-        }
+        against(r, all, ELECTRIC, margin)
     }),
 ];
 
 /// A known check's rows: where the list is in its results (keys joined
 /// by dots), its columns and which rows are flagged (bold on the sheet:
-/// below what is required, at or above a limit).
+/// below what is required, over a limit).
 struct Known {
     list: &'static str,
     cols: &'static [Col],
@@ -688,15 +721,12 @@ fn known(check: &str, results: &Value) -> Option<Known> {
     } else if check == "ohl.safety-volume" {
         k("volumes", &SAFETY_VOLUME, never)
     } else if check == "ohl.magnetic-field" {
-        k("field.profiles", &MAGNETIC_FIELD, |r, _| {
-            r["limit"].is_object()
+        k("field.profiles", &MAGNETIC_FIELD, |r, all| {
+            over_limit(r, all, MAGNETIC)
         })
     } else if check == "ohl.electric-field" {
         k("field.profiles", &ELECTRIC_FIELD, |r, all| {
-            matches!(
-                (all["field"]["limit_kv_m"].as_f64(), r["max_kv_m"].as_f64()),
-                (Some(l), Some(e)) if e > l
-            )
+            over_limit(r, all, ELECTRIC)
         })
     } else {
         None
@@ -1050,7 +1080,10 @@ mod tests {
                  "max_offset": 2.0, "limit": {"left": -21.5, "right": 23.0, "beyond": false},
                  "points": []},
                 {"from": "T2", "to": "T3", "at": 10.0, "along_line": 410.0, "max_ut": 0.5,
-                 "max_offset": 0.0, "limit": null, "points": []}
+                 "max_offset": 0.0, "limit": null, "points": []},
+                {"from": "T3", "to": "T4", "at": 10.0, "along_line": 800.0, "max_ut": 1.0,
+                 "max_offset": 0.0, "limit": {"left": 0.0, "right": 0.0, "beyond": false},
+                 "points": []}
             ]}}),
         ))
         .table;
@@ -1062,16 +1095,21 @@ mod tests {
                 "Along the line (m)",
                 "Max (µT)",
                 "At (m)",
+                "Margin (µT)",
                 "Limit line (m)"
             ]
         );
-        assert_eq!(magnetic.rows[0].0[5], "-21.5 … 23.0");
-        assert_eq!(magnetic.rows[1].0[5], "below the limit");
+        assert_eq!(magnetic.rows[0].0[5..], ["-3.250", "-21.5 … 23.0"]);
+        assert_eq!(magnetic.rows[1].0[5..], ["0.500", "below the limit"]);
         assert!(magnetic.rows[0].1.is_set() && !magnetic.rows[1].1.is_set());
+        // Exactly at the limit holds.
+        assert!(!magnetic.rows[2].1.is_set());
         let electric = report(&saved(
             "ohl.electric-field",
             json!({"case": "summer", "field": {"limit_kv_m": 5.0, "profiles": [
                 {"from": "T1", "to": "T2", "at": 150.0, "max_kv_m": 5.5, "max_offset": -3.0,
+                 "points": []},
+                {"from": "T2", "to": "T3", "at": 150.0, "max_kv_m": 5.0004, "max_offset": 0.0,
                  "points": []}
             ]}}),
         ))
@@ -1091,6 +1129,9 @@ mod tests {
             ["T1–T2", "150.0", "5.500", "-3.0", "-0.500"]
         );
         assert!(electric.rows[0].1.is_set(), "over the limit flagged");
+        // Never the limit's own digits and yet flagged.
+        assert_eq!(electric.rows[1].0[2..], ["5.0004", "0.0", "-0.0004"]);
+        assert!(electric.rows[1].1.is_set());
     }
 
     /// A check not known: the longest list's plain fields (one object

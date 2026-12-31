@@ -732,3 +732,75 @@ fn a_field_plan_drives_the_run() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `ohl electrical electric` on the example line, Example 1 at 400 kV:
+/// its status and what it prints.
+fn electric_limit(more: &[&str]) -> (i32, String) {
+    let ex = root().join("examples/synthetic-line");
+    let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
+        .args(["electrical", "electric"])
+        .arg(ex.join("synthetic-line.ohl.json"))
+        .arg("--library")
+        .arg(root().join("libraries/cables"))
+        .arg("--terrain")
+        .arg(ex.join("synthetic-survey.csv"))
+        .args(["--voltage", "Example 1=400", "--plane"])
+        .args(more)
+        .output()
+        .unwrap();
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (out.status.code().unwrap(), text)
+}
+
+/// A field with a limit says how many places are over it and the worst, or
+/// that all are within it, and that a span is compared at one station only
+/// (2026-12-31).
+#[test]
+fn a_field_s_limit_is_judged_in_words() {
+    let (code, said) = electric_limit(&["--limit", "5"]);
+    assert_eq!(code, 1, "{said}");
+    assert!(
+        said.contains("1 of 6 places over the limit of 5 kV/m"),
+        "{said}"
+    );
+    assert!(said.contains("LIMIT EXCEEDED: "), "{said}");
+    assert!(said.contains("OVER THE LIMIT by "), "{said}");
+    let one_station = "NOT ON THE SAFE SIDE: a span is compared with the limit";
+    assert!(said.contains(one_station), "{said}");
+    let (code, said) = electric_limit(&["--limit", "50"]);
+    assert_eq!(code, 0, "{said}");
+    assert!(
+        said.contains("All 6 places within the limit of 50 kV/m"),
+        "{said}"
+    );
+    assert!(said.contains(one_station), "{said}");
+    // Without a limit nothing is judged.
+    let (code, said) = electric_limit(&[]);
+    assert_eq!(code, 0, "{said}");
+    for word in ["the limit of", "THE LIMIT", "LIMIT EXCEEDED", one_station] {
+        assert!(!said.contains(word), "{word}: {said}");
+    }
+}
+
+/// A cut is compared at the run's height above the ground (beside the wires
+/// the field is over any limit); a volume is drawn, not compared, and says so.
+#[test]
+fn a_cut_is_compared_near_the_ground_and_a_volume_is_not() {
+    let low = ["--profile", "T6:T7"];
+    let with = |more: &[&str]| electric_limit(&[&low[..], more].concat());
+    let (code, said) = with(&["--limit", "5"]);
+    assert_eq!(code, 0, "{said}");
+    let (code, said) = with(&["--cut", "T2:T3", "--limit", "5"]);
+    assert_eq!(code, 1, "{said}");
+    assert!(said.contains("1 of 2 places over"), "{said}");
+    let (code, said) = with(&["--cut", "T2:T3", "--limit", "50"]);
+    assert_eq!(code, 0, "{said}");
+    let volume = ["--volume", "T2:T3", "--volume-step", "8", "--level", "5"];
+    let (code, said) = with(&[&volume[..], &["--limit", "5"]].concat());
+    assert_eq!(code, 0, "{said}");
+    assert!(said.contains("not compared with the limit"), "{said}");
+}
