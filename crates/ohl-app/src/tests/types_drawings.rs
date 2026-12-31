@@ -209,12 +209,7 @@ fn add_structure_chooses_its_type_in_the_structure_picker() {
     );
     harness.get_by_label("+6").click();
     harness.run();
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = harness.render()
-    {
-        let path = PathBuf::from(dir).join("ohl-design-structure-picker.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut harness, "ohl-design-structure-picker");
     harness.get_by_label("Choose").click();
     harness.run();
     {
@@ -417,12 +412,7 @@ fn replace_structure_maps_wire_points_and_lists_what_goes() {
     harness.get_by_label("Replace structure T3 by type-02");
     harness.get_by_label("S3, jumper J-T3-branch");
     harness.get_by_label("  S3");
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = harness.render()
-    {
-        let path = PathBuf::from(dir).join("ohl-design-replace-structure.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut harness, "ohl-design-replace-structure");
     // Escape: closed, nothing changed, nothing drawn red.
     press(&mut harness, egui::Key::Escape, egui::Modifiers::NONE);
     {

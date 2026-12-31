@@ -275,27 +275,22 @@ fn staking_table_window() {
     // tabs as pictures for the docs.
     let shot = |h: &mut Harness<'_, App>, name: &str| {
         h.run();
-        if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-            && let Ok(image) = h.render()
-        {
-            let path = std::path::PathBuf::from(dir).join(name);
-            crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-        }
+        crate::ux_tests::shot(h, name);
     };
     harness.get_by_label("Full report (CSV)…");
     harness.get_by_label("Staking table: user guide ↗");
     harness.get_by_label("Sheets (HTML)…");
-    shot(&mut harness, "staking-structures.png");
+    shot(&mut harness, "staking-structures");
     harness.get_by_label("Feet").click();
     harness.run();
     assert!(harness.query_by_label_contains("No feet").is_none());
     harness.get_by_label("Export CSV…");
-    shot(&mut harness, "staking-feet.png");
+    shot(&mut harness, "staking-feet");
     for (tab, picture) in [
-        ("Stakes", "staking-stakes.png"),
-        ("Legs", "staking-legs.png"),
-        ("Extensions", "staking-extensions.png"),
-        ("Guys", "staking-guys.png"),
+        ("Stakes", "staking-stakes"),
+        ("Legs", "staking-legs"),
+        ("Extensions", "staking-extensions"),
+        ("Guys", "staking-guys"),
     ] {
         harness.get_by_label(tab).click();
         harness.run();

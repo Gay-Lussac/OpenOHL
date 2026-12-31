@@ -265,7 +265,9 @@ fn has(h: &Harness<'static, App>, text: &str) -> bool {
 /// set and a GPU renders; made with USER=tester).
 fn picture(h: &mut Harness<'static, App>, name: &str, title: &str) {
     use crate::tests::tool_shots::{crop, window_rect};
-    let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") else {
+    let Some(dir) =
+        ohl_core::env::var_os("OHL_RENDER_PNG").filter(|_| ohl_render::headless_device().is_ok())
+    else {
         return;
     };
     let Ok(image) = h.render() else {

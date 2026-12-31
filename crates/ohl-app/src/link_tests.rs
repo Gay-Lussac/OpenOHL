@@ -36,12 +36,7 @@ fn harness(model: crate::model::Model, gpu: bool) -> Harness<'static, App> {
 
 /// Saves the window as `name`.png in `OHL_RENDER_PNG`.
 fn shot(h: &mut Harness<'_, App>, name: &str) {
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = h.render()
-    {
-        let path = PathBuf::from(dir).join(format!("{name}.png"));
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(h, name);
 }
 
 /// The tool click with `tool` held on `target`.

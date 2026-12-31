@@ -127,12 +127,7 @@ fn the_string_builder_builds_a_grading_ring_the_check_measures() {
     }
     h.run();
     // The window as drawn (OHL_RENDER_PNG set: a picture for the docs).
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = h.render()
-    {
-        let path = PathBuf::from(dir).join("string-builder-grading-ring.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut h, "string-builder-grading-ring");
     h.get_by_label("Save to the library").click();
     h.run();
     h.run();
@@ -396,12 +391,7 @@ fn the_tables_string_builder_picks_an_assembly_by_search() {
         .builder_search = "-i-volumes".into();
     h.run();
     // The drop-down as drawn (OHL_RENDER_PNG set: a picture for the docs).
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = h.render()
-    {
-        let path = PathBuf::from(dir).join("string-builder-picker.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut h, "string-builder-picker");
     assert!(h.query_by_label_contains("invented-ii-volumes —").is_none());
     h.get_by_label_contains(&label).click();
     h.run();

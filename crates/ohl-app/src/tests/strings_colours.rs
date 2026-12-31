@@ -1146,11 +1146,7 @@ fn the_string_window_explains_itself() {
     }
     harness.run();
     assert_eq!(harness.query_all_by_label("direction").count(), 1);
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") {
-        let image = harness.render().unwrap();
-        let path = PathBuf::from(dir).join("ohl-design-string-window.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut harness, "ohl-design-string-window");
 }
 
 /// The colour cells of the tables open the colour tool; a palette colour
@@ -1198,11 +1194,7 @@ fn the_colour_tool_writes_a_palette_colour_in_the_cell() {
     harness.run();
     harness.get_by_label("Neutral").click();
     harness.run();
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") {
-        let image = harness.render().unwrap();
-        let path = PathBuf::from(dir).join("ohl-design-colour-tool.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut harness, "ohl-design-colour-tool");
     harness.get_by_label("OK").click();
     harness.run();
     let c = TableKind::Systems.column("colour");

@@ -15,12 +15,7 @@ const SETTLE: usize = 10;
 /// The window as a picture for the docs (OHL_RENDER_PNG).
 fn shot(h: &mut Harness<'_, App>, name: &str) {
     h.run_steps(SETTLE);
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = h.render()
-    {
-        let path = std::path::PathBuf::from(dir).join(name);
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(h, name);
 }
 
 /// Runs the window's report and waits for it.
@@ -127,7 +122,7 @@ fn solved_reports(h: &mut Harness<'_, App>) {
         h.get_by_label("Setup").click();
         h.run();
         h.get_by_label_contains(words);
-        shot(h, &format!("{picture}-setup.png"));
+        shot(h, &format!("{picture}-setup"));
         run_report(h);
         {
             let r = h.state_mut().ready().unwrap();
@@ -182,7 +177,7 @@ fn solved_reports(h: &mut Harness<'_, App>) {
                 r.thermal.options.max_temperature -= 10.0;
             }
         }
-        shot(h, &format!("{picture}.png"));
+        shot(h, picture);
     }
 }
 
@@ -202,7 +197,7 @@ fn reports_window() {
     assert!(harness.state_mut().ready().unwrap().reports.open);
     harness.get_by_label("Report: user guide ↗");
     harness.get_by_label_contains("3 sections taken");
-    shot(&mut harness, "reports-setup.png");
+    shot(&mut harness, "reports-setup");
     run_report(&mut harness);
     {
         let r = harness.state_mut().ready().unwrap();
@@ -217,7 +212,7 @@ fn reports_window() {
     }
     harness.get_by_label("Printable page (HTML)…");
     harness.get_by_label("Shapefiles…");
-    shot(&mut harness, "reports-summary.png");
+    shot(&mut harness, "reports-summary");
     {
         let r = harness.state_mut().ready().unwrap();
         r.reports.kind = crate::reports::Kind::Heights;
@@ -232,7 +227,7 @@ fn reports_window() {
         let flagged = m.table.rows.iter().filter(|r| r.1.is_set()).count();
         assert!(flagged > 0 && flagged < m.table.rows.len());
     }
-    shot(&mut harness, "reports-heights.png");
+    shot(&mut harness, "reports-heights");
     solved_reports(&mut harness);
     // The clearance report (part 2): from the Vertical clearances
     // window's last run — a ground rule of 30 m, every span below.
@@ -256,7 +251,7 @@ fn reports_window() {
     harness.get_by_label("Setup").click();
     harness.run();
     harness.get_by_label_contains("to draw (the check's own rules");
-    shot(&mut harness, "reports-clearances-setup.png");
+    shot(&mut harness, "reports-clearances-setup");
     run_report(&mut harness);
     {
         let r = harness.state_mut().ready().unwrap();
@@ -279,7 +274,7 @@ fn reports_window() {
             .unwrap();
         }
     }
-    shot(&mut harness, "reports-clearances.png");
+    shot(&mut harness, "reports-clearances");
     // The wire clearance report (part 3): from the Clearances window's
     // last run — the phases closer than 30 m, every pair below.
     {
@@ -312,7 +307,7 @@ fn reports_window() {
             .unwrap();
         }
     }
-    shot(&mut harness, "reports-wire-clearances.png");
+    shot(&mut harness, "reports-wire-clearances");
 }
 
 /// The synthetic project with invented trees along its first two spans: a
@@ -415,7 +410,7 @@ fn danger_trees_from_the_last_run() {
     h.state_mut().ready().unwrap().vegetation.open = false;
     h.run();
     h.get_by_label_contains("The last run of Checks › Vegetation: ");
-    shot(&mut h, "reports-danger-trees-setup.png");
+    shot(&mut h, "reports-danger-trees-setup");
     run_report(&mut h);
     {
         let r = h.state_mut().ready().unwrap();
@@ -449,7 +444,7 @@ fn danger_trees_from_the_last_run() {
             std::fs::write(page, html).unwrap();
         }
     }
-    shot(&mut h, "reports-danger-trees.png");
+    shot(&mut h, "reports-danger-trees");
     // A saved run holds no wires: solved again, the same drawings.
     let page = |h: &mut Harness<'_, App>| {
         let r = h.state_mut().ready().unwrap();
@@ -473,7 +468,7 @@ fn danger_trees_from_the_last_run() {
     h.get_by_label("points").click();
     h.run();
     h.get_by_label(&format!("{points} of {points} rows shown"));
-    shot(&mut h, "reports-danger-trees-points.png");
+    shot(&mut h, "reports-danger-trees-points");
     h.get_by_label("main").click();
     h.run();
     // The run saved in the performed checks and opened from there again:

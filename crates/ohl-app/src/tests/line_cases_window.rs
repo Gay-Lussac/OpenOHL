@@ -137,7 +137,10 @@ fn open(h: &mut Harness<'static, App>) {
 /// The window alone, light and dark, as `name`.png and `name`-dark.png in
 /// `OHL_RENDER_PNG`, when set.
 fn shot(h: &mut Harness<'static, App>, name: &str) {
-    let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG").map(PathBuf::from) else {
+    let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
+        .filter(|_| ohl_render::headless_device().is_ok())
+        .map(PathBuf::from)
+    else {
         return;
     };
     assert_eq!(crate::files::user(), "tester", "made with USER=tester");

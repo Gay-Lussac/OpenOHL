@@ -894,10 +894,5 @@ fn a_preset_value_changed_in_the_project() {
 /// Saves the window as `name`.png in `OHL_RENDER_PNG` (when set and the
 /// harness renders).
 fn shot(h: &mut Harness<'_, App>, name: &str) {
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = h.render()
-    {
-        let path = std::path::PathBuf::from(dir).join(format!("{name}.png"));
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(h, name);
 }

@@ -142,12 +142,7 @@ fn the_extension_chosen_is_applied_as_one_edit() {
     );
     harness.state_mut().ready().unwrap().staking.picked = Some("T4".into());
     harness.run();
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = harness.render()
-    {
-        let path = std::path::PathBuf::from(dir).join("staking-apply.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut harness, "staking-apply");
     harness.get_by_label("Apply the extension chosen").click();
     harness.run();
     {

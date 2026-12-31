@@ -423,12 +423,7 @@ fn the_material_report_is_the_window_s_bill() {
         r.reports.job.result.is_some() && !r.reports.job.running()
     });
     h.run_steps(10);
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = h.render()
-    {
-        let path = std::path::PathBuf::from(dir).join("reports-material.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut h, "reports-material");
     let r = h.state_mut().ready().unwrap();
     let made = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
     assert_eq!(made.table.rows.len(), bill.per_structure().len());
@@ -479,12 +474,7 @@ fn the_projects_notes_are_written_in_the_reports_window() {
         r.reports.notes.printed(&r.model)
     };
     assert_eq!(printed(h.state_mut()), "", "a draft is not printed");
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = h.render()
-    {
-        let path = std::path::PathBuf::from(dir).join("reports-notes.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut h, "reports-notes");
     h.get_by_label("Keep in the project").click();
     h.run();
     h.run();
@@ -528,12 +518,7 @@ fn several_reports_are_put_into_one_document() {
         h.run();
     }
     h.get_by_label("Document of 2 reports");
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = h.render()
-    {
-        let path = std::path::PathBuf::from(dir).join("reports-several.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut h, "reports-several");
     let page = |a: &mut App| {
         let r = a.ready().unwrap();
         let none = crate::reports::Checks::default();
@@ -603,12 +588,7 @@ fn the_columns_of_a_report_are_chosen() {
     // Still open, and said.
     h.get_by_role_and_label(egui::accesskit::Role::CheckBox, &name);
     h.get_by_label("1 left out");
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = h.render()
-    {
-        let path = std::path::PathBuf::from(dir).join("reports-columns.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(&mut h, "reports-columns");
     h.get_by_label("Show all");
     let r = h.state_mut().ready().unwrap();
     let none = crate::reports::Checks::default();

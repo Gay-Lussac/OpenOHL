@@ -158,9 +158,11 @@ fn save(h: &mut Harness<'_, App>, name: &str, rect: Option<egui::Rect>) {
         return;
     };
     h.run();
-    let Ok(image) = h.render() else {
+    // (Without a GPU the harness's own rendering panics.)
+    if ohl_render::headless_device().is_err() {
         return;
-    };
+    }
+    let image = h.render().unwrap();
     // The status bar shows the login name ("editing as …"): the docs'
     // pictures are made as a neutral user.
     assert_eq!(crate::files::user(), "tester", "made with USER=tester");

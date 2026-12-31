@@ -24,7 +24,9 @@ fn harness(model: model::Model) -> Harness<'static, App> {
 
 /// Saves the part `rect` of the window as `name`.png in `OHL_RENDER_PNG`.
 pub(crate) fn picture(h: &mut Harness<'_, App>, name: &str, rect: egui::Rect) {
-    let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") else {
+    let Some(dir) =
+        ohl_core::env::var_os("OHL_RENDER_PNG").filter(|_| ohl_render::headless_device().is_ok())
+    else {
         return;
     };
     h.event(egui::Event::PointerGone);

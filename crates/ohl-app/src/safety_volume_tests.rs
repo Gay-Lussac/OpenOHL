@@ -30,12 +30,7 @@ fn until(h: &mut Harness<'_, App>, what: &str, done: impl Fn(&mut App) -> bool) 
 }
 
 fn png(h: &mut Harness<'_, App>, name: &str) {
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = h.render()
-    {
-        let path = std::path::PathBuf::from(dir).join(name);
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(h, name);
 }
 
 /// The example line in high wind with its swing arc, 4 m: three volumes
@@ -121,7 +116,7 @@ fn safety_volumes_are_built_drawn_saved_and_exported() {
     h.get_by_label(ohl_clearance::RIGID_STRUCTURES);
     h.get_by_label(ohl_clearance::safety_volume::JUMPER_BAND_NOTE);
     h.get_by_label("Results: user guide ↗");
-    png(&mut h, "safety-volume-window-3d.png");
+    png(&mut h, "safety-volume-window-3d");
     // The 3D layer alone with the line, headless: in perspective and from
     // above (the outline the plan draws).
     if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
@@ -266,7 +261,7 @@ fn safety_volumes_are_built_drawn_saved_and_exported() {
         assert!(r.view3d.safety_volume.stale);
     }
     h.get_by_label("Run again");
-    png(&mut h, "safety-volume-out-of-date.png");
+    png(&mut h, "safety-volume-out-of-date");
 }
 
 /// Chosen by system, then by span (2026-10-21): the toggle shows the

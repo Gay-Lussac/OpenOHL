@@ -11,12 +11,7 @@ use super::*;
 /// The window as a picture for the docs (OHL_RENDER_PNG).
 fn shot(h: &mut Harness<'_, App>, name: &str) {
     h.run();
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = h.render()
-    {
-        let path = std::path::PathBuf::from(dir).join(name);
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
+    crate::ux_tests::shot(h, name);
 }
 
 /// The Stringing chart from the menu: set up, Run, the sections, one
@@ -40,7 +35,7 @@ fn stringing_chart_window() {
     harness.run();
     harness.get_by_label("What it gives: user guide ↗");
     harness.get_by_label_contains("3 sections taken");
-    shot(&mut harness, "stringing-chart-setup.png");
+    shot(&mut harness, "stringing-chart-setup");
     harness.get_by_label("Run").click();
     run_until(&mut harness, |a| {
         let r = a.ready().unwrap();
@@ -66,10 +61,10 @@ fn stringing_chart_window() {
     // The head line counts the notes under it.
     harness.get_by_label_contains("2 not on the safe side: see below");
     note_colours::assert_red(&harness, "Stringing chart");
-    shot(&mut harness, "stringing-chart-sections.png");
+    shot(&mut harness, "stringing-chart-sections");
     harness.get_by_label_contains("Chart of ").click();
     harness.run();
-    shot(&mut harness, "stringing-chart-section.png");
+    shot(&mut harness, "stringing-chart-section");
 }
 
 /// Clipping offsets of a pull from the menu, on a span of S1: Run, the
@@ -94,7 +89,7 @@ fn clipping_offsets_window() {
         r.clipping_offsets.temperatures[1] = r.clipping_offsets.temperatures[0] + 20.0;
     }
     harness.run();
-    shot(&mut harness, "clipping-offsets-setup.png");
+    shot(&mut harness, "clipping-offsets-setup");
     harness.get_by_label("Run").click();
     run_until(&mut harness, |a| {
         let r = a.ready().unwrap();
@@ -117,5 +112,5 @@ fn clipping_offsets_window() {
     harness.get_by_label("The offsets: user guide ↗");
     harness.get_by_label_contains("2 not on the safe side: see below");
     note_colours::assert_red(&harness, "Clipping offsets");
-    shot(&mut harness, "clipping-offsets.png");
+    shot(&mut harness, "clipping-offsets");
 }
