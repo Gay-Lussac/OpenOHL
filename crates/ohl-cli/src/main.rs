@@ -539,8 +539,9 @@ struct LineArgs {
     /// weather cases as written.
     #[arg(long = "local")]
     local_rules: bool,
-    /// Another line (.ohl.json) for wire-to-wire clearances (repeatable);
-    /// solved in the same weather with the same libraries.
+    /// Another line for wire-to-wire clearances (repeatable), solved in the
+    /// same weather: a line file (.ohl.json) with the same libraries, a
+    /// project (.ohl) with its own.
     #[arg(long)]
     other_line: Vec<PathBuf>,
     /// Check the clearance rules only on the sections and jumpers on this
@@ -2450,15 +2451,13 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
     // A project's own libraries (unless given), and its own weather case,
     // load case and rule files by name; the working copies are removed
     // when `libs` is dropped, at the end.
-    let libs = match project::Libraries::resolve(
-        &args.file,
-        project::GivenLibraries {
-            cables: args.library.as_deref(),
-            structures: args.structures.as_deref(),
-            insulators: args.insulators.as_deref(),
-            sections: args.sections.as_deref(),
-        },
-    ) {
+    let given = project::GivenLibraries {
+        cables: args.library.as_deref(),
+        structures: args.structures.as_deref(),
+        insulators: args.insulators.as_deref(),
+        sections: args.sections.as_deref(),
+    };
+    let libs = match project::Libraries::resolve(&args.file, given) {
         Ok(l) => l,
         Err(error) => {
             eprintln!("error: {error}");
@@ -2696,6 +2695,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 other_lines: other_line,
                 structures: structure_dir,
                 insulators: insulator_dir,
+                given,
                 project: (file.extension().and_then(|e| e.to_str()) == Some("ohl"))
                     .then_some(file.as_path()),
                 scope,

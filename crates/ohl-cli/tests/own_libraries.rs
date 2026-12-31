@@ -119,6 +119,37 @@ impl Setup {
         Self { dir, own }
     }
 
+    /// Projects of the line with a wire library: `model.ohl` the shipped one,
+    /// `heavy.ohl` the own; `main.ohl` and `branch.ohl` the shipped one, that
+    /// route holding the own version of the wire.
+    fn projects_of_two_versions(&self) {
+        let shipped = std::fs::read_to_string(self.other("cables").join(FILES[0])).unwrap();
+        let line = ohl_line::Line::load(&example("synthetic-line-typed.ohl.json")).unwrap();
+        let project = |name: &str, wires: &str| {
+            let mut p = Session::open(&self.dir.join(format!("{name}.ohl"))).unwrap();
+            p.import(&line, "ana").unwrap();
+            p.put_library_file("ana", "cables", FILES[0], wires)
+                .unwrap();
+            p
+        };
+        project("model", &shipped);
+        project("heavy", &self.own[0]);
+        for route in ["main", "branch"] {
+            let entry = RouteEntry {
+                kind: "cables".into(),
+                file: FILES[0].into(),
+                entry: "acsr-drake-26-7".into(),
+                version: "0123456789abcdef".into(),
+                text: self.own[0].clone(),
+                routes: vec![route.into()],
+            };
+            let own = [(entry.id(), Some(entry))];
+            project(route, &shipped)
+                .library_pins_update_with("ana", &[], &own, &Default::default(), "pins")
+                .unwrap();
+        }
+    }
+
     /// The folder of the files the project does not hold: the shipped ones,
     /// the types beside the project.
     fn other(&self, kind: &str) -> PathBuf {
@@ -293,30 +324,7 @@ fn a_command_is_solved_on_the_projects_own_wires() {
 #[test]
 fn a_routes_own_version_of_a_wire_is_read() {
     let s = Setup::new("route");
-    let shipped = std::fs::read_to_string(root().join("libraries/cables").join(FILES[0])).unwrap();
-    let line = ohl_line::Line::load(&example("synthetic-line-typed.ohl.json")).unwrap();
-    for (name, text) in [("model", &shipped), ("heavy", &s.own[0])] {
-        let mut p = Session::open(&s.dir.join(format!("{name}.ohl"))).unwrap();
-        p.import(&line, "ana").unwrap();
-        p.put_library_file("ana", "cables", FILES[0], text).unwrap();
-    }
-    for route in ["main", "branch"] {
-        let mut p = Session::open(&s.dir.join(format!("{route}.ohl"))).unwrap();
-        p.import(&line, "ana").unwrap();
-        p.put_library_file("ana", "cables", FILES[0], &shipped)
-            .unwrap();
-        let entry = RouteEntry {
-            kind: "cables".into(),
-            file: FILES[0].into(),
-            entry: "acsr-drake-26-7".into(),
-            version: "0123456789abcdef".into(),
-            text: s.own[0].clone(),
-            routes: vec![route.into()],
-        };
-        let own = [(entry.id(), Some(entry))];
-        p.library_pins_update_with("ana", &[], &own, &Default::default(), "pins")
-            .unwrap();
-    }
+    s.projects_of_two_versions();
     let limits = |project: &str| {
         let (table, _) = s.run(
             "thermal clearance-limit P --weather E/weather-cases.ohlwc --case max_temperature \
@@ -355,4 +363,150 @@ fn a_routes_own_version_of_a_wire_is_read() {
     assert_ne!(model, heavy);
     assert_eq!(proposed("main"), heavy);
     assert_eq!(proposed("branch"), model);
+}
+
+/// Another line beside this one: the example line 20 m to the north
+/// (`this.ohl.json`), and the folder `both` whose libraries hold the shipped
+/// entries and the own ones, these under names of their own (`…-own`).
+fn beside_another(s: &Setup) {
+    let mut line = ohl_line::Line::load(&example("synthetic-line-typed.ohl.json")).unwrap();
+    line.name = "this".into();
+    for x in &mut line.structures {
+        x.position[1] += 20.0;
+    }
+    for p in &mut line.alignment_points {
+        p.position[1] += 20.0;
+    }
+    std::fs::write(s.dir.join("this.ohl.json"), line.to_json()).unwrap();
+    for (k, kind) in KINDS.iter().enumerate() {
+        let to = s.dir.join("both").join(kind);
+        std::fs::create_dir_all(&to).unwrap();
+        for e in std::fs::read_dir(s.other(kind)).unwrap() {
+            let e = e.unwrap();
+            std::fs::copy(e.path(), to.join(e.file_name())).unwrap();
+        }
+        let id = IDS[k];
+        let named = with(
+            &s.own[k],
+            &format!("id = \"{id}\""),
+            &format!("id = \"{id}-own\""),
+        );
+        // (One entry of the file: the others are there under their names.)
+        let named = match named.match_indices("[[cable]]").nth(1) {
+            Some((end, _)) => named[..end].to_owned(),
+            None => named,
+        };
+        std::fs::write(to.join(format!("own-{}", FILES[k])), named).unwrap();
+    }
+    // (The type of the own assembly.)
+    let hung = std::fs::read_to_string(s.other("structures").join(FILES[1])).unwrap();
+    let hung = with(&hung, "\"example-220-i\"", "\"example-220-i-own\"");
+    let hung = with(&hung, "id = \"type-02\"", "id = \"type-02-long\"");
+    std::fs::write(s.dir.join("both/structures/long.ohls"), hung).unwrap();
+}
+
+const IDS: [&str; 3] = ["acsr-drake-26-7", "type-02", "example-220-i"];
+
+/// Another project's line is solved with that project's own libraries: the
+/// clearances to it are those to the same line on the entries of the same
+/// values under names of their own. (Until 2026-12-31 this line's libraries
+/// were taken: a heavier wire of the project crossing above hung too high.)
+#[test]
+fn another_projects_line_is_solved_on_its_own_libraries() {
+    let s = Setup::new("other-line");
+    beside_another(&s);
+    std::fs::write(
+        s.dir.join("r.ohlr"),
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"Invented\"\n\n[[rule]]\n\
+         name = \"Others\"\ntarget = \"other_lines\"\nradial = \"60 m\"\n",
+    )
+    .unwrap();
+    let text = std::fs::read_to_string(example("synthetic-line-typed.ohl.json")).unwrap();
+    std::fs::write(s.dir.join("other.ohl.json"), &text).unwrap();
+    let both = "--library both/cables --structures both/structures --insulators both/insulators";
+    let line = "line this.ohl.json --rules r.ohlr --weather E/weather-cases.ohlwc \
+                --case max_temperature --clearance-csv OUT --other-line";
+    let report = "report wires this.ohl.json --rules r.ohlr --weather E/weather-cases.ohlwc \
+                  --case max_temperature --csv OUT --other-line";
+    for command in [line, report] {
+        let to = |other: &str| s.run(&format!("{command} {other}"), "", None);
+        let shipped = to(&format!("other.ohl.json {both}")).0;
+        assert!(shipped.lines().count() > 5, "{shipped}");
+        for (k, kind) in KINDS.iter().enumerate() {
+            let (from, own) = match k {
+                2 => (IDS[1], "type-02-long".to_owned()),
+                _ => (IDS[k], format!("{}-own", IDS[k])),
+            };
+            let named = with(&text, &format!("\"{from}\""), &format!("\"{own}\""));
+            std::fs::write(s.dir.join("named.ohl.json"), named).unwrap();
+            let truth = to(&format!("named.ohl.json {both}")).0;
+            assert_ne!(truth, shipped, "{kind}: the values do not show");
+            let (read, said) = to(&format!("{kind}.ohl"));
+            assert_eq!(read, truth, "{command} {kind}.ohl: {said}");
+            let source = format!("{kind}: the project's");
+            assert!(said.contains(&source), "{said}");
+            // An option is this line's: the project's own stay.
+            let (read, said) = to(&format!("{kind}.ohl {both}"));
+            assert_eq!(read, truth, "{command} {kind}.ohl {both}: {said}");
+        }
+    }
+
+    // A route's own version of the wire in the other project.
+    s.projects_of_two_versions();
+    let rows = |other: &str, section: &str| -> Vec<String> {
+        let (table, _) = s.run(&format!("{line} {other}.ohl"), "", None);
+        let to = format!(":{section},");
+        let rows: Vec<String> = (table.lines())
+            .filter(|l| l.contains(&to))
+            .map(str::to_owned)
+            .collect();
+        assert!(!rows.is_empty(), "{to}: {table}");
+        rows
+    };
+    assert_ne!(rows("model", "S2"), rows("heavy", "S2"));
+    assert_eq!(rows("main", "S2"), rows("heavy", "S2"));
+    assert_eq!(rows("branch", "S2"), rows("model", "S2"));
+}
+
+/// Another project whose own libraries do not hold what its line names is not
+/// checked against, whatever this line's or the shipped libraries hold.
+#[test]
+fn another_project_without_its_entries_is_not_checked() {
+    let s = Setup::new("other-missing");
+    beside_another(&s);
+    std::fs::write(
+        s.dir.join("r.ohlr"),
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"Invented\"\n\n[[rule]]\n\
+         name = \"Others\"\ntarget = \"other_lines\"\nradial = \"1 m\"\n",
+    )
+    .unwrap();
+    let args = "line this.ohl.json --rules r.ohlr --clearance-csv OUT --other-line";
+    let (_, said) = s.run(&format!("{args} cables.ohl"), "", None);
+    assert!(!said.contains("NOT CHECKED"), "{said}");
+    let to_other = "(invented coordinates):S";
+    let line = ohl_line::Line::load(&example("synthetic-line-typed.ohl.json")).unwrap();
+    for (k, kind) in KINDS.iter().enumerate() {
+        let name = format!("no-{kind}");
+        let mut p = Session::open(&s.dir.join(format!("{name}.ohl"))).unwrap();
+        p.import(&line, "ana").unwrap();
+        let own = s.own[k].replace(&format!("\"{}\"", IDS[k]), "\"another-one\"");
+        p.put_library_file("ana", kind, FILES[k], &own).unwrap();
+        drop(p);
+        let (table, said) = s.run(&format!("{args} {name}.ohl"), "", None);
+        let note = format!("NOT CHECKED, NOT ON THE SAFE SIDE: the line of {name}.ohl");
+        assert!(said.contains(&note), "{kind}: {said}");
+        // (Its one file of types lacks the line's first type too.)
+        let lacks = ["acsr-drake-26-7", "\"type-01\"", "example-220-i"][k];
+        let read = said.split(&note).nth(1).unwrap();
+        assert!(read.contains(lacks), "{kind}: {said}");
+        assert!(!table.contains(to_other), "{kind}: {table}");
+        // The other project beside it is still checked.
+        let (table, said) = s.run(
+            &format!("{args} {name}.ohl --other-line cables.ohl"),
+            "",
+            None,
+        );
+        assert!(said.contains(&note), "{kind}: {said}");
+        assert!(table.contains(to_other), "{kind}: {table}");
+    }
 }

@@ -279,7 +279,7 @@ impl Entry {
                 "give the class scheme the points are classified by",
             ),
             Why::NoOtherLine => (
-                "no other line given".to_owned(),
+                "no wire of another line to check against".to_owned(),
                 "the wires can be nearer to another line's than required",
                 "give the other line",
             ),
@@ -453,7 +453,7 @@ impl Row<'_> {
             (Why::NoCasePair(a, b), _) => format!("case pair [{a}, {b}] not run"),
             (Why::NoPoints, _) => "no LiDAR points given".into(),
             (Why::NoClass, _) => "none of its classes in the scheme".into(),
-            (Why::NoOtherLine, _) => "no other line given".into(),
+            (Why::NoOtherLine, _) => "no wire of another line".into(),
             (Why::Other(t), _) => t.clone(),
         }
     }

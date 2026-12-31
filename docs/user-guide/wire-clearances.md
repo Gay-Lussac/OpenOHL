@@ -478,7 +478,8 @@ time it applies):
 line, in the weather case given (`--temperature`, `--ice-thickness`,
 `--wind-pressure`) or in several (`--weather FILE.ohlwc`, with an
 envelope over them and the case pairs), and **`--other-line FILE`**
-(repeatable) adds the wires of other lines for the `other_lines` rules
+(repeatable) adds the wires of other lines, a project's solved with its own
+libraries, for the `other_lines` rules
 ([Terrain and ground clearance](terrain.md),
 [Envelopes over weather cases](terrain.md#envelopes-over-weather-cases)).
 What the solve of another line's wires leaves out (a string without a weight

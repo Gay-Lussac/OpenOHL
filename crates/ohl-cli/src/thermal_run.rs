@@ -499,6 +499,7 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             other_lines: &[],
             structures: &libs.structures,
             insulators: &libs.insulators,
+            given: Default::default(),
             // Its terrain surfaces, for the ground rules naming one.
             project: crate::project::is_project(&a.file).then_some(a.file.as_path()),
             scope: scope.clone(),

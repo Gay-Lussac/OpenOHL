@@ -42,6 +42,7 @@ use ohl_terrain::Terrain;
 use ohl_weather::WeatherCase;
 
 use crate::chosen::Chosen;
+use crate::project::{GivenLibraries, Libraries};
 use crate::rule_stretches::{Ahead, Others, Place};
 
 /// Options of the clearance check.
@@ -66,8 +67,13 @@ pub struct Options<'a> {
     /// The wires checked: a rule that takes none of them does not apply.
     pub wires: &'a ohl_clearance::WiresChecked<'a>,
     pub other_lines: &'a [PathBuf],
+    /// The structure types and insulator assemblies another line's file is
+    /// read with: this line's.
     pub structures: &'a Path,
     pub insulators: &'a Path,
+    /// The libraries given by options: what another line's project does not
+    /// hold itself is read from them ([`OtherLine::of_project`]).
+    pub given: GivenLibraries<'a>,
     /// The project file the line is read from (its terrain surfaces, for
     /// the ground rules naming one); none: a line file.
     pub project: Option<&'a Path>,
@@ -103,6 +109,90 @@ fn read_along(line: &Line, (sections, jumpers): &WiresOn) -> Option<BTreeSet<Str
         .map(|s| s.id.clone())
         .collect();
     (!ids.is_empty() && ids.len() < line.sections.len()).then_some(ids)
+}
+
+/// Another line the rules measure to.
+pub(crate) struct OtherLine {
+    /// The file it was read from.
+    path: PathBuf,
+    pub(crate) line: Line,
+    /// The wires it is solved with: its project's; none (a line file): this
+    /// line's.
+    library: Option<ohl_cables::Library>,
+}
+
+impl OtherLine {
+    /// The wires it is solved with, `own` this line's.
+    pub(crate) fn wires<'a>(&'a self, own: &'a ohl_cables::Library) -> &'a ohl_cables::Library {
+        self.library.as_ref().unwrap_or(own)
+    }
+
+    /// `line` of the project `path` with the project's own libraries, its
+    /// routes' versions among them (as `ohl line` on that project reads them,
+    /// 2026-12-31; before, this line's). Of a kind the project does not hold,
+    /// the one `given`. `Err`: why they cannot be read; none is taken instead.
+    fn of_project(path: &Path, line: Line, given: GivenLibraries) -> Result<Self, String> {
+        let libs = Libraries::resolve(path, GivenLibraries::default())?;
+        let from = |kind: &str, own: &Path, given: Option<&Path>| match given {
+            Some(g) if libs.kind_folder(kind).is_none() => (g.to_path_buf(), true),
+            _ => (own.to_path_buf(), false),
+        };
+        let kinds = [
+            from("cables", &libs.cables, given.cables),
+            from("structures", &libs.structures, given.structures),
+            from("insulators", &libs.insulators, given.insulators),
+        ];
+        println!("other line {}:", path.display());
+        for ((p, option), source) in kinds.iter().zip(&libs.sources) {
+            match option {
+                true => println!("  {}: {} (as given)", kind_of(source), p.display()),
+                false => println!("  {source}"),
+            }
+        }
+        let [(cables, _), (structures, _), (insulators, _)] = &kinds;
+        let line = ohl_session::libraries::resolved(line, structures, insulators)?.0;
+        let library = crate::wires::load(cables)?;
+        let read = line.reading_wires();
+        let named: BTreeSet<&str> = (read.sections.iter().map(|s| s.cable.as_str()))
+            .chain(read.jumpers.iter().map(|j| j.cable.as_str()))
+            .filter(|c| library.get(c).is_none())
+            .collect();
+        if !named.is_empty() {
+            let named: Vec<&str> = named.into_iter().collect();
+            return Err(format!("no wire type {}", named.join(", ")));
+        }
+        drop(read);
+        Ok(Self {
+            path: path.to_path_buf(),
+            line,
+            library: Some(library),
+        })
+    }
+}
+
+/// Why a rule to other lines finds no wire of one.
+fn no_other_line(p: &Prepared) -> &'static str {
+    match p.other_unread.is_empty() {
+        true => "no other line: give --other-line FILE",
+        false => "the other line's libraries cannot be read (below)",
+    }
+}
+
+/// The kind of library a source of [`Libraries`] is of: "cables".
+fn kind_of(source: &str) -> &str {
+    source.split(':').next().unwrap_or(source)
+}
+
+/// That the line of the project `path` is not checked against, since its
+/// libraries cannot be read.
+fn other_line_unread(path: &Path, why: &str) -> String {
+    format!(
+        "the line of {}: its project's own libraries cannot be read ({why}). Left out: every \
+         wire of that line, no other library being taken for it. Unsafe: this line's wires can \
+         be nearer to them than required. Safe: put the libraries right in that project (`ohl \
+         line` on it reads the same ones), then check again",
+        path.display()
+    )
 }
 
 /// The points of the rules' classes one reading found.
@@ -297,7 +387,9 @@ pub struct Prepared {
     pub(crate) origin: [f64; 3],
     /// Classes of each rule (empty but for point rules).
     pub(crate) point_classes: Vec<Vec<u8>>,
-    pub(crate) other_lines: Vec<Line>,
+    pub(crate) other_lines: Vec<OtherLine>,
+    /// The other lines not checked against ([`other_line_unread`]).
+    other_unread: Vec<String>,
     /// The rule file's `[check]`: its method, and whether it asks for the
     /// structures' local conditions, are taken.
     asked: ohl_clearance::CheckScope,
@@ -415,15 +507,15 @@ impl Prepared {
         notes.extend(self.method_notes(&line));
         let line = self.by_method(line);
         for o in &mut self.other_lines {
-            let gives = ohl_line::local::has_local(o);
-            let (other, mut said) = take(o.clone());
+            let gives = ohl_line::local::has_local(&o.line);
+            let (other, mut said) = take(o.line.clone());
             // (They are solved by their own calculations. That structures
             // are taken as rigid is said once, with this line's notes.)
             ohl_clearance::solve_notes::add(
                 &mut said,
                 ohl_clearance::solve_notes::of(
                     &other,
-                    Some(library),
+                    Some(o.wires(library)),
                     [],
                     ohl_clearance::solve_notes::Check {
                         rigid: false,
@@ -434,7 +526,7 @@ impl Prepared {
             if gives || !said.is_empty() {
                 notes.extend(said.into_iter().map(|n| format!("{}: {n}", other.name)));
             }
-            *o = other;
+            o.line = other;
         }
         (line, asked, notes)
     }
@@ -920,16 +1012,32 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         }
         (None, None) => None,
     };
-    let mut other_lines = Vec::new();
+    let mut other_lines: Vec<OtherLine> = Vec::new();
+    let mut other_unread = Vec::new();
     for path in o.other_lines {
-        let other = crate::project::load_line(path)?;
-        other_lines.push(ohl_session::libraries::resolved(other, o.structures, o.insulators)?.0);
+        let line = crate::project::load_line(path)?;
+        if !crate::project::is_project(path) {
+            other_lines.push(OtherLine {
+                path: path.clone(),
+                line: ohl_session::libraries::resolved(line, o.structures, o.insulators)?.0,
+                library: None,
+            });
+            continue;
+        }
+        match OtherLine::of_project(path, line, o.given) {
+            Ok(other) => other_lines.push(other),
+            Err(why) => other_unread.push(other_line_unread(path, &why)),
+        }
+    }
+    // (Without a rule to other lines none is looked at.)
+    if !rules.iter().any(|r| r.target == Target::OtherLines) {
+        other_unread.clear();
     }
     // Voltages: every rule must have a requirement for each one it meets.
     let voltages = ohl_clearance::voltages_of(line)?;
     let mut other_voltages: Vec<Option<Potential>> = Vec::new();
     for other in &other_lines {
-        for p in ohl_clearance::voltages_of(other)? {
+        for p in ohl_clearance::voltages_of(&other.line)? {
             if !other_voltages.contains(&p) {
                 other_voltages.push(p);
             }
@@ -937,11 +1045,11 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     }
     if rules.iter().any(Rule::by_voltage) {
         println!("systems: {}", voltage_summary(line)?);
-        for (other, path) in other_lines.iter().zip(o.other_lines) {
+        for other in &other_lines {
             println!(
                 "  other line {}: {}",
-                path.display(),
-                voltage_summary(other)?
+                other.path.display(),
+                voltage_summary(&other.line)?
             );
         }
     }
@@ -1015,6 +1123,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         origin,
         point_classes,
         other_lines,
+        other_unread,
         asked,
         voltages,
         other_voltages,
@@ -1108,7 +1217,7 @@ pub fn not_checked<'a>(p: &Prepared, all: impl Iterator<Item = &'a CaseWires>) -
     if let Some(n) = outside_words(wires, &p.beside.bounds, WHOLE_LINE) {
         out.other(n);
     }
-    for words in &p.missing {
+    for words in p.missing.iter().chain(&p.other_unread) {
         out.other(words.clone());
     }
     out.merge(p.gone.clone());
@@ -1308,7 +1417,8 @@ pub(crate) fn other_lines_in(
     let to_others = (p.rules.iter())
         .filter(|r| ohl_clearance::applies(r, &case.name))
         .any(|r| r.target == Target::OtherLines);
-    for other in &p.other_lines {
+    for of in &p.other_lines {
+        let (other, library) = (&of.line, of.wires(library));
         let solved = ohl_line::solve::solve_line(other, library, case);
         let shapes: Vec<SectionShape> =
             ohl_clearance::implausible::real_sections(other, library, case, solved)
@@ -1505,8 +1615,7 @@ pub fn check(
                     ),
                     (Skipped::NoGround, None) =>
                         "NOT CHECKED: no ground: give --terrain, --lidar or --pointcloud".into(),
-                    (Skipped::NoOtherLines, _) =>
-                        "NOT CHECKED: no other line: give --other-line FILE".into(),
+                    (Skipped::NoOtherLines, _) => format!("NOT CHECKED: {}", no_other_line(p)),
                     _ => "NOT CHECKED: no points of its classes".to_owned(),
                 }
             ),
@@ -1651,7 +1760,7 @@ pub fn cross_cases(
                             );
                         }
                         _ if b.other.is_empty() => {
-                            println!("  no other line: give --other-line FILE")
+                            println!("  {}", no_other_line(p))
                         }
                         _ => {
                             let set = WireSet::new(b.other.clone(), reach);

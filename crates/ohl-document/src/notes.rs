@@ -901,6 +901,11 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("The wires are not in these heights"),
     ),
     (
+        "its project's own libraries cannot be read",
+        None,
+        Some("Another line is not checked against: its libraries cannot be read"),
+    ),
+    (
         "of the points checked. Sections NOT CHECKED",
         None,
         Some("The run ended early: the sections it had not finished are not checked"),

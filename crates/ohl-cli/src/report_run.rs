@@ -146,8 +146,9 @@ pub struct ReportArgs {
     /// every one).
     #[arg(long)]
     pub case: Option<String>,
-    /// Wires: another line's file (.ohl.json; repeatable), its wires the
-    /// targets of the rules to other lines (as `ohl line --other-line`).
+    /// Wires: another line's file (.ohl.json) or project (.ohl, solved with
+    /// its own libraries; repeatable), its wires the targets of the rules to
+    /// other lines (as `ohl line --other-line`).
     #[arg(long)]
     pub other_line: Vec<PathBuf>,
     /// Spans, departure: the condition of the wires: initial, creep, load
@@ -767,15 +768,13 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             if chosen.is_empty() {
                 return Err("--weather (and --case): no weather case to check".into());
             }
-            let libs = crate::project::Libraries::resolve(
-                &a.model.file,
-                crate::project::GivenLibraries {
-                    cables: a.model.library.as_deref(),
-                    structures: a.model.structures.as_deref(),
-                    insulators: a.model.insulators.as_deref(),
-                    sections: None,
-                },
-            )?;
+            let given = crate::project::GivenLibraries {
+                cables: a.model.library.as_deref(),
+                structures: a.model.structures.as_deref(),
+                insulators: a.model.insulators.as_deref(),
+                sections: None,
+            };
+            let libs = crate::project::Libraries::resolve(&a.model.file, given)?;
             let mut p = crate::clearance_run::prepare(
                 line,
                 &crate::clearance_run::Options {
@@ -795,6 +794,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                     other_lines: &a.other_line,
                     structures: &libs.structures,
                     insulators: &libs.insulators,
+                    given,
                     project: (a.model.file.extension().and_then(|e| e.to_str()) == Some("ohl"))
                         .then_some(a.model.file.as_path()),
                     scope: None,

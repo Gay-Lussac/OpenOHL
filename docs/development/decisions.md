@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (another project's line: its own libraries)
+
+Built, in active development (not approved yet). [Guide](../user-guide/terrain.md). No calculation and no file format changes.
+
+- **What was wrong:** `--other-line` of `ohl line` and of the wire clearances report solved the line of another project with this line's wires, structure types and insulator
+  assemblies. Under names both have, **the distances were those of another wire, without a word**: NOT ON THE SAFE SIDE where the other project's wire hangs lower above, or higher
+  below. Such checks against another project are to be run again.
+- **Now** another project's line is solved with that project's own libraries, its routes' own versions among them, and the output says where each came from. An option gives a
+  library to it only where its project holds none.
+- **What cannot be read is not replaced:** a library of the other project that does not read, or lacks an entry its line names, leaves that line NOT CHECKED, said with the rule's
+  result.
+- **A line file** given as another line takes this line's libraries, as before.
+
 ## 2026-12-31 (a ground nobody chose: the first opening, the LiDAR points on purpose, `ohl`)
 
 Built, in active development (not approved yet). [Guide](../user-guide/terrain-surfaces.md#no-ground-is-chosen).
