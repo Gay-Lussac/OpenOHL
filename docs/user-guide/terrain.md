@@ -861,6 +861,8 @@ between them. The same for a jumper. It comes from a typing error: 1 N for
 1000 N, or a jumper's length in millimetres. The check names it (*no usable
 solution: the wire of its span 1 hangs … from the straight line between its
 ends*). Correct its tension (**Project › Sections**) and run the check again.
+Since 2026-12-31 the views name such a jumper too, among what is not solved, and do
+not draw it; before, it hung kilometres deep in them, with its values.
 The other sections are checked as without it. Before, such a wire made the
 check look for points as far beside the whole line as it hangs low, until the
 computer had no memory left.

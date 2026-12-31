@@ -547,8 +547,8 @@ pub fn solved_of(line: &ohl_line::Line, solve: &ReferenceSolve) -> Solved {
         }
     }
     for (id, r) in &solve.jumpers {
-        match r {
-            Ok(j) => s.jumpers.push(j.clone()),
+        match ohl_loads::implausible::real_jumper(r.clone()) {
+            Ok(j) => s.jumpers.push(j),
             Err(e) => s.failed.push(format!("{id}: {e}")),
         }
     }

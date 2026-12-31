@@ -607,7 +607,8 @@ impl Solved {
     /// A section that lost some of its wire in the solve counts as not solved
     /// ([`ohl_loads::implausible`], 2026-12-29), with the jumpers on it: it is
     /// drawn dashed red, has no values, and every check that takes the views'
-    /// solution leaves it out and says so.
+    /// solution leaves it out and says so. So does a jumper hanging absurdly
+    /// deep (its length typed in millimetres): not drawn, named with why.
     fn refresh(&mut self, line: &Line, library: &ohl_cables::Library) {
         ohl_line::lookups::indexed(line, None, || self.refresh_indexed(line, library));
     }
@@ -645,13 +646,22 @@ impl Solved {
             })
             .collect();
         let lost = lost.keys().map(String::as_str).collect();
-        let hanging = ohl_loads::implausible::jumpers_on(line, &lost);
+        // The jumpers on such a section, and those whose own solution is no
+        // real wire (2026-12-31; `ohl` names them too).
+        let mut hanging = ohl_loads::implausible::jumpers_on(line, &lost);
         self.last_solved = self
             .unsolved
             .iter()
             .filter_map(|(id, _)| before.remove(id).map(|shape| (id.clone(), shape)))
             .collect();
         self.jumpers = self.live.jumper_shapes(line);
+        for j in &self.jumpers {
+            if !hanging.contains_key(&j.jumper)
+                && let Some(why) = ohl_loads::implausible::jumper(j)
+            {
+                hanging.insert(j.jumper.clone(), why);
+            }
+        }
         self.jumpers
             .retain(|j| jumper(&j.jumper) && !hanging.contains_key(&j.jumper));
         self.failed = (self.unsolved.iter())

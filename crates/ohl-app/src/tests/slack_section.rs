@@ -59,6 +59,66 @@ fn the_views_and_the_sections_table_have_it_as_not_solved() {
     assert!(sag > 100.0, "{sag}");
 }
 
+/// A jumper whose length is typed in millimetres (2026-12-31; before, it was
+/// drawn hanging kilometres deep, with its values): not solved for the views,
+/// in each section's own case too, and named with why, as `ohl` does.
+#[test]
+fn a_jumper_hanging_absurdly_deep_is_named_and_not_drawn() {
+    let deep = |name: &str, length: f64| {
+        synthetic_project_with(name, |line| {
+            let j = &mut line.jumpers[0];
+            (j.length, j.sag, j.tension) = (Some(length), None, None);
+        })
+    };
+    let mut model = deep("jumper-millimetres", 4500.0);
+    for c in model.cases.iter().filter(|c| c.ready) {
+        assert!(c.jumpers.is_empty(), "{}", c.case.name);
+        assert_eq!(c.shapes.len(), model.line.sections.len());
+        let failed = c.not_solved();
+        assert_eq!(failed.len(), 1, "{failed:?}");
+        let (id, why) = &failed[0];
+        assert_eq!(id, JUMPER);
+        assert!(
+            why.contains("no usable solution") && why.contains("its length first"),
+            "{why}"
+        );
+    }
+    let hang = |model: &model::Model| {
+        let (line, library) = (&model.line, &model.library);
+        let case = &model.cases[0].case;
+        let shapes: Vec<_> = (ohl_line::solve::solve_line(line, library, case).into_iter())
+            .map(Result::unwrap)
+            .collect();
+        ohl_line::jumper::solve_one_jumper(line, library, case, &shapes, &line.jumpers[0])
+    };
+    assert!(hang(&model).is_ok(), "solved, but no real wire");
+    model.want_own(&egui::Context::default());
+    for _ in 0..3000 {
+        if model.poll_own() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let own = &model.own.solved;
+    assert!(own.ready && own.jumpers.is_empty(), "{:?}", model.own.error);
+    let said = |f: &&String| f.starts_with(JUMPER) && f.contains("no usable solution");
+    assert_eq!(
+        own.failed.iter().filter(said).count(),
+        1,
+        "{:?}",
+        own.failed
+    );
+    // Of an ordinary length, it is drawn.
+    let model = deep("jumper-metres", 4.5);
+    assert!(
+        model
+            .cases
+            .iter()
+            .filter(|c| c.ready)
+            .all(|c| c.jumpers.len() == 1)
+    );
+}
+
 /// Edited to a slack one, it is drawn where it was; back, it is solved again.
 #[test]
 fn an_edit_makes_it_not_solved_and_back() {

@@ -8,6 +8,13 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (a jumper hanging absurdly deep is named in the views too)
+
+Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-section-whose-wire-hangs-absurdly-low). No number changes.
+
+- A jumper whose length is typed in millimetres solves, but hangs kilometres deep. The clearance checks and `ohl line` count it as not solved since 2026-12-29; the views
+  of OHL-Design drew it, with its values. Now they name it among what is not solved, with the reason, and do not draw it, in the case of each section's own too.
+
 ## 2026-12-31 (a state brought back leaves the routes' library releases)
 
 Built, in active development (not approved yet). [Guide](../user-guide/versions.md#routes-on-library-releases-of-their-own). No file format, protocol or schema
