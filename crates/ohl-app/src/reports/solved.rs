@@ -285,9 +285,10 @@ impl ReportsWindow {
         } else {
             Reads::Own
         };
-        let on = RunOn::of(model, &self.scope, reads);
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let (scope, ticked) = (self.scope.clone(), self.solves.local);
         let whole = model.line.clone();
-        let local = crate::local_solve::prepare(on.line(&whole), self.solves.local, purpose);
         let library = model.library.clone();
         let weather: Vec<ohl_weather::WeatherCase> =
             model.cases.iter().map(|c| c.case.clone()).collect();
@@ -331,6 +332,9 @@ impl ReportsWindow {
                 cancel: Some(token),
                 progress: &progress,
             };
+            let on = RunOn::of(&copy, &scope, reads);
+            drop(copy);
+            let local = crate::local_solve::prepare(on.line(&whole), ticked, purpose);
             let mut notes = on.notes();
             notes.extend(local.notes());
             let report = if kind == Kind::Spans {
@@ -568,10 +572,11 @@ impl ReportsWindow {
         checks: &Checks<'_>,
     ) {
         let ids = self.alignments_taken(model);
-        let a = ohl_reports::alignment_points::alignment_points(&model.line, ids.as_ref());
-        let title = ohl_reports::title_of(&model.line, "Line");
-        let report = ohl_reports::alignment_points::report(&a, &title, &ohl_drawing::today());
-        self.start_made(model, ctx, checks, report);
+        let line = model.line.clone();
+        self.start_drawn(model, ctx, checks, Kind::Alignments, move |title, date| {
+            let a = ohl_reports::alignment_points::alignment_points(&line, ids.as_ref());
+            ohl_reports::alignment_points::report(&a, title, date)
+        });
     }
 
     /// The alignments taken: those ticked and those of the routes ticked,

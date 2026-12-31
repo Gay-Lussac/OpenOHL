@@ -7399,3 +7399,36 @@ run, not in the frame of **Run**. The same command, one run each, other builds r
 | 20 | 657 ms | 16 ms | 1.70 s | 1.59 s |
 
 The rows are as many as before (2 388); the whole runs differ by no more than two runs beside other builds do.
+
+**Every other check too (2026-12-31).** The same for all the checks whose start still worked that out in the window's thread. How long **Run** holds the window: the same
+country, one route of 147 worked on, other builds running (load 6 to 72). *First*: with nothing kept of the line, as after an edit; *again*: a second start on the same line.
+
+| Check | 1 set: before, first / again | now | 2 sets: before, first / again | now |
+|---|---|---|---|---|
+| Galloping | 308 / 36 ms | 29 / 0 ms | 621 / 34 ms | 25 / 1 ms |
+| Ice shedding | 395 / 35 ms | 1 / 0 ms | 767 / 35 ms | 0 / 0 ms |
+| Ice shedding over time | 311 / 69 ms | 31 / 0 ms | 630 / 70 ms | 17 / 1 ms |
+| Internal clearances | 282 / 34 ms | 0 / 0 ms | 612 / 35 ms | 1 / 0 ms |
+| Conductor distances ¹ | 340 / 99 ms | 18 / 0 ms | 666 / 99 ms | 17 / 0 ms |
+| Conductor distances, wires nearby ¹ | 596 / 189 ms | 0 / 0 ms | 913 / 191 ms | 0 / 0 ms |
+| Distances under unequal wind ¹ ² | 508 / 1195 ms | 22 / 0 ms | 931 / 1131 ms | 14 / 0 ms |
+| Safety volumes ² | 7212 / 1290 ms | 0 / 0 ms | 13357 / 816 ms | 0 / 1 ms |
+| Stringing charts ² | 6447 / 803 ms | 58 / 5 ms | 13391 / 353 ms | 42 / 5 ms |
+| Wire fit ² | 5891 / 351 ms | 0 / 0 ms | 2134 / 36 ms | 0 / 1 ms |
+| Vegetation ² | 2416 / 35 ms | 0 / 1 ms | 685 / 36 ms | 0 / 1 ms |
+| Thermal rating, limits | 281 / 35 ms | 0 / 0 ms | 611 / 36 ms | 0 / 0 ms |
+| Thermal rating, at the current | 375 / 123 ms | 0 / 0 ms | 715 / 123 ms | 0 / 0 ms |
+| Report: danger trees | 37 / 35 ms | 0 / 0 ms | 37 / 35 ms | 0 / 0 ms |
+| Report: alignments | 226 / 217 ms | 5 / 0 ms | 221 / 219 ms | 4 / 0 ms |
+| Reports: line summary, criteria, heights, spans, departure angles, material, wire data | 292–325 / 38–42 ms | 8–11 / 5–8 ms | 621–643 / 38–40 ms | 8–15 / 5–13 ms |
+
+¹ Before: with the plugin loaded, some 65 ms, which the window does as it opens and *now* leaves out.
+² Before: measured while the run stopped before it, of the unequal wind or the safety volumes, still held the processor; not measured alone, where it can be less.
+
+The wire tensions and the strings were done before (0 ms). Not measured: the reports made of a last run (clearances, wires, galloping, thermal limits, structure loads, usage),
+which prepare no line. What is left of a first start is the choice of the sections, which the views have kept already where a line is shown.
+
+```bash
+OHL_BENCH_RUNS=start OHL_BENCH_CLOUD=sample-1 OHL_BENCH_FILE=country.ohl OHL_BENCH_SETS=2 OHL_BENCH_ROUTES=one \
+  cargo test --profile bench-fast -p ohl-app country_checks_benchmark -- --ignored --nocapture
+```

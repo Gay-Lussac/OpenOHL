@@ -134,12 +134,9 @@ impl ReportsWindow {
             .filter_map(|n| model.cases.iter().find(|c| &c.case.name == n))
             .map(|c| c.case.clone())
             .collect();
-        let on = RunOn::of(model, run.scope, Reads::Own);
-        let local =
-            crate::local_solve::prepare(on.line(&model.line), run.local, Purpose::Clearance);
-        let solved =
-            ohl_clearance::calculation::line_for(local.line(), report.settings.calculation)
-                .into_owned();
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let (scope, ticked) = (run.scope.clone(), run.local);
         let distance = run.distance;
         let (line, library) = (model.line.clone(), model.library.clone());
         let ground = model.ground_for_checks();
@@ -154,6 +151,13 @@ impl ReportsWindow {
             .time_limit(std::time::Duration::from_secs(3600))
             .cancel_token(self.job.cancel_token());
         self.job.start_at(ctx, model.revision(), asked, move || {
+            let on = RunOn::of(&copy, &scope, Reads::Own);
+            let local =
+                crate::local_solve::prepare(on.line(&copy.line), ticked, Purpose::Clearance);
+            drop(copy);
+            let solved =
+                ohl_clearance::calculation::line_for(local.line(), report.settings.calculation)
+                    .into_owned();
             let findings = Arc::new(report.findings());
             let sites = Arc::new(work_sites::work_sites(&*findings, distance));
             let names = Arc::new(report.span_names(&line));

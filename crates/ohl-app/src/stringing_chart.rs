@@ -100,6 +100,13 @@ enum Tab {
     Chart,
 }
 
+/// A run's answer.
+pub(crate) struct Charted {
+    pub chart: Chart,
+    /// What it covers ([`RunOn::notes`]).
+    pub covers: Vec<String>,
+}
+
 /// The Stringing chart window.
 pub struct StringingChartWindow {
     /// Shown.
@@ -114,9 +121,7 @@ pub struct StringingChartWindow {
     pub states: [bool; 4],
     /// The two numbers of waves.
     pub waves: [u32; 2],
-    pub(crate) job: Job<Chart>,
-    /// What the last run covered ([`RunOn::notes`]).
-    pub covers: Vec<String>,
+    pub(crate) job: Job<Charted>,
     /// Sections done in the run under way.
     done: Arc<AtomicUsize>,
     /// Sections in the run under way.
@@ -139,7 +144,6 @@ impl Default for StringingChartWindow {
             states: [true, false, false, false],
             waves: [3, 5],
             job: Job::default(),
-            covers: Vec::new(),
             done: Arc::default(),
             total: 0,
             tab: Tab::default(),
@@ -223,9 +227,9 @@ impl StringingChartWindow {
         let (Ok(options), Ok(ids)) = (self.options(), self.sections(model)) else {
             return;
         };
-        let on = RunOn::of(model, &self.scope, Reads::Own);
-        self.covers = on.notes();
-        let line = on.line(&model.line).clone();
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let scope = self.scope.clone();
         let library = model.library.clone();
         let done = Arc::new(AtomicUsize::new(0));
         self.done = done.clone();
@@ -234,6 +238,9 @@ impl StringingChartWindow {
         let token = self.job.cancel_token();
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {
+            let on = RunOn::of(&copy, &scope, Reads::Own);
+            let line = on.line(&copy.line).clone();
+            drop(copy);
             let progress = |n: usize| done.store(n, Ordering::Relaxed);
             let c = chart(
                 &line,
@@ -246,7 +253,10 @@ impl StringingChartWindow {
                     progress: &progress,
                 },
             );
-            Ok(c)
+            Ok(Charted {
+                chart: c,
+                covers: on.notes(),
+            })
         });
     }
 
@@ -307,7 +317,7 @@ impl StringingChartWindow {
                     run |= crate::revision::banner(ui, what, !self.job.running());
                 }
                 let made = match &self.job.result {
-                    Some(Ok(c)) => Some(c.sections.len()),
+                    Some(Ok(c)) => Some(c.chart.sections.len()),
                     _ => None,
                 };
                 let tab = check_ui::tabs(
@@ -490,7 +500,7 @@ impl StringingChartWindow {
     /// The Results tab: what was made, what is not on the safe side, the
     /// sections or one section's chart, the exports.
     fn results_ui(&mut self, ui: &mut egui::Ui) {
-        let c = match &self.job.result {
+        let Charted { chart: c, covers } = match &self.job.result {
             None => {
                 ui.label(egui::RichText::new("No chart yet: Run at the bottom.").weak());
                 return;
@@ -528,7 +538,7 @@ impl StringingChartWindow {
         // (No limit is compared.)
         let found = check_ui::Found::of(!failures.is_empty() || c.stopped, false);
         check_ui::verdict(ui, found, &text, false, &said);
-        check_ui::notes_in_sight(ui, "stringing-covers", &self.covers);
+        check_ui::notes_in_sight(ui, "stringing-covers", covers);
         // Not on the safe side: always written (check pages' §6).
         let mut notes = not_safe;
         notes.extend(ohl_construction::report::chart_definitions(c));
@@ -572,7 +582,7 @@ impl StringingChartWindow {
                 )
                 .clicked()
             {
-                self.status = save_html(c, &self.covers);
+                self.status = save_html(c, covers);
             }
         });
         self.shown = self.shown.min(c.sections.len().saturating_sub(1));
@@ -778,7 +788,7 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
             w.job.poll();
         }
-        let c = w.job.result.as_ref().unwrap().as_ref().unwrap();
+        let c = &w.job.result.as_ref().unwrap().as_ref().unwrap().chart;
         assert_eq!(c.sections.len(), 2);
         assert!(c.failures().is_empty(), "{:?}", c.failures());
         assert_eq!(section_rows(c).len(), 2);

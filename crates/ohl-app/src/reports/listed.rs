@@ -66,8 +66,9 @@ impl ReportsWindow {
         ctx: &egui::Context,
         checks: &Checks<'_>,
     ) {
-        let on = RunOn::of(model, &self.scope, Reads::Own);
-        let structures = on.checked().map(|ids| structures_of(&model.line, ids));
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let scope = self.scope.clone();
         let library = crate::parts_bill::library(model);
         let line = model.line.clone();
         let page_each = self.page_each;
@@ -80,6 +81,9 @@ impl ReportsWindow {
             if library.files.is_empty() {
                 return Err(crate::parts_bill::NO_LIBRARY.to_owned());
             }
+            let on = RunOn::of(&copy, &scope, Reads::Own);
+            drop(copy);
+            let structures = on.checked().map(|ids| structures_of(&line, ids));
             let bill = ohl_bom::parts::parts_bill(&line, &library);
             let missing = library.missing_references();
             let inp = ohl_reports::material::Inputs {
@@ -106,7 +110,9 @@ impl ReportsWindow {
         ctx: &egui::Context,
         checks: &Checks<'_>,
     ) {
-        let on = RunOn::of(model, &self.scope, Reads::Own);
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let scope = self.scope.clone();
         let line = model.line.clone();
         let library = model.library.clone();
         let at = LibraryKind::Cables.location(&model.sources);
@@ -116,6 +122,8 @@ impl ReportsWindow {
         let asked = self.asked(model, Kind::WireData, checks);
         self.job.start_at(ctx, model.revision(), asked, move || {
             let files = ohl_reports::wire_data::files(&at);
+            let on = RunOn::of(&copy, &scope, Reads::Own);
+            drop(copy);
             let inp = ohl_reports::wire_data::Inputs {
                 line: &line,
                 library: &library,

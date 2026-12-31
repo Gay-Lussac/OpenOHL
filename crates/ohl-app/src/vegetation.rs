@@ -1346,10 +1346,9 @@ impl VegetationWindow {
         // clearances), by the calculation chosen (2026-11-01; none: each
         // section's own).
         // On the scope's sections (each span's vegetation is its own).
-        let on = RunOn::of(model, &self.scope, Reads::Own);
-        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
-        let line = ohl_clearance::calculation::line_for(local.line(), self.settings.calculation)
-            .into_owned();
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let (scope, ticked) = (self.scope.clone(), self.local);
         let library = model.library.clone();
         let ground = model.ground_for_checks();
         let mut ground_notes: Vec<String> =
@@ -1367,7 +1366,7 @@ impl VegetationWindow {
         };
         let settings = self.settings.clone();
         let mut params = settings.params();
-        params.structures = line.solver.structures;
+        params.structures = model.line.solver.structures;
         let options = PositionOptions {
             swing_arc: settings.arc,
             wind_steps: settings.steps.stepped.then_some(settings.steps),
@@ -1421,6 +1420,11 @@ impl VegetationWindow {
             let budget = ohl_core::budget::Budget::new()
                 .time_limit(LIMIT)
                 .cancel_token(cancel.clone());
+            let on = RunOn::of(&copy, &scope, Reads::Own);
+            let local = crate::local_solve::prepare(on.line(&copy.line), ticked, LOCAL.0);
+            drop(copy);
+            let line = ohl_clearance::calculation::line_for(local.line(), settings.calculation)
+                .into_owned();
             let mut positions = ohl_clearance::positions::solve_positions(
                 &line, &library, &cases, options, &budget,
             )?;

@@ -268,23 +268,20 @@ impl IceSheddingWindow {
             return;
         }
         let (cases, checked) = self.extra.cases(model);
-        // The line with the local conditions when ticked.
-        // On the scope's sections, and those hanging beside them.
-        let on = RunOn::of(model, &self.scope, Reads::Structures);
-        let by = line_by(on.line(&model.line), self.extra.check().method);
-        let local = crate::local_solve::prepare(&by, self.local, LOCAL.0);
-        drop(by);
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let (scope, ticked) = (self.scope.clone(), self.local);
+        let method = self.extra.check().method;
         let taken = (self.extra.check()).taken_notes(
             &model.line,
             model.cases.iter().map(|c| c.case.name.as_str()),
         );
         let library = model.library.clone();
         let rules = self.rules.clone();
-        let targets = on.targets(&model.line);
         self.saving.stale = None;
         // How long this run is expected to take, for the next one's.
         let asked = self.asked();
-        let pace = self.expected.pace(model, &self.common, asked.clone());
+        let pace = self.expected.pace();
         let cancel = self.job.cancel_token();
         let gone = crate::check_ui::cases_not_in_project(model, &rules);
         let told = Arc::new(over_time::Told::default());
@@ -292,6 +289,30 @@ impl IceSheddingWindow {
         self.job.tell(move |elapsed| say.progress(elapsed));
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
+            // The line with the local conditions when ticked.
+            // On the scope's sections, and those hanging beside them.
+            let on = RunOn::of(&copy, &scope, Reads::Structures);
+            let targets = on.targets(&copy.line);
+            let dynamic = rules.iter().any(|r| r.method == Method::Dynamic);
+            let expected = (dynamic.then(|| {
+                engine::over_time::expected(&engine::Ask {
+                    line: on.line(&copy.line),
+                    library: &library,
+                    rules: &rules,
+                    cases: &cases,
+                    checked,
+                    solved: &[],
+                    failed: &[],
+                    filter: &Default::default(),
+                    keep: on.checked(),
+                    targets: targets.as_ref(),
+                })
+            }))
+            .flatten();
+            let by = line_by(on.line(&copy.line), method);
+            let local = crate::local_solve::prepare(&by, ticked, LOCAL.0);
+            drop(by);
+            drop(copy);
             let line = local.line();
             let (plan, mut notes) = engine::solves(&rules, &cases, checked);
             notes.splice(0..0, on.notes().into_iter().chain(local.with_reference()));
@@ -341,7 +362,7 @@ impl IceSheddingWindow {
             let mut report = engine::check_told(&ask, &told.jumps, &budget)?;
             report.notes.splice(0..0, notes);
             local.finish(LOCAL.1, started.elapsed());
-            pace.took(started.elapsed());
+            pace.took(started.elapsed(), expected);
             Ok(Arc::new(Report { report, rules }))
         });
     }

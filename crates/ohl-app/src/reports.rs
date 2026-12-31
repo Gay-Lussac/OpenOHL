@@ -971,14 +971,9 @@ impl ReportsWindow {
         }
         let kind = self.kind;
         let ids = self.sections(model).unwrap_or_default();
-        // The scope's sections: solved alone, listed on the whole line.
-        let on = RunOn::of(model, &self.scope, Reads::Own);
-        let whole = on.checked().is_none();
-        // The whole line's shapes, or the routes' worked on as drawn.
-        // (With the sections that did not solve and why.)
-        let solved = |c: &'_ crate::model::Solved| {
-            (c.ready || on.solved(c).is_some()).then(|| (c.shapes.clone(), c.unsolved.clone()))
-        };
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let scope = self.scope.clone();
         let line = model.line.clone();
         let library = model.library.clone();
         let ground = model.ground_for_checks();
@@ -1006,16 +1001,13 @@ impl ReportsWindow {
             .then(|| self.wire_case(model))
             .flatten()
             .and_then(|k| model.cases.get(k))
-            .map(|c| (c.case.clone(), solved(c)));
+            .cloned();
         // The structure types, for the equipment on them.
         let equipped = (model.types.as_ref())
             .filter(|_| kind == Kind::Heights && model.type_index.has_equipment())
             .map(|(types, _)| types.clone());
         // The case of the points: as solved now, else solved here.
-        let case = model
-            .cases
-            .get(self.case)
-            .map(|c| (c.case.clone(), solved(c)));
+        let case = model.cases.get(self.case).cloned();
         let weather: Vec<ohl_weather::WeatherCase> =
             model.cases.iter().map(|c| c.case.clone()).collect();
         let weather_source = model
@@ -1041,6 +1033,19 @@ impl ReportsWindow {
                 terrain: t,
                 words: &ground_words,
             });
+            // The scope's sections: solved alone, listed on the whole line.
+            let on = RunOn::of(&copy, &scope, Reads::Own);
+            drop(copy);
+            let whole = on.checked().is_none();
+            // The whole line's shapes, or the routes' worked on as drawn.
+            // (With the sections that did not solve and why.)
+            let solved = |c: &crate::model::Solved| {
+                let shapes = (c.ready || on.solved(c).is_some())
+                    .then(|| (c.shapes.clone(), c.unsolved.clone()));
+                (c.case.clone(), shapes)
+            };
+            let wire_case = wire_case.map(|c| solved(&c));
+            let case = case.map(|c| solved(&c));
             let crs = line.crs.clone();
             let made = match kind {
                 Kind::Criteria => {

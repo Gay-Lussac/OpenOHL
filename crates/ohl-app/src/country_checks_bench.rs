@@ -16,6 +16,9 @@
 //! # OHL_BENCH_ROUTE=ID         the one (default: the one of middle size)
 //! # OHL_BENCH_SETS=N          the routes take N parameter sets in turn, the
 //! #                            strings' stiffness of each another (default 1)
+//! # OHL_BENCH_CLOUD=NAME      the point cloud read, of several
+//! # OHL_BENCH_RUNS=start      the starts alone, how long each holds the
+//! #                            window: right after a change of the line, again
 //! # OHL_BENCH_ONLY=TEXT        the checks whose name holds it, or run-on:
 //! #                            what a run prepares at Run, ten times
 //! ```
@@ -27,6 +30,15 @@ use eframe::egui;
 use crate::job::Job;
 use crate::model::{self, Model, Sources, ViewPrefs};
 
+/// Whether only the starts are timed.
+fn starts_only() -> bool {
+    ohl_core::env::var("OHL_BENCH_RUNS").is_ok_and(|v| v == "start")
+}
+
+fn held_words(held: Duration) -> String {
+    format!("{:>5.0} ms", held.as_secs_f64() * 1e3)
+}
+
 /// Waits for a run: how long its start held the window up, how long it
 /// took in all, and what it answered.
 fn answer<T: Send + 'static>(
@@ -35,11 +47,15 @@ fn answer<T: Send + 'static>(
     job: &mut Job<T>,
     words: impl Fn(&T) -> String,
 ) -> String {
+    if starts_only() {
+        job.stop();
+        return held_words(held);
+    }
     while job.result.is_none() {
         job.poll();
-        if started.elapsed() > Duration::from_secs(1800) {
+        if started.elapsed() > Duration::from_secs(300) {
             job.stop();
-            return "stopped after 30 min".into();
+            return "stopped after 5 min".into();
         }
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -71,6 +87,15 @@ fn middle_route(m: &Model) -> String {
     n[n.len() / 2].1.clone()
 }
 
+/// The Vegetation window with an invented 8 m in case `case`.
+fn vegetation(case: usize) -> crate::vegetation::VegetationWindow {
+    let mut w = crate::vegetation::VegetationWindow::default();
+    w.show(0);
+    w.settings.clearance = ohl_clearance::rules::Requirement::Fixed(8.0);
+    w.cases = vec![case];
+    w
+}
+
 #[test]
 #[ignore = "benchmark: run optimised with --ignored --nocapture and OHL_BENCH_FILE"]
 fn country_checks_benchmark() {
@@ -84,6 +109,9 @@ fn country_checks_benchmark() {
     let only = var("OHL_BENCH_ONLY").unwrap_or_default();
     let mut m = model::load(
         Sources {
+            // (Of several clouds one is named: `FILE.ohl#sample-1`.)
+            pointcloud: var("OHL_BENCH_CLOUD")
+                .map(|name| format!("{}#{name}", file.to_string_lossy())),
             file: file.into(),
             library: Some(crate::tests::root().join("libraries/cables")),
             weather: Some(crate::tests::root().join("examples/synthetic-line/weather-cases.ohlwc")),
@@ -152,7 +180,15 @@ fn country_checks_benchmark() {
                 ohl_core::units::Temperature::from_celsius(case.temperature.celsius() + 1e-3);
             *c = model::Solved::pending(case).into();
         }
-        println!("{name:<32} {}", f(&m));
+        // (Nothing kept of the line, as after a change of it.)
+        m.kept = std::sync::Arc::default();
+        let first = f(&m);
+        if starts_only() {
+            std::thread::sleep(Duration::from_secs(1));
+            println!("{name:<32} {first}, again {}", f(&m));
+        } else {
+            println!("{name:<32} {first}");
+        }
     };
     // What a run of each kind prepares before it starts (on the window's
     // thread), ten times.
@@ -195,6 +231,23 @@ fn country_checks_benchmark() {
         w.rules = rules.ice_shedding_rules;
         timed!(w, m, |r| format!("{} pairs", r.report.rows.len()))
     });
+    // (Its start alone: the jumps of a route over time take minutes.)
+    run("ice shedding over time, stopped", &mut |m| {
+        let mut rules =
+            ohl_clearance::rules::RuleSet::load(&ex.join("ice-shedding-rules.ohlr")).unwrap();
+        for r in &mut rules.ice_shedding_rules {
+            r.cases = case(iced);
+            r.bare = None;
+            r.method = ohl_clearance::ice_shedding::Method::Dynamic;
+        }
+        let mut w = crate::ice_shedding::IceSheddingWindow::default();
+        w.rules = rules.ice_shedding_rules;
+        let t = Instant::now();
+        w.start(m, &ctx);
+        let held = t.elapsed();
+        w.job.stop();
+        held_words(held)
+    });
     run("wire tensions", &mut |m| {
         let mut w: crate::wire_tensions::WireTensionsWindow =
             crate::check_ui::with_rules(vec![ohl_clearance::tension::TensionRule {
@@ -233,14 +286,18 @@ fn country_checks_benchmark() {
         .join("target/wasm32-wasip2/release/check_distance.wasm")
         .exists()
     {
-        for (name, nearby) in [
-            ("conductor distances", false),
-            ("conductor distances, nearby", true),
+        use crate::phase_distance::{Kind, PhaseDistanceWindow};
+        for (name, kind, nearby) in [
+            ("conductor distances", Kind::Span, false),
+            ("conductor distances, nearby", Kind::Span, true),
+            ("unequal wind", Kind::UnequalWind, false),
         ] {
             run(name, &mut |m| {
-                let mut w = crate::phase_distance::PhaseDistanceWindow::default();
+                let mut w = PhaseDistanceWindow::new(kind);
                 w.cases = [windy].into();
                 w.settings.nearby = nearby;
+                // (Loaded as the window opens.)
+                w.ensure_plugin(m);
                 timed!(w, m, |r| format!("{} pairs", r.pairs))
             });
         }
@@ -253,11 +310,85 @@ fn country_checks_benchmark() {
     });
     run("stringing charts", &mut |m| {
         let mut w = crate::stringing_chart::StringingChartWindow::default();
-        timed!(w, m, |r| format!("{} sections", r.sections.len()))
+        timed!(w, m, |r| format!("{} sections", r.chart.sections.len()))
     });
+    run("wire fit", &mut |m| {
+        let mut w = crate::wirefit::WireFitWindow::default();
+        timed!(w, m, |r| format!("{} notes", r.notes.len()))
+    });
+    // The vegetation, and the danger trees of its run.
+    run("vegetation", &mut |m| {
+        let mut w = vegetation(windy);
+        timed!(w, m, |r| format!("{} points", r.points))
+    });
+    run("report: danger trees", &mut |m| {
+        let mut v = vegetation(windy);
+        let t = Instant::now();
+        v.start(m, &ctx);
+        while v.job.result.is_none() && t.elapsed() < Duration::from_secs(300) {
+            v.job.poll();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let checks = crate::reports::Checks {
+            vegetation: crate::reports::VegetationRun::of(&v).map(|r| (r, None)),
+            ..Default::default()
+        };
+        let mut w = crate::reports::ReportsWindow::default();
+        w.kind = crate::reports::Kind::DangerTrees;
+        let t = Instant::now();
+        w.start(m, &ctx, &checks);
+        let held = t.elapsed();
+        answer(t, held, &mut w.job, |r| r.verdict.clone())
+    });
+    // (To the points of the vegetation, so that no ground is read.)
+    for (name, mode) in [
+        ("thermal: limits", crate::thermal::ClearanceMode::Limit),
+        (
+            "thermal: at the current",
+            crate::thermal::ClearanceMode::AtCurrent,
+        ),
+    ] {
+        run(name, &mut |m| {
+            let rules = ohl_clearance::RuleSet::parse(
+                "[[rule]]\nname = \"invented\"\ntarget = \"points\"\nroles = [\"vegetation\"]\nradial = \"3 m\"\n",
+            )
+            .unwrap()
+            .rules;
+            let mut w = crate::thermal::ThermalWindow::default();
+            w.mode = mode;
+            w.current = Some(600.0);
+            let t = Instant::now();
+            w.start(m, rules, &ctx);
+            let held = t.elapsed();
+            if starts_only() {
+                return held_words(held);
+            }
+            while w.running() {
+                std::thread::sleep(Duration::from_millis(5));
+                w.poll();
+            }
+            let n = match mode {
+                crate::thermal::ClearanceMode::Limit => w.limits.map(|r| r.map(|l| l.len())),
+                crate::thermal::ClearanceMode::AtCurrent => {
+                    w.checks.map(|c| c.result.map(|r| r.len()))
+                }
+            };
+            format!(
+                "{:>8.2} s (the window held {:.0} ms): {n:?} sections",
+                t.elapsed().as_secs_f64(),
+                held.as_secs_f64() * 1e3
+            )
+        });
+    }
     for (name, kind) in [
         ("report: line summary", crate::reports::Kind::Summary),
+        ("report: criteria", crate::reports::Kind::Criteria),
         ("report: heights", crate::reports::Kind::Heights),
+        ("report: spans", crate::reports::Kind::Spans),
+        ("report: departure", crate::reports::Kind::Departure),
+        ("report: alignments", crate::reports::Kind::Alignments),
+        ("report: material", crate::reports::Kind::Material),
+        ("report: wire data", crate::reports::Kind::WireData),
     ] {
         run(name, &mut |m| {
             let mut w = crate::reports::ReportsWindow::default();

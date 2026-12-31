@@ -62,14 +62,15 @@ pub(super) struct Expected {
 
 /// Tells how long a run took, against what was expected of it.
 pub(super) struct Pace {
-    expected: Option<f64>,
     last: Arc<Mutex<Option<f64>>>,
 }
 
 impl Pace {
-    /// A run that ended took so long.
-    pub(super) fn took(&self, time: Duration) {
-        if let (Some(e), Ok(mut last)) = (self.expected.filter(|e| *e > 0.0), self.last.lock()) {
+    /// A run that ended took so long, `expected` before it
+    /// ([`engine::expected`]).
+    pub(super) fn took(&self, time: Duration, expected: Option<Planned>) {
+        let expected = expected.map(|p| p.seconds[1]).filter(|e| *e > 0.0);
+        if let (Some(e), Ok(mut last)) = (expected, self.last.lock()) {
             *last = Some(time.as_secs_f64() / e);
         }
     }
@@ -99,9 +100,8 @@ impl Expected {
     }
 
     /// For a run about to start.
-    pub(super) fn pace(&mut self, model: &Model, w: &Window, asked: Asked) -> Pace {
+    pub(super) fn pace(&self) -> Pace {
         Pace {
-            expected: self.known(model, w, asked).map(|p| p.seconds[1]),
             last: self.last.clone(),
         }
     }

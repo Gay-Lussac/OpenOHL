@@ -52,6 +52,7 @@ fn stringing_chart_window() {
             .unwrap()
             .as_ref()
             .unwrap();
+        let c = &c.chart;
         assert_eq!(c.sections.len(), 3);
         assert!(c.failures().is_empty(), "{:?}", c.failures());
         assert_eq!(c.sections[0].states.len(), 2);

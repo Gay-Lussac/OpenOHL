@@ -625,81 +625,14 @@ impl InternalClearancesWindow {
             ));
             return;
         }
-        // The line with the local conditions when ticked (the wind for
-        // clearances).
-        // The structures and their strings as drawn: the body is not
-        // deflected in the check (a reference state set aside, said).
-        // On the structures of the scope's sections, with every wire there.
-        let on = RunOn::of(model, &self.scope, Reads::Structures);
-        let drawn = on
-            .line(&model.line)
-            .as_drawn(crate::structure_reference::INTERNAL_AS_DRAWN);
-        let local = crate::local_solve::prepare(&drawn, self.local, LOCAL.0);
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let types = model.types.clone();
+        let (scope, ticked) = (self.scope.clone(), self.local);
         let library = model.library.clone();
         let rules = self.rules.clone();
-        // (Each structure's body its route's version of the type.)
-        let reading = ohl_loads::route_types::reading_types(on.line(&model.line));
-        let mut bodies = ohl_clearance::internal::structure_bodies(&reading, &model.bodies);
-        if on.reads_targets() {
-            bodies.retain(|b| on.checks_at(&b.structure));
-        }
-        // The volumes on the strings: the String library's, the strings'
-        // own merged in.
-        let empty = ohl_structures::InsulatorLibrary::default();
-        let fits = internal::string_fits(
-            on.line(&model.line),
-            model.types.as_ref().map_or(&empty, |(_, i)| i),
-        );
-        // Strings that lost the shapes their type gives them (2026-12-27).
-        let with_body: std::collections::HashSet<&str> =
-            bodies.iter().map(|b| b.structure.as_str()).collect();
-        let lost = model.types.as_ref().map_or_else(Vec::new, |(t, i)| {
-            internal_shapes::lost(&reading, t, i, |id| with_body.contains(id))
-        });
-        drop(with_body);
-        // The equipment on them, measured to as the members (2026-12-28).
-        let equipment = match &model.types {
-            Some((types, _)) if model.type_index.has_equipment() => {
-                internal_equipment::place(&mut bodies, &reading, types)
-            }
-            _ => Vec::new(),
-        };
-        drop(reading);
-        let filter = ohl_weather::CaseFilter::default();
-        let kept = on.clone();
-        let scoped = move |s: crate::model::Solved| {
-            let mut s = kept.exact_only(s);
-            if !kept.reads_targets() {
-                s.shapes.retain(|x| kept.checks(&x.section));
-            }
-            s
-        };
-        // The structures' wind study (decided 2026-11-04) with Use local
-        // conditions ticked; its runs on the line as it is (the study's
-        // pressure in place of the case's, not times the structures'
-        // factors for clearances).
         let check = self.rule_set().check.unwrap_or_default();
-        let mut study = if self.local {
-            wind_study(on.line(&model.line), &bodies, &cases, &check)
-        } else {
-            WindStudy::default()
-        };
-        let studies = model
-            .line
-            .structures
-            .iter()
-            .filter(|s| s.local.wind_study.is_some())
-            .filter(|s| !on.reads_targets() || on.checks_at(&s.id))
-            .count();
-        if !self.local && studies > 0 {
-            study.notes.push(format!(
-                "wind study of {studies} structure(s) not taken: Use local conditions unticked"
-            ));
-        }
-        study
-            .notes
-            .extend(group_study_note(&crate::case_groups::groups(model)));
-        let base = (!study.at.is_empty()).then(|| on.line(&model.line).clone());
+        let group_study = group_study_note(&crate::case_groups::groups(model));
         let cancel = self.job.cancel_token();
         let mut gone = crate::check_ui::cases_not_in_project(model, &self.rules);
         let rest = self.not_taken(&model.line);
@@ -711,6 +644,77 @@ impl InternalClearancesWindow {
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
+            // The line with the local conditions when ticked (the wind for
+            // clearances).
+            // The structures and their strings as drawn: the body is not
+            // deflected in the check (a reference state set aside, said).
+            // On the structures of the scope's sections, with every wire there.
+            let on = RunOn::of(&copy, &scope, Reads::Structures);
+            let drawn =
+                (on.line(&copy.line)).as_drawn(crate::structure_reference::INTERNAL_AS_DRAWN);
+            let local = crate::local_solve::prepare(&drawn, ticked, LOCAL.0);
+            drop(drawn);
+            // (Each structure's body its route's version of the type.)
+            let reading = ohl_loads::route_types::reading_types(on.line(&copy.line));
+            let mut bodies = ohl_clearance::internal::structure_bodies(&reading, &copy.bodies);
+            if on.reads_targets() {
+                bodies.retain(|b| on.checks_at(&b.structure));
+            }
+            // The volumes on the strings: the String library's, the strings'
+            // own merged in.
+            let empty = ohl_structures::InsulatorLibrary::default();
+            let fits = internal::string_fits(
+                on.line(&copy.line),
+                types.as_ref().map_or(&empty, |(_, i)| i),
+            );
+            // Strings that lost the shapes their type gives them (2026-12-27).
+            let with_body: std::collections::HashSet<&str> =
+                bodies.iter().map(|b| b.structure.as_str()).collect();
+            let lost = types.as_ref().map_or_else(Vec::new, |(t, i)| {
+                internal_shapes::lost(&reading, t, i, |id| with_body.contains(id))
+            });
+            drop(with_body);
+            // The equipment on them, measured to as the members (2026-12-28).
+            let equipment = match &types {
+                Some((types, _)) if copy.type_index.has_equipment() => {
+                    internal_equipment::place(&mut bodies, &reading, types)
+                }
+                _ => Vec::new(),
+            };
+            drop(reading);
+            let filter = ohl_weather::CaseFilter::default();
+            let kept = on.clone();
+            let scoped = move |s: crate::model::Solved| {
+                let mut s = kept.exact_only(s);
+                if !kept.reads_targets() {
+                    s.shapes.retain(|x| kept.checks(&x.section));
+                }
+                s
+            };
+            // The structures' wind study (decided 2026-11-04) with Use local
+            // conditions ticked; its runs on the line as it is (the study's
+            // pressure in place of the case's, not times the structures'
+            // factors for clearances).
+            let mut study = if ticked {
+                wind_study(on.line(&copy.line), &bodies, &cases, &check)
+            } else {
+                WindStudy::default()
+            };
+            let studies = copy
+                .line
+                .structures
+                .iter()
+                .filter(|s| s.local.wind_study.is_some())
+                .filter(|s| !on.reads_targets() || on.checks_at(&s.id))
+                .count();
+            if !ticked && studies > 0 {
+                study.notes.push(format!(
+                    "wind study of {studies} structure(s) not taken: Use local conditions unticked"
+                ));
+            }
+            study.notes.extend(group_study);
+            let base = (!study.at.is_empty()).then(|| on.line(&copy.line).clone());
+            drop(copy);
             let line = local.line();
             let mut solved = Vec::new();
             let mut notes = on.notes();

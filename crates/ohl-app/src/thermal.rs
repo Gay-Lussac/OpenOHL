@@ -152,12 +152,24 @@ enum Answer {
     Checks(Result<Vec<SectionCheck>, String>),
 }
 
+/// What a run worked out of its line before its first solve.
+struct RunOf {
+    /// What it covers ([`RunOn::notes`]).
+    covers: Vec<String>,
+    /// See [`ThermalWindow::by_notes`].
+    by_notes: Option<Vec<String>>,
+    /// Of a check at the current: the temperatures, and the ambient case
+    /// each section is checked in.
+    at_current: Option<(Vec<SectionHeat>, Vec<Option<usize>>)>,
+}
+
 /// A clearance run under way.
 struct Job {
-    rx: Receiver<Answer>,
+    rx: Receiver<(Answer, Option<RunOf>)>,
     /// Sections done.
     done: Arc<AtomicUsize>,
-    sections: usize,
+    /// Sections rated (0: not counted yet).
+    sections: Arc<AtomicUsize>,
     cancel: CancelToken,
     started: Instant,
     mode: ClearanceMode,
@@ -506,20 +518,29 @@ impl ThermalWindow {
         let Some(job) = &self.job else {
             return;
         };
-        let r = match job.rx.try_recv() {
+        let (r, of) = match job.rx.try_recv() {
             Ok(r) => r,
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => match job.mode {
-                ClearanceMode::Limit => {
-                    Answer::Limits(Err("the search stopped".into()), Ok(Vec::new()))
-                }
-                ClearanceMode::AtCurrent => Answer::Checks(Err("the check stopped".into())),
+                ClearanceMode::Limit => (
+                    Answer::Limits(Err("the search stopped".into()), Ok(Vec::new())),
+                    None,
+                ),
+                ClearanceMode::AtCurrent => (Answer::Checks(Err("the check stopped".into())), None),
             },
         };
         let took = job.started.elapsed();
-        let sections = job.sections.max(1);
+        let sections = job.sections.load(Ordering::Relaxed);
+        let mut at_current = None;
+        if let Some(of) = of {
+            self.covers = of.covers;
+            self.by_notes = of.by_notes;
+            at_current = of.at_current;
+        }
         match r {
             Answer::Limits(r, drawn) => {
+                self.searched = sections;
+                self.limit_run.notes.splice(0..0, self.covers.clone());
                 match drawn {
                     Ok(d) => self.limit_run.drawn = d,
                     Err(e) => (self.limit_run.notes).push(format!("Cross-sections not drawn: {e}")),
@@ -549,14 +570,17 @@ impl ThermalWindow {
                             "thermal: clearance at the current of {} sections in {took:.1?}",
                             v.len()
                         );
-                        self.per_solve = Some(took / sections as u32);
+                        self.per_solve = Some(took / sections.max(1) as u32);
                     }
                     Err(e) => log::warn!("thermal: {e}"),
                 }
                 self.took_check = Some(took);
-                if let Some(c) = &mut self.checks {
-                    c.result = r;
-                }
+                let (heats, cases) = at_current.unwrap_or_default();
+                self.checks = Some(CurrentCheck {
+                    heats,
+                    cases,
+                    result: r,
+                });
                 self.stamp_check.arrived();
             }
         }
@@ -702,7 +726,6 @@ impl ThermalWindow {
             return;
         };
         self.see_rules(Some(&rules));
-        let only = self.scope.keeps_on(model);
         let mode = self.mode;
         let sizes = crate::run_points::sizes();
         // The ground of the ground rules, named with the results as the
@@ -715,71 +738,39 @@ impl ThermalWindow {
                 .map(|r| (r.name.as_str(), r.surface.as_deref())),
         );
         let missing = crate::clearance::missing_points(model, &rules);
-        // At the current: the temperatures first (microseconds each).
-        let temps: Vec<(String, f64)> = match mode {
-            ClearanceMode::Limit => Vec::new(),
+        let asked = self.asked(model);
+        match mode {
+            ClearanceMode::Limit => {
+                self.stamp.started(model.revision(), asked);
+                self.limits = None;
+            }
             ClearanceMode::AtCurrent => {
-                let heats = ohl_thermal::sections::section_temperatures(
-                    &model.line,
-                    &model.library,
-                    self.method,
-                    self.cases(),
-                    self.current_source(),
-                    only.as_ref(),
-                );
-                let cases: Vec<Option<usize>> = heats
-                    .iter()
-                    .map(|h| match self.check_case {
-                        None => h.hottest().map(|(k, _)| k),
-                        Some(k) => h.in_case(k).map(|_| k),
-                    })
-                    .collect();
-                let temps = heats
-                    .iter()
-                    .zip(&cases)
-                    .filter_map(|(h, k)| Some((h.section.clone(), h.in_case((*k)?)?)))
-                    .collect();
-                self.checks = Some(CurrentCheck {
-                    heats,
-                    cases,
-                    result: Err("not run yet".into()),
-                });
-                let asked = self.asked(model);
                 self.stamp_check.started(model.revision(), asked);
-                temps
+                self.checks = None;
             }
-        };
-        if mode == ClearanceMode::Limit {
-            let asked = self.asked(model);
-            self.stamp.started(model.revision(), asked);
-            self.limits = None;
         }
-        // On the scope's sections (each section on its own).
-        let on = RunOn::of(model, &self.scope, Reads::Own);
-        self.covers = on.notes();
+        // (What it covers and leaves out arrives with it.)
+        (self.covers, self.by_notes) = (Vec::new(), None);
         self.check_notes = check_notes(&self.file_check, &model.line, &base);
-        self.by_notes = match line_by(&model.line, self.file_check.method) {
-            Cow::Owned(l) => {
-                let of = ohl_thermal::limit::line_notes(&l, &model.library, only.as_ref());
-                Some(of)
-            }
-            Cow::Borrowed(_) => None,
-        };
         if mode == ClearanceMode::Limit {
+            // (What it covers put first as it arrives.)
             self.limit_run = LimitRun {
                 base: base.name.clone(),
                 options: self.options,
                 drawn: Vec::new(),
-                notes: (self.covers.iter())
-                    .chain(&self.ground_notes)
+                notes: (self.ground_notes.iter())
                     .chain(&self.check_notes)
                     .cloned()
                     .collect(),
                 by: self.file_check.method,
             };
         }
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let scope = self.scope.clone();
+        let (method, ambient) = (self.method, self.cases().to_vec());
+        let (current, check_case) = (self.current_source(), self.check_case);
         let by = self.file_check.method;
-        let line = line_by(on.line(&model.line), by).into_owned();
         let library = model.library.clone();
         let ground = model.ground_for_checks();
         // The surfaces the ground rules name (read on the run's thread).
@@ -798,19 +789,57 @@ impl ThermalWindow {
         let cancel = CancelToken::new();
         let (tx, rx) = channel();
         let (c, d, token) = (ctx.clone(), done.clone(), cancel.clone());
-        let sections = match mode {
-            // (Each version of a section's wire on its own.)
-            ClearanceMode::Limit => ohl_thermal::sections::ratings(&line, only.as_ref()),
-            ClearanceMode::AtCurrent => {
-                let on = temps.iter().map(|(id, _)| id.clone()).collect();
-                ohl_thermal::sections::ratings(&line, Some(&on))
-            }
-        };
-        if mode == ClearanceMode::Limit {
-            self.searched = sections;
-        }
+        let counted = Arc::new(AtomicUsize::new(0));
+        let count = counted.clone();
         let whole = ohl_clearance::CheckScope::default();
         std::thread::spawn(move || {
+            let only = scope.keeps_on(&copy);
+            // At the current: the temperatures first (microseconds each).
+            let at_current = (mode == ClearanceMode::AtCurrent).then(|| {
+                let heats = ohl_thermal::sections::section_temperatures(
+                    &copy.line,
+                    &library,
+                    method,
+                    &ambient,
+                    current,
+                    only.as_ref(),
+                );
+                let cases: Vec<Option<usize>> = heats
+                    .iter()
+                    .map(|h| match check_case {
+                        None => h.hottest().map(|(k, _)| k),
+                        Some(k) => h.in_case(k).map(|_| k),
+                    })
+                    .collect();
+                (heats, cases)
+            });
+            let temps: Vec<(String, f64)> = (at_current.iter())
+                .flat_map(|(heats, cases)| heats.iter().zip(cases))
+                .filter_map(|(h, k)| Some((h.section.clone(), h.in_case((*k)?)?)))
+                .collect();
+            // On the scope's sections (each section on its own).
+            let on = RunOn::of(&copy, &scope, Reads::Own);
+            let of = RunOf {
+                covers: on.notes(),
+                by_notes: match line_by(&copy.line, by) {
+                    Cow::Owned(l) => {
+                        Some(ohl_thermal::limit::line_notes(&l, &library, only.as_ref()))
+                    }
+                    Cow::Borrowed(_) => None,
+                },
+                at_current,
+            };
+            let line = line_by(on.line(&copy.line), by).into_owned();
+            drop(copy);
+            let sections = match mode {
+                // (Each version of a section's wire on its own.)
+                ClearanceMode::Limit => ohl_thermal::sections::ratings(&line, only.as_ref()),
+                ClearanceMode::AtCurrent => {
+                    let on = temps.iter().map(|(id, _)| id.clone()).collect();
+                    ohl_thermal::sections::ratings(&line, Some(&on))
+                }
+            };
+            count.store(sections, Ordering::Relaxed);
             // What the rules check against, then the run.
             let run = |targets: &mut Targets| -> Answer {
                 let mut progress = |k: usize, _: usize| {
@@ -983,13 +1012,13 @@ impl ThermalWindow {
                 }
                 Ok(answer)
             });
-            let _ = tx.send(answer.unwrap_or_else(fail));
+            let _ = tx.send((answer.unwrap_or_else(fail), Some(of)));
             c.request_repaint();
         });
         self.job = Some(Job {
             rx,
             done,
-            sections,
+            sections: counted,
             cancel,
             started: Instant::now(),
             mode,
@@ -1925,8 +1954,11 @@ fn run_ui(
     };
     let running = w.job.as_ref().map(|job| {
         let done = job.done.load(Ordering::Relaxed);
-        let mut p = check_ui::Progress::of(job.started.elapsed(), done, job.sections);
-        p.text = format!("section {done} of {}; {}", job.sections, p.text);
+        let sections = job.sections.load(Ordering::Relaxed);
+        let mut p = check_ui::Progress::of(job.started.elapsed(), done, sections);
+        if sections > 0 {
+            p.text = format!("section {done} of {sections}; {}", p.text);
+        }
         p
     });
     let (sections, _) = w.scope.counts_on(model);
@@ -2655,6 +2687,11 @@ fn check_table(
     line: &ohl_line::Line,
     general: Vec<String>,
 ) -> Option<String> {
+    if w.running() {
+        clearance_notes(ui, w, &general);
+        ui.label("Checking…");
+        return None;
+    }
     let Some(check) = &w.checks else {
         clearance_notes(ui, w, &general);
         ui.label(
@@ -2663,11 +2700,6 @@ fn check_table(
         );
         return None;
     };
-    if w.running() {
-        clearance_notes(ui, w, &general);
-        ui.label("Checking…");
-        return None;
-    }
     let checks = match &check.result {
         Ok(v) => v,
         Err(e) => {

@@ -200,25 +200,29 @@ impl GallopingWindow {
         let Some(solved) = model.cases.get(self.case) else {
             return;
         };
-        // The line with the local conditions when ticked: the case
-        // solved again on it (else the model's solution).
-        // The scope's sections, and what hangs beside them.
-        let run = RunOn::of(model, &self.scope, Reads::Structures);
-        let local = crate::local_solve::prepare(run.line(&model.line), self.local, LOCAL.0);
         let library = model.library.clone();
-        // A case not solved yet (solved when needed, decided 2026-11-29):
-        // solved in the run first, as the model would solve it.
-        let drawn = run.solved(solved).map(|s| {
-            let mut shapes = s.shapes.clone();
-            run.keep_exact(&mut shapes);
-            (shapes, run.failed(s))
-        });
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let (scope, ticked, solved) = (self.scope.clone(), self.local, solved.clone());
         let weather = solved.case.clone();
         let case = solved.case.name.clone();
         let cancel = self.job.cancel_token();
         let asked = self.asked(model);
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
+            // The line with the local conditions when ticked: the case
+            // solved again on it (else the model's solution).
+            // The scope's sections, and what hangs beside them.
+            let run = RunOn::of(&copy, &scope, Reads::Structures);
+            let local = crate::local_solve::prepare(run.line(&copy.line), ticked, LOCAL.0);
+            drop(copy);
+            // A case not solved yet (solved when needed, decided 2026-11-29):
+            // solved in the run first, as the model would solve it.
+            let drawn = run.solved(&solved).map(|s| {
+                let mut shapes = s.shapes.clone();
+                run.keep_exact(&mut shapes);
+                (shapes, run.failed(s))
+            });
             let line = local.line();
             let params = params?;
             let mut notes = run.notes();

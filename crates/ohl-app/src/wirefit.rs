@@ -71,6 +71,69 @@ pub struct Fitted {
     pub rows: Vec<Row>,
     /// The sections and spans left out of it, with why.
     pub notes: Vec<String>,
+    /// What it says of the reference state of the structures.
+    pub reference_note: Option<String>,
+    /// What it covers ([`RunOn::notes`]).
+    pub covers: Vec<String>,
+}
+
+/// What a fit compares the points with.
+pub(crate) struct Compared {
+    on: RunOn,
+    /// The line, its reference state set aside when not asked for.
+    pub line: ohl_line::Line,
+    /// Each section's own case, where the reference state in use was solved
+    /// so ([`own_line_cases`]).
+    pub own: Option<ohl_line::solve::LineCases>,
+    /// What is said of the reference state.
+    pub note: Option<String>,
+}
+
+impl Compared {
+    /// The structures as deflected in the reference case when current
+    /// (`reference`, the switch ticked, the default), else as drawn — said.
+    /// On the sections of `scope` (each wire's points are its own).
+    pub(crate) fn of(model: &Model, scope: &check_ui::Scope, reference: bool) -> Self {
+        let on = RunOn::of(model, scope, Reads::Own);
+        let line = compared(on.line(&model.line), reference);
+        let mut note = line.reference_note();
+        // A reference state of each section's own case in use: each span
+        // compared with the model in its own section's case (decided
+        // 2026-11-29), the model temperature not used — said.
+        let own = own_line_cases(model, &line);
+        if let Some(cases) = &own {
+            let n = {
+                let mut v: Vec<&str> = cases.sections.values().map(|c| c.name.as_str()).collect();
+                v.sort_unstable();
+                v.dedup();
+                v.len()
+            };
+            note = Some(format!(
+                "{}; each span compared with the model in its own section's case ({n} different \
+                 case(s)) — the model temperature not used",
+                note.unwrap_or_default()
+            ));
+        }
+        Self {
+            on,
+            line,
+            own,
+            note,
+        }
+    }
+}
+
+/// The line a fit compares with: `line`, its reference state set aside when
+/// the switch is unticked ([`WireFitWindow::reference`]). (With a reference
+/// state of each section's own case in use, each section is solved in its own
+/// case: [`own_line_cases`].)
+fn compared(line: &ohl_line::Line, reference: bool) -> ohl_line::Line {
+    if reference {
+        line.clone()
+    } else {
+        line.as_drawn(crate::structure_reference::LIDAR_AS_DRAWN)
+            .into_owned()
+    }
 }
 
 /// `solved` (a result per section of `line`, each in its case of `cases`)
@@ -128,10 +191,6 @@ pub struct WireFitWindow {
     /// case when that state is current (default; plan of 2026-11-15,
     /// phase 5b); unticked: as drawn.
     pub reference: bool,
-    /// What the last run said of the reference state.
-    pub reference_note: Option<String>,
-    /// What the last run covered ([`RunOn::notes`]).
-    pub covers: Vec<String>,
     /// The circuits, routes and sections fitted (decided 2026-10-28), kept
     /// in the project ([`SETTING`]).
     pub scope: check_ui::Scope,
@@ -177,8 +236,6 @@ impl Default for WireFitWindow {
             params: FitParams::default(),
             estimate: true,
             reference: true,
-            reference_note: None,
-            covers: Vec::new(),
             scope: check_ui::Scope::default(),
             kept: check_ui::Kept::default(),
             job: Job::default(),
@@ -417,30 +474,6 @@ impl WireFitWindow {
         if self.job.must_wait(model) {
             return;
         }
-        // The structures as deflected in the reference case when current
-        // (the switch ticked, the default), else as drawn — said.
-        // On the scope's sections (each wire's points are its own).
-        let on = RunOn::of(model, &self.scope, Reads::Own);
-        let line = self.compared(on.line(&model.line));
-        self.covers = on.notes();
-        self.reference_note = line.reference_note();
-        // A reference state of each section's own case in use: each span
-        // compared with the model in its own section's case (decided
-        // 2026-11-29), the model temperature not used — said.
-        let own = own_line_cases(model, &line);
-        if let Some(cases) = &own {
-            let n = {
-                let mut v: Vec<&str> = cases.sections.values().map(|c| c.name.as_str()).collect();
-                v.sort_unstable();
-                v.dedup();
-                v.len()
-            };
-            self.reference_note = Some(format!(
-                "{}; each span compared with the model in its own section's case ({n} different \
-                 case(s)) — the model temperature not used",
-                self.reference_note.clone().unwrap_or_default()
-            ));
-        }
         let Some(spec) = model.cloud.clone() else {
             self.job.result = Some(Err(check_ui::NO_CLOUD.into()));
             return;
@@ -458,12 +491,22 @@ impl WireFitWindow {
             )));
             return;
         }
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let (scope, reference) = (self.scope.clone(), self.reference);
         let library = model.library.clone();
         let params = self.params.clone();
         let (t, estimate) = (self.temperature, self.estimate);
         let cancel = self.job.cancel_token();
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {
+            let Compared {
+                on,
+                line,
+                own,
+                note,
+            } = Compared::of(&copy, &scope, reference);
+            drop(copy);
             let case = ohl_weather::WeatherCase::still(
                 "model",
                 ohl_core::units::Temperature::from_celsius(t),
@@ -539,27 +582,13 @@ impl WireFitWindow {
                     temperature,
                 });
             }
-            Ok(Fitted { rows, notes })
+            Ok(Fitted {
+                rows,
+                notes,
+                reference_note: note,
+                covers: on.notes(),
+            })
         });
-    }
-
-    /// The line the fit compares with: the model's, its reference state
-    /// set aside when the switch is unticked ([`WireFitWindow::reference`]).
-    /// (With a reference state of each section's own case in use, each
-    /// section is solved in its own case: [`own_line_cases`].)
-    fn compared(&self, line: &ohl_line::Line) -> ohl_line::Line {
-        if self.reference {
-            line.clone()
-        } else {
-            line.as_drawn(crate::structure_reference::LIDAR_AS_DRAWN)
-                .into_owned()
-        }
-    }
-
-    /// The whole line the fit compares with.
-    #[cfg(test)]
-    pub(crate) fn line_compared(&self, model: &Model) -> ohl_line::Line {
-        self.compared(&model.line)
     }
 
     /// What a run is asked, besides the model
@@ -667,14 +696,19 @@ impl WireFitWindow {
                         self.scan_ui(ui, model, ctx);
                     }),
                     check_ui::Tab::Results => check_ui::results_area(ui, WINDOW, |ui| {
-                        let Some(Fitted { rows, notes }) = check_ui::found(ui, &self.job.result)
+                        let Some(Fitted {
+                            rows,
+                            notes,
+                            reference_note,
+                            covers,
+                        }) = check_ui::found(ui, &self.job.result)
                         else {
                             return;
                         };
-                        check_ui::notes_in_sight(ui, "wirefit-covers", &self.covers);
+                        check_ui::notes_in_sight(ui, "wirefit-covers", covers);
                         let warning = crate::check_help::Tone::Warning;
                         crate::check_help::told(ui, "wirefit-notes", 160.0, notes, warning);
-                        if let Some(n) = &self.reference_note {
+                        if let Some(n) = reference_note {
                             ui.label(egui::RichText::new(n).small());
                         }
                         // Withheld points of the wire classes (O41): said.

@@ -105,25 +105,28 @@ fn a_reference_case_solved_drawn_undone_and_stale() {
     // The As-built wires window: the reference state by default, as drawn
     // when unticked — said either way.
     let mut w = crate::wirefit::WireFitWindow::default();
+    let compared = |w: &crate::wirefit::WireFitWindow| {
+        crate::wirefit::Compared::of(&r.model, &w.scope, w.reference)
+    };
     assert!(w.reference);
-    assert!(w.line_compared(&r.model).reference_in_use().is_some());
-    w.start(&r.model, &ctx);
+    assert!(compared(&w).line.reference_in_use().is_some());
     assert!(
-        w.reference_note
+        compared(&w)
+            .note
             .as_deref()
             .unwrap()
             .starts_with("structures as deflected in case \"high wind\"")
     );
     w.reference = false;
-    assert!(w.line_compared(&r.model).reference_in_use().is_none());
-    w.start(&r.model, &ctx);
+    assert!(compared(&w).line.reference_in_use().is_none());
     assert!(
-        w.reference_note
+        compared(&w)
+            .note
             .as_deref()
             .unwrap()
             .contains("As-built wires: compared with the structures as drawn"),
         "{:?}",
-        w.reference_note
+        compared(&w).note
     );
 
     // Undo: none; the structures as drawn again.
@@ -697,18 +700,21 @@ fn each_sections_own_case_solved_drawn_undone_and_stale() {
         "{note}"
     );
     // The wire fit: each span in its own section's case.
-    let mut w = crate::wirefit::WireFitWindow::default();
-    let line = w.line_compared(&r.model);
+    let w = crate::wirefit::WireFitWindow::default();
+    let compared = |w: &crate::wirefit::WireFitWindow| {
+        crate::wirefit::Compared::of(&r.model, &w.scope, w.reference)
+    };
+    let line = compared(&w).line;
     let cases = crate::wirefit::own_line_cases(&r.model, &line).expect("each its own");
     assert_eq!(cases.of(1).name, "everyday");
-    w.start(&r.model, &ctx);
     assert!(
-        w.reference_note
+        compared(&w)
+            .note
             .as_deref()
             .unwrap()
             .contains("each span compared with the model in its own section's case (3 different"),
         "{:?}",
-        w.reference_note
+        compared(&w).note
     );
 
     // Undo: none, the structures as drawn; redo: in use again.

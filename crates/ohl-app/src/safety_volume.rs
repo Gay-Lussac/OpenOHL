@@ -889,37 +889,11 @@ impl SafetyVolumeWindow {
         // clearances), by the calculation chosen (2026-11-01; none: each
         // section's own).
         // On what is ticked; nothing ticked: the routes worked on.
-        let on = RunOn::of(
-            model,
-            &self.settings.sections(&model.line, self.whole_line),
-            Reads::Own,
-        );
-        if on.reads_targets() && self.settings.chosen().is_none() {
-            params.spans = model
-                .line
-                .sections
-                .iter()
-                .filter(|s| on.checks(&s.id))
-                .flat_map(|s| (0..s.points.len().saturating_sub(1)).map(|k| (s.id.clone(), k)))
-                .collect();
-        }
-        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
-        let line = ohl_clearance::calculation::line_for(local.line(), self.settings.calculation)
-            .into_owned();
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let (whole_line, ticked) = (self.whole_line, self.local);
         let library = model.library.clone();
         let settings = self.settings.clone();
-        // The colours are the line's: taken now, kept with the report.
-        let sections: Vec<(String, [u8; 3])> = model
-            .line
-            .sections
-            .iter()
-            .map(|s| {
-                (
-                    s.id.clone(),
-                    crate::scene::rgb(&model.line.section_color(s)),
-                )
-            })
-            .collect();
         let cancel = self.job.cancel_token();
         let asked = self.asked(model);
         self.job.start_at(ctx, model.revision(), asked, move || {
@@ -928,6 +902,22 @@ impl SafetyVolumeWindow {
             let budget = ohl_core::budget::Budget::new()
                 .time_limit(std::time::Duration::from_secs(3600))
                 .cancel_token(cancel.clone());
+            let scope = settings.sections(&copy.line, whole_line);
+            let on = RunOn::of(&copy, &scope, Reads::Own);
+            if on.reads_targets() && settings.chosen().is_none() {
+                params.spans = (copy.line.sections.iter())
+                    .filter(|s| on.checks(&s.id))
+                    .flat_map(|s| (0..s.points.len().saturating_sub(1)).map(|k| (s.id.clone(), k)))
+                    .collect();
+            }
+            let local = crate::local_solve::prepare(on.line(&copy.line), ticked, LOCAL.0);
+            let line = ohl_clearance::calculation::line_for(local.line(), settings.calculation)
+                .into_owned();
+            // The colours are the line's: taken now, kept with the report.
+            let colours: std::collections::HashMap<String, [u8; 3]> = (copy.line.sections.iter())
+                .map(|s| (s.id.clone(), crate::scene::rgb(&copy.line.section_color(s))))
+                .collect();
+            drop(copy);
             let mut v = ohl_clearance::safety_volume::run(
                 &line,
                 &library,
@@ -946,10 +936,8 @@ impl SafetyVolumeWindow {
                 .volumes
                 .iter()
                 .map(|s| {
-                    s.sections
-                        .first()
-                        .and_then(|id| sections.iter().find(|x| &x.0 == id))
-                        .map_or([230, 120, 40], |x| x.1)
+                    let first = s.sections.first().and_then(|id| colours.get(id));
+                    first.copied().unwrap_or([230, 120, 40])
                 })
                 .collect();
             Ok(Report {

@@ -230,12 +230,10 @@ fn checks(m: &mut Model, on: &[&str], scope: &Scope) -> Vec<Gave> {
     out.push(Gave {
         check: "stringing charts",
         drawn: Vec::new(),
-        rows: r
-            .sections
-            .iter()
+        rows: (r.chart.sections.iter())
             .map(|s| (vec![s.section.clone()], format!("{s:?}")))
             .collect(),
-        notes: w.covers,
+        notes: r.covers,
     });
     out
 }
@@ -496,8 +494,8 @@ fn systems_given_on_another_route_are_kept() {
 }
 
 /// What a run covers worked out on the model's copy shared with a job
-/// ([`Model::shared_copy`], the wire tensions' Run off the window's
-/// thread) is what the model gives, part and words alike, on every route
+/// ([`Model::shared_copy`], the checks' Run off the window's thread) is
+/// what the model gives, part and words alike, on every route
 /// worked on, the part kept or not.
 #[test]
 fn what_a_run_covers_is_the_same_on_the_model_shared() {
@@ -512,7 +510,7 @@ fn what_a_run_covers_is_the_same_on_the_model_shared() {
     let mut parts = 0;
     for route in &ids {
         m.set_work_routes(routes(&[route]));
-        for reads in [Reads::Own, Reads::Structures] {
+        for reads in [Reads::Own, Reads::Structures, Reads::Within(20.0)] {
             let copy = m.shared_copy();
             let first = RunOn::of(&copy, &Scope::default(), reads);
             let own = RunOn::of(&m, &Scope::default(), reads);
@@ -563,13 +561,9 @@ fn the_checks_on_points_keep_to_the_route() {
         let mut w = crate::wirefit::WireFitWindow::default();
         w.start(m, &ctx);
         wait(&mut w.job);
-        said(&w.covers);
-        let wires = w
-            .job
-            .result
-            .take()
-            .unwrap()
-            .unwrap()
+        let fitted = w.job.result.take().unwrap().unwrap();
+        said(&fitted.covers);
+        let wires = fitted
             .rows
             .iter()
             .map(|x| {

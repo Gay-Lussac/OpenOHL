@@ -1204,7 +1204,7 @@ impl PhaseDistanceWindow {
     }
 
     /// Loads the check plugin when the plugins in use changed.
-    fn ensure_plugin(&mut self, model: &Model) {
+    pub(crate) fn ensure_plugin(&mut self, model: &Model) {
         if self
             .plugin
             .as_ref()
@@ -1366,22 +1366,13 @@ impl PhaseDistanceWindow {
         } else {
             Reads::Structures
         };
-        let on = RunOn::of(model, &self.scope, reads);
-        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
-        let line =
-            ohl_clearance::calculation::line_for(local.line(), self.calculation).into_owned();
+        // (What it runs on worked out with the job, off the window's thread.)
+        let copy = model.shared_copy();
+        let (scope, ticked, calculation) = (self.scope.clone(), self.local, self.calculation);
         let library = model.library.clone();
-        let own = self.calculation.is_none() && !local.applied();
-        let cases: Vec<(crate::model::Solved, bool)> = self
-            .cases
-            .iter()
+        let cases: Vec<crate::off_thread::Shared<crate::model::Solved>> = (self.cases.iter())
             .filter_map(|k| model.cases.get(*k))
-            .map(|c| {
-                (
-                    crate::model::Solved::clone(c),
-                    own && on.solved(c).is_some(),
-                )
-            })
+            .cloned()
             .collect();
         let mut settings = self.settings.clone();
         settings.circuits = self.circuits.clone();
@@ -1396,7 +1387,7 @@ impl PhaseDistanceWindow {
         let progress = (kind == Kind::UnequalWind).then(|| {
             let levels = cases
                 .first()
-                .and_then(|(c, _)| {
+                .and_then(|c| {
                     ohl_clearance::unequal_wind::levels(
                         c.case.wind_pressure.si(),
                         wind_step,
@@ -1438,6 +1429,19 @@ impl PhaseDistanceWindow {
         let asked = self.asked(model);
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
+            let on = RunOn::of(&copy, &scope, reads);
+            let local = crate::local_solve::prepare(on.line(&copy.line), ticked, LOCAL.0);
+            drop(copy);
+            let line = ohl_clearance::calculation::line_for(local.line(), calculation).into_owned();
+            let own = calculation.is_none() && !local.applied();
+            let cases: Vec<(crate::model::Solved, bool)> = (cases.iter())
+                .map(|c| {
+                    (
+                        crate::model::Solved::clone(c),
+                        own && on.solved(c).is_some(),
+                    )
+                })
+                .collect();
             let mut notes = on.notes();
             notes.extend(local.with_reference());
             let sections = on.looks_at(local.line());
