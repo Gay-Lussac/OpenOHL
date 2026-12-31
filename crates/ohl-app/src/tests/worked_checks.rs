@@ -512,14 +512,16 @@ fn what_a_run_covers_is_the_same_on_the_model_shared() {
     let mut parts = 0;
     for route in &ids {
         m.set_work_routes(routes(&[route]));
-        let copy = m.shared_copy();
-        let first = RunOn::of(&copy, &Scope::default(), Reads::Own);
-        let own = RunOn::of(&m, &Scope::default(), Reads::Own);
-        assert_eq!(format!("{first:?}"), format!("{own:?}"), "{route}");
-        assert_eq!(first.notes(), own.notes(), "{route}");
-        let again = RunOn::of(&m.shared_copy(), &Scope::default(), Reads::Own);
-        assert_eq!(format!("{again:?}"), format!("{own:?}"), "{route}");
-        parts += usize::from(own.part().is_some());
+        for reads in [Reads::Own, Reads::Structures] {
+            let copy = m.shared_copy();
+            let first = RunOn::of(&copy, &Scope::default(), reads);
+            let own = RunOn::of(&m, &Scope::default(), reads);
+            assert_eq!(format!("{first:?}"), format!("{own:?}"), "{route}");
+            assert_eq!(first.notes(), own.notes(), "{route}");
+            let again = RunOn::of(&m.shared_copy(), &Scope::default(), reads);
+            assert_eq!(format!("{again:?}"), format!("{own:?}"), "{route}");
+            parts += usize::from(own.part().is_some());
+        }
     }
     assert!(parts > 0, "no part of the line solved");
 }

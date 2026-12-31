@@ -8,6 +8,13 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (the string check starts beside the window)
+
+Built, in active development (not approved yet). [Measured](performance.md#the-string-check-under-every-parameter-set-2026-12-31). No result changes.
+
+- **Run** of *String checks* worked out in the window's own thread which sections the check covers. On a country's line the window stood still for 0.3 s, or 0.65 s where routes
+  have parameters of their own. This now belongs to the run, as for the wire tensions: the window is held for about 0.02 s.
+
 ## 2026-12-31 (a jumper hanging absurdly deep is named in the views too)
 
 Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-section-whose-wire-hangs-absurdly-low). No number changes.

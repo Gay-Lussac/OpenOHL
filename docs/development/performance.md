@@ -7372,3 +7372,14 @@ synthetic country, one route worked on (514 of 50 936 sections, 2 388 rows), 5 w
 
 With one set nothing is computed again: 0.09 s apart is within what two runs beside other builds differ by. The window was held for 0.3 s with one set
 and 0.6 s with several, before and now.
+
+**The start beside the window (2026-12-31).** What the run covers (the scope's sections and those that load the same posts) is now worked out with the
+run, not in the frame of **Run**. The same command, one run each, other builds running (load 10 to 37):
+
+| Sets | Window held before | Now | Whole run before | Now |
+|---|---|---|---|---|
+| 1 | 319 ms | 17 ms | 0.67 s | 0.62 s |
+| 2 | 650 ms | 24 ms | 1.28 s | 1.16 s |
+| 20 | 657 ms | 16 ms | 1.70 s | 1.59 s |
+
+The rows are as many as before (2 388); the whole runs differ by no more than two runs beside other builds do.

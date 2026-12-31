@@ -323,12 +323,11 @@ impl StringChecksWindow {
                 return;
             }
         };
-        // The line with the local conditions when ticked.
-        // On the scope's sections and those hanging beside them (a post
-        // holding wires of two routes is loaded by both); with the
-        // structures flexible on the whole line.
-        let on = RunOn::of(model, &self.scope, Reads::Structures).flexible(level.level);
-        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
+        // What it runs on worked out with the job, off the window's thread, as
+        // the wire tensions' (2026-12-31: 0.3 to 0.6 s of Run's frame on a
+        // country).
+        let copy = model.shared_copy();
+        let (scope, ticked) = (self.scope.clone(), self.local);
         let library = model.library.clone();
         let rules = self.rules.clone();
         let cancel = self.job.cancel_token();
@@ -337,6 +336,12 @@ impl StringChecksWindow {
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
+            // The line with the local conditions when ticked.
+            // On the scope's sections and those hanging beside them (a post
+            // holding wires of two routes is loaded by both); with the
+            // structures flexible on the whole line.
+            let on = RunOn::of(&copy, &scope, Reads::Structures).flexible(level.level);
+            let local = crate::local_solve::prepare(on.line(&copy.line), ticked, LOCAL.0);
             let line = local.line();
             let mut notes = on.notes();
             notes.extend(gone.notes());
