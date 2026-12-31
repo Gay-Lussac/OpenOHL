@@ -392,9 +392,10 @@ impl Inputs {
         self.chosen.as_ref().map(Chosen::sections)
     }
 
-    /// With routes chosen, what of the line the notes are made of: what the
-    /// sections on them read of it, as for `ohl line`.
-    fn noted(&self) -> Option<ohl_line::Line> {
+    /// With routes chosen, the part of the line their sections are solved on
+    /// and the notes are made of: what they read of it, as for `ohl line`.
+    /// (On the whole line every temperature tried looks through all of it.)
+    fn part(&self) -> Option<ohl_line::Line> {
         Some(self.chosen.as_ref()?.part(&self.line).line)
     }
 }
@@ -594,7 +595,7 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
     };
     options.validate()?;
     let inputs = prepare(a, l.min_temp)?;
-    let (only, noted) = (inputs.only().cloned(), inputs.noted());
+    let (only, noted) = (inputs.only().cloned(), inputs.part());
     let only = only.as_ref();
     let Inputs {
         line,
@@ -629,10 +630,11 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
         gaps: prepared.gaps.as_ref(),
     };
     let started = std::time::Instant::now();
-    let rated = ohl_thermal::sections::ratings(&line, only);
+    let solved = noted.as_ref().unwrap_or(&line);
+    let rated = ohl_thermal::sections::ratings(solved, only);
     let budget = ohl_thermal::limit::default_budget(&options, rated);
     let mut limits = ohl_thermal::limit::clearance_limits_of(
-        &line,
+        solved,
         &library,
         &base,
         prepared.rules(),
@@ -865,7 +867,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         None => ohl_thermal::sections::Current::Line,
     };
     let inputs = prepare(a, 15.0)?;
-    let (only, noted) = (inputs.only().cloned(), inputs.noted());
+    let (only, part) = (inputs.only().cloned(), inputs.part());
     let only = only.as_ref();
     let Inputs {
         line,
@@ -875,8 +877,9 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         mut prepared,
         ..
     } = inputs;
+    let solved = part.as_ref().unwrap_or(&line);
     let heats = ohl_thermal::sections::section_temperatures(
-        &line, &library, method, &ambient, current, only,
+        solved, &library, method, &ambient, current, only,
     );
     // The sections with a temperature, at the hottest case's.
     let temps: Vec<(String, f64)> = heats
@@ -912,19 +915,18 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
     };
     let started = std::time::Instant::now();
     let checks = ohl_thermal::limit::clearance_at(
-        &line,
+        solved,
         &library,
         &base,
         prepared.rules(),
         &mut targets,
         &temps,
-        &ohl_thermal::limit::check_budget(ohl_thermal::sections::ratings(&line, only)),
+        &ohl_thermal::limit::check_budget(ohl_thermal::sections::ratings(solved, only)),
         &mut |_, _| {},
     )?;
     points.whole()?;
     let mut notes = prepared.said().to_vec();
     let on = checks.iter().map(|c| c.section.clone()).collect();
-    let noted = noted.as_ref().unwrap_or(&line);
     println!(
         "clearance at the current of {} sections ({}; the hottest of {} ambient cases; base case \"{}\"; {:.1?}):",
         heats.len(),
@@ -933,9 +935,9 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         base.name,
         started.elapsed()
     );
-    for n in ohl_thermal::limit::line_notes(noted, &library, Some(&on))
+    for n in ohl_thermal::limit::line_notes(solved, &library, Some(&on))
         .into_iter()
-        .chain(ohl_thermal::sections::elevation_note(noted, &ambient))
+        .chain(ohl_thermal::sections::elevation_note(solved, &ambient))
     {
         println!("  {n}");
         notes.push(n);

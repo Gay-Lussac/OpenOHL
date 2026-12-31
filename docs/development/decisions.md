@@ -15,6 +15,7 @@ Built, in active development (not approved yet). Roadmap O52. [Guide](../user-gu
 - **`--route` and `--alignment`** of `ohl thermal clearance-limit` and `clearance-check` solve and check the sections on them alone, and read the points and the ground
   along them only. Chosen, refused and said as by `--clearance-route` and `--clearance-alignment` of `ohl line`, by the same code.
 - **No other route's wire is solved for them:** each section is solved on its own there, and the rules between wires are not taken, as before.
+- **Solved on the part of the line they read** (what `ohl line` solves for them), not on the whole line: every temperature tried looked through all of it.
 - **The same rows** as in a run of the whole line, to the byte (tested in still air and in wind, for the limits and the check at a current). The notes are those of
   the sections chosen.
 - **A choice without a section** is refused: nothing would be checked.
