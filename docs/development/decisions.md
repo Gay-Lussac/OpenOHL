@@ -20,6 +20,8 @@ No step of a file format, the database schema or the protocol.
 - **Each side** of a difference, a bill and an impact is read with what it held; a release changed is a line of its own, and the sections it touches are solved.
 - **Older revisions** read *not kept*: compared with the releases held now, and said.
 - **A merge, a revert and a roll-back** still leave the releases to the pins. What the state held otherwise is named; where it held the same, nothing is said.
+- **A release changed and nothing else** is something to commit, and shown as not committed: else a tag set then would name the release before. A program from before, joined to a
+  hosted project, cannot repeat such a commit: it stops, says so and joins again.
 - **Not in it:** a branch's page (*What it changes*) and the comparison of two branches list no release changed.
 
 ## 2026-12-31 (a field over its limit: red, counted and said)

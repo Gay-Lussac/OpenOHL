@@ -153,6 +153,33 @@ impl fmt::Display for ReleaseChange {
 
 type EntryKey<'a> = (&'a str, &'a str, &'a str, &'a str);
 
+/// Per route the entries it reads: kind, file, name and version.
+type ByRoute = BTreeMap<String, BTreeSet<[String; 4]>>;
+
+/// Whether the routes hold others in `a` than in `b`: a route renamed holds
+/// the same.
+fn otherwise(a: &ByRoute, b: &ByRoute) -> bool {
+    let only = |x: &ByRoute, y: &ByRoute| {
+        let mut of: Vec<_> = (x.iter())
+            .filter(|(r, _)| !y.contains_key(*r))
+            .map(|(_, e)| e.clone())
+            .collect();
+        of.sort();
+        of
+    };
+    a.iter().any(|(r, e)| b.get(r).is_some_and(|f| f != e)) || only(a, b) != only(b, a)
+}
+
+fn per_route<'a>(entries: impl Iterator<Item = (&'a Vec<String>, [&'a String; 4])>) -> ByRoute {
+    let mut out = ByRoute::new();
+    for (routes, e) in entries {
+        for r in routes {
+            (out.entry(r.clone()).or_default()).insert(e.map(String::clone));
+        }
+    }
+    out
+}
+
 impl Releases {
     /// By route, kind, file and entry: the version.
     fn by_route(&self) -> BTreeMap<EntryKey<'_>, &str> {
@@ -353,6 +380,31 @@ impl Session {
         Ok(value.filter(|v| v == NONE || (v.len() == 64 && v.is_ascii())))
     }
 
+    fn releases_list(&self, h: &str) -> Result<List, SessionError> {
+        parse(&self.read_blob(h)?)
+            .map_err(|e| SessionError::Store(format!("the library releases of a revision: {e}")))
+    }
+
+    /// Whether the routes of the line worked on hold other library releases
+    /// than at revision `id`: a commit then has something to record, though
+    /// no object changed. False when the revision does not keep them. (The
+    /// entries' texts are not read.)
+    pub(crate) fn releases_changed(&self, id: &str) -> Result<bool, SessionError> {
+        let Some(h) = self.releases_hash(id)? else {
+            return Ok(false);
+        };
+        let now = self.route_library_entries();
+        if h == NONE {
+            return Ok(!now.is_empty());
+        }
+        let then = self.releases_list(&h)?.entries;
+        let then =
+            per_route((then.iter()).map(|e| (&e.routes, [&e.kind, &e.file, &e.entry, &e.version])));
+        let now =
+            per_route((now.iter()).map(|e| (&e.routes, [&e.kind, &e.file, &e.entry, &e.version])));
+        Ok(otherwise(&then, &now))
+    }
+
     /// The library releases of their own that the routes held at revision
     /// `id` (its whole id); `None`: an older revision, which does not keep
     /// them.
@@ -363,8 +415,7 @@ impl Session {
         if h == NONE {
             return Ok(Some(Releases::default()));
         }
-        let list = parse(&self.read_blob(&h)?)
-            .map_err(|e| SessionError::Store(format!("the library releases of a revision: {e}")))?;
+        let list = self.releases_list(&h)?;
         let entries = (list.entries.into_iter())
             .map(|e| {
                 Ok(RouteEntry {

@@ -143,7 +143,11 @@ so); its users sign in with OHL-Design or join with their invitation.
   is recorded. Stop the server, make a backup (or check the job's last
   one), then `ohl network migrate --user ADMIN` and start the new server.
   `--i-have-a-backup` migrates without one recorded (a base backup made
-  another way); it is in the audit.
+  another way); it is in the audit. Update the server and the applications
+  together: an application from before 2026-12-31, joined to a project that a
+  newer OHL-Design hosts or `ohl serve` serves, repeats each commit on its copy.
+  It cannot repeat one that records only a route's library release: it says
+  *disconnected … nothing to commit*, takes no edit, and has to join again.
 
 PostgreSQL's own base backups and WAL archiving (point-in-time recovery)
 work beside these; they are the IT department's.

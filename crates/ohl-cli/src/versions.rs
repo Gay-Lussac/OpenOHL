@@ -1239,11 +1239,16 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
                 ),
                 Head::Detached(r) => println!("revision {} checked out (detached)", short(r)),
             }
-            if st.changes.is_empty() {
+            if st.is_clean() {
                 println!("nothing to commit");
             } else {
                 print!("uncommitted: ");
-                print_diff(&st.changes, true);
+                if !st.changes.is_empty() {
+                    print_diff(&st.changes, true);
+                }
+                if st.releases {
+                    println!("library releases of routes changed");
+                }
             }
         }
         VersionCommand::Branch {

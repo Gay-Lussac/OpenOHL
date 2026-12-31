@@ -92,6 +92,64 @@ fn each_revision_keeps_what_its_routes_held() {
     assert_eq!(s.check_route_histories().unwrap().releases_kept, 0);
 }
 
+/// A route's release changed and nothing else: a commit records it, so that a
+/// revision or a tag made then says what the routes held. Changed and changed
+/// back, or nothing changed: nothing to commit.
+#[test]
+fn a_release_changed_alone_is_committed() {
+    let (mut s, a) = pinned("alone");
+    let b = next(&a);
+    let refused = |s: &mut Session| {
+        let status = s.status().unwrap();
+        assert!(status.is_clean() && status.summary() == "no differences");
+        assert_eq!(s.status_counts().unwrap().1, 0);
+        let e = s.commit("ana", "again").unwrap_err().to_string();
+        assert!(e.contains("nothing to commit"), "{e}");
+    };
+    refused(&mut s);
+    moved(&mut s, &a, &b);
+    moved(&mut s, &b, &a);
+    refused(&mut s);
+
+    let first = s.head_revision().unwrap().unwrap();
+    moved(&mut s, &a, &b);
+    let status = s.status().unwrap();
+    assert!(status.releases && status.changes.is_empty());
+    let (objects, others, words, _) = s.status_counts().unwrap();
+    assert_eq!((objects, others), (0, 1));
+    assert_eq!(words, "library releases of routes changed");
+    let last = s.commit("ana", "another release").unwrap().id;
+    s.tag("ana", "issued", None, "").unwrap();
+    refused(&mut s);
+    let held = s.releases_held(HeldAt::Revision("issued")).unwrap();
+    assert_eq!(held.entries, std::slice::from_ref(&b));
+    assert_eq!(
+        s.revision_state(&first).unwrap(),
+        s.revision_state(&last).unwrap()
+    );
+    assert!(s.check_route_histories().unwrap().problems.is_empty());
+
+    // The route renamed: its release is as it was; none any more: changed.
+    let (kind, id, new_id) = (Kind::Route, "branch".into(), "spur".into());
+    s.apply("ana", Command::Rename { kind, id, new_id })
+        .unwrap();
+    assert!(!s.status().unwrap().releases);
+    s.commit("ana", "renamed").unwrap();
+    let own = s.route_library_entries().remove(0);
+    crate::held_releases_tests::pin(&mut s, &own, false);
+    assert!(s.status().unwrap().releases);
+    s.commit("ana", "the line's own").unwrap();
+    refused(&mut s);
+    crate::held_releases_tests::pin(&mut s, &own, true);
+    assert!(s.status().unwrap().releases);
+
+    // Of an older program's revision it is not known what it held.
+    let (mut s, a) = pinned("alone-older");
+    older(&s);
+    moved(&mut s, &a, &next(&a));
+    refused(&mut s);
+}
+
 /// The differences name the release changed, and the impact solves each side
 /// with what it held, though nothing else changed there.
 #[test]

@@ -237,7 +237,10 @@ its own schema: a migration happens when a server program of a newer
 version starts, refused without a backup younger than
 `backup_max_age_hours` (or `ohl network migrate`, see
 [deployment](server-deployment.md#backups-and-restores)). The tab says
-whether the last backup allows one.
+whether the last backup allows one. Update the server and the applications
+together: after a commit that records only a route's library release, an
+application from before 2026-12-31 that is joined to a hosted project has to
+join again.
 
 ![Migrations: none pending](../images/ohl-server/ohl-server-migrations.png)
 

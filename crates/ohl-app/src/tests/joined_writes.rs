@@ -161,6 +161,104 @@ fn library_files_of_a_joined_project_go_to_the_server() {
     server.stop();
 }
 
+/// A commit that records only a route's library release (2026-12-31), at a
+/// program made before: it has nothing to commit on its copy, says so, takes
+/// no edit until it has joined again, and its line is the server's.
+#[test]
+fn an_older_program_stops_at_a_commit_of_a_release_alone() {
+    let wires = root().join("libraries/cables/acsr-examples.ohlw");
+    let text = std::fs::read_to_string(wires).unwrap();
+    // (Wires 25 % and 10 % heavier than the model's: INVENTED.)
+    let [one, two] = [
+        ("0123456789abcdef", "1.3675"),
+        ("fedcba9876543210", "1.2034"),
+    ]
+    .map(|(version, weight)| ohl_session::country::RouteEntry {
+        kind: "cables".into(),
+        file: "acsr-examples.ohlw".into(),
+        entry: "acsr-drake-26-7".into(),
+        version: version.into(),
+        text: text.replace("\"1.094 lbm/ft\"", &format!("\"{weight} lbm/ft\"")),
+        routes: vec!["branch".into()],
+    });
+    let pins = |s: &mut ohl_session::Session, entries: &[_]| {
+        s.library_pins_update_with("tester", &[], entries, &Default::default(), "pins")
+            .unwrap()
+            .unwrap();
+    };
+    let commit = |h: &mut Harness<'_, App>, message: &str| {
+        let message = message.into();
+        let model = &mut h.state_mut().ready().unwrap().model;
+        model
+            .remote_request("commit", Op::Commit { message })
+            .unwrap();
+    };
+    let (server, file) = served("joined-release", |s| {
+        pins(s, &[(one.id(), Some(one.clone()))]);
+        s.set_user("tester", "ben", ohl_session::Role::Designer)
+            .unwrap();
+    });
+    // (With what the program adds to a project it opens.)
+    let mut a = joined(&server, "joined-release", "tester");
+    commit(&mut a, "pinned");
+    drop(a);
+    server.stop();
+    let mut s = ohl_session::Session::open(&file).unwrap();
+    pins(&mut s, &[(one.id(), None), (two.id(), Some(two))]);
+    let status = s.status().unwrap();
+    assert!(status.releases && status.changes.is_empty(), "{status:?}");
+    drop(s);
+    let server = serve(&file);
+    let mut a = joined(&server, "joined-release-a", "tester");
+    let mut b = joined(&server, "joined-release-b", "ben");
+    // (What a program that does not know the lists goes by.)
+    let copy = b.state_mut().ready().unwrap().model.sources.file.clone();
+    let done = rusqlite::Connection::open(&copy)
+        .unwrap()
+        .execute(
+            "UPDATE ols_meta SET value = '' WHERE key LIKE 'releases_of:%'",
+            [],
+        )
+        .unwrap();
+    assert!(done > 0);
+    commit(&mut a, "another release");
+    run_until(&mut b, |x| {
+        let r = x.ready().unwrap();
+        r.model.remote.as_ref().unwrap().closed.is_some()
+    });
+    let raise = |m: &mut Model| {
+        let id = m.line.structures[1].id.clone();
+        let mut position = m.line.structures[1].position;
+        position[2] += 0.5;
+        m.apply(
+            "moved",
+            ohl_session::Command::MoveStructure { id, position },
+        )
+        .map_err(|e| e.to_string())
+    };
+    let r = b.state_mut().ready().unwrap();
+    let (said, error) = r.status.clone().unwrap();
+    assert!(
+        error && said.contains("disconnected") && said.contains("nothing to commit"),
+        "{said}"
+    );
+    let e = raise(&mut r.model).unwrap_err();
+    assert!(e.contains("disconnected"), "{e}");
+    let on_file = |file: &Path| ohl_session::Session::open_read_only(file).unwrap().export();
+    assert_eq!(on_file(&copy), on_file(&file));
+
+    // Joined again: in step, its edits taken; the other never stopped.
+    drop(b);
+    let mut b = joined(&server, "joined-release-again", "ben");
+    for h in [&mut a, &mut b] {
+        let model = &mut h.state_mut().ready().unwrap().model;
+        raise(model).unwrap();
+        assert!(model.remote.as_ref().unwrap().closed.is_none());
+    }
+    drop((a, b));
+    server.stop();
+}
+
 /// The server refuses (a designer on a protected line; the connection
 /// gone): said, and neither the copy nor the server holds anything of it.
 #[test]

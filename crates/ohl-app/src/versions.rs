@@ -456,10 +456,10 @@ impl VersionsWindow {
                         }
                     };
                     ui.strong(head);
-                    if st.changes.is_empty() {
+                    if st.is_clean() {
                         ui.label("— nothing to commit");
                     } else {
-                        ui.label(format!("— uncommitted: {}", st.changes.summary()));
+                        ui.label(format!("— uncommitted: {}", st.summary()));
                     }
                 }
                 Err(e) => error(ui, e),

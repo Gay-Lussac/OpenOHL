@@ -336,7 +336,29 @@ pub struct Status {
     pub revision: Option<String>,
     /// Uncommitted changes (head revision → working state).
     pub changes: Diff,
+    /// Routes hold other library releases of their own than at the head
+    /// ([`crate::revision_releases`]): a commit records which.
+    pub releases: bool,
 }
+
+impl Status {
+    /// Whether a commit has nothing to record.
+    pub fn is_clean(&self) -> bool {
+        self.changes.is_empty() && !self.releases
+    }
+
+    /// What is not committed, in words.
+    pub fn summary(&self) -> String {
+        match (self.releases, self.changes.is_empty()) {
+            (false, _) => self.changes.summary(),
+            (true, true) => RELEASES_CHANGED.into(),
+            (true, false) => format!("{}; {RELEASES_CHANGED}", self.changes.summary()),
+        }
+    }
+}
+
+/// In [`Status::summary`]: routes hold other library releases.
+const RELEASES_CHANGED: &str = "library releases of routes changed";
 
 /// Which side of a merge to keep.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1938,13 +1960,15 @@ impl Session {
     }
 
     /// [`Session::status`] counted only: the objects and the library files
-    /// that differ from the last revision, in words ([`Diff::summary`]),
-    /// and whether there is a revision. Before the first commit nothing is
+    /// that differ from the last revision (one more where routes hold other
+    /// library releases), in words ([`Status::summary`]), and whether there
+    /// is a revision. Before the first commit nothing is
     /// compared or copied.
     pub fn status_counts(&self) -> Result<(usize, usize, String, bool), SessionError> {
         if self.head_revision()?.is_some() {
-            let s = self.status()?.changes;
-            return Ok((s.objects.len(), s.libraries.len(), s.summary(), true));
+            let s = self.status()?;
+            let libraries = s.changes.libraries.len() + usize::from(s.releases);
+            return Ok((s.changes.objects.len(), libraries, s.summary(), true));
         }
         let (mut objects, mut libraries) = (0, BTreeSet::new());
         for ((kind, _), o) in &self.objects {
@@ -2015,10 +2039,15 @@ impl Session {
             }
             None => diff(&State::default(), &self.working_state()?),
         };
+        let releases = match &revision {
+            Some(id) => self.releases_changed(id)?,
+            None => false,
+        };
         Ok(Status {
             head,
             revision,
             changes,
+            releases,
         })
     }
 
@@ -2169,6 +2198,7 @@ impl Session {
         };
         if let ([_], Some(parent)) = (&parents[..], &first)
             && self.current_is(parent, &tree_hash)?
+            && !self.releases_changed(&parent.id)?
         {
             return Err(refused(format!(
                 "nothing to commit: the working state is that of revision {}",

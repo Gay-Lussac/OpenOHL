@@ -34,7 +34,8 @@ pub struct LineStatus {
     pub branch: Option<ohl_session::route_branches::RouteBranch>,
     /// Objects changed, added or removed since the line's last revision.
     pub objects: usize,
-    /// Library files changed, added or removed since then.
+    /// Library files changed, added or removed since then, and one where
+    /// routes hold other library releases.
     pub libraries: usize,
     /// The line has no revision yet (nothing was ever committed on it).
     pub no_revision: bool,

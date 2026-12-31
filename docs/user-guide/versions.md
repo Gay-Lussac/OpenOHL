@@ -159,7 +159,9 @@ the working state; changes made to the same fields since are conflicts.
 
 A route of a network's line may be [pinned to library releases of its
 own](ohl-server.md#the-library-pins-of-a-route-window). Each revision keeps
-which ones its routes held, to compare with; which one a route reads is for
+which ones its routes held, to compare with. A release changed and nothing else
+is something to commit too (*library releases of routes changed*): commit it
+before you tag. Changed and changed back, it is not. Which one a route reads is for
 the pins to say. A state brought back — a revert, a branch rolled back, a merge, a
 bundle imported — therefore leaves the routes on the
 releases they hold **now**. Where it held others, that is said before (in the merge's or revert's
