@@ -294,7 +294,9 @@ fn what_is_expected_before_the_line_is_solved() {
 /// word of the other method, and one saved before is read.
 #[test]
 fn the_simplified_rules_stay_as_they_are() {
-    let e = example();
+    let mut e = example();
+    // The branch jumper of then (longer since 2026-12-31): S1 carries it.
+    e.line.jumpers[0].sag = Some(1.5);
     let simplified = |shedding| IceSheddingRule {
         method: Method::Simplified,
         shedding,

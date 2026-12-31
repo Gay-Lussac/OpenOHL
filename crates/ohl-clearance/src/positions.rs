@@ -996,8 +996,8 @@ pub fn band_levels(full: f64, n: usize) -> Vec<f64> {
 /// responsibility; exact: the wind steps): with 0 a jumper's band
 /// ([`jumper_band`]) is *not* conservative between its solved positions —
 /// measured with steps of 10 Pa from both sides, a step's centre line
-/// lies up to 0.307 m outside the example line's jumper's band without
-/// levels (0.293 m on 2026-10-21) and 0.18 m with the default levels (a
+/// lies up to 0.36 m outside the example line's jumper's band without
+/// levels and 0.07 m with the default levels (a
 /// level every 200 Pa); on a real line up to 2.1 m without levels, and
 /// with the default levels up to 0.13 m since the jumpers are solved as
 /// the wind rises and falls and those whose shape jumps between the

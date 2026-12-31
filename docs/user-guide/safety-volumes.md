@@ -192,7 +192,7 @@ both sides; their symbols:
 | **from** (greyed unless *wind stepped*) | — | both sides | both sides, the left, the right | where the wind of the **steps** comes from, looking ahead along the line (from the left the wires are blown to the right); the full blowouts are always taken from both sides | half the step solves | [What the wind settings leave out](../theory/safety-volumes.md#what-the-wind-settings-leave-out) |
 | **band level every** (with the swing arc) | Pa | 200 | 0 (none), 10–10 000; a button **200 Pa** (shown once changed) sets it back | the band also holds the wire solved at pressures between still air and the full one, at most this far apart. 0 or above 200 Pa: **NOT ON THE SAFE SIDE** (said in the results) | one solve per level and side | [What the wind settings leave out](../theory/safety-volumes.md#what-the-wind-settings-leave-out) |
 | **band margin** (with the swing arc) | m | 0.15 | 0–5; a button **0.15 m** (shown once changed) sets it back | the band is widened by it. Smaller is less safe: below the default the window says so in warning colour, on your responsibility. A change marks a run with the arc *out of date* | none | [The envelope](../theory/safety-volumes.md#the-envelope) |
-| **jumper band margin** (with the swing arc) | m | 0 | 0–5; a button **0 m** (shown once changed) sets it back | the jumpers' bands' own widening. At 0 a jumper's band does not hold the jumper between its blowouts (up to 0.18 m outside on the example line with the default band levels): enter a value for your jumpers, or tick the wind steps. With the arc alone and 0 m: **NOT ON THE SAFE SIDE for the jumpers**, said under the wind and in the results | none | [The envelope](../theory/safety-volumes.md#the-envelope) |
+| **jumper band margin** (with the swing arc) | m | 0 | 0–5; a button **0 m** (shown once changed) sets it back | the jumpers' bands' own widening. At 0 a jumper's band does not hold the jumper between its blowouts (up to 0.07 m outside on the example line with the default band levels): enter a value for your jumpers, or tick the wind steps. With the arc alone and 0 m: **NOT ON THE SAFE SIDE for the jumpers**, said under the wind and in the results | none | [The envelope](../theory/safety-volumes.md#the-envelope) |
 
 The drawing shows the positions seen along a span.
 
@@ -354,7 +354,7 @@ applies:
   also checked at its wind steps of 10 Pa, said in the results.)
 - **Jumpers with the swing arc, without the wind steps, at a jumper band
   margin of 0 m**: a jumper can lie outside its band between its
-  blowouts (up to 0.31 m on the example line and 2.1 m on a real line; with the default band levels 0.18 m on the example line and, solving the jumpers as the wind rises and falls, up to 0.13 m on the real line (0.62 m before 2026-11-17, 1.9 m before 2026-11-16)). Enter a jumper band
+  blowouts (up to 0.36 m on the example line and 2.1 m on a real line; with the default band levels 0.07 m on the example line and, solving the jumpers as the wind rises and falls, up to 0.13 m on the real line (0.62 m before 2026-11-17, 1.9 m before 2026-11-16)). Enter a jumper band
   margin or tick the wind steps.
 Not said in the results, explained in the theory:
 

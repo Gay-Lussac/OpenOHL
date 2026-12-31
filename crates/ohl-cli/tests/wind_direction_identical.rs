@@ -155,18 +155,14 @@ fn digest(line: &str, tag: &str) -> u64 {
         .arg(dir.join(files[3]))
         .output()
         .unwrap();
-    // 2026-12-31: the invented branch jumper is too short in the high wind
-    // from the left and is an error there now (before: its 3733 kN stood
-    // there like a result), the only one; the files are the same.
-    let said = String::from_utf8_lossy(&out.stdout);
-    let errors: Vec<&str> = said.lines().filter(|l| l.contains(" error: ")).collect();
+    // (Until 2026-12-31 the invented branch jumper was too short in the high
+    // wind from the left, an error since that day; its sag at 15 °C is 3.5 m
+    // now, 1.5 m before.)
     assert!(
-        out.status.code() == Some(2)
-            && errors.len() == 1
-            && errors[0].contains("J-T3-branch")
-            && errors[0].contains("rated strength"),
-        "{:?} {errors:?} {}",
+        out.status.success(),
+        "{:?} {} {}",
         out.status.code(),
+        String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
     let mut h = 0xcbf2_9ce4_8422_2325;
@@ -187,11 +183,16 @@ fn digest(line: &str, tag: &str) -> u64 {
 /// gains its 13 rows and the usage CSV's 7 ice rows their values instead
 /// of "not solved" — the points and spans CSVs the same byte for byte,
 /// every other row the same: a new digest (before: 0x7931_8a05_edbf_e400).
+/// 2026-12-31: the branch jumper J-T3-branch with a sag of 3.5 m at 15 °C (1.5 m
+/// before: too short in the high wind from the left); compared field by
+/// field: its larger weight only, up to 36 N in the loads of T3, 4 N in the
+/// tensions, 4 mm in the points and 0.9 m in T3's weight span: a new digest
+/// (before: 0x62a1_b720_74a4_cf7a).
 #[test]
 fn the_example_line_gives_the_same_results_as_before() {
     assert_eq!(
         digest("synthetic-line.ohl.json", "plain"),
-        0x62a1_b720_74a4_cf7a
+        0xb793_b852_7970_255f
     );
 }
 
@@ -227,10 +228,13 @@ fn the_example_line_gives_the_same_results_as_before() {
 /// compared field by field: every number of the four files the same, only
 /// `notes` and `incomplete` of the usage CSV in the 16 rows of T2 and T4: a
 /// new digest (before: 0x3cac_2f2d_1b06_1ac3).
+/// 2026-12-31: the longer branch jumper, as above: up to 45 N in the loads of
+/// T3, 5 N in the tensions, 5 mm in the points, 1 % in T3's usage (250.8 to
+/// 251.8 % in *ice*): a new digest (before: 0x593a_af29_1ee1_7f3d).
 #[test]
 fn the_typed_example_line_gives_the_same_results_as_before() {
     assert_eq!(
         digest("synthetic-line-typed.ohl.json", "typed"),
-        0x593a_af29_1ee1_7f3d
+        0xc74d_9b14_e6b0_d6e0
     );
 }

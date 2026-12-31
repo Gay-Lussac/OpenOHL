@@ -293,18 +293,21 @@ unchanged ([Wind on the line › Clearances and the views](wind.md#clearances-an
   move with the wind and its shape about the clamps' line changes), and
   0.127 m in rime ice and wind; the arc alone at the largest radius
   misses them by up to 2.54 m. With the clamps' line through the
-  still-air clamps instead, the excess was larger (0.375 m).
+  still-air clamps instead, the excess was larger (0.375 m). (Its sag at
+  15 °C was 1.5 m then. Measured again 2026-12-31 with 3.5 m: up to
+  0.36 m at 380 Pa and 0.063 m in rime ice and wind without levels;
+  0.041 m and 0.063 m with the default levels; the arc alone 3.42 m.)
 
   **NOT ON THE SAFE SIDE** (the jumpers' margin, 0 m by default; said
   in the results; on the user's responsibility; exact: the wind steps):
   with \\( m_j = 0 \\) a jumper's band is not conservative between its
   solved positions — on the example line it misses the jumper by up to
-  0.307 m without levels and 0.18 m with the default levels; on a real
+  0.36 m without levels and 0.07 m with the default levels; on a real
   line by up to 2.1 m without levels, and with the default levels up to 0.62 m since the jumpers are solved as the wind rises (1.9 m before: two jumpers solved in other shapes between 140 and 170 Pa; [Jumpers](jumpers.md#stable-shapes-and-the-shape-it-keeps-as-the-wind-rises)). A jumper swings with its
   clamps and changes its shape about their line more than a span does,
   so no one value holds every line; the user enters a value for their
-  jumpers (on the example line about 0.35 m would hold it with an
-  allowance as the spans'), found with the wind steps. The hover text of
+  jumpers (on the example line about 0.4 m would hold it without levels,
+  with an allowance as the spans'), found with the wind steps. The hover text of
   the field quotes the measured excess.
 
   **Conservative:** the arc runs from the smallest to the largest of

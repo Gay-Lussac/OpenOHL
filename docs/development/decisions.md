@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (the example line's branch jumper is long enough)
+
+Built, in active development (not approved yet). Only the shipped, invented example line (plain and typed).
+
+- **What was wrong:** the jumper J-T3-branch at T3, given with a sag of 1.5 m at 15 °C (10.82 m of wire), was too short in the example's own case of 600 Pa
+  from the left. There the two clamps it joins are 11.99 m apart.
+- **Now 3.5 m of sag** (12.80 m of wire): 0.8 m to spare in that case, a pull of 236 N; with 3.0 m only 0.2 m to spare. All the example's cases solve, and `ohl line`
+  ends without an error. From the jumper to the nearest string attachment of T3 there are 2.93 m in still air (1.04 m before), to the ground 22.9 m (24.6 m).
+  T3 has no structure type with a body, so the distance to the tower itself cannot be checked.
+- **What changes:** the jumper's larger weight on its two clamps: up to 45 N in T3's loads, 5 N in the wires' tensions. In the case of 600 Pa from the left the
+  distances between conductors with the jumper are now checked: two more findings below the example's rule, beside the 55 there were.
+- The jumper's swing band is measured again on it: up to 0.36 m outside without levels, 0.07 m with the default levels
+  ([the swing arc](../theory/lidar-analysis.md#wire-positions-checked)).
+
 ## 2026-12-31 (hosting and joining keep the ground)
 
 Built, in active development (not approved yet). [Guide](../user-guide/server.md#the-ground-of-who-joins).

@@ -1096,7 +1096,7 @@ fn jumpers_are_edited_in_their_window() {
             panic!("{:?}", r.editor);
         };
         assert!(!r.view3d.captured, "the window frees the mouse");
-        assert_eq!(f.jumper.sag, Some(1.5));
+        assert_eq!(f.jumper.sag, Some(3.5));
         f.jumper.sag = Some(2.0);
     }
     harness.run();
@@ -1293,7 +1293,7 @@ fn a_jumper_given_by_its_tension_in_its_window() {
     assert_eq!((j.tension, j.sag), (Some(2_000.0), None));
     r.perform(crate::edit::Action::Undo);
     let j = &r.model.line.jumpers[0];
-    assert_eq!((j.tension, j.sag), (None, Some(1.5)));
+    assert_eq!((j.tension, j.sag), (None, Some(3.5)));
     r.perform(crate::edit::Action::Redo);
     assert_eq!(r.model.line.jumpers[0].tension, Some(2_000.0));
 }

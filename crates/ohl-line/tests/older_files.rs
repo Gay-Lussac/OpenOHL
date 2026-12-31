@@ -20,6 +20,11 @@ fn version_2_examples_read_as_the_current_ones() {
         // The creep case the example lines name since 2026-12-07
         // (`creep_stretch`, version 6), which version 2 did not have.
         new.creep_stretch = Default::default();
+        // The branch jumper of the example, longer since 2026-12-31 (it was
+        // too short in the high wind from the left).
+        for j in new.jumpers.iter_mut().filter(|j| j.sag == Some(3.5)) {
+            j.sag = Some(1.5);
+        }
         assert_eq!(old, new, "{f}");
     }
 }

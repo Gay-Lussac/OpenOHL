@@ -291,7 +291,7 @@ A jumper is a slack wire joining two wire points: the ends of two sections at a 
   { "id": "J-T3-branch", "cable": "acsr-drake-26-7",
     "from": { "structure": "T3", "set": 2 },
     "to":   { "structure": "T3", "set": 1 },
-    "sag": 1.5, "temperature": 15.0 }
+    "sag": 3.5, "temperature": 15.0 }
 ]
 ```
 

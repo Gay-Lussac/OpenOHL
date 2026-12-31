@@ -168,7 +168,7 @@ fn synthetic_line_lengths() {
     assert!((got - hand).abs() < 1e-3 * hand, "{got} vs {hand}");
 
     // Conductors: S1, S2 and S3 (on L1 through the jumper); the jumper by
-    // its chord and 1.5 m sag.
+    // its chord and 3.5 m sag.
     let conductor = bom.cables.iter().find(|c| c.role == "conductor").unwrap();
     assert_eq!(conductor.items, 3);
     let sum: f64 = bom
@@ -183,7 +183,7 @@ fn synthetic_line_lengths() {
         line.wire_point(j.from.point().unwrap()).unwrap().position,
         line.wire_point(j.to.point().unwrap()).unwrap().position,
     );
-    assert!((jumper.length_m - (chord + 8.0 * 1.5 * 1.5 / (3.0 * chord))).abs() < 1e-9);
+    assert!((jumper.length_m - (chord + 8.0 * 3.5 * 3.5 / (3.0 * chord))).abs() < 1e-9);
 }
 
 /// Bundles multiply wire lengths and dampers and get spacers.

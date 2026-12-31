@@ -5509,6 +5509,9 @@ mod tests {
             .unwrap();
         let mut line = crate::tests::example();
         line.condition_cases.creep = Some(still(-5.0));
+        // The jumper the lengths below were found with (the example's own is
+        // longer since 2026-12-31; the method is the same).
+        line.jumpers[0].sag = Some(1.5);
         type Change = fn(&mut Line);
         let examples: [(&str, Change); 9] = [
             ("as it is", |_| ()),
@@ -5733,18 +5736,18 @@ mod tests {
     #[test]
     fn example_tap_jumper_has_its_sag_and_follows_the_clamps() {
         // The example joins the branch (S3, strain at T3) to the main L1
-        // wire (S1, suspension clamp at T3) with a jumper of 1.5 m sag.
+        // wire (S1, suspension clamp at T3) with a jumper of 3.5 m sag.
         let line = crate::tests::example();
         let (shapes, jumpers) = solve_all(&line, &still(15.0));
         let j = &jumpers[0];
-        assert!((j.sag - 1.5).abs() < 1e-5, "{}", j.sag);
+        assert!((j.sag - 3.5).abs() < 1e-5, "{}", j.sag);
         // Ends at the solved clamps: S3's first point, S1's T3 point.
         let (first, last) = (v(j.points[0]), v(*j.points.last().unwrap()));
         assert!((first - v(shapes[2].clamps[0])).norm() < 1e-6);
         assert!((last - v(shapes[0].clamps[2])).norm() < 1e-6);
         // Cut once at its temperature (15 °C): in the heat only its thermal
         // stretch changes the length; the clamps move, so the sag is not
-        // 1.5 m any more.
+        // 3.5 m any more.
         let (_, hot) = solve_all(&line, &still(80.0));
         let lib = library();
         let alpha = lib.get(&line.jumpers[0].cable).unwrap().thermal_expansion();
@@ -5754,7 +5757,7 @@ mod tests {
             "{} vs {expected}",
             hot[0].unstressed_length
         );
-        assert!((hot[0].sag - 1.5).abs() > 0.01, "{}", hot[0].sag);
+        assert!((hot[0].sag - 3.5).abs() > 0.01, "{}", hot[0].sag);
         // Wind blows it sideways.
         let mut windy = still(15.0);
         windy.wind_pressure = Stress::from_pascals(500.0);
@@ -5773,7 +5776,7 @@ mod tests {
         let (_, again) = solve_all(&line, &still(15.0));
         // (Its weight on the clamps takes its length from still air when
         // it is given by its sag: the clamps settle a few mm otherwise.)
-        assert!((again[0].sag - 1.5).abs() < 0.02, "{}", again[0].sag);
+        assert!((again[0].sag - 3.5).abs() < 0.02, "{}", again[0].sag);
         line.validate().unwrap();
     }
 
@@ -6460,6 +6463,9 @@ mod tests {
     fn with_clamps(clamps: &[(&str, f64, bool)]) -> (Line, JumperShape) {
         use crate::{InsulatorString, JumperClamp, StructurePoint, WirePoint};
         let mut line = crate::tests::example();
+        // The jumper these cases were made for (the example's own is longer
+        // since 2026-12-31).
+        line.jumpers[0].sag = Some(1.5);
         let (_, free) = solve_all(&line, &still(15.0));
         let free = free[0].clone();
         let (a, b) = (v(free.points[0]), v(*free.points.last().unwrap()));

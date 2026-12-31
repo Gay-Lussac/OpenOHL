@@ -299,10 +299,11 @@ fn the_band_holds_the_steps_at_10_pa() {
 /// The jumpers' own bands (2026-10-21; about the line through their end
 /// clamps) against their steps at 10 Pa from both sides, both windy
 /// example cases, on the example line (the crossing line has no jumper),
-/// as the spans' above: every jumper has a band. Measured 2026-10-21 (0
-/// levels): a step's centre line lies up to **0.307 m** outside the
-/// jumper's band (0.293 m on 2026-10-21; high wind, blown right at
-/// 230 Pa, inside its inner radius; rime ice and wind: 0.129 m), against 2.54 m from the arc alone
+/// as the spans' above: every jumper has a band. Measured 2026-12-31, the
+/// jumper's sag 3.5 m at 15 °C (before: 1.5 m, 0.307 m, 0.18 m with the default
+/// levels): without levels a step's centre line lies up to **0.357 m** outside
+/// the jumper's band (high wind, blown right at 380 Pa, beyond its outer radius;
+/// rime ice and wind: 0.063 m), against 3.42 m from the arc alone
 /// at the largest radius. The decision of 2026-10-21: the jumpers'
 /// band margin is a value of its own ([`JUMPER_BAND_MARGIN`]), **0 by
 /// default** — a Simplification on the user's responsibility (exact: the
@@ -310,25 +311,25 @@ fn the_band_holds_the_steps_at_10_pa() {
 /// text and the theory quote this measured excess. So with the default the
 /// jumper's band is *not* conservative between its blowouts: this test
 /// records the excess (more than the default jumper margin) and fails when
-/// it changes much; with the band's default levels (a level every 200 Pa,
-/// 2026-11-16) 0.18 m on this line (0.043 m with 4 levels a side; numbers
-/// printed, see the theory).
+/// it changes much; with the band's default levels (a level every 200 Pa)
+/// 0.063 m on this line (numbers printed, see the theory).
 #[test]
 fn the_jumper_bands_hold_the_steps_at_10_pa() {
     let old = worst(&LINES[..1], &WINDY, &[None], true, BandLevels::NONE);
     assert!(old.bands > 0 && old.positions > 0);
-    // The jumper's band misses its steps (0.307 m measured): more than
+    // The jumper's band misses its steps (0.357 m measured): more than
     // its default margin (0: not conservative between the blowouts, the
     // user's value to enter) and the spans' default alike.
     assert_eq!(JUMPER_BAND_MARGIN, 0.0);
     assert!(old.band.0 > BAND_MARGIN, "{:?}", old.band);
-    assert!(old.band.0 > 0.28 && old.band.0 < 0.31, "{:?}", old.band);
+    assert!(old.band.0 > 0.34 && old.band.0 < 0.37, "{:?}", old.band);
     // The arc alone misses them by far more.
     assert!(old.arc.0 > 1.0, "{:?}", old.arc);
-    // With the default levels (measured 2026-11-16): 0.18 m (0.307 m
+    // With the default levels (measured 2026-12-31): 0.063 m (0.357 m
     // without; still more than the default jumper margin of 0).
     let new = worst(&LINES[..1], &WINDY, &[None], true, BandLevels::DEFAULT);
-    assert!(new.band.0 < 0.2, "{:?}", new.band);
+    assert!(new.band.0 > JUMPER_BAND_MARGIN, "{:?}", new.band);
+    assert!(new.band.0 < 0.07, "{:?}", new.band);
 }
 
 /// A wind at an angle (2026-11-16): the band of a case's blowouts at θ
