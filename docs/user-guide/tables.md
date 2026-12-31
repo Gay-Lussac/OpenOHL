@@ -104,14 +104,17 @@ Every table works the same way. Its controls, top to bottom:
 - **Renaming** a structure, section, jumper, system or route, or
   relabelling a string, keeps its place, and what refers to it follows
   (section points, jumper ends, tied alignment points, the sections'
-  system).
+  system). On a network the rights go along
+  ([OHL-Server](ohl-server.md#when-what-they-name-gets-another-id)).
 - **Renumbering structures**: one **Apply** renames each structure onto an
   id that is free **before** it, and no two structures of one section;
   otherwise it is refused as a whole and nothing changes (*structure T5
   exists already*, *unknown structure T5*). To close a gap after deleting T4: Apply the deletion, then T5 ➡
   T4, then T6 ➡ T5, one Apply each, from the free number on. To exchange two ids, take one to
-  a free id first. On a network the rights go along
-  ([OHL-Server](ohl-server.md#when-what-they-name-gets-another-id)).
+  a free id first.
+- **Each row has an id of its own**: two structures, sections, jumpers, routes, alignments, electrical systems or circuits
+  left with one id, new rows included, are refused before anything is changed, and both are named (*structures T5 and T9 are both given the
+  id T4: each needs an id of its own*). A new alignment point may stand on several rows, one for each alignment it is on, at one place.
 - **Typed over several rows**: select cells and type; each row takes the
   value (local conditions, local winds…).
 - **Descriptions**: structures, strings and wire points, sections,

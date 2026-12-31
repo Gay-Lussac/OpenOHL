@@ -8,6 +8,70 @@
 use super::*;
 
 impl TableKind {
+    /// One object of the kinds whose first column is their id, in words.
+    fn with_an_id(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Structures => "structure",
+            Self::Sections => "section",
+            Self::Jumpers => "jumper",
+            Self::Routes => "route",
+            Self::Alignments => "alignment",
+            Self::Systems => "system",
+            Self::Circuits => "circuit",
+            _ => return None,
+        })
+    }
+
+    /// Refuses the page's changes when they would leave two rows with one
+    /// id, naming both: the second would take the place of the first.
+    fn one_id_each(self, rows: &[Row], page: &TablePage) -> Result<(), String> {
+        let Some(what) = self.with_an_id() else {
+            return Ok(());
+        };
+        let typed = |key: &String| {
+            (page.edits.get(key))
+                .and_then(|e| e.get(&0))
+                .map(|id| id.trim())
+                .filter(|id| id != key)
+        };
+        if page.added.is_empty() && !page.edits.keys().any(|k| typed(k).is_some()) {
+            return Ok(());
+        }
+        // Under each id after Apply: its row's key, or none for a new row.
+        let mut after: BTreeMap<&str, Option<&str>> = BTreeMap::new();
+        let there = (rows.iter())
+            .filter(|r| !page.deleted.contains(&r.key))
+            .map(|r| (typed(&r.key).unwrap_or(&r.key), Some(r.key.as_str())));
+        let new = (page.added.iter())
+            .filter_map(|cells| cells.first())
+            .map(|id| (id.trim(), None));
+        for (id, row) in there.chain(new).filter(|(id, _)| !id.is_empty()) {
+            let Some(other) = after.insert(id, row) else {
+                continue;
+            };
+            return Err(match (other, row) {
+                (Some(a), Some(b)) if a != id && b != id => format!(
+                    "{what}s {a} and {b} are both given the id {id}: each needs an id of its own"
+                ),
+                (Some(a), Some(b)) => {
+                    let from = if a == id { b } else { a };
+                    format!("{what} {from} cannot have the id {id}: there is a {what} {id}")
+                }
+                (Some(a), None) if a == id => {
+                    format!("a new row has the id {id}: there is a {what} {id}")
+                }
+                (Some(a), None) => format!(
+                    "{what} {a} and a new row are both given the id {id}: each needs an id of \
+                     its own"
+                ),
+                (None, _) => {
+                    format!("two new rows have the id {id}: each {what} needs an id of its own")
+                }
+            });
+        }
+        Ok(())
+    }
+
     /// What the page's changes do.
     pub fn changes(
         self,
@@ -28,6 +92,7 @@ impl TableKind {
         if self == TableKind::LoadTypes {
             return load_type_changes(model, rows, page);
         }
+        self.one_id_each(rows, page)?;
         let stored = model
             .stored_line()
             .ok_or_else(|| "read-only: open a project to edit".to_owned())?;

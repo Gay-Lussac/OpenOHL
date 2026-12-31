@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (one id, one object in a change of several)
+
+Built, in active development (not approved yet). [Guide](../user-guide/tables.md). No file format changes.
+
+- **What was wrong:** the steps of one change (the **Apply** of a table, a batch sent to a server) are each planned against the line before it. Two structures
+  given the same free id in one Apply were both accepted, and the second took the place of the first: one was gone, without a word. The same for sections, jumpers, routes
+  and alignments, for one renamed onto the id of a new row, and for two new rows. A new jumper with an id in use replaced the jumper there. Undo brought all back.
+- **Now** such a change is refused whole and names both, by the table and, for renames, by the session, so for every program that sends one.
+- **The session's rule:** a batch is refused where the same steps one after the other would be, as far as ids go. One object is not given two ids; no
+  step works on an object that an earlier one deleted or renamed.
+- **What a step only takes along stays deleted** when an earlier step deleted it: before, renaming a structure wrote its deleted section again.
+- **Left as it was:** two puts of one new id in a batch are an object made and then changed, as one after the other. Each step still does not see the line as the
+  steps before it left it: a chain of ids in one Apply is refused.
+
 ## 2026-12-31 (drawings: the vertical scale at which everything fits, offered; small places in the way of a beginner)
 
 Built, in active development (not approved yet). [Guide](../user-guide/profile-sheets.md#the-sheet-preview-window).

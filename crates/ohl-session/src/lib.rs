@@ -4617,7 +4617,11 @@ impl Session {
         let mut notes = Vec::new();
         let mut renamed = Vec::new();
         placed_files::structures_renamed(&command, &mut renamed);
-        self.primitives(command, &mut prims, &mut notes, cascade)?;
+        if cascade {
+            self.primitives_one_id(command, &mut prims, &mut notes)?;
+        } else {
+            self.primitives(command, &mut prims, &mut notes, false)?;
+        }
         let mut following = placed_files::Following::default();
         if cascade {
             deleted_once(&mut prims);
@@ -5387,6 +5391,9 @@ pub mod live;
 pub mod offline;
 #[cfg(test)]
 mod offline_tests;
+mod one_id;
+#[cfg(test)]
+mod one_id_tests;
 pub mod packing;
 pub mod part;
 #[cfg(test)]

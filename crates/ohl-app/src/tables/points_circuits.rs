@@ -845,6 +845,13 @@ pub(super) fn point_commands(
             let p = point_of(&c, &name)?;
             points.insert(pid.clone(), p.clone());
             new_points.push(pid.clone());
+        } else if new_points.contains(&pid)
+            && point_of(&c, &name).is_ok_and(|p| p.position != points[&pid].position)
+        {
+            return Err(format!(
+                "{name}: the new point {pid} is given at two places: each point needs an id of \
+                 its own"
+            ));
         }
         if let Some(a) = alignment_of(&c, &name)? {
             let order = opt_num(&c.get(1), &format!("{name} #"))?.unwrap_or(f64::MAX);

@@ -100,6 +100,7 @@ mod structures_menus;
 mod survey_points;
 mod table_follow_ups;
 mod tables_help;
+mod tables_one_id;
 mod thermal_pages;
 pub(crate) mod tool_shots;
 mod tutorial;
