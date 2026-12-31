@@ -80,11 +80,18 @@ pub fn run(
     examples: usize,
 ) -> Result<(), String> {
     let started = std::time::Instant::now();
-    let store = ohl_pointcloud::Store::open(file).map_err(|e| e.to_string())?;
+    let store = match report_only {
+        true => ohl_pointcloud::Store::open_read_only(file),
+        false => ohl_pointcloud::Store::open(file),
+    }
+    .map_err(|e| e.to_string())?;
     let cloud = store.cloud(name).map_err(|e| e.to_string())?;
     let (report, picked) = store
         .duplicates(&cloud.name, NEAR, !report_only, None)
         .map_err(|e| e.to_string())?;
+    if report_only {
+        store.unchanged().map_err(|e| e.to_string())?;
+    }
     println!(
         "\"{}\": {} points looked at in {} chunks ({} near a chunk's edge compared across it) in {:.1?}",
         cloud.name,

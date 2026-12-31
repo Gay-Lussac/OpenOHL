@@ -107,6 +107,7 @@ Built, in active development (not approved yet). Roadmap O52. [Guide](../user-gu
 
 - **`ohl project tiles`, `ohl pointcloud info` and `ohl pointcloud export`** open the project to read it only, as the guide said of `tiles` already. Before,
   they opened it to write, and made the tables of the points in a project that had none.
+- **`ohl pointcloud dedup --report-only`** (added later the same day) opens it so too: it only counts. Without `--report-only` it writes, as before.
 - **A file that does not exist** is an error of `ohl pointcloud info`; before, an empty project was made there.
 - **The project changed by another program meanwhile:** the run ends with an error, and the file it was exporting to is removed, as one not finished.
 

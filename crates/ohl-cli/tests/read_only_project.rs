@@ -282,6 +282,9 @@ fn a_look_at_the_points_and_their_export_only_read_the_project() {
     let said = p.run("pointcloud info P", "");
     assert!(said.contains("\"scan\": 9600 points"), "{said}");
     assert!(said.contains("levels of detail: missing"), "{said}");
+    let said = p.run("pointcloud dedup P --report-only", "");
+    assert!(said.contains("9600 points looked at"), "{said}");
+    assert!(said.contains("nothing withheld (--report-only)"), "{said}");
     for out in ["all.las", "all.laz", "all.copc.laz"] {
         let said = p.run("pointcloud export P --out OUT", out);
         assert!(said.contains("9600 points of \"scan\""), "{said}");

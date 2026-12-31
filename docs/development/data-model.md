@@ -4899,7 +4899,7 @@ back, …) keep `Session::open`.
 2026-12-30: `ohl line`, its rules and its drawings' points, `ohl thermal`, and
 the count of withheld points everywhere; since 2026-12-31 also `ohl zones`,
 `electrical`, `spot`, `report`, the analyses of the points, `ohl pointcloud
-info` and `export`, and the points of `ohl project tiles`): the same
+info`, `export` and `dedup --report-only`, and the points of `ohl project tiles`): the same
 opening. No table and no index is made: one that an older file lacks is an
 empty temporary table of the connection
 (`ohl_project_file::empty_where_missing`).

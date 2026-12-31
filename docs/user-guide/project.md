@@ -55,8 +55,9 @@ leave the file as it is — its bytes and its modification time unchanged, no
 holds for `ohl line` with the project's own LiDAR points too
 (`--pointcloud project.ohl`) and for `ohl thermal`, and since 2026-12-31 for `ohl
 zones`, `ohl electrical`, `ohl spot`, the reports, the drawings and
-orthophotos under a plan, `ohl pointcloud info` and `export`, and `ohl project
-tiles` where there are points: the file can lie where you cannot write. Should
+orthophotos under a plan, `ohl pointcloud info`, `export` and `dedup
+--report-only`, and `ohl project tiles` where there are points: the file can lie
+where you cannot write. Should
 another program write the file while its points or backgrounds are read, the
 run ends with `… was changed by another program …: run again` (for points with
 `NOT CHECKED` before it). A project file of an
