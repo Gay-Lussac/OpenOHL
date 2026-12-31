@@ -629,42 +629,57 @@ pub fn route_entries(
     let mut out: BTreeMap<String, RouteEntry> = BTreeMap::new();
     for (route, kinds) in routes {
         for (kind, files) in kinds {
-            let mut base: BTreeMap<String, String> = BTreeMap::new();
-            for (f, t) in model.get(kind).into_iter().flatten() {
-                for e in entries(f, t)? {
-                    base.insert(e.id, e.version);
+            let base = model.get(kind).map_or(&[][..], Vec::as_slice);
+            for (f, e) in own_entries(base, files)? {
+                let id = route_entry_id(kind, f, &e.id, &e.version);
+                if !out.contains_key(&id) {
+                    let (_, t) = (files.iter().find(|(name, _)| name == f)).expect("its file");
+                    let text = only_entry(f, t, &e.id)?;
+                    out.insert(
+                        id.clone(),
+                        RouteEntry {
+                            kind: kind.clone(),
+                            file: f.to_owned(),
+                            entry: e.id.clone(),
+                            version: e.version.clone(),
+                            text,
+                            routes: Vec::new(),
+                        },
+                    );
                 }
-            }
-            for (f, t) in files {
-                for e in entries(f, t)? {
-                    if base.get(&e.id) == Some(&e.version) {
-                        continue;
-                    }
-                    let id = route_entry_id(kind, f, &e.id, &e.version);
-                    if !out.contains_key(&id) {
-                        let text = only_entry(f, t, &e.id)?;
-                        out.insert(
-                            id.clone(),
-                            RouteEntry {
-                                kind: kind.clone(),
-                                file: f.clone(),
-                                entry: e.id.clone(),
-                                version: e.version.clone(),
-                                text,
-                                routes: Vec::new(),
-                            },
-                        );
-                    }
-                    let slot = out.get_mut(&id).expect("just put");
-                    if !slot.routes.contains(route) {
-                        slot.routes.push(route.clone());
-                        slot.routes.sort();
-                    }
+                let slot = out.get_mut(&id).expect("just put");
+                if !slot.routes.contains(route) {
+                    slot.routes.push(route.clone());
+                    slot.routes.sort();
                 }
             }
         }
     }
     Ok(out.into_values().collect())
+}
+
+/// The entries of a release's `files` whose version is not that of the
+/// `model`'s files (or which they have not), each with its file: what a
+/// route pinned to it keeps of its own.
+pub fn own_entries<'a>(
+    model: &[(String, String)],
+    files: &'a [(String, String)],
+) -> Result<Vec<(&'a str, Entry)>, String> {
+    let mut base: BTreeMap<String, String> = BTreeMap::new();
+    for (f, t) in model {
+        for e in entries(f, t)? {
+            base.insert(e.id, e.version);
+        }
+    }
+    let mut out = Vec::new();
+    for (f, t) in files {
+        for e in entries(f, t)? {
+            if base.get(&e.id) != Some(&e.version) {
+                out.push((f.as_str(), e));
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// The last place of a table of `t` (and its tables) in its text.

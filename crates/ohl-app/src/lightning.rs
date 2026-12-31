@@ -251,7 +251,8 @@ impl LightningWindow {
         let cancel = Arc::new(AtomicBool::new(false));
         self.progress = Some((done.clone(), (pairs * spans).max(1), cancel.clone()));
         self.picked = None;
-        let gone = crate::check_ui::cases_not_in_project(model, &rules);
+        let mut gone = crate::check_ui::cases_not_in_project(model, &rules);
+        model.lost_entries_in(&mut gone);
         let rest = self.not_taken(&model.line);
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {

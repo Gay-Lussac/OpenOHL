@@ -502,6 +502,11 @@ pub struct PinPlan {
     /// A route's plan: the elements that use an entry changed and stand on
     /// other routes too — their results change with them.
     pub shared: Vec<SharedUse>,
+    /// Routes whose pinned entries were missing and come back with this
+    /// plan, though it is not about them ([`Network::pins_lost`]): route →
+    /// what is out of date with it, in words (their results were read with
+    /// the line's library).
+    pub put_back: BTreeMap<String, String>,
 }
 
 /// An element of several routes that uses a library entry one route's pins
@@ -581,6 +586,9 @@ impl PinPlan {
                 out.entry(r.clone()).or_default().push(what.clone());
             }
         }
+        for (r, what) in &self.put_back {
+            out.entry(r.clone()).or_default().push(what.clone());
+        }
         out.into_iter().map(|(r, w)| (r, w.join("; "))).collect()
     }
 
@@ -599,9 +607,13 @@ impl PinPlan {
                 )
             })
             .collect();
+        let back = match self.put_back.is_empty() {
+            true => "",
+            false => "; entries of other routes that were missing put back",
+        };
         match &self.route {
-            Some(r) => format!("library pins of route {r}: {}", parts.join(", ")),
-            None => format!("library pins: {}", parts.join(", ")),
+            Some(r) => format!("library pins of route {r}: {}{back}", parts.join(", ")),
+            None => format!("library pins: {}{back}", parts.join(", ")),
         }
     }
 
@@ -705,6 +717,11 @@ pub struct LineLibraries {
     pub built: bool,
     /// Per kind of the network's library.
     pub kinds: Vec<KindState>,
+    /// The routes the viewer may see pinned to a release whose entries
+    /// the line lacks: empty from [`Network::library_status`], asked for
+    /// apart ([`Network::pins_lost_for`]: it opens the line).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub routes_lost: PinsLost,
 }
 
 /// A line's state of one kind.
@@ -1056,6 +1073,121 @@ fn route_entry_changes(
         }
     }
     Ok(out)
+}
+
+/// A release a route is pinned to and those of its entries the line lacks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Lost {
+    /// The release.
+    pub release: String,
+    /// The entries, by id: the route reads the line's instead.
+    pub entries: Vec<String>,
+}
+
+/// The routes of a line pinned to a release whose entries the line lacks:
+/// route → kind → what is missing.
+pub type PinsLost = BTreeMap<String, BTreeMap<String, Lost>>;
+
+/// Of the routes' pins `pins`, those whose entries `session` lacks: an
+/// entry of the release at another version than the model's files hold it,
+/// not kept for the route. (A release alike the model's keeps no entry:
+/// never missing.) A route the line has not is left out. The files are read
+/// once per release.
+fn pins_lost(
+    c: &mut Conn,
+    session: &Session,
+    pins: &BTreeMap<String, BTreeMap<String, String>>,
+) -> Result<PinsLost, NetError> {
+    let mut by_release: BTreeMap<(&str, &str), Vec<&String>> = BTreeMap::new();
+    for (r, kinds) in pins {
+        if session.has_object(Kind::Route, r) {
+            for (k, tag) in kinds {
+                by_release.entry((k, tag)).or_default().push(r);
+            }
+        }
+    }
+    let mut out = PinsLost::new();
+    if by_release.is_empty() {
+        return Ok(out);
+    }
+    let held: BTreeMap<String, Vec<String>> = (session.route_library_entries().into_iter())
+        .map(|e| (e.id(), e.routes))
+        .collect();
+    let mut model: BTreeMap<&str, Vec<(String, String)>> = BTreeMap::new();
+    for ((kind, tag), routes) in by_release {
+        if !model.contains_key(kind) {
+            model.insert(kind, session.library_files(kind)?);
+        }
+        let files: Vec<(String, String)> = release_files(c, kind, tag)?.into_iter().collect();
+        for (file, e) in country::own_entries(&model[kind], &files).map_err(refused)? {
+            let on = held.get(&country::route_entry_id(kind, file, &e.id, &e.version));
+            for r in &routes {
+                if on.is_some_and(|on| on.contains(r)) {
+                    continue;
+                }
+                (out.entry((*r).clone()).or_default())
+                    .entry(kind.to_owned())
+                    .or_insert_with(|| Lost {
+                        release: tag.to_owned(),
+                        entries: Vec::new(),
+                    })
+                    .entries
+                    .push(e.id.clone());
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// What the entries `lost` coming back makes out of date: the routes they
+/// come back on, with every route an element reading one of them stands on
+/// (their results were computed with the line's entries).
+fn put_back(session: &mut Session, lost: &PinsLost) -> BTreeMap<String, String> {
+    let mut out: BTreeMap<String, String> = BTreeMap::new();
+    if lost.is_empty() {
+        return out;
+    }
+    let words = |r: &str| {
+        let kinds: Vec<String> = (lost[r].iter())
+            .map(|(k, l)| format!("{k} {}", l.release))
+            .collect();
+        format!(
+            "library {}: the entries of route {r} put back",
+            kinds.join(", ")
+        )
+    };
+    let keys: Vec<(Kind, String)> = session
+        .object_keys()
+        .filter(|(k, _)| USING_KINDS.contains(k))
+        .cloned()
+        .collect();
+    let on = session.object_routes(&keys);
+    let mut reading: Vec<((Kind, String), &String)> = Vec::new();
+    for (key, routes) in keys.into_iter().zip(on) {
+        let mut of = (lost.iter())
+            .filter(|(r, _)| routes.contains(*r))
+            .peekable();
+        if of.peek().is_none() {
+            continue;
+        }
+        let Some(v) = session.object_value(key.0, &key.1) else {
+            continue;
+        };
+        let uses = country::uses_of(key.0, &v.value());
+        let reads = |kinds: &BTreeMap<String, Lost>| {
+            (uses.iter()).any(|(lib, e)| kinds.get(*lib).is_some_and(|l| l.entries.contains(e)))
+        };
+        if let Some((r, _)) = of.find(|(_, kinds)| reads(kinds)) {
+            reading.push((key, r));
+        }
+    }
+    let objects: Vec<(Kind, String)> = reading.iter().map(|(k, _)| k.clone()).collect();
+    for ((_, r), routes) in reading.iter().zip(results_on(session, &objects)) {
+        for other in routes {
+            out.entry(other).or_insert_with(|| words(r));
+        }
+    }
+    out
 }
 
 /// The routes whose results change with each of `objects`: its own, and
@@ -2228,6 +2360,7 @@ impl Network {
                 line: id,
                 built: r.get(1),
                 kinds,
+                routes_lost: PinsLost::new(),
             });
         }
         Ok(out)
@@ -2278,6 +2411,58 @@ impl Network {
     /// [`Network::route_pins`] of every model, by its code.
     pub fn all_route_pins(&self) -> Result<RoutePins, NetError> {
         Ok(all_route_pins(&mut lock(&self.conn))?)
+    }
+
+    /// The routes of model `code`, open in `session` on its main branch,
+    /// pinned to a release whose entries it lacks (route → kind → what):
+    /// those routes read the line's library. No route pinned: one short
+    /// question to the database.
+    pub fn pins_lost(&self, code: &str, session: &Session) -> Result<PinsLost, NetError> {
+        let pins = self.route_pins(code)?;
+        pins_lost(&mut lock(&self.conn), session, &pins)
+    }
+
+    /// [`Network::pins_lost`] of line `code` as `viewer` may know it: of
+    /// the routes, library kinds and entries they may see. The line is
+    /// opened only when a route of it is pinned.
+    pub fn pins_lost_for(&self, viewer: &UserRights, code: &str) -> Result<PinsLost, NetError> {
+        if self.route_pins(code)?.is_empty() {
+            return Ok(PinsLost::new());
+        }
+        let session = Session::open_on(Box::new(self.store(code)?), code)?;
+        let mut out = PinsLost::new();
+        for (route, mut kinds) in self.pins_lost(code, &session)? {
+            let (bounds, _) = self.placement_of(code, "route", &route)?;
+            let one = [route.clone()];
+            let placed = Placement {
+                bounds,
+                routes: &one,
+            };
+            let t = Target::object(code, Kind::Route, &route, placed);
+            if !viewer.allows(Permission::See, &t) {
+                continue;
+            }
+            for (kind, l) in &mut kinds {
+                let sees = |entry: Option<&str>| {
+                    let t = Target::Library {
+                        line: code,
+                        kind,
+                        file: "",
+                        entry,
+                    };
+                    viewer.allows(Permission::See, &t)
+                };
+                if !sees(None) {
+                    l.entries.clear();
+                }
+                l.entries.retain(|e| sees(Some(e)));
+            }
+            kinds.retain(|_, l| !l.entries.is_empty());
+            if !kinds.is_empty() {
+                out.insert(route, kinds);
+            }
+        }
+        Ok(out)
     }
 
     /// Sets route `route` of model `code`'s own pins to `pins` (kind →
@@ -2607,6 +2792,7 @@ pub fn plan_pins(
         entries_held: BTreeSet::new(),
         pins_moved: BTreeSet::new(),
         shared: Vec::new(),
+        put_back: BTreeMap::new(),
     };
     for kind in kinds {
         let from = pins.get(&kind).cloned();
@@ -2794,6 +2980,8 @@ pub fn plan_pins(
     // The routes pinned to releases of their own: their entries again over
     // the model's files after.
     if !route_pins.is_empty() {
+        let lost = pins_lost(&mut c, session, &route_pins)?;
+        out.put_back = put_back(session, &lost);
         let mut after: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
         for kind in country::ROUTE_KINDS {
             let mut files: BTreeMap<String, String> =
@@ -2922,6 +3110,7 @@ pub fn plan_route_pins_to(
         entries_held: BTreeSet::new(),
         pins_moved: BTreeSet::new(),
         shared: Vec::new(),
+        put_back: BTreeMap::new(),
     };
     let mut after_pins = before_pins.clone();
     for (kind, want) in wanted {
@@ -3016,6 +3205,19 @@ pub fn plan_route_pins_to(
     } else {
         all_after.insert(route.to_owned(), after_pins.clone());
     }
+    // (Said of the kinds planned themselves below.)
+    let mut lost = pins_lost(&mut c, session, &pins)?;
+    if let Some(of) = lost.get_mut(route) {
+        of.retain(|k, _| {
+            out.kinds
+                .iter()
+                .all(|p| p.kind != *k || p.refused.is_some())
+        });
+        if of.is_empty() {
+            lost.remove(route);
+        }
+    }
+    out.put_back = put_back(session, &lost);
     out.entries = route_entry_changes(&mut c, session, &model, &all_after)?;
     out.entries_held = held(session, &out.entries);
     // What changes in the route's set, per kind.

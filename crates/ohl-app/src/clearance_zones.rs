@@ -706,6 +706,7 @@ impl ZoneWindow {
             model.cases.iter().map(|c| c.case.clone()).collect();
         let rules = self.rules.clone();
         let mut gone = crate::check_ui::cases_not_in_project(model, &rules);
+        model.lost_entries_in(&mut gone);
         let states = zone::wind_states(&cases, |n| rules.iter().any(|r| r.applies(n)), &self.wind);
         // The swing arc with its bands' margins (2026-10-21).
         let arc = self.wind.arc.then_some(self.wind.margins());

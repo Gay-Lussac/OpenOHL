@@ -790,6 +790,9 @@ The network's libraries (phase 9), as you may see them:
   on hover); **Library pins…** opens
   [that route's](#the-library-pins-of-a-route-window) (built 2026-12-27,
   in active development, not approved yet; a server of admin messages 8).
+  **Entries missing** in red: the routes are pinned to that release, but
+  the line lacks its entries
+  ([what to do](#a-route-whose-entries-are-missing)).
 
 A maintainer of a kind (and a network admin) changes it — every change
 in a window first, decided by the server (maintainers of the kind; a
@@ -873,6 +876,30 @@ route picked, on this page beside a route already pinned apart.
 | *You may not: WHY* | | In red: it needs the right to change the line's library files, and on a built route to review it. A route's admin without that right sees the window and what a change would do, and asks who has it. |
 | **Update the pins** | | Carries it out as one logged command of the line; in the audit with who, which route and which releases. Not undone by Undo: choose the release before again. Greyed while nothing chosen changes anything, a kind is *not possible*, or it is not yours to change. |
 | **Cancel** (Escape, or the window's ✕) | | Nothing changes. |
+
+#### A route whose entries are missing
+
+*Built 2026-12-31, in active development, not approved yet; needs a server
+of admin messages 9.* The window can say in red: *NOT CHECKED: route R is
+pinned to P1, but its entries are missing (wires)*. The route is then read
+with the line's own wires (or structure types, or insulator assemblies) of
+the same name, not with those of its release: another wire can hang lower,
+another type can carry less than what is shown. This happens to a route
+whose entries were deleted with a revert, a roll-back or a merge by a
+version before 2026-12-31, and when a line's library file was changed by
+itself so that it differs from the release now.
+
+**Put the entries back** (shown only then) takes them from the release
+again, for **every** route of the line that lacks some, in one step. The
+pins stay as they are. The routes whose results change are marked out of
+date: check them again. It needs the right to change the line's library
+files, like any other change of the pins; without it nothing changes and
+the server says why.
+
+A route pinned to a release whose entries are the same as the line's is
+never listed: nothing is missing there. In OHL-Design such a route is
+NOT CHECKED too, in *Working on…*, on the Routes table and in the results
+of every check that covers it.
 
 On an older server **Library pins…** is greyed and says that the server
 must be updated, and no route is listed under its line. On the command

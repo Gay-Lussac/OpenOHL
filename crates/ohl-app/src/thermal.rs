@@ -2053,7 +2053,7 @@ fn results(
         let covers = crate::object_list::kept_for(ui.ctx(), id, model, &w.scope, || {
             crate::run_on::covers(model, &w.scope)
         });
-        crate::run_on::line_over_results(ui, &covers);
+        check_ui::notes_in_sight(ui, "thermal-covers", &covers);
     }
     let section = match w.page {
         Page::Ampacity => ampacity_table(ui, w, model),
@@ -2069,7 +2069,7 @@ fn results(
             {
                 w.start(model, r.clone(), ui.ctx());
             }
-            crate::run_on::line_over_results(ui, &w.covers);
+            check_ui::notes_in_sight(ui, "thermal-covers", &w.covers);
             match w.mode {
                 ClearanceMode::Limit => limit_table(ui, w, model, general),
                 ClearanceMode::AtCurrent => check_table(ui, w, &model.line, general),

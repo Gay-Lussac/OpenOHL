@@ -528,7 +528,7 @@ impl StringingChartWindow {
         // (No limit is compared.)
         let found = check_ui::Found::of(!failures.is_empty() || c.stopped, false);
         check_ui::verdict(ui, found, &text, false, &said);
-        crate::run_on::line_over_results(ui, &self.covers);
+        check_ui::notes_in_sight(ui, "stringing-covers", &self.covers);
         // Not on the safe side: always written (check pages' §6).
         let mut notes = not_safe;
         notes.extend(ohl_construction::report::chart_definitions(c));

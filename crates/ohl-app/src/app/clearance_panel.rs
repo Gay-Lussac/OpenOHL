@@ -848,6 +848,7 @@ pub(crate) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
             for words in crate::clearance::missing_points(m, &rules) {
                 gone.other(words);
             }
+            m.lost_entries_in(&mut gone);
             gone
         },
         // The surfaces the ground rules name (read on the check's thread).

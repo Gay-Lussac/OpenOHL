@@ -61,6 +61,8 @@ tempfile.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }
 # An import made older in a test of files lost.
 ohl-project-file.workspace = true
+# A throwaway network database for the network library's test.
+ohl-store-pg = { workspace = true, features = ["testing"] }
 # The building-cuts plugin's SVG files parsed in its test.
 roxmltree = "0.21"
 # Phase 13: the Compose files parsed in their test (deploy/compose).

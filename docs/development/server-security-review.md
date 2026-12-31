@@ -411,6 +411,21 @@ something). Test: `admin_pins_tests.rs`.
 | `update_route_pins` | who may create, edit or delete the line's library entries it changes (a pin that changes none: edit of that kind's library); on a built route, who may review it whole | yes (`admin.update_route_pins`, and the log entry of the line), and each refusal | planned again and decided again at the act; whole or not at all; only wires, structure types and insulator assemblies |
 | `library_page` (`routes`) | as the page | no | the routes the asker may see, their pins of the kinds they may see |
 
+Admin messages 9 (2026-12-31) add one flag per library kind to `route_pins_plan`
+and `library_page`: entries of the route's own release are missing on the line.
+A notice in `out_of_date` tells the same to who works on the route. Test:
+`entries_lost_are_listed_and_put_back`.
+
+- **Who is told** sees the route and the library kind: the page, the window and
+  the notice are filtered by the same two questions as the pins themselves. No
+  entry is named.
+- **Putting them back** is `update_route_pins` with the pins the route has:
+  the same rule, audited, planned again at the act. It brings the entries of
+  the line's other routes back too, each decided by the right to make that
+  entry; that others came back is said, not which.
+- **Accepted.** Who sees a library kind but not one entry of it is told that
+  something of the release is missing, not what.
+
 - **One filter for every plan** (`NetHost::known`): a route's, a whole
   line's (`pins_plan`), and the answers to OHL-Design's request to update
   library pins (*nothing to update*, *refused*). Kinds, files and entries
@@ -564,7 +579,7 @@ one message of a network's server, `OutOfDate`.
 | Seeing as another user | changes nothing, as every operation | the rule of all operations (`rights_tests.rs`) |
 | The mark taken off | only as it was seen; changed since, or gone, it is refused | both |
 | The audit | who, which route, how many changes since which log entry: numbers, no text of the changes; in the same step as the mark | the first |
-| What a copy is told | the routes of its own working set its user may see, the last change of each, 500 characters at most, a text naming something hidden replaced; only when it changed since it was told | the first |
+| What a copy is told (since 2026-12-31 also that a route's own library entries are missing, by library kinds the user may see: [admin messages 9](#a-routes-library-pins-2026-12-27)) | the routes of its own working set its user may see, the last change of each, 500 characters at most, a text naming something hidden replaced; only when it changed since it was told | the first |
 
 **Accepted.** Who may see a route that is out of date is told that something
 beyond what they see changed, and by whom, without its name.

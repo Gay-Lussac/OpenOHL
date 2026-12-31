@@ -14,7 +14,7 @@ use ohl_store_pg::library::LibraryCommand as L;
 use crate::client::{Incoming, Joined, NetJoin, join_network};
 use crate::library_tests::{DRAKE, wires};
 use crate::network::Probe;
-use crate::network_tests::{local, moved, net_options, test_network};
+use crate::network_tests::{local, moved, net_options, test_network, test_network_of};
 use crate::server::Server;
 use crate::{ClientMsg, Op, ServerMsg};
 
@@ -170,6 +170,93 @@ fn a_state_brought_back_leaves_the_routes_pins() {
     let (_, told) = on(MAIN, merge);
     look("merge", &told);
     assert!(faults.is_empty(), "{}", faults.join("\n"));
+    drop(boss);
+    server.stop();
+    drop(t);
+}
+
+/// A branch rolled back from another, and a route back without the releases
+/// it held: told to who asked, the second as NOT CHECKED.
+#[test]
+fn a_branch_rolled_back_from_another_and_a_route_back_without_its_own_are_told() {
+    let Some(t) = test_network_of("held-releases-back", 240, true) else {
+        return;
+    };
+    let net = Network::connect(&t.url).unwrap();
+    let a = t.codes[0].clone();
+    let open = || Session::open_on(Box::new(net.store(&a).unwrap()), &a).unwrap();
+    // (A route no other hangs on: it can go alone.)
+    let routes: Vec<String> = open().line().routes.iter().map(|r| r.id.clone()).collect();
+    let (gone, other) = (routes[0].clone(), routes[1].clone());
+    let release = |tag: &str, text: String| {
+        let kind = "cables".to_owned();
+        let put = L::PutFile {
+            kind: kind.clone(),
+            file: "acsr.ohlw".into(),
+            text,
+            emergency: true,
+        };
+        net.library_command("admin", &put).unwrap();
+        let (tag, notes) = (tag.to_owned(), String::new());
+        let out = L::Release { kind, tag, notes };
+        net.library_command("admin", &out).unwrap();
+    };
+    release("P0", wires("1.108 in", "1.108 in", 0));
+    let server = Server::start_network(local("abcd2356"), net_options(&t.url)).unwrap();
+    let how = NetJoin::default();
+    let boss = join_network(&server.invitation_for("admin"), "admin", &how, &mut |_| {}).unwrap();
+    let mut id = 0;
+    let mut on = |line: &str, op: Op| ask(&boss, &mut id, &a, line, op);
+    let pins = |route: Option<&str>| Op::UpdateLibraryPins {
+        kinds: vec!["cables".into()],
+        release: None,
+        route: route.map(str::to_owned),
+    };
+    let commit = |m: &str| Op::Commit { message: m.into() };
+    on(MAIN, pins(None));
+    release("P1", wires("1.120 in", "1.108 in", 0));
+    on(MAIN, pins(Some(&gone)));
+    on(MAIN, commit("pinned"));
+    let pinned = open().head_revision().unwrap().unwrap();
+
+    // Another branch rolled back, asked from main.
+    let branch = Op::CreateLine {
+        name: "alt".into(),
+        from: MAIN.into(),
+    };
+    on(MAIN, branch);
+    let x = open().line().structures[1].clone();
+    let shift = moved(&x.id, [x.position[0] + 0.5, x.position[1], x.position[2]]);
+    on("alt", shift);
+    on("alt", commit("moved"));
+    let back = |line: &str| Op::RollBackLine {
+        line: line.into(),
+        revision: pinned.clone(),
+    };
+    let (_, told) = on(MAIN, back("alt"));
+    let want = format!("The library releases of their own that route {gone} holds stay");
+    assert!(told.iter().any(|t| t.contains(&want)), "{told:?}");
+
+    // The route deleted, another's releases taken (its own dropped with
+    // it), then the state with the route brought back.
+    let delete = Op::Do {
+        command: ohl_session::Command::Delete {
+            kind: ohl_session::Kind::Route,
+            id: gone.clone(),
+            confirm: true,
+        },
+    };
+    on(MAIN, delete);
+    on(MAIN, pins(Some(&other)));
+    on(MAIN, commit("a route less"));
+    let (_, told) = on(MAIN, back(MAIN));
+    let want = format!(
+        "NOT CHECKED: route {gone} is back without the library releases it once held (wires)"
+    );
+    assert!(told.iter().any(|t| t.contains(&want)), "{told:?}");
+    let stale = open().stale_routes().unwrap();
+    assert!(stale.contains_key(&gone), "{stale:?}");
+    server.probe(Probe::Compare(a.clone())).unwrap();
     drop(boss);
     server.stop();
     drop(t);

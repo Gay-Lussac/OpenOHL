@@ -743,8 +743,9 @@ struct FedWhole {
     rows: ohl_session::working_set::Rows,
 }
 
-/// A model's routes out of date, as read last.
-type Marks = Arc<BTreeMap<String, Stale>>;
+/// A model's routes out of date, as read last, and those pinned to a
+/// library release whose entries it lacks.
+type Marks = Arc<(BTreeMap<String, Stale>, ohl_store_pg::library::PinsLost)>;
 
 impl Ws {
     fn new(
@@ -4299,8 +4300,12 @@ impl NetHost {
         }
         // Protocol 5: the routes out of date, to who works on them (read
         // again but after an edit that marked none).
-        if applied.as_ref().is_none_or(|a| a.notice.is_some())
-            || !matches!(op, Op::Do { .. } | Op::Undo | Op::Redo)
+        // (A library's entry or a route changed: whether the pinned ones
+        // are all there, too.)
+        if (applied.as_ref()).is_none_or(|a| {
+            a.notice.is_some()
+                || (a.objects.iter()).any(|(k, _)| matches!(k, Kind::Library | Kind::Route))
+        }) || !matches!(op, Op::Do { .. } | Op::Undo | Op::Redo)
         {
             self.models.get_mut(code).expect("checked").stale = None;
         }
@@ -4434,6 +4439,20 @@ impl NetHost {
         );
     }
 
+    /// What there is to tell of model `code`'s routes, read again when
+    /// something changed it (none: no such model).
+    fn marks(&mut self, code: &str) -> Result<Option<Marks>, String> {
+        let Some(m) = self.models.get_mut(code) else {
+            return Ok(None);
+        };
+        if m.stale.is_none() {
+            let stale = m.session.stale_routes().map_err(|e| e.to_string())?;
+            let lost = (self.net.pins_lost(code, &m.session)).map_err(|e| e.to_string())?;
+            m.stale = Some(Arc::new((stale, lost)));
+        }
+        Ok(m.stale.clone())
+    }
+
     /// [`NetHost::tell_out_of_date`].
     fn tell_who_changed(&mut self, code: &str, only: Option<u64>) {
         let ids: Vec<u64> = self
@@ -4448,22 +4467,13 @@ impl NetHost {
         if ids.is_empty() {
             return;
         }
-        let Some(m) = self.models.get_mut(code) else {
-            return;
-        };
-        let stale = match &m.stale {
-            Some(s) => s.clone(),
-            None => match m.session.stale_routes() {
-                Ok(s) => {
-                    let s = Arc::new(s);
-                    m.stale = Some(s.clone());
-                    s
-                }
-                Err(e) => {
-                    log(&format!("line {code}: its routes out of date: {e}"));
-                    return;
-                }
-            },
+        let stale = match self.marks(code) {
+            Ok(Some(s)) => s,
+            Ok(None) => return,
+            Err(e) => {
+                log(&format!("line {code}: its routes out of date: {e}"));
+                return;
+            }
         };
         for id in ids {
             let Some(ws) = self.clients.get_mut(&id).and_then(|c| c.ws.as_mut()) else {
@@ -4479,14 +4489,14 @@ impl NetHost {
             let Some(rights) = self.client_rights(id) else {
                 continue;
             };
-            let routes: BTreeMap<String, Stale> = stale
-                .iter()
-                .filter(|(r, _)| {
-                    followed.contains(*r)
-                        && self.models.get(code).is_some_and(|m| {
-                            nr::sees(&rights, code, Kind::Route, r, m.places.get(Kind::Route, r))
-                        })
-                })
+            let told = |r: &String| {
+                followed.contains(r)
+                    && self.models.get(code).is_some_and(|m| {
+                        nr::sees(&rights, code, Kind::Route, r, m.places.get(Kind::Route, r))
+                    })
+            };
+            let mut routes: BTreeMap<String, Stale> = (stale.0.iter())
+                .filter(|(r, _)| told(r))
                 .map(|(r, s)| {
                     let last = s.notices.last().map(|n| Notice {
                         seq: n.seq,
@@ -4507,6 +4517,18 @@ impl NetHost {
                     )
                 })
                 .collect();
+            // The routes read without the entries they are pinned to.
+            for (r, lost) in stale.1.iter().filter(|(r, _)| told(r)) {
+                let lost = admin_pins::lost_seen(&rights, code, lost);
+                if !lost.is_empty() {
+                    let mark = routes.entry(r.clone()).or_insert_with(|| Stale {
+                        count: 0,
+                        since: 0,
+                        notices: Vec::new(),
+                    });
+                    mark.notices.push(crate::lost_entries::notice(&lost));
+                }
+            }
             let Some(ws) = self.clients.get_mut(&id).and_then(|c| c.ws.as_mut()) else {
                 continue;
             };

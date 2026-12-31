@@ -2281,6 +2281,8 @@ fn stale_note(ui: &mut egui::Ui, kind: TableKind, model: &Model) {
     if kind != TableKind::Routes {
         return;
     }
+    let lost = model.lost_entries_notes(None);
+    crate::check_ui::notes_in_sight(ui, "routes-lost-entries", &lost);
     for (route, s) in model.stale_routes() {
         let last = s.notices.last().map_or(String::new(), |n| {
             format!(" — last: {} by {} (log entry {})", n.what, n.user, n.seq)

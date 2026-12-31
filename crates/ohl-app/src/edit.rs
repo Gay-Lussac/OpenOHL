@@ -638,7 +638,11 @@ impl Model {
             })
             .collect();
         if network {
-            for (route, told) in ohl_server::client::out_of_date(&e.session) {
+            let mut told = ohl_server::client::out_of_date(&e.session);
+            // (Entries missing are no change to look at: said apart,
+            // `Model::lost_entries`.)
+            ohl_server::lost_entries::taken_from(&mut told);
+            for (route, told) in told {
                 let server = Some(told.seen());
                 match out.entry(route) {
                     Entry::Vacant(v) => {

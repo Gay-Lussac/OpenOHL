@@ -7317,6 +7317,20 @@ routes pinned alike together, ≤ 5000 named) and `routes_more`?, both left
 out when empty. The store, its schema and the `library_pins` operation
 are unchanged.
 
+**Version 9** (2026-12-31, additive, protocol 5 and schema kept; built, in
+active development, not approved yet): `missing` (true; left out else) on a
+route's row in `library_page` (`routes[].kinds[]`) and on `route_pins`'
+`kinds[]`: the line lacks entries of the release the route is pinned to
+(`Network::pins_lost`: an entry of the release at another version than the
+line's files hold it, with no `route:…` entry naming the route). A release
+alike the line's keeps no entry and is never missing one. Asking for the
+route's own pins again (`update_route_pins`) puts the entries back.
+OHL-Design is told in the message there is, `out_of_date`: a mark of
+`count` 0, or one more notice in the route's mark, by nobody (`user` empty)
+and beginning *NOT CHECKED: library entries missing:*
+(`crates/ohl-server/src/lost_entries.rs`); an older OHL-Design shows the
+words as the last change.
+
 **The admin messages of the Routes and Branches pages** (2026-12-24;
 admin messages **version 5**, additive, protocol 4 kept; handled in
 `crates/ohl-server/src/network_admin_routes.rs`; built, in active

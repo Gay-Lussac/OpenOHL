@@ -15,11 +15,15 @@
 //! refusal in the audit); other routes, elements and library entries they
 //! may not see are left out of the plan — a route's and a whole line's
 //! alike ([`NetHost::known`]).
+//!
+//! Messages 9 (2026-12-31): a route pinned to a release whose entries the
+//! line lacks is said to be so, by kind; its own pins asked for again put
+//! them back.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_session::country::{self, ROUTE_KINDS};
-use ohl_store_pg::library::{KindPlan, PinPlan, RoutePin, plan_route_pins_to};
+use ohl_store_pg::library::{KindPlan, Lost, PinPlan, RoutePin, plan_route_pins_to};
 
 use super::admin::HIDDEN;
 use super::*;
@@ -40,6 +44,19 @@ fn sees_kind(me: &UserRights, line: &str, kind: &str) -> bool {
         entry: None,
     };
     me.allows(Permission::See, &t)
+}
+
+/// Of the entries route-wise `lost` on line `line`, the kinds `me` may
+/// see, each with its release.
+pub(super) fn lost_seen(
+    me: &UserRights,
+    line: &str,
+    lost: &BTreeMap<String, Lost>,
+) -> BTreeMap<String, String> {
+    (lost.iter())
+        .filter(|(k, _)| sees_kind(me, line, k))
+        .map(|(k, l)| (k.clone(), l.release.clone()))
+        .collect()
 }
 
 /// The names of a line's libraries the rights hide from a user.
@@ -83,7 +100,7 @@ impl NetHost {
     /// The routes of the page's lines with pins of their own `me` may see,
     /// those pinned alike together.
     pub(super) fn routes_pinned(
-        &self,
+        &mut self,
         me: &UserRights,
         page: &mut LibraryPage,
     ) -> Result<(), String> {
@@ -91,8 +108,16 @@ impl NetHost {
         let mut pinned = self.net.all_route_pins().map_err(|e| e.to_string())?;
         let mut left = PINNED_ROUTES_MAX;
         for l in &mut page.lines {
-            let mut alike: BTreeMap<BTreeMap<String, String>, Vec<String>> = BTreeMap::new();
-            for (route, mut pins) in pinned.remove(&l.line).unwrap_or_default() {
+            // (Kind → its release, and whether entries of it are missing.)
+            let mut alike: BTreeMap<BTreeMap<String, (String, bool)>, Vec<String>> =
+                BTreeMap::new();
+            let pinned = pinned.remove(&l.line).unwrap_or_default();
+            let marks = if pinned.is_empty() {
+                None
+            } else {
+                self.marks(&l.line)?
+            };
+            for (route, mut pins) in pinned {
                 pins.retain(|k, _| sees_kind(me, &l.line, k));
                 if pins.is_empty() || !self.route_seen_at(me, &l.line, &route) {
                     continue;
@@ -102,6 +127,13 @@ impl NetHost {
                     continue;
                 }
                 left -= 1;
+                let lost = marks.as_ref().and_then(|m| m.1.get(&route));
+                let pins = (pins.into_iter())
+                    .map(|(k, tag)| {
+                        let missing = lost.is_some_and(|l| l.contains_key(&k));
+                        (k, (tag, missing))
+                    })
+                    .collect();
                 alike.entry(pins).or_default().push(route);
             }
             l.routes = alike
@@ -110,7 +142,7 @@ impl NetHost {
                     routes,
                     kinds: pins
                         .into_iter()
-                        .map(|(kind, tag)| {
+                        .map(|(kind, (tag, missing))| {
                             let of = releases.get(&kind).map_or(&[][..], Vec::as_slice);
                             PinRow {
                                 latest: of.last().cloned(),
@@ -121,6 +153,7 @@ impl NetHost {
                                 pinned: Some(tag),
                                 kind,
                                 withdrawn_used: Vec::new(),
+                                missing,
                             }
                         })
                         .collect(),
@@ -347,6 +380,9 @@ impl NetHost {
             .route_pins(line)
             .map_err(|e| failed(e.to_string()))?;
         let own = own.get(route).cloned().unwrap_or_default();
+        let marks = (self.marks(line)).map_err(|e| self.admin_failed(me, e))?;
+        let lost = marks.as_ref().and_then(|m| m.1.get(route));
+        let failed = |e: String| self.admin_failed(me, e);
         let of_line = self
             .net
             .line_pins(line)
@@ -381,6 +417,7 @@ impl NetHost {
                     kind: (*k).to_owned(),
                     line: of_line.get(*k).cloned(),
                     own: own.get(*k).cloned(),
+                    missing: lost.is_some_and(|l| l.contains_key(*k)),
                     releases: (releases.get(*k).into_iter().flatten().rev())
                         .take(RELEASES_MAX)
                         .cloned()

@@ -1339,9 +1339,12 @@ impl LoadsPage {
         // Parameters per route (O17, C3): said with the results.
         let parameters_note = ohl_loads::parameter_sets::loads_note(&model.line, level.flexible());
         let made_note = crate::line_cases_window::not_in_structure_loads(model, &plan.order);
+        // (One line each: the box shows a note's lines apart.)
+        let lost = model.lost_entries_notes(None);
         let notes: Vec<String> = [worked_note, parameters_note, made_note]
             .into_iter()
             .flatten()
+            .chain(lost.into_iter().map(|n| n.replace('\n', ". ")))
             .collect();
         self.worked_note = (!notes.is_empty()).then(|| notes.join("\n"));
         let inputs = Inputs {

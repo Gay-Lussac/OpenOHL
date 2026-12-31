@@ -275,6 +275,28 @@ pub enum LibraryCommandArgs {
     },
 }
 
+/// The routes of `l` pinned to a release whose entries the line lacks, and
+/// the command that puts them back, all of them (nothing: none).
+fn lost_words(l: &ohl_store_pg::library::LineLibraries, user: &str) -> String {
+    let mut out = String::new();
+    for (route, kinds) in &l.routes_lost {
+        let lost = (kinds.iter()).map(|(k, l)| (k.clone(), l.release.clone()));
+        let note = ohl_server::lost_entries::note(route, &lost.collect());
+        out += &format!("  {}\n", note.replace('\n', "\n    "));
+    }
+    if let Some((route, kinds)) = l.routes_lost.first_key_value()
+        && let Some((kind, lost)) = kinds.first_key_value()
+    {
+        out += &format!(
+            "  put back (every route of the line at once, no server running): ohl network \
+             library update-pins --line {} --route {route} --kind {kind} --release {} --user \
+             {user}\n",
+            l.line, lost.release
+        );
+    }
+    out
+}
+
 fn connect(db: Option<String>) -> Result<Network, String> {
     Network::connect(&crate::network_run::database(db)?).map_err(|e| e.to_string())
 }
@@ -534,9 +556,12 @@ pub fn run(command: LibraryCommandArgs) -> Result<(), String> {
         } => {
             let net = connect(database)?;
             let me = compiled(&net, &user)?;
-            let status = net
+            let mut status = net
                 .library_status(&me, line.as_deref())
                 .map_err(|e| e.to_string())?;
+            for l in &mut status {
+                l.routes_lost = (net.pins_lost_for(&me, &l.line)).map_err(|e| e.to_string())?;
+            }
             if json {
                 println!(
                     "{}",
@@ -545,6 +570,7 @@ pub fn run(command: LibraryCommandArgs) -> Result<(), String> {
                 return Ok(());
             }
             for l in status {
+                let lost = lost_words(&l, &user);
                 println!(
                     "{}{}",
                     l.line,
@@ -572,6 +598,7 @@ pub fn run(command: LibraryCommandArgs) -> Result<(), String> {
                         }
                     );
                 }
+                print!("{lost}");
             }
             // Question 12 (decided 2026-12-10): the kinds a computation
             // reads left unlocked, listed (never locked silently).

@@ -213,3 +213,25 @@ fn a_route_back_without_its_releases_is_not_checked() {
         assert_eq!(stale.contains_key(route), held, "{stale:?}");
     }
 }
+
+/// A bundle imported into a branch that is there: its head becomes the
+/// branch's state, the routes' releases stay, and its log says so.
+#[test]
+fn a_bundle_into_a_branch_leaves_the_routes_releases() {
+    let (mut s, entry) = pinned("bundle");
+    s.create_line("ana", "alt", MAIN).unwrap();
+    let was = read_with(&s);
+    shift(&mut s, "T2");
+    s.commit("ana", "T2 moved").unwrap();
+    let bundle = s.export_bundle(MAIN).unwrap();
+    s.import_bundle("ana", &bundle, Some("alt")).unwrap();
+    let at = s.line().structure("T2").unwrap().position;
+    s.select_line("alt").unwrap();
+    assert_eq!(s.line().structure("T2").unwrap().position, at);
+    assert_eq!(s.route_library_entries(), [entry]);
+    assert_eq!(read_with(&s), was);
+    let note = s.log().unwrap().last().unwrap().note.clone();
+    let note = note.unwrap_or_default();
+    assert!(note.contains("bundle main imported; "), "{note}");
+    assert!(note.contains(STAY), "{note}");
+}

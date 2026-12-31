@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 
 use eframe::egui;
 use ohl_server::admin::{LinePins, PinRow, RoutePinKind, RoutePinsView};
+use ohl_server::lost_entries;
+use ohl_ui::notes::Tone;
 use ohl_ui::tool_window as tw;
 
 use crate::app::{App, Window};
@@ -71,6 +73,16 @@ pub(crate) fn pin_words(k: &PinRow) -> String {
     )
 }
 
+/// The kinds whose entries are missing (the flag), each with its release.
+fn lost_of<'a>(
+    kinds: impl Iterator<Item = (bool, &'a String, &'a Option<String>)>,
+) -> BTreeMap<String, String> {
+    kinds
+        .filter(|(missing, _, _)| *missing)
+        .filter_map(|(_, k, release)| Some((k.clone(), release.clone()?)))
+        .collect()
+}
+
 /// The rows of `l`'s routes with pins of their own (under the line's, in
 /// its grid of three columns); the route whose pins are asked for.
 pub(crate) fn pinned_rows(ui: &mut egui::Ui, l: &LinePins) -> Option<Window> {
@@ -88,7 +100,15 @@ pub(crate) fn pinned_rows(ui: &mut egui::Ui, l: &LinePins) -> Option<Window> {
                 .label(format!("    {} routes", many.len()))
                 .on_hover_text(named(many)),
         };
-        ui.label(g.kinds.iter().map(pin_words).collect::<Vec<_>>().join("; "));
+        ui.vertical(|ui| {
+            ui.label(g.kinds.iter().map(pin_words).collect::<Vec<_>>().join("; "));
+            let lost = lost_of(g.kinds.iter().map(|k| (k.missing, &k.kind, &k.pinned)));
+            if !lost.is_empty() {
+                let words = format!("Entries missing: {}", lost_entries::in_words(&lost));
+                ohl_ui::messages::error_label(ui, egui::RichText::new(words).small())
+                    .on_hover_text(lost_entries::note(&g.routes[0], &lost));
+            }
+        });
         match g.routes.as_slice() {
             [one] => {
                 if ui.small_button("Library pins…").clicked() {
@@ -233,6 +253,8 @@ impl App {
         c.want_route_pins(line, route, &picks);
         let mut open = true;
         let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        // The pins asked for.
+        let mut ask: Option<BTreeMap<String, String>> = None;
         egui::Window::new("Library pins of a route")
             .collapsible(false)
             .open(&mut open)
@@ -273,6 +295,24 @@ impl App {
                 }
                 if v.kinds.is_empty() {
                     ui.label("You may not see the line's wires, structure types or assemblies.");
+                }
+                // Its entries lost: said, and put back by asking for its own
+                // pins again.
+                let lost = lost_of(v.kinds.iter().map(|k| (k.missing, &k.kind, &k.own)));
+                if !lost.is_empty() {
+                    let note = lost_entries::note(route, &lost);
+                    ohl_ui::notes::short_notes(ui, "route-pins-lost", 120.0, &[(Tone::Red, note)]);
+                    if ui
+                        .button("Put the entries back")
+                        .on_hover_text(
+                            "The entries of the releases the route is pinned to, on every route \
+                             of the line that lacks them; the routes whose results change are \
+                             marked out of date. The pins stay.",
+                        )
+                        .clicked()
+                    {
+                        ask = Some(lost);
+                    }
                 }
                 egui::Grid::new("route-pins").num_columns(2).show(ui, |ui| {
                     for k in &v.kinds {
@@ -317,14 +357,16 @@ impl App {
                     tw::Keys::Escape,
                 ) {
                     Some(tw::Pressed::Action) => {
-                        c.update_route_pins(line, route, &picks);
-                        close = true;
+                        ask = Some(picks.clone());
                     }
                     Some(tw::Pressed::Cancel) => close = true,
                     None => {}
                 }
             });
-        if close || !open {
+        if let Some(pins) = &ask {
+            c.update_route_pins(line, route, pins);
+        }
+        if close || !open || ask.is_some() {
             c.forget_route_pins();
             self.window = None;
         } else {

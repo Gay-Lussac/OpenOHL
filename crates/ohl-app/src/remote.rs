@@ -582,6 +582,9 @@ impl Model {
                 {
                     others.push(format!("the routes out of date not noted: {e}"));
                 }
+                if mine {
+                    others.extend(self.read_lost_entries());
+                }
                 self.project_version += 1;
                 None
             }

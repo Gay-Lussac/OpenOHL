@@ -1148,6 +1148,8 @@ fn routes(ui: &mut egui::Ui, r: &Ready, w: &mut WorkingOn) {
             let bar = ui.spacing().scroll.allocated_width().max(10.0);
             let any_stale = of.rows.iter().any(|x| stale.contains_key(&x.id));
             let columns = Columns::of(ui, ui.available_width() - bar, &of.rows, any_stale);
+            let lost = r.model.lost_entries_notes(None);
+            crate::check_ui::notes_in_sight(ui, "working-on-lost-entries", &lost);
             header(ui, &columns);
             let height = ui.spacing().interact_size.y;
             let sweep = crate::tick_list::Sweep::new(ui, egui::Id::new("working-on-routes"));

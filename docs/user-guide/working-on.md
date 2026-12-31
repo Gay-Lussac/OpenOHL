@@ -45,6 +45,7 @@ everything as it was.
 | A **lock** | You cannot edit this route here; point at the row for the reason. Ticked, it is calculated only. |
 | **kV**, **pylons** | The voltages of the wires only this route carries (on a shared tower the other route's are left out); its pylons, a shared one counted on each of its routes. |
 | **out of date**, **Mark up to date** | Somebody changed a tower this route shares ([shared towers](shared-towers.md)). Check the route again, then mark it: the mark goes with Apply, joined on a server for everybody (point at the button to read where it goes). If somebody changes the route before you press Apply, it stays out of date and the status line says so. Only a ticked route can be marked. In a small window the button stands alone, in orange. |
+| *NOT CHECKED: route R is pinned to a library release whose entries are missing (wires P1)*, over the list | On a network: the route is read with the line's own library, not with that of its release (built 2026-12-31, in active development, not approved yet). It stands on the Routes table too, and in the results of each check that covers the route. There is nothing to mark: whoever may change the line's library [puts the entries back](ohl-server.md#a-route-whose-entries-are-missing), then check the route again. |
 | **Hide the other routes** | The routes not ticked are not drawn (else faded). |
 | The foot | What is calculated, and how many of those routes you can edit where it is not all of them ("5 of 154 routes calculated, 2 of them editable"); what a change of branch leaves where. |
 

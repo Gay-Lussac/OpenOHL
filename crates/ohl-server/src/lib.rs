@@ -68,6 +68,7 @@ pub mod fake_provider;
 // that it knows no kind.
 #[cfg_attr(not(feature = "network"), allow(dead_code))]
 pub mod fetch;
+pub mod lost_entries;
 #[cfg(feature = "network")]
 pub mod network;
 #[cfg(feature = "network")]

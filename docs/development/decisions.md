@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (routes whose library entries are missing: listed, put back)
+
+Built, in active development (not approved yet). [Guide](../user-guide/ohl-server.md#a-route-whose-entries-are-missing). No file format, protocol or schema changes;
+[admin messages 9](data-model.md), additive.
+
+- **What was wrong:** a route whose own library entries had been deleted by a revert, a roll-back or a merge of an earlier version still showed its release in OHL-Server, and was
+  read with the line's own wires, structure types and insulators. Nothing listed it.
+- **Now** OHL-Server's Libraries page and the route's Library pins window say in red that the entries are missing, with **Put the entries back**; `ohl network library status` lists the
+  same routes with the command that puts them back. One step brings back those of every route of the line; the routes whose results change are marked out of date.
+- **In OHL-Design** such a route is NOT CHECKED: when it is worked on, on the Routes table, and first in the results of the checks that cover it. The server tells it in the message that
+  carries the routes out of date; no new message was needed.
+- **Never a false alarm:** a route pinned to a release whose entries are those of the line keeps no entries of its own, and none is missing.
+- **The entries of other routes that come back** with a change of a route's or a line's pins now mark those routes out of date too; before, they came back unsaid.
+
 ## 2026-12-31 (the example line's branch jumper is long enough)
 
 Built, in active development (not approved yet). Only the shipped, invented example line (plain and typed).

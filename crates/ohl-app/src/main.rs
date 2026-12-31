@@ -109,6 +109,7 @@ mod loads_plan;
 mod loads_shared;
 mod local_solve;
 mod lod;
+mod lost_entries;
 mod magnetic_field;
 mod measure;
 mod memory_limit;

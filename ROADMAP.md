@@ -14141,7 +14141,12 @@ or three, L four or more. The phases, in order:
         release per kind (*the line's* among them), shows what it changes
         and which other routes it touches, then moves the pins. Admin
         messages 8, two messages of their own; no change of the core, a
-        file format, a schema or the protocol. Open: may a route admin move
+        file format, a schema or the protocol. Since 2026-12-31 a pinned
+        route whose entries the line lacks is listed there and by `ohl
+        network library status`, NOT CHECKED in OHL-Design, and put right
+        in one step
+        ([guide](docs/user-guide/ohl-server.md#a-route-whose-entries-are-missing)).
+        Open: may a route admin move
         the pins of that route? Today only who may edit the line's library
         files; kept so.
         32. **A structure's strength check under a route's type version**

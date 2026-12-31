@@ -486,6 +486,189 @@ fn a_lines_plan_names_nothing_hidden() {
     server.stop();
 }
 
+/// Routes whose pinned entries went (the pins stayed): listed to who may
+/// see them, told to who works on one among its marks, and all put back by
+/// one route's own pins asked for again; a release alike the line's is
+/// never a loss.
+#[test]
+fn entries_lost_are_listed_and_put_back() {
+    let Some((_cluster, url)) = one_model("adminlost", 240) else {
+        return;
+    };
+    let net = Network::connect(&url).unwrap();
+    let line = "CH".to_owned();
+    let routes = model(&url, &line).routes;
+    let [r1, r2, r3] = [0, 1, 2].map(|k| routes[k].clone());
+    release(&net, "P0", wires("1.108 in", "1.108 in", 0));
+    add_user(&net, "vic", "viewer", Scope::line(&line));
+    add_user(&net, "vera", "viewer", Scope::line(&line));
+    add_user(&net, "dora", "line_admin", Scope::line(&line));
+    let of_r1 = Scope {
+        route: Some(r1.clone()),
+        ..Scope::line(&line)
+    };
+    add_user(&net, "rita", "line_admin", of_r1);
+    let deny = RightsCommand::Assign {
+        subject: Subject::User("dora".into()),
+        role: None,
+        deny: true,
+        scope: Scope {
+            library_kind: Some("cables".into()),
+            ..Scope::line(&line)
+        },
+        note: String::new(),
+    };
+    net.rights_command("admin", &deny).unwrap();
+    let open =
+        || ohl_session::Session::open_on(Box::new(net.store(&line).unwrap()), &line).unwrap();
+    let entries = || open().route_library_entries();
+    {
+        let server = Server::start_network(local("admin-lost1"), net_options(&url)).unwrap();
+        let mut admin = join(&server, "admin");
+        let of_line = AdminAsk::UpdatePins {
+            line: line.clone(),
+            kinds: vec!["cables".into()],
+        };
+        ask(&mut admin, of_line).unwrap();
+        release(&net, "P1", wires("1.120 in", "1.108 in", 0));
+        release(&net, "P2", wires("1.108 in", "1.108 in", 0));
+        for (r, tag) in [(&r1, "P1"), (&r2, "P1"), (&r3, "P2")] {
+            update(&mut admin, &line, r, &[("cables", tag)]).unwrap();
+        }
+        assert!(
+            page(&mut admin).lines[0]
+                .routes
+                .iter()
+                .all(|g| !g.kinds[0].missing)
+        );
+        drop(admin);
+        server.stop();
+    }
+    // The entries go as an older program let them go: the pins stay.
+    let held = entries();
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert_eq!(held[0].routes, [r1.clone(), r2.clone()]);
+    {
+        let writer = Network::connect_writer(&url).unwrap();
+        let mut s =
+            ohl_session::Session::open_on(Box::new(writer.store(&line).unwrap()), &line).unwrap();
+        for r in s.stale_routes().unwrap().into_keys().collect::<Vec<_>>() {
+            s.clear_stale("admin", &r).unwrap();
+        }
+        let gone = [(held[0].id(), None)];
+        s.library_pins_update_with("admin", &[], &gone, &BTreeMap::new(), "lost")
+            .unwrap();
+    }
+    let server = Server::start_network(local("admin-lost2"), net_options(&url)).unwrap();
+    let [mut admin, mut vic, mut dora, mut rita] =
+        ["admin", "vic", "dora", "rita"].map(|u| join(&server, u));
+    let missing = |p: LibraryPage| -> Vec<(Vec<String>, String, bool)> {
+        (p.lines.into_iter().flat_map(|l| l.routes))
+            .flat_map(|g| {
+                let routes = g.routes;
+                (g.kinds.into_iter())
+                    .map(move |k| (routes.clone(), k.pinned.unwrap_or_default(), k.missing))
+            })
+            .collect()
+    };
+    let all = [
+        (vec![r1.clone(), r2.clone()], "P1".to_owned(), true),
+        (vec![r3.clone()], "P2".to_owned(), false),
+    ];
+    assert_eq!(missing(page(&mut admin)), all);
+    assert_eq!(
+        missing(page(&mut rita)),
+        [(vec![r1.clone()], "P1".into(), true)]
+    );
+    // (Dora may not see the line's wires: nothing of their pins.)
+    assert_eq!(missing(page(&mut dora)), []);
+    let own = |v: RoutePinsView| {
+        let k = v.kinds.into_iter().find(|k| k.kind == "cables");
+        k.map(|k| (k.own.unwrap_or_default(), k.missing))
+    };
+    let of = |j: &mut Joined, r: &str| own(plan(j, &line, r, &[]).unwrap());
+    assert_eq!(of(&mut admin, &r1), Some(("P1".into(), true)));
+    assert_eq!(of(&mut admin, &r3), Some(("P2".into(), false)));
+    assert_eq!(of(&mut dora, &r1), None);
+
+    // Who works on such a route is told so, in the words the app knows.
+    let dir = crate::tests::temp("admin-lost");
+    let on = |route: &str| NetJoin {
+        working_set: Some(ohl_session::working_set::WorkingSetSpec {
+            name: String::new(),
+            model: line.clone(),
+            picks: vec![ohl_session::working_set::Pick::Route {
+                route: route.into(),
+            }],
+        }),
+        file: Some(dir.join(format!("{route}.ohl"))),
+        ..NetJoin::default()
+    };
+    let told = |j: &Joined| -> BTreeMap<String, ohl_session::shared::Stale> {
+        let started = Instant::now();
+        loop {
+            assert!(started.elapsed() < crate::tests::WAIT, "nothing told");
+            if let Some(Incoming::Msg(ServerMsg::OutOfDate { routes, .. })) =
+                j.link.recv_timeout(Duration::from_millis(20))
+            {
+                return routes;
+            }
+        }
+    };
+    let works = |who: &str, route: &str| {
+        join_network(&server.invitation_for(who), who, &on(route), &mut |_| {}).unwrap()
+    };
+    let vera = works("vera", &r2);
+    let mut marks = told(&vera);
+    let lost = crate::lost_entries::taken_from(&mut marks);
+    assert_eq!(lost, BTreeMap::from([(r2.clone(), "wires P1".to_owned())]));
+    assert!(marks.is_empty(), "{marks:?}");
+
+    // Who may not change the line's library puts nothing back.
+    // (Rita is admin of the route only, Dora not of the line's wires; a
+    // viewer opens no admin app.)
+    for j in [&mut rita, &mut dora, &mut vic] {
+        assert!(update(j, &line, &r1, &[("cables", "P1")]).is_err());
+    }
+    assert!(entries().is_empty());
+    // One route asked for: both have theirs again, their results out of
+    // date, the pins as they were.
+    let pins_were = net.route_pins(&line).unwrap();
+    let v = plan(&mut admin, &line, &r1, &[("cables", "P1")]).unwrap();
+    assert!(v.moves && v.refusal.is_none(), "{v:?}");
+    update(&mut admin, &line, &r1, &[("cables", "P1")]).unwrap();
+    assert_eq!(entries(), held);
+    assert_eq!(net.route_pins(&line).unwrap(), pins_were);
+    let stale = open().stale_routes().unwrap();
+    assert!(
+        stale.contains_key(&r1) && stale.contains_key(&r2),
+        "{stale:?}"
+    );
+    let last = open()
+        .log()
+        .unwrap()
+        .pop()
+        .unwrap()
+        .note
+        .unwrap_or_default();
+    assert!(
+        last.contains("entries of other routes that were missing put back"),
+        "{last}"
+    );
+    let mut marks = told(&vera);
+    assert!(
+        crate::lost_entries::taken_from(&mut marks).is_empty(),
+        "{marks:?}"
+    );
+    assert!(marks.contains_key(&r2), "{marks:?}");
+    assert!(missing(page(&mut admin)).iter().all(|(_, _, m)| !m));
+    server
+        .probe(crate::network::Probe::Compare(line.clone()))
+        .unwrap();
+    drop((admin, vic, dora, rita, vera));
+    server.stop();
+}
+
 #[test]
 fn an_older_app_and_server_are_understood() {
     // A line's pins as an older server writes them, and none written where
@@ -497,6 +680,16 @@ fn an_older_app_and_server_are_understood() {
     let q: AdminAsk =
         serde_json::from_str(r#"{"ask":"route_pins_plan","line":"L1","route":"R1"}"#).unwrap();
     assert!(matches!(q, AdminAsk::RoutePinsPlan { pins, .. } if pins.is_empty()));
+    // Before messages 9 nothing is said of entries missing, and nothing is
+    // written of it where there is nothing to say.
+    let old = r#"{"kind":"cables","pinned":"P1","latest":"P1","behind":0,"withdrawn_used":[]}"#;
+    let k: crate::admin::PinRow = serde_json::from_str(old).unwrap();
+    assert!(!k.missing);
+    assert_eq!(serde_json::to_string(&k).unwrap(), old);
+    let old = r#"{"kind":"cables","line":"P0","own":"P1","releases":["P1","P0"]}"#;
+    let k: crate::admin::RoutePinKind = serde_json::from_str(old).unwrap();
+    assert!(!k.missing);
+    assert_eq!(serde_json::to_string(&k).unwrap(), old);
 }
 
 /// On the synthetic country (12 000 pylons): the page, a plan and the pins

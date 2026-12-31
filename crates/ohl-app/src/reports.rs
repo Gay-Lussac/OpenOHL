@@ -510,6 +510,14 @@ impl Made {
             self.notes.retain(|n| n != said);
             self.notes.insert(0, said.to_owned());
         }
+        // (The routes whose own library entries are missing.)
+        for n in notes.into_iter().filter(|n| ohl_document::is_warning(n)) {
+            if !self.not_safe.contains(&n) {
+                let list = ohl_document::Block::List(vec![n.clone()]);
+                self.document.blocks.insert(0, list);
+                self.not_safe.push(n);
+            }
+        }
         self
     }
 }

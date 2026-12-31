@@ -164,6 +164,11 @@ they are now*). A branch made from a tag or an older revision starts with those
 the branch worked on holds. To go back to an earlier release, choose it for the
 route again.
 
+A version before 2026-12-31 deleted them instead. OHL-Server lists the routes
+that still lack theirs and [puts them
+back](ohl-server.md#a-route-whose-entries-are-missing); until then such a route
+is NOT CHECKED.
+
 A route that was deleted and comes back this way may have lost its releases
 meanwhile (the next change of the line's pins drops those of routes that are not
 there). It is then read with the line's own libraries, and that is said in red:

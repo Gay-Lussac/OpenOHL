@@ -72,6 +72,9 @@ pub struct RunOn {
     /// The bounds the other routes' sections were picked by
     /// ([`Reads::Within`]), by section.
     bounds: BTreeMap<String, Vec<ohl_scope::SpanChord>>,
+    /// The routes checked whose own library entries are missing, in red
+    /// ([`crate::lost_entries`]).
+    lost: Vec<String>,
 }
 
 /// What [`RunOn::notes`] says.
@@ -91,8 +94,10 @@ impl RunOn {
         let keeps = scope.keeps_on(model);
         let Some(checked) = keeps.filter(|_| model.working_on().is_some()) else {
             // Nothing chosen to work on, or the whole line: as ticked.
+            let checked = scope.keeps_on(model);
             return Self {
-                checked: scope.keeps_on(model).map(Arc::new),
+                lost: model.lost_entries_notes(checked.as_ref()),
+                checked: checked.map(Arc::new),
                 ..Self::default()
             };
         };
@@ -194,6 +199,7 @@ impl RunOn {
         }
         .and_then(|p| with_potentials(model, index, p, wanted));
         Self {
+            lost: model.lost_entries_notes(Some(&checked)),
             said: Some(Said {
                 covers: covers_words(model, scope, &checked),
                 read: read_words(model, reads, &others),
@@ -309,12 +315,14 @@ impl RunOn {
     }
 
     /// The result's first notes: what it covers and what not, what was
-    /// read of the other routes; none with every route worked on.
+    /// read of the other routes (neither with every route worked on), and
+    /// in red the routes whose own library entries are missing.
     pub fn notes(&self) -> Vec<String> {
         self.said
             .iter()
             .flat_map(|s| [s.covers.clone(), s.read.clone()])
             .filter(|s| !s.is_empty())
+            .chain(self.lost.iter().cloned())
             .collect()
     }
 
@@ -639,10 +647,12 @@ fn covers_words(model: &Model, scope: &Scope, checked: &BTreeSet<String>) -> Str
 /// reads no other section ([`Reads::Own`]), without preparing the run.
 pub fn covers(model: &Model, scope: &Scope) -> Vec<String> {
     let checked = scope.keeps_on(model);
+    let lost = model.lost_entries_notes(checked.as_ref());
     checked
         .filter(|_| model.working_on().is_some())
         .map(|c| covers_words(model, scope, &c))
         .into_iter()
+        .chain(lost)
         .collect()
 }
 

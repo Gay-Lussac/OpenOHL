@@ -1132,6 +1132,9 @@ pub struct Model {
     /// The usage they show is out of date (the line changed since it was
     /// computed): the legend says so.
     pub usage_out_of_date: bool,
+    /// The routes pinned to a library release whose entries are missing on
+    /// the network, as its server told ([`crate::lost_entries`]).
+    pub lost_entries: crate::lost_entries::LostEntries,
     /// Project lines shown next to the line worked on (Versions menu).
     pub other_lines: Vec<OtherLine>,
     /// The project lines shown drawn whole; else only what differs from
@@ -3223,6 +3226,7 @@ impl Model {
             last_edit: Default::default(),
             usage_marks: self.usage_marks.clone(),
             usage_out_of_date: self.usage_out_of_date,
+            lost_entries: self.lost_entries.clone(),
             other_lines: Vec::new(),
             other_lines_whole: self.other_lines_whole,
             lines_changed: self.lines_changed.clone(),
@@ -5892,6 +5896,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         last_edit: Default::default(),
         usage_marks: Default::default(),
         usage_out_of_date: false,
+        lost_entries: Default::default(),
         reference_drawn: None,
         other_lines: Vec::new(),
         other_lines_whole: false,
@@ -5928,6 +5933,8 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     };
     // The line is the session's resolved: in step (O42).
     model.now_in_step(false);
+    let lost = model.read_lost_entries();
+    model.log.extend(lost);
     // The part solved above is the routes' part at this version.
     model
         .kept

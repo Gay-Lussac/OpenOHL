@@ -671,7 +671,7 @@ impl WireFitWindow {
                         else {
                             return;
                         };
-                        crate::run_on::line_over_results(ui, &self.covers);
+                        check_ui::notes_in_sight(ui, "wirefit-covers", &self.covers);
                         let warning = crate::check_help::Tone::Warning;
                         crate::check_help::told(ui, "wirefit-notes", 160.0, notes, warning);
                         if let Some(n) = &self.reference_note {

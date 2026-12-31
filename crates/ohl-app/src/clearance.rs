@@ -359,6 +359,7 @@ impl Input {
                 for words in missing_points(m, &rules) {
                     gone.other(words);
                 }
+                m.lost_entries_in(&mut gone);
                 gone
             },
             solved: Some(vec![(shapes, jumpers)]),

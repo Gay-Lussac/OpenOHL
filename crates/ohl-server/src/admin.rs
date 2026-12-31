@@ -48,8 +48,10 @@ use serde::{Deserialize, Serialize};
 /// [`crate::ClientMsg::OnBranch`], any user's own work on the branches
 /// over routes; 7 (2026-12-25): rejects per route,
 /// [`crate::on_branch::PARTS_FROM`]; 8 (2026-12-27): a route's own library
-/// pins, [`AdminAsk::RoutePinsPlan`], [`AdminAsk::UpdateRoutePins`]).
-pub const ADMIN: u32 = 8;
+/// pins, [`AdminAsk::RoutePinsPlan`], [`AdminAsk::UpdateRoutePins`]; 9
+/// (2026-12-31): a pinned route whose entries the line lacks told,
+/// [`PinRow::missing`], [`RoutePinKind::missing`]).
+pub const ADMIN: u32 = 9;
 
 /// The admin messages' version from which a server shows and moves a
 /// route's own library pins.
@@ -1127,6 +1129,10 @@ pub struct PinRow {
     pub behind: usize,
     /// Withdrawn entries it uses.
     pub withdrawn_used: Vec<String>,
+    /// Of a route: entries of the release are missing on the line, which
+    /// it reads as the line's (admin messages 9).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub missing: bool,
 }
 
 /// A line's library pins.
@@ -1241,6 +1247,10 @@ pub struct RoutePinKind {
     pub own: Option<String>,
     /// The kind's releases, the newest first (at most [`RELEASES_MAX`]).
     pub releases: Vec<String>,
+    /// Entries of the route's own release are missing on the line (admin
+    /// messages 9): the route's own pins asked for again put them back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub missing: bool,
 }
 
 /// An element of several routes using an entry a route's pins change.

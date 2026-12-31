@@ -507,6 +507,7 @@ impl NetHost {
                         latest: k.latest,
                         behind: k.behind,
                         withdrawn_used: k.withdrawn_used,
+                        missing: false,
                     })
                     .collect(),
             })
