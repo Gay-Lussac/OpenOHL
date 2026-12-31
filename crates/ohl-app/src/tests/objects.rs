@@ -1942,3 +1942,50 @@ fn a_span_points_object_takes_forces_across_and_along() {
     r.model.undo().unwrap();
     assert_eq!(object(&mut h), before);
 }
+
+/// An editor window stays on the screen with Apply and Cancel in sight: on
+/// a small screen what is above them scrolls, and a window that grows later
+/// is moved back (2026-12-31: Apply of Add structure was below the screen
+/// once its list of points was open).
+#[test]
+fn apply_stays_in_sight_when_the_window_grows() {
+    use crate::tools::Tool;
+    for size in [egui::vec2(1500.0, 950.0), egui::vec2(1100.0, 560.0)] {
+        let model = synthetic_project("apply-in-sight");
+        let mut h = Harness::builder()
+            .with_size(size)
+            .build_eframe(|_| App::with_model(model, None));
+        h.run();
+        let screen = h.ctx.content_rect();
+        let low = egui::pos2(0.6 * size.x, 0.8 * size.y);
+        h.input_mut().events.push(egui::Event::PointerMoved(low));
+        h.run();
+        let in_sight = |h: &Harness<'_, App>, title: &str| {
+            for label in ["Apply", "Cancel"] {
+                let button = h.query_all_by_label(label).last().unwrap().rect();
+                assert!(
+                    screen.contains_rect(button),
+                    "{title}, {label}: {button:?} on {screen:?}"
+                );
+            }
+        };
+        let section = Selection::Span {
+            section: "S1".into(),
+            span: 0,
+        };
+        use_tool(&mut h, Tool::Edit, section, None);
+        in_sight(&h, "Section S1");
+        h.get_by_label("Sagging").click();
+        h.run();
+        in_sight(&h, "Section S1, Sagging open");
+        let point = {
+            let r = h.state_mut().ready().unwrap();
+            r.editor = None;
+            r.model.line.alignment_points[0].clone()
+        };
+        h.run();
+        let at = Some(point.position);
+        use_tool(&mut h, Tool::AddStructure, Selection::None, at);
+        in_sight(&h, "Add structure");
+    }
+}

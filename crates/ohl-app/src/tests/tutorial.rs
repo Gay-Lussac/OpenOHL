@@ -335,6 +335,19 @@ fn click(h: &mut Harness<'_, App>, label: &str) {
     h.run();
 }
 
+/// Clicks the button `label` at the bottom of the window titled `title`
+/// with the mouse: it is in sight, whatever the window holds.
+fn click_in_sight(h: &mut Harness<'_, App>, title: &str, label: &str) {
+    let screen = h.ctx.content_rect();
+    let window = crate::tests::tool_shots::window_rect(h, title).expect(title);
+    let button = h.query_all_by_label(label).last().expect(label).rect();
+    assert!(
+        screen.contains_rect(button) && window.bottom() <= screen.bottom() + 0.5,
+        "{title}: {window:?}, {label}: {button:?} on {screen:?}"
+    );
+    click_at(h, button.center(), egui::PointerButton::Primary);
+}
+
 /// Clicks the menu entry `label` (the quick bar may have one of the same
 /// name before it).
 fn click_entry(h: &mut Harness<'_, App>, label: &str) {
@@ -726,7 +739,7 @@ fn the_tutorial_builds_a_first_line() {
     }
     h.run();
     shot_of(&mut h, "add-structure", "Add structure");
-    click(&mut h, "Apply");
+    click_in_sight(&mut h, "Add structure", "Apply");
     let ids: Vec<String> = {
         let r = h.state_mut().ready().unwrap();
         assert!(r.editor.is_none(), "{:?}", r.status);
@@ -796,10 +809,7 @@ fn the_tutorial_builds_a_first_line() {
     use_tool(&mut h, Tool::Edit, string_at("T2", 1), None);
     h.get_by_label("Strings of set 1 of T2");
     shot_of(&mut h, "string-window", "Strings of set 1 of T2");
-    // Cancel (here Escape, the same: the window opens where the pointer
-    // was, partly below the harness's screen).
-    h.get_by_label("Cancel");
-    press(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
+    click_in_sight(&mut h, "Strings of set 1 of T2", "Cancel");
     {
         let r = h.state_mut().ready().unwrap();
         assert!(
@@ -876,10 +886,7 @@ fn the_tutorial_builds_a_first_line() {
             if phase == 1 && k == 0 {
                 shot_of(&mut h, "string-wire", "String wire: new section");
             }
-            // Apply (here Enter, the same: the window opens where the
-            // pointer was, partly below the harness's screen).
-            h.get_by_label("Apply");
-            press(&mut h, egui::Key::Enter, egui::Modifiers::NONE);
+            click_in_sight(&mut h, "String wire: new section", "Apply");
             let r = h.state_mut().ready().unwrap();
             assert!(r.editor.is_none(), "{:?}", r.status);
         }
@@ -1104,7 +1111,7 @@ fn the_tutorial_builds_a_first_line() {
         .close_tab(crate::app::Tab::Table(crate::tables::TableKind::Sections));
     h.run();
     // Edit, a click on the span: its section's window, Sagging opened;
-    // Cancel (Escape).
+    // Cancel.
     use_tool(
         &mut h,
         Tool::Edit,
@@ -1118,7 +1125,7 @@ fn the_tutorial_builds_a_first_line() {
     click(&mut h, "Sagging");
     click(&mut h, "Calculate");
     shot_of(&mut h, "sagging", "Section S1");
-    press(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
+    click_in_sight(&mut h, "Section S1", "Cancel");
     assert!(h.state_mut().ready().unwrap().editor.is_none());
     press(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
     h.state_mut().ready().unwrap().select(Selection::Span {

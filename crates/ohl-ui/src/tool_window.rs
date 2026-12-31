@@ -170,6 +170,56 @@ fn select_all(ctx: &egui::Context, field: egui::Id) {
     state.store(ctx, field);
 }
 
+/// What is in the window `key` above its [`foot`], scrolled where both
+/// together are taller than `most`: the window's buttons always stay in
+/// sight.
+pub fn body<R>(
+    ui: &mut egui::Ui,
+    key: &str,
+    most: f32,
+    rows: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    let foot = ui.data(|d| d.get_temp::<f32>(foot_key(key)));
+    let max_height = (most - foot.unwrap_or(40.0)).max(80.0);
+    egui::ScrollArea::vertical()
+        .id_salt((key, "window body"))
+        .max_height(max_height)
+        // Taller content: as tall as allowed, not the default minimum.
+        .min_scrolled_height(max_height)
+        .show(ui, rows)
+        .inner
+}
+
+/// The bottom of the window `key`, under its [`body`]: its buttons and what
+/// is said beside them, never scrolled away.
+pub fn foot<R>(ui: &mut egui::Ui, key: &str, content: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let top = ui.cursor().top();
+    let inner = content(ui);
+    let height = ui.cursor().top() - top;
+    let key = foot_key(key);
+    let was = ui.data_mut(|d| {
+        let was = d.get_temp::<f32>(key);
+        d.insert_temp(key, height);
+        was
+    });
+    // (Drawn again before it is shown: the body makes room for it.)
+    if was.is_some_and(|h| (h - height).abs() > 0.5) {
+        ui.ctx().request_discard("the height of a window's bottom");
+    }
+    inner
+}
+
+/// Where the height of a window's [`foot`] is remembered.
+fn foot_key(key: &str) -> egui::Id {
+    egui::Id::new(("window foot", key))
+}
+
+/// How tall the contents of a window may be on the screen of `ctx`, its
+/// title and margins taken off.
+pub fn room(ctx: &egui::Context) -> f32 {
+    ctx.content_rect().height() - 60.0
+}
+
 /// What the button row asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pressed {

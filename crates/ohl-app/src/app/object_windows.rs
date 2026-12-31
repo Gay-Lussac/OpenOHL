@@ -262,6 +262,7 @@ pub(super) fn editor_window(
     let mut outcome = None;
     let window = tool_window(r, "editor", form.title());
     let title = form.title();
+    let room = crate::dockable::room(ctx, crate::dockable::Panel::Editor);
     let shown = crate::dockable::show(
         ctx,
         crate::dockable::Panel::Editor,
@@ -275,17 +276,20 @@ pub(super) fn editor_window(
                 picker: &mut r.structure_picker,
                 picker_preview: &mut r.picker_preview,
             };
-            outcome = form.ui(ui, &r.model, r.case, &mut extra);
-            if let Some(mates) = &r.circuit_warned {
-                crate::menu::message(
-                    ui,
-                    egui::RichText::new(circuit_warning(mates)).small(),
-                    Some(ui.visuals().warn_fg_color),
-                );
-            }
-            if let Some((text, true)) = &r.status {
-                crate::menu::error_label(ui, egui::RichText::new(text).small());
-            }
+            let (warned, status) = (&r.circuit_warned, &r.status);
+            let said = |ui: &mut egui::Ui| {
+                if let Some(mates) = warned {
+                    crate::menu::message(
+                        ui,
+                        egui::RichText::new(circuit_warning(mates)).small(),
+                        Some(ui.visuals().warn_fg_color),
+                    );
+                }
+                if let Some((text, true)) = status {
+                    crate::menu::error_label(ui, egui::RichText::new(text).small());
+                }
+            };
+            outcome = form.ui(ui, &r.model, r.case, &mut extra, room, said);
         },
     );
     // Its tab closed (docked): as Cancel.

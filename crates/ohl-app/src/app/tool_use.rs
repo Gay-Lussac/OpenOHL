@@ -1003,6 +1003,7 @@ impl Ready {
             },
             None,
         ));
+        self.popup_open = false;
     }
 
     /// The height the coordinates window offers: that of the ground at the

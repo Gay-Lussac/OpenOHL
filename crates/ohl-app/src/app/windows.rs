@@ -67,26 +67,42 @@ pub(super) fn popups(ctx: &egui::Context, r: &mut Ready) {
         r.xsections.free_mouse(ctx);
     }
     r.popup_fresh = r.popup_opened == Some(ctx.cumulative_frame_nr());
-    // In the frames after it opened (its size known from the first): a
-    // tool window reaching past the bottom or the right of the screen is
-    // moved back onto it, once (2026-10-25: Apply was off the screen);
-    // dragged afterwards, it may go anywhere.
-    if let Some(opened) = r.popup_opened
-        && (1..=3).contains(&ctx.cumulative_frame_nr().saturating_sub(opened))
-    {
-        let screen = ctx.content_rect();
-        for key in TOOL_WINDOWS {
-            let id = egui::Id::new((key.to_owned(), r.popup_serial));
-            let Some(rect) = ctx.memory(|m| m.area_rect(id)) else {
-                continue;
-            };
-            let dy = (rect.bottom() - screen.bottom()).max(0.0);
-            let dx = (rect.right() - screen.right()).max(0.0);
-            if dx > 0.5 || dy > 0.5 {
-                r.popup_at.x = (r.popup_at.x - dx).max(screen.left());
-                r.popup_at.y = (r.popup_at.y - dy).max(screen.top());
-                r.popup_fresh = true;
-            }
+    // In the frames after it opened, a tool window reaching past the bottom
+    // or the right of the screen from where it was opened is moved back onto
+    // it (2026-10-25: Apply was off the screen) — by its size in each of
+    // these frames: egui draws a table's long texts too narrow, and so the
+    // window too tall, before it knows the columns. Later it is moved when
+    // it grows past the screen (a list opened in it, a calculation shown;
+    // 2026-12-31: Apply was below the screen again). Dragged afterwards, it
+    // may go anywhere.
+    let opened = r
+        .popup_opened
+        .is_some_and(|opened| (1..=6).contains(&ctx.cumulative_frame_nr().saturating_sub(opened)));
+    let screen = ctx.content_rect();
+    r.popup_moved = None;
+    for key in TOOL_WINDOWS {
+        let id = egui::Id::new((key.to_owned(), r.popup_serial));
+        let Some(rect) = ctx.memory(|m| m.area_rect(id)) else {
+            continue;
+        };
+        let size = id.with("size");
+        let before = ctx.data_mut(|d| {
+            let before = d.get_temp::<egui::Vec2>(size);
+            d.insert_temp(size, rect.size());
+            before
+        });
+        let grew = before.is_some_and(|b| (rect.size() - b).max_elem() > 0.5);
+        let from = if opened {
+            r.popup_from + POPUP_BESIDE
+        } else {
+            rect.min
+        };
+        let past = (from + rect.size() - screen.max).max(egui::Vec2::ZERO);
+        let at = (from - past).max(screen.min);
+        let moved = (at - rect.min).length() > 0.5;
+        if moved && (opened || (grew && past.max_elem() > 0.5)) {
+            r.popup_at = at - POPUP_BESIDE;
+            r.popup_moved = Some(key);
         }
     }
     let open = r.goto.is_some()
@@ -117,6 +133,7 @@ pub(super) fn popups(ctx: &egui::Context, r: &mut Ready) {
             at.x.clamp(screen.min.x, (screen.max.x - 320.0).max(screen.min.x)),
             at.y.clamp(screen.min.y, (screen.max.y - 240.0).max(screen.min.y)),
         );
+        r.popup_from = r.popup_at;
         r.popup_serial += 1;
         r.popup_opened = Some(ctx.cumulative_frame_nr());
         r.popup_fresh = true;
@@ -182,7 +199,7 @@ pub(super) fn free_mouse_for_new_window(ctx: &egui::Context, r: &mut Ready) {
 }
 
 /// The keys of the tool windows ([`tool_window`]).
-const TOOL_WINDOWS: [&str; 9] = [
+const TOOL_WINDOWS: [&str; 14] = [
     "xsection",
     "link",
     "move",
@@ -192,7 +209,15 @@ const TOOL_WINDOWS: [&str; 9] = [
     "editor",
     "point-delete",
     "spread-delete",
+    "station",
+    "xsection",
+    "sag-limits",
+    "coordinates",
+    "alignment-route",
 ];
+
+/// How far beside the click a tool window opens.
+const POPUP_BESIDE: egui::Vec2 = egui::vec2(16.0, 16.0);
 
 /// A tool window: opens next to [`Ready::popup_at`] (again each time it
 /// opens, whatever a window of its id was in an earlier run: window
@@ -203,11 +228,11 @@ pub(super) fn tool_window(
     key: &str,
     title: impl Into<egui::WidgetText>,
 ) -> egui::Window<'static> {
-    let at = r.popup_at + egui::vec2(16.0, 16.0);
+    let at = r.popup_at + POPUP_BESIDE;
     let w = egui::Window::new(title).id(egui::Id::new((key.to_owned(), r.popup_serial)));
     // Fixed in the frame it opens: egui (0.36) puts a movable window back
     // where it was remembered, over `current_pos`.
-    let w = if r.popup_fresh {
+    let w = if r.popup_fresh || r.popup_moved == Some(key) {
         w.fixed_pos(at)
     } else {
         w.default_pos(at)
@@ -697,8 +722,10 @@ pub(super) fn first_steps_window(ctx: &egui::Context, r: &mut Ready) {
 /// routes.
 pub(super) fn alignment_windows(ctx: &egui::Context, r: &mut Ready) {
     r.coordinates_height(ctx);
+    let title = r.coord_dialog.as_ref().map_or("", |d| d.title());
+    let window = tool_window(r, "coordinates", title);
     if let Some(d) = &mut r.coord_dialog
-        && let Some(done) = d.ui(ctx)
+        && let Some(done) = d.ui(ctx, window)
     {
         let (purpose, connect, structure) = (d.purpose, d.connect, d.structure.clone());
         r.coord_dialog = None;
@@ -716,8 +743,9 @@ pub(super) fn alignment_windows(ctx: &egui::Context, r: &mut Ready) {
     }
     // (The line read where it is: not copied while the window is open.)
     let stored = r.model.stored_line().unwrap_or(&r.model.line);
+    let window = tool_window(r, "alignment-route", "New alignment: its route");
     if let Some(c) = &mut r.route_choice
-        && let Some(action) = c.ui(ctx, stored, &r.model)
+        && let Some(action) = c.ui(ctx, window, stored, &r.model)
     {
         use crate::alignment_tools::RouteChoiceAction;
         match action {

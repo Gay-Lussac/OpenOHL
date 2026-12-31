@@ -59,12 +59,18 @@ not approved yet.
      confirmation never takes Enter**.
    - While the window is open, the tool's own keys (Enter, Backspace,
      Escape of a tool laying points out) wait.
-6. **Where**: next to the click (in first person, at the crosshair);
+   The first text field has the keyboard when the window opens
+   (`tool_window::first_field`), its value selected.
+6. **Always in sight**: a window that can be taller than a small screen
+   puts its fields in `tool_window::body` and its button row in
+   `tool_window::foot`: the fields scroll, the buttons stay.
+7. **Where**: next to the click (in first person, at the crosshair), and
+   back onto the screen when it grows past it;
    dragged anywhere; a captured mouse freed in the frame the window
    opens — by every window, without the window asking for it
    (`View3d::window_opened`, read at the end of the frame); Escape while
    the mouse is captured only frees it (2026-12-15).
-7. **One undo step**: the action is one change of the project or the
+8. **One undo step**: the action is one change of the project or the
    structure, however many objects it touches; a refused change keeps the
    window open with the reason.
 

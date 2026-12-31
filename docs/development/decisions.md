@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (a tool's window keeps its Apply and Cancel in sight)
+
+Built, in active development (not approved yet). [The rules](tool-pages.md).
+
+- **The windows that change an object** (structure, strings, section, alignment point, jumper, span, spacer, LiDAR points) keep their button row at the bottom,
+  with what is said beside it; what is above scrolls where the window is taller than the screen. The same code as the plan windows' Export row.
+- **A tool's window that grows** (a list opened in it, a calculation shown) is moved back onto the screen. Before, only while it opened: Apply of Add structure
+  was below the screen once its list of points was open. Dragged away by hand, it stays where it is until it grows again.
+- **A tool's window opens beside the click**, up just enough to show whole, by the height it settles at. Some went to the top of the screen for a height they
+  had in their first two frames only.
+- **Point coordinates, New alignment point and New alignment: its route** open beside the click like the other tools' windows, no longer at the top left over the
+  menus.
+
 ## 2026-12-31 (an alignment point's height is the ground's where the point is; no point taken unseen)
 
 Built, in active development (not approved yet). [Guide](../user-guide/tools-alignments.md#new-alignment).

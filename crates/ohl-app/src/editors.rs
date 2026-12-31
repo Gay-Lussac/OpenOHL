@@ -622,6 +622,25 @@ impl Form {
         model: &Model,
         case: usize,
         extra: &mut FormExtra<'_>,
+        room: f32,
+        said: impl FnOnce(&mut egui::Ui),
+    ) -> Option<Outcome> {
+        use ohl_ui::tool_window::{body, foot};
+        const KEY: &str = "editor";
+        let out = body(ui, KEY, room, |ui| self.fields(ui, model, case, extra));
+        foot(ui, KEY, |ui| {
+            said(ui);
+            self.buttons(ui).or(out)
+        })
+    }
+
+    /// The window above its buttons.
+    fn fields(
+        &mut self,
+        ui: &mut egui::Ui,
+        model: &Model,
+        case: usize,
+        extra: &mut FormExtra<'_>,
     ) -> Option<Outcome> {
         let mut out = None;
         let (what, more, _) = self.intro();
@@ -649,6 +668,12 @@ impl Form {
             Form::Spacer(f) => crate::span_tool::spacer_ui(ui, f, model),
             Form::Points(f) => crate::lidar_edit::points_ui(ui, f, model),
         }
+        out
+    }
+
+    /// Its buttons.
+    fn buttons(&mut self, ui: &mut egui::Ui) -> Option<Outcome> {
+        let mut out = None;
         // Read-only (a viewer's LiDAR point): nothing to apply.
         let editable = !matches!(self, Form::Points(f) if f.read_only.is_some());
         // Several LiDAR points: Withhold all (delete) beside Apply.

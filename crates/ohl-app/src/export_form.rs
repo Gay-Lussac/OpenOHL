@@ -56,22 +56,8 @@ fn place_key(title: &str) -> egui::Id {
 /// [`footer`] are taller than 85 % of the application's window: **Export**
 /// always stays in sight.
 pub fn body<R>(ui: &mut egui::Ui, title: &str, rows: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    let footer = ui
-        .data(|d| d.get_temp::<f32>(footer_key(title)))
-        .unwrap_or(40.0);
-    let max_height = (ui.ctx().content_rect().height() * 0.85).max(300.0) - footer;
-    egui::ScrollArea::vertical()
-        .id_salt((title, "scroll"))
-        .max_height(max_height)
-        // Taller content: as tall as allowed, not the default minimum.
-        .min_scrolled_height(max_height)
-        .show(ui, rows)
-        .inner
-}
-
-/// Where the height of a window's footer is remembered.
-fn footer_key(title: &str) -> egui::Id {
-    egui::Id::new(("export-footer", title))
+    let most = (ui.ctx().content_rect().height() * 0.85).max(300.0);
+    ohl_ui::tool_window::body(ui, title, most, rows)
 }
 
 /// The windows' width, points.
@@ -181,26 +167,13 @@ pub fn folder_row(
 /// The footer of the window titled `title`, under its [`body`]: what went
 /// wrong, then **Export** (greyed while `busy`). Whether Export was clicked.
 pub fn footer(ui: &mut egui::Ui, title: &str, error: Option<&str>, busy: bool) -> bool {
-    let top = ui.cursor().top();
-    ui.separator();
-    if let Some(e) = error {
-        crate::menu::error_label(ui, e);
-    }
-    let clicked = ui
-        .add_enabled(!busy, egui::Button::new("Export"))
-        .on_disabled_hover_text("An export is under way")
-        .clicked();
-    let height = ui.cursor().top() - top;
-    let key = footer_key(title);
-    let was = ui.data_mut(|d| {
-        let was = d.get_temp::<f32>(key);
-        d.insert_temp(key, height);
-        was
-    });
-    // (Drawn again before it is shown: the settings make room for it.)
-    if was.is_some_and(|h| (h - height).abs() > 0.5) {
-        ui.ctx()
-            .request_discard("the height of a plan window's footer");
-    }
-    clicked
+    ohl_ui::tool_window::foot(ui, title, |ui| {
+        ui.separator();
+        if let Some(e) = error {
+            crate::menu::error_label(ui, e);
+        }
+        ui.add_enabled(!busy, egui::Button::new("Export"))
+            .on_disabled_hover_text("An export is under way")
+            .clicked()
+    })
 }

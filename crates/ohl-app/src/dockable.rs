@@ -230,6 +230,18 @@ pub fn host<R>(ctx: &egui::Context, f: impl FnOnce(&mut Host) -> R) -> R {
     ctx.data_mut(|d| f(d.get_temp_mut_or_default::<Host>(id())))
 }
 
+/// How tall the contents of `panel` may be for all of it to be in sight: on
+/// the screen as a window, in its tab when docked.
+pub fn room(ctx: &egui::Context, panel: Panel) -> f32 {
+    let tab = host(ctx, |h| {
+        (h.docked.contains(&panel))
+            .then(|| h.slots.get(&panel).map(|s| s.rect.height()))
+            .flatten()
+    });
+    // (The panel's own title row.)
+    tab.map_or(ohl_ui::tool_window::room(ctx), |h| h - 40.0)
+}
+
 /// The tab of `panel` was drawn at `ui` (its whole place): the panel's
 /// content goes there.
 pub fn record(ui: &mut egui::Ui, panel: Panel) {

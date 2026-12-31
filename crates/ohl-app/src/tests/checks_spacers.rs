@@ -1410,6 +1410,19 @@ fn spacers_are_laid_between_span_points() {
         assert_eq!(f.distances(), vec![50.0, 100.0, 150.0]);
         r.editor = Some(Form::Span(f));
     }
+    // (A few frames until the columns of its tables are known.)
+    harness.run_steps(8);
+    // Beside the pointer, up just enough to show whole, not at the top as
+    // for its height in the first frames.
+    let window = harness
+        .query_all_by_role(egui::accesskit::Role::Window)
+        .map(|n| n.rect())
+        .next_back()
+        .expect("the window");
+    assert!(
+        (window.bottom() - 1000.0).abs() < 1.0 && window.top() > 200.0,
+        "{window:?}"
+    );
     harness.run();
     press(&mut harness, egui::Key::Enter, egui::Modifiers::NONE);
     {

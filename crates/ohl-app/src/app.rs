@@ -311,6 +311,11 @@ pub struct Ready {
     /// ... and this pass is in it: the window is put at `popup_at` (not
     /// where a window of the same id was in an earlier run).
     popup_fresh: bool,
+    /// Where the last tool window was opened, before it was moved onto the
+    /// screen.
+    popup_from: egui::Pos2,
+    /// The tool window moved back onto the screen in this frame.
+    popup_moved: Option<&'static str>,
 
     /// A position being typed in the properties: (structure, position).
     pub edit_position: Option<(String, [f64; 3])>,
@@ -656,6 +661,8 @@ impl Ready {
             cataloguing: false,
             popup_opened: None,
             popup_fresh: false,
+            popup_from: egui::pos2(400.0, 200.0),
+            popup_moved: None,
 
             edit_position: None,
             libraries: Default::default(),

@@ -1287,8 +1287,24 @@ pub enum Out {
 }
 
 /// The window's inside: its fields, where it places, what it joins
-/// (`joining`, made for the window as it stands), the buttons.
+/// (`joining`, made for the window as it stands), the buttons, always in
+/// sight.
 pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model, joining: &Joining) -> Out {
+    use ohl_ui::tool_window::{body, foot, room};
+    const KEY: &str = "station";
+    let most = room(ui.ctx());
+    let (made, n) = body(ui, KEY, most, |ui| fields(ui, w, model, joining));
+    foot(ui, KEY, |ui| buttons(ui, w, &made, n))
+}
+
+/// The window above what is said last and its buttons: whether it can place
+/// (else why not) and how many.
+fn fields(
+    ui: &mut egui::Ui,
+    w: &mut StationWindow,
+    model: &Model,
+    joining: &Joining,
+) -> (Result<(), String>, usize) {
     let views = model.alignment_views();
     crate::tool_ui::intro_of(
         ui,
@@ -1476,7 +1492,7 @@ pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model, joining: &Joi
             );
             ui.end_row();
         });
-    // Where it goes, and why it cannot (always visible).
+    // Where it goes, and why it cannot (said beside the buttons).
     let plan = w.plan(model);
     let made = plan
         .as_ref()
@@ -1502,13 +1518,17 @@ pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model, joining: &Joi
             ),
         );
     }
-    if let Err(e) = &made {
+    (made, plan.as_ref().map_or(0, |p| p.places.len()))
+}
+
+/// Why it cannot place, and its buttons.
+fn buttons(ui: &mut egui::Ui, w: &StationWindow, made: &Result<(), String>, n: usize) -> Out {
+    if let Err(e) = made {
         ui.colored_label(ui.visuals().error_fg_color, e);
     } else if let Some(e) = &w.refused {
         ui.colored_label(ui.visuals().error_fg_color, format!("Not placed: {e}"));
     }
     let why = made.as_ref().err().map(String::as_str);
-    let n = plan.as_ref().map_or(0, |p| p.places.len());
     let action = match (w.mode, n) {
         (Mode::New, _) => "Place".to_owned(),
         (Mode::Move, _) => "Move".to_owned(),

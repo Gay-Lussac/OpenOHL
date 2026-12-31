@@ -46,6 +46,9 @@ pub struct CoordDialog {
     said: Offer,
 }
 
+/// The width of the windows here, points.
+const WIDTH: f32 = 380.0;
+
 /// How the coordinate window was opened.
 #[derive(Debug, Clone, PartialEq)]
 enum Opened {
@@ -198,20 +201,25 @@ impl CoordDialog {
         Ok(out)
     }
 
+    /// The window's title.
+    pub fn title(&self) -> &'static str {
+        match self.purpose {
+            CoordFor::AddAlignment => "New alignment point",
+            _ => "Point coordinates",
+        }
+    }
+
     /// The window; the point when applied, `Err(())` when cancelled.
-    pub fn ui(&mut self, ctx: &egui::Context) -> Option<Result<[f64; 3], ()>> {
+    pub fn ui(
+        &mut self,
+        ctx: &egui::Context,
+        window: egui::Window<'_>,
+    ) -> Option<Result<[f64; 3], ()>> {
         let mut out = None;
         let mut open = true;
         let add = self.purpose == CoordFor::AddAlignment;
-        egui::Window::new(if add {
-            "New alignment point"
-        } else {
-            "Point coordinates"
-        })
-        .open(&mut open)
-        .collapsible(false)
-        .resizable(false)
-        .show(ctx, |ui| {
+        window.open(&mut open).show(ctx, |ui| {
+            ui.set_max_width(WIDTH);
             let tool = match self.purpose {
                 CoordFor::AddAlignment => crate::tools::Tool::AddAlignment,
                 CoordFor::Reroute => crate::tools::Tool::EditAlignment,
@@ -383,147 +391,145 @@ impl RouteChoice {
     pub fn ui(
         &mut self,
         ctx: &egui::Context,
+        window: egui::Window<'_>,
         line: &Line,
         model: &crate::model::Model,
     ) -> Option<RouteChoiceAction> {
         use crate::object_list::{self, Choose, Kind};
         let mut out = None;
         let mut open = true;
-        egui::Window::new("New alignment: its route")
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                crate::tool_ui::intro_of(
-                    ui,
-                    "Which route the new alignment belongs to: choose one, or name a new \
+        window.open(&mut open).show(ctx, |ui| {
+            ui.set_max_width(WIDTH);
+            crate::tool_ui::intro_of(
+                ui,
+                "Which route the new alignment belongs to: choose one, or name a new \
                      route.",
-                    "A line is made of routes (the main line, a branch…); each route has \
+                "A line is made of routes (the main line, a branch…); each route has \
                      one or more alignments, the polylines its structures stand along. \
                      Back returns to laying out the points.",
-                    crate::tools::Tool::NewAlignment,
-                );
-                let shared = self.points.iter().filter(|p| !p.id.is_empty()).count();
-                ui.label(format!(
-                    "{} point(s){}. An alignment belongs to one route.",
-                    self.points.len(),
-                    if shared > 0 {
-                        format!(", {shared} of them existing (shared)")
-                    } else {
-                        String::new()
-                    }
-                ));
-                if line.routes.is_empty() {
-                    ui.label(
-                        egui::RichText::new(
-                            "There is no route yet: a line is a route first, then its \
-                             alignments. Create one for this alignment:",
-                        )
-                        .small(),
-                    );
+                crate::tools::Tool::NewAlignment,
+            );
+            let shared = self.points.iter().filter(|p| !p.id.is_empty()).count();
+            ui.label(format!(
+                "{} point(s){}. An alignment belongs to one route.",
+                self.points.len(),
+                if shared > 0 {
+                    format!(", {shared} of them existing (shared)")
                 } else {
-                    let new = !self.new_route.trim().is_empty();
-                    let rows = model.object_rows(Kind::Routes);
-                    if rows.len() > FEW_ROUTES || rows.has_others() {
-                        let text = if new || self.route.is_empty() {
-                            "choose its route…".to_owned()
-                        } else {
-                            line.routes
-                                .iter()
-                                .find(|r| r.id == self.route)
-                                .map_or_else(|| self.route.clone(), object_list::route_label)
-                        };
-                        let how = Choose {
-                            current: (!new).then_some(self.route.as_str()),
-                            ..Default::default()
-                        };
-                        let (picked, _) =
-                            object_list::combo(ui, "new-alignment-route", &rows, text, None, how);
-                        if let Some(r) = picked {
-                            self.route = r;
+                    String::new()
+                }
+            ));
+            if line.routes.is_empty() {
+                ui.label(
+                    egui::RichText::new(
+                        "There is no route yet: a line is a route first, then its \
+                             alignments. Create one for this alignment:",
+                    )
+                    .small(),
+                );
+            } else {
+                let new = !self.new_route.trim().is_empty();
+                let rows = model.object_rows(Kind::Routes);
+                if rows.len() > FEW_ROUTES || rows.has_others() {
+                    let text = if new || self.route.is_empty() {
+                        "choose its route…".to_owned()
+                    } else {
+                        line.routes
+                            .iter()
+                            .find(|r| r.id == self.route)
+                            .map_or_else(|| self.route.clone(), object_list::route_label)
+                    };
+                    let how = Choose {
+                        current: (!new).then_some(self.route.as_str()),
+                        ..Default::default()
+                    };
+                    let (picked, _) =
+                        object_list::combo(ui, "new-alignment-route", &rows, text, None, how);
+                    if let Some(r) = picked {
+                        self.route = r;
+                        self.new_route.clear();
+                    }
+                } else {
+                    for r in &line.routes {
+                        let on = self.route == r.id && !new;
+                        if ui.radio(on, object_list::route_label(r)).clicked() {
+                            self.route = r.id.clone();
                             self.new_route.clear();
                         }
-                    } else {
-                        for r in &line.routes {
-                            let on = self.route == r.id && !new;
-                            if ui.radio(on, object_list::route_label(r)).clicked() {
-                                self.route = r.id.clone();
-                                self.new_route.clear();
-                            }
-                        }
                     }
                 }
-                ui.horizontal(|ui| {
-                    ui.label("+ New route");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.new_route)
-                            .desired_width(160.0)
-                            .hint_text("its name"),
-                    );
-                });
-                let new = self.new_route.trim();
-                let taken = line.routes.iter().any(|r| r.id == new);
-                if taken {
-                    crate::menu::error_label(
-                        ui,
-                        egui::RichText::new(format!("there is a route {new} already: choose it"))
-                            .small(),
-                    );
-                }
-                let known = line.routes.iter().any(|r| r.id == self.route);
-                let ok = !taken && (!new.is_empty() || known);
-                if !ok && !taken {
-                    ui.label(
-                        egui::RichText::new("Choose its route, or name a new one.")
-                            .small()
-                            .weak(),
-                    );
-                }
-                ui.separator();
-                ui.horizontal(|ui| {
-                    let label = if new.is_empty() {
-                        "Make the alignment"
-                    } else {
-                        "Create the route and the alignment"
-                    };
-                    // Enter makes it (a field focused too), Escape goes
-                    // back to the points.
-                    let (enter, escape) = ui.input_mut(|i| {
-                        use egui::{Key, Modifiers};
-                        (
-                            i.consume_key(Modifiers::NONE, Key::Enter),
-                            i.consume_key(Modifiers::NONE, Key::Escape),
-                        )
-                    });
-                    if ui
-                        .add_enabled(ok, egui::Button::new(egui::RichText::new(label).strong()))
-                        .on_hover_text("Enter")
-                        .on_disabled_hover_text("Choose its route, or name a new one")
-                        .clicked()
-                        || (enter && ok)
-                    {
-                        out = Some(if new.is_empty() {
-                            RouteChoiceAction::Make {
-                                route: self.route.clone(),
-                                new: false,
-                            }
-                        } else {
-                            RouteChoiceAction::Make {
-                                route: new.to_owned(),
-                                new: true,
-                            }
-                        });
-                    }
-                    if ui
-                        .button("Back")
-                        .on_hover_text("Escape: go on laying out its points")
-                        .clicked()
-                        || escape
-                    {
-                        out = Some(RouteChoiceAction::Back);
-                    }
-                });
+            }
+            ui.horizontal(|ui| {
+                ui.label("+ New route");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.new_route)
+                        .desired_width(160.0)
+                        .hint_text("its name"),
+                );
             });
+            let new = self.new_route.trim();
+            let taken = line.routes.iter().any(|r| r.id == new);
+            if taken {
+                crate::menu::error_label(
+                    ui,
+                    egui::RichText::new(format!("there is a route {new} already: choose it"))
+                        .small(),
+                );
+            }
+            let known = line.routes.iter().any(|r| r.id == self.route);
+            let ok = !taken && (!new.is_empty() || known);
+            if !ok && !taken {
+                ui.label(
+                    egui::RichText::new("Choose its route, or name a new one.")
+                        .small()
+                        .weak(),
+                );
+            }
+            ui.separator();
+            ui.horizontal(|ui| {
+                let label = if new.is_empty() {
+                    "Make the alignment"
+                } else {
+                    "Create the route and the alignment"
+                };
+                // Enter makes it (a field focused too), Escape goes
+                // back to the points.
+                let (enter, escape) = ui.input_mut(|i| {
+                    use egui::{Key, Modifiers};
+                    (
+                        i.consume_key(Modifiers::NONE, Key::Enter),
+                        i.consume_key(Modifiers::NONE, Key::Escape),
+                    )
+                });
+                if ui
+                    .add_enabled(ok, egui::Button::new(egui::RichText::new(label).strong()))
+                    .on_hover_text("Enter")
+                    .on_disabled_hover_text("Choose its route, or name a new one")
+                    .clicked()
+                    || (enter && ok)
+                {
+                    out = Some(if new.is_empty() {
+                        RouteChoiceAction::Make {
+                            route: self.route.clone(),
+                            new: false,
+                        }
+                    } else {
+                        RouteChoiceAction::Make {
+                            route: new.to_owned(),
+                            new: true,
+                        }
+                    });
+                }
+                if ui
+                    .button("Back")
+                    .on_hover_text("Escape: go on laying out its points")
+                    .clicked()
+                    || escape
+                {
+                    out = Some(RouteChoiceAction::Back);
+                }
+            });
+        });
         if !open {
             out = Some(RouteChoiceAction::Back);
         }
