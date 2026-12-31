@@ -16295,6 +16295,8 @@ of a route at 160 points a m²):
   - [x] `ohl thermal` held them all: more than 4 million are read again along
     each section as it is searched since 2026-12-31, as in the Thermal rating
     window (built, in active development, not approved yet);
+  - [x] `ohl thermal` had no choice of routes: `--route` and `--alignment`
+    since 2026-12-31 (built, in active development, not approved yet);
   - [ ] `ohl line` and `ohl thermal` make the ground of their rules whole,
     without `--thin` of every point: that, not the points of the rules, is
     what fills the memory on a long route. In pieces, as OHL-Design has it;

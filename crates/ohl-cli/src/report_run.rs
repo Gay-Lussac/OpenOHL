@@ -1429,6 +1429,8 @@ fn thermal_limit(a: &ReportArgs, title: &str, date: &str) -> Result<ohl_reports:
                 max_edge: 50.0,
                 thin: None,
                 held_points: ohl_io::rule_points::STRETCH,
+                routes: Vec::new(),
+                alignments: Vec::new(),
                 csv: None,
             },
             min_temp: a.min_temp.unwrap_or(0.0),

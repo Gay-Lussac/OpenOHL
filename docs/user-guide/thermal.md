@@ -163,6 +163,18 @@ status: [as every check's](getting-started.md#what-a-checks-exit-status-says);
 Wire-to-wire rules are not part of this check. A long line with LiDAR takes
 up to about a second per section and limit.
 
+**Some routes only** (2026-12-31): `--route ID` and `--alignment ID`
+(repeatable; both given: on either) search the sections on these routes or
+alignments alone, in `clearance-check` too, and read the points and the
+ground along them only: on a large line much less memory and time. The rows are
+those of the whole line's run. An id the line does not have is refused, and so
+is a choice without a section. It is said first: `only the routes and alignments
+chosen are solved: 2 sections. The line's other section is neither listed nor
+checked. …`. The other routes' wires are not needed: each section is
+solved on its own, and no rule taken here looks at another wire. (`ohl line`
+names the same options `--clearance-route` and `--clearance-alignment`:
+[Terrain](terrain.md#only-the-routes-chosen-solved).)
+
 ### The clearance at a current
 
 ```bash

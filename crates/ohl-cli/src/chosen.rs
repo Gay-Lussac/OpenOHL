@@ -148,11 +148,8 @@ impl Chosen {
                 count(hanging, "jumper")
             ),
         };
-        let others = line.sections.len() - sections.len();
         format!(
-            "only the routes and alignments chosen are {}: {} and {}{along}{beside}. The line's \
-             other {} {} neither listed nor checked. The whole line's tensions: without \
-             --clearance-route and --clearance-alignment",
+            "only the routes and alignments chosen are {}: {} and {}{along}{beside}. {}",
             if whole {
                 "listed and checked, on the whole line solved, which they need"
             } else {
@@ -160,10 +157,36 @@ impl Chosen {
             },
             count(sections.len(), "section"),
             count(jumpers.len(), "jumper"),
-            count(others, "section"),
-            if others == 1 { "is" } else { "are" },
+            left_words(
+                line,
+                sections.len(),
+                "tensions",
+                ["--clearance-route", "--clearance-alignment"],
+            ),
         )
     }
+
+    /// As [`Chosen::words`], of a check that solves each section on its own
+    /// and compares it with no other wire (`ohl thermal`).
+    pub fn words_alone(&self, line: &Line, options: [&str; 2]) -> String {
+        let n = self.on.0.len();
+        format!(
+            "only the routes and alignments chosen are solved: {n} section{}. {}",
+            if n == 1 { "" } else { "s" },
+            left_words(line, n, "limits and clearances", options)
+        )
+    }
+}
+
+/// Of the sections of `line` that are not among the `chosen`, and how the
+/// whole line's results (`what`) are had.
+fn left_words(line: &Line, chosen: usize, what: &str, [route, alignment]: [&str; 2]) -> String {
+    let others = line.sections.len() - chosen;
+    format!(
+        "The line's other {others} section{} neither listed nor checked. The whole line's {what}: \
+         without {route} and {alignment}",
+        if others == 1 { " is" } else { "s are" },
+    )
 }
 
 #[cfg(test)]

@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (`ohl thermal` for the routes chosen)
+
+Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/thermal.md#highest-temperature-the-clearances-allow). No calculation and no file format changes.
+
+- **`--route` and `--alignment`** of `ohl thermal clearance-limit` and `clearance-check` solve and check the sections on them alone, and read the points and the ground
+  along them only. Chosen, refused and said as by `--clearance-route` and `--clearance-alignment` of `ohl line`, by the same code.
+- **No other route's wire is solved for them:** each section is solved on its own there, and the rules between wires are not taken, as before.
+- **The same rows** as in a run of the whole line, to the byte (tested in still air and in wind, for the limits and the check at a current). The notes are those of
+  the sections chosen.
+- **A choice without a section** is refused: nothing would be checked.
+
 ## 2026-12-31 (back to a log entry: the library pins stay, and that is said)
 
 Built, in active development (not approved yet). [Guide](../user-guide/versions.md#the-operation-log-window). No change of what is rolled back; words only.

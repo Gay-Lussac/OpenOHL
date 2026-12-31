@@ -235,6 +235,55 @@ fn stretches_print_and_find_what_the_points_held_do() {
     assert!(run(&dir, &tile, 400, &[]) == want);
 }
 
+/// `ohl thermal` with `more` (its command first): the exit status, what was
+/// printed but for the times, the CSV.
+fn thermal(dir: &Path, points: [&str; 2], held: usize, more: &[&str]) -> (i32, String, String) {
+    let at = |n: &str| dir.join(n).display().to_string();
+    let args = [
+        more[0],
+        &at("l.ohl.json"),
+        "--structures",
+        &example("Structures").display().to_string(),
+        "--insulators",
+        &example("Insulators").display().to_string(),
+        "--library",
+        &root().join("libraries/cables").display().to_string(),
+        "--weather",
+        &at("w.ohlwc"),
+        "--ambient",
+        &example("thermal-ambient.ohlta").display().to_string(),
+        "--rules",
+        &at("r.ohlr"),
+        "--csv",
+        &at("t.csv"),
+        "--held-points",
+        &held.to_string(),
+    ]
+    .map(str::to_owned);
+    let given = ["thermal".to_owned()].into_iter().chain(args);
+    let rest = points.iter().chain(&more[1..]).map(|m| (*m).to_owned());
+    let out = ohl(&given.chain(rest).collect::<Vec<_>>());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(!err.contains("error:"), "{more:?}: {err}");
+    // (But for the times.)
+    let said: Vec<String> = String::from_utf8(out.stdout)
+        .unwrap()
+        .lines()
+        .map(|l| match l.rsplit_once(['(', ';']) {
+            Some((head, t)) if t.ends_with("s)") || t.ends_with("s):") => head.to_owned(),
+            _ => l.to_owned(),
+        })
+        .collect();
+    let rows = std::fs::read_to_string(dir.join("t.csv")).unwrap();
+    (out.status.code().unwrap(), said.join("\n"), rows)
+}
+
+/// The rules of one calculation: `ohl thermal` takes no others.
+fn one_calculation(dir: &Path) {
+    let rules = RULES.split("[[rule]]\nname = \"Trees by FE\"").next();
+    std::fs::write(dir.join("r.ohlr"), rules.unwrap()).unwrap();
+}
+
 /// `ohl thermal`: the limits, the checks at a current, what is printed and
 /// every row of the CSV are the same whether the points are held or read again
 /// along each section, in still air and in wind, read farther out than asked
@@ -242,71 +291,115 @@ fn stretches_print_and_find_what_the_points_held_do() {
 #[test]
 fn the_temperature_limits_are_those_of_the_points_held() {
     let dir = folder("thermal");
-    let at = |n: &str| dir.join(n).display().to_string();
-    // (The rules of one calculation: these checks take no others.)
-    let rules = RULES.split("[[rule]]\nname = \"Trees by FE\"").next();
-    std::fs::write(dir.join("r.ohlr"), rules.unwrap()).unwrap();
-    let thermal = |points: [&str; 2], held: usize, more: &[&str]| {
-        let args = [
-            more[0],
-            &at("l.ohl.json"),
-            "--structures",
-            &example("Structures").display().to_string(),
-            "--insulators",
-            &example("Insulators").display().to_string(),
-            "--library",
-            &root().join("libraries/cables").display().to_string(),
-            "--weather",
-            &at("w.ohlwc"),
-            "--ambient",
-            &example("thermal-ambient.ohlta").display().to_string(),
-            "--rules",
-            &at("r.ohlr"),
-            "--csv",
-            &at("t.csv"),
-            "--held-points",
-            &held.to_string(),
-        ]
-        .map(str::to_owned);
-        let given = ["thermal".to_owned()].into_iter().chain(args);
-        let rest = points.iter().chain(&more[1..]).map(|m| (*m).to_owned());
-        let out = ohl(&given.chain(rest).collect::<Vec<_>>());
-        let err = String::from_utf8_lossy(&out.stderr);
-        assert!(!err.contains("error:"), "{more:?}: {err}");
-        // (But for the times.)
-        let said: Vec<String> = String::from_utf8(out.stdout)
-            .unwrap()
-            .lines()
-            .map(|l| match l.rsplit_once(['(', ';']) {
-                Some((head, t)) if t.ends_with("s)") || t.ends_with("s):") => head.to_owned(),
-                _ => l.to_owned(),
-            })
-            .collect();
-        let rows = std::fs::read_to_string(dir.join("t.csv")).unwrap();
-        (out.status.code().unwrap(), said.join("\n"), rows)
-    };
-    let scan = at("scan.ohl") + "#scan";
+    one_calculation(&dir);
+    let scan = format!("{}#scan", dir.join("scan.ohl").display());
     let cloud = ["--pointcloud", &scan];
     let limit = ["clearance-limit", "--max-temp", "120", "--case"];
     let check = ["clearance-check", "--current", "900", "--case"];
     for (of, case) in [(limit, "hot"), (limit, "wind"), (check, "hot")] {
         let more = [&of[..], &[case]].concat();
-        let want = thermal(cloud, usize::MAX, &more);
+        let want = thermal(&dir, cloud, usize::MAX, &more);
         assert!(want.2.contains(",Trees,"), "{more:?}: {}", want.1);
         for held in [100, 9_000] {
-            let got = thermal(cloud, held, &more);
+            let got = thermal(&dir, cloud, held, &more);
             assert!(got == want, "{more:?}, {held}: {}", got.1);
         }
         let more = [&more[..], &["--corridor", "12"]].concat();
-        let want = thermal(cloud, usize::MAX, &more);
+        let want = thermal(&dir, cloud, usize::MAX, &more);
         assert!(want.1.contains("as far as the check looks"), "{}", want.1);
-        assert!(thermal(cloud, 100, &more) == want, "{more:?}");
+        assert!(thermal(&dir, cloud, 100, &more) == want, "{more:?}");
     }
     let tile = example("synthetic-lidar.las").display().to_string();
     let tile = ["--lidar", tile.as_str()];
     let more = [&limit[..], &["hot"]].concat();
-    let want = thermal(tile, usize::MAX, &more);
-    assert!(thermal(tile, 100, &more) == want);
+    let want = thermal(&dir, tile, usize::MAX, &more);
+    assert!(thermal(&dir, tile, 100, &more) == want);
+}
+
+/// `ohl thermal` with routes or alignments chosen: the rows of the sections on
+/// them are those of the whole line, whether the points are held or read along
+/// each section, and nothing is found of the others.
+#[test]
+fn the_routes_chosen_have_the_whole_lines_temperature_limits() {
+    let dir = folder("thermal-routes");
+    one_calculation(&dir);
+    // The branch from its second tower on, on a route of its own and with a
+    // system of its own; and a route without a wire.
+    let file = dir.join("l.ohl.json");
+    let mut line = ohl_line::Line::load(&file).unwrap();
+    let as_made = ohl_line::Line::load(&example("synthetic-line.ohl.json")).unwrap();
+    for (s, was) in line.structures.iter_mut().zip(&as_made.structures) {
+        s.routes.clone_from(&was.routes);
+        if s.id == "T3" {
+            s.routes = vec!["main".into()];
+        }
+    }
+    line.jumpers.clear();
+    let system = line.sections[0].system.clone();
+    let s3 = line.sections.iter_mut().find(|s| s.id == "S3").unwrap();
+    s3.points.remove(0);
+    s3.system = system;
+    let mut spare = line.routes[0].clone();
+    spare.id = "spare".into();
+    line.routes.push(spare);
+    std::fs::write(&file, line.to_json()).unwrap();
+
+    let scan = format!("{}#scan", dir.join("scan.ohl").display());
+    let cloud = ["--pointcloud", &scan];
+    let limit = ["clearance-limit", "--max-temp", "120", "--case"];
+    let check = ["clearance-check", "--current", "900", "--case"];
+    for (of, case) in [(limit, "hot"), (limit, "wind"), (check, "hot")] {
+        let more = [&of[..], &[case]].concat();
+        let whole = thermal(&dir, cloud, usize::MAX, &more).2;
+        for (choice, sections) in [
+            (&["--route", "branch"][..], &["S3"][..]),
+            (&["--route", "main"], &["S1", "S2"]),
+            (&["--alignment", "main"], &["S1", "S2"]),
+            (
+                &["--route", "branch", "--alignment", "main"],
+                &["S1", "S2", "S3"],
+            ),
+        ] {
+            let more = [&more[..], choice].concat();
+            let (status, said, rows) = thermal(&dir, cloud, usize::MAX, &more);
+            let mut its = whole.lines();
+            let header = its.next().unwrap();
+            let of = |r: &&str| sections.contains(&r.split(',').next().unwrap());
+            let its: Vec<&str> = [header].into_iter().chain(its.filter(of)).collect();
+            assert_eq!(rows.lines().collect::<Vec<_>>(), its, "{more:?}: {said}");
+            assert_eq!(rows.lines().count(), sections.len() + 1, "{more:?}");
+            let left = "only the routes and alignments chosen are solved: ";
+            assert_eq!(said.contains(left), sections.len() < 3, "{more:?}: {said}");
+            assert_eq!(said.contains("  S3 "), sections.contains(&"S3"), "{said}");
+            let read = thermal(&dir, cloud, 100, &more);
+            assert!(read == (status, said, rows), "{more:?}: {}", read.1);
+        }
+    }
+
+    let refused = |route: &str| {
+        let shown = |p: PathBuf| p.display().to_string();
+        let args = [
+            "thermal",
+            "clearance-limit",
+            &shown(file.clone()),
+            "--structures",
+            &shown(example("Structures")),
+            "--insulators",
+            &shown(example("Insulators")),
+            "--clearance",
+            "5",
+            "--route",
+            route,
+        ]
+        .map(str::to_owned);
+        let out = ohl(&args);
+        assert_eq!(out.status.code(), Some(2));
+        String::from_utf8(out.stderr).unwrap()
+    };
+    let words = refused("north");
+    assert!(words.contains("--route: no route with the id \"north\""));
+    let words = refused("spare");
+    assert!(words.contains("no section is on the routes"), "{words}");
 }
 
 /// Ended at its time limit the points not compared are said, in the CSV too,

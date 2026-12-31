@@ -5,6 +5,7 @@
 //! `ohl thermal`: thermal ratings of a conductor (ampacity, temperature,
 //! transient) and the clearance-limited temperature of a line.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -16,6 +17,7 @@ use ohl_core::text::csv_field;
 use ohl_thermal::limit::{Limit, LimitOptions, SectionLimit, Targets};
 use ohl_thermal::{Ambient, AmbientCases, Conductor, HeatBalance, Method};
 
+use crate::chosen::Chosen;
 use crate::rule_stretches::EachSection;
 use crate::verdict::{self, Verdict};
 
@@ -164,6 +166,15 @@ pub struct TargetArgs {
     /// read again along each section, with the same results.
     #[arg(long, hide = true, default_value_t = ohl_io::rule_points::STRETCH)]
     pub(crate) held_points: usize,
+    /// Only the sections on this route, by id (repeatable; with
+    /// `--alignment`: on either): only they are solved, and the points and
+    /// the ground read along them. An id the line does not have is refused.
+    #[arg(long = "route")]
+    pub(crate) routes: Vec<String>,
+    /// Only the sections on this alignment, by id (repeatable). An id the
+    /// line does not have is refused.
+    #[arg(long = "alignment")]
+    pub(crate) alignments: Vec<String>,
     /// Write one row per section as CSV.
     #[arg(long)]
     pub(crate) csv: Option<PathBuf>,
@@ -371,6 +382,42 @@ struct Inputs {
     base: ohl_weather::WeatherCase,
     ambient: Vec<Ambient>,
     prepared: crate::clearance_run::Prepared,
+    /// The sections on the routes and alignments chosen; none: every one.
+    chosen: Option<Chosen>,
+}
+
+impl Inputs {
+    /// The sections solved and checked; none: every one.
+    fn only(&self) -> Option<&BTreeSet<String>> {
+        self.chosen.as_ref().map(Chosen::sections)
+    }
+
+    /// With routes chosen, what of the line the notes are made of: what the
+    /// sections on them read of it, as for `ohl line`.
+    fn noted(&self) -> Option<ohl_line::Line> {
+        Some(self.chosen.as_ref()?.part(&self.line).line)
+    }
+}
+
+/// The options that choose routes and alignments.
+const CHOICE: [&str; 2] = ["--route", "--alignment"];
+
+/// The sections of `line` on the routes and alignments `a` chooses, and what
+/// the points are read for; none where it chooses none. (Each section is
+/// solved on its own and compared with no other wire, so no other is needed.)
+fn scope_of(
+    a: &TargetArgs,
+    line: &ohl_line::Line,
+) -> Result<Option<crate::clearance_run::WiresOn>, String> {
+    if a.routes.is_empty() && a.alignments.is_empty() {
+        return Ok(None);
+    }
+    crate::zones_run::known_routes(line, &a.routes, &a.alignments, CHOICE)?;
+    let (sections, _) = line.wires_on(&a.routes, &a.alignments);
+    if sections.is_empty() {
+        return Err("no section is on the routes and alignments chosen: nothing to check".into());
+    }
+    Ok(Some((sections, BTreeSet::new())))
 }
 
 /// The [`Inputs`] `a` asks for; the base case without `--weather` is
@@ -421,6 +468,12 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
         Some(p) => AmbientCases::load(p)?.select(&a.ambient_case)?,
         None => Vec::new(),
     };
+    let scope = scope_of(a, &line)?;
+    let on = ohl_clearance::CheckScope {
+        routes: a.routes.clone(),
+        alignments: a.alignments.clone(),
+        ..Default::default()
+    };
     let prepared = crate::clearance_run::prepare(
         &line,
         &crate::clearance_run::Options {
@@ -437,13 +490,13 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             clearance: a.clearance,
             cases: std::slice::from_ref(&base),
             // (Its wires are the spans': the jumpers are not checked.)
-            wires: &ohl_clearance::WiresChecked::of(&line, &Default::default(), None).spans_only(),
+            wires: &ohl_clearance::WiresChecked::of(&line, &on, None).spans_only(),
             other_lines: &[],
             structures: &structures,
             insulators: &insulators,
             // Its terrain surfaces, for the ground rules naming one.
             project: crate::project::is_project(&a.file).then_some(a.file.as_path()),
-            scope: None,
+            scope: scope.clone(),
             whole_ground: false,
             held: a.held_points,
             time_limit: None,
@@ -453,12 +506,17 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
         println!("note: {n}");
     }
     let line = prepared.by_method(line);
+    let chosen = scope.and_then(|on| Chosen::of(&line, &on, &Default::default()));
+    if let Some(c) = &chosen {
+        println!("note: {}", c.words_alone(&line, CHOICE));
+    }
     Ok(Inputs {
         line,
         library,
         base,
         ambient,
         prepared,
+        chosen,
     })
 }
 
@@ -511,6 +569,9 @@ pub(crate) struct Searched {
     pub options: LimitOptions,
     /// The limits, a section each.
     pub limits: Vec<SectionLimit>,
+    /// What of the line the notes are made of ([`Inputs::noted`]; none: the
+    /// whole).
+    noted: Option<ohl_line::Line>,
     /// The notes printed while the ground and the points were read.
     said: Vec<String>,
     /// Their cross-sections ([`ohl_reports::thermal_limit::drawn`]; empty:
@@ -532,19 +593,23 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
         tolerance: l.tolerance,
     };
     options.validate()?;
+    let inputs = prepare(a, l.min_temp)?;
+    let (only, noted) = (inputs.only().cloned(), inputs.noted());
+    let only = only.as_ref();
     let Inputs {
         line,
         library,
         base,
         ambient,
         mut prepared,
-    } = prepare(a, l.min_temp)?;
+        ..
+    } = inputs;
     read_at(
         &mut prepared,
         &line,
         &library,
         &base,
-        &options.ends(&line, None),
+        &options.ends(&line, only),
     )?;
     let surfaces: Vec<(String, &ohl_terrain::Terrain)> = prepared
         .surfaces
@@ -564,15 +629,16 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
         gaps: prepared.gaps.as_ref(),
     };
     let started = std::time::Instant::now();
-    let rated = ohl_thermal::sections::ratings(&line, None);
+    let rated = ohl_thermal::sections::ratings(&line, only);
     let budget = ohl_thermal::limit::default_budget(&options, rated);
-    let mut limits = ohl_thermal::limit::clearance_limits(
+    let mut limits = ohl_thermal::limit::clearance_limits_of(
         &line,
         &library,
         &base,
         prepared.rules(),
         &mut targets,
         &options,
+        only,
         &budget,
         &mut |_, _| {},
     )?;
@@ -605,6 +671,7 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
         method,
         options,
         limits,
+        noted,
         said: prepared.said().to_vec(),
         drawn,
         took,
@@ -621,11 +688,13 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         method,
         options,
         limits,
+        noted,
         said: mut notes,
         took,
         ..
     } = search(l, false)?;
     let on = limits.iter().map(|l| l.section.clone()).collect();
+    let noted = noted.as_ref().unwrap_or(&line);
     println!(
         "clearance-limited temperature of {} sections ({}–{} °C, ±{} °C; base case \"{}\"; {:.1?}):",
         limits.len(),
@@ -635,9 +704,9 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         base.name,
         took
     );
-    for n in ohl_thermal::limit::line_notes(&line, &library, Some(&on))
+    for n in ohl_thermal::limit::line_notes(noted, &library, Some(&on))
         .into_iter()
-        .chain(ohl_thermal::sections::elevation_note(&line, &ambient))
+        .chain(ohl_thermal::sections::elevation_note(noted, &ambient))
     {
         println!("  {n}");
         notes.push(n);
@@ -795,15 +864,19 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         Some(i) => ohl_thermal::sections::Current::Given(i),
         None => ohl_thermal::sections::Current::Line,
     };
+    let inputs = prepare(a, 15.0)?;
+    let (only, noted) = (inputs.only().cloned(), inputs.noted());
+    let only = only.as_ref();
     let Inputs {
         line,
         library,
         base,
         ambient,
         mut prepared,
-    } = prepare(a, 15.0)?;
+        ..
+    } = inputs;
     let heats = ohl_thermal::sections::section_temperatures(
-        &line, &library, method, &ambient, current, None,
+        &line, &library, method, &ambient, current, only,
     );
     // The sections with a temperature, at the hottest case's.
     let temps: Vec<(String, f64)> = heats
@@ -845,12 +918,13 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         prepared.rules(),
         &mut targets,
         &temps,
-        &ohl_thermal::limit::check_budget(ohl_thermal::sections::ratings(&line, None)),
+        &ohl_thermal::limit::check_budget(ohl_thermal::sections::ratings(&line, only)),
         &mut |_, _| {},
     )?;
     points.whole()?;
     let mut notes = prepared.said().to_vec();
     let on = checks.iter().map(|c| c.section.clone()).collect();
+    let noted = noted.as_ref().unwrap_or(&line);
     println!(
         "clearance at the current of {} sections ({}; the hottest of {} ambient cases; base case \"{}\"; {:.1?}):",
         heats.len(),
@@ -859,9 +933,9 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         base.name,
         started.elapsed()
     );
-    for n in ohl_thermal::limit::line_notes(&line, &library, Some(&on))
+    for n in ohl_thermal::limit::line_notes(noted, &library, Some(&on))
         .into_iter()
-        .chain(ohl_thermal::sections::elevation_note(&line, &ambient))
+        .chain(ohl_thermal::sections::elevation_note(noted, &ambient))
     {
         println!("  {n}");
         notes.push(n);
@@ -1038,6 +1112,8 @@ mod tests {
             max_edge: 50.0,
             thin: None,
             held_points: ohl_io::rule_points::STRETCH,
+            routes: Vec::new(),
+            alignments: Vec::new(),
             csv,
         }
     }
