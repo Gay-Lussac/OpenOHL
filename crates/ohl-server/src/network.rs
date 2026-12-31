@@ -4329,6 +4329,59 @@ impl NetHost {
         Ok(())
     }
 
+    /// Everything on main after a log entry rolled back, library files or
+    /// routes' library entries among it (`applied`): the pins did not move
+    /// with them, and the next update of the pins brings the releases'
+    /// back. In words of the kinds and routes `rights` see; none: no pin of
+    /// a kind it changed.
+    fn pins_stay_words(
+        &self,
+        code: &str,
+        rights: &UserRights,
+        applied: &ohl_session::Applied,
+    ) -> Result<Option<String>, String> {
+        /// Routes named; the others are counted.
+        const NAMED: usize = 12;
+        let e = |e: ohl_store_pg::NetError| e.to_string();
+        let kinds: BTreeSet<&str> = (applied.objects.iter())
+            .filter(|(k, _)| *k == Kind::Library)
+            .filter_map(|(_, id)| {
+                (ohl_session::country::route_entry_parts(id).map(|(k, _, _)| k))
+                    .or_else(|| id.split_once('/').map(|(k, _)| k))
+            })
+            .collect();
+        if kinds.is_empty() {
+            return Ok(None);
+        }
+        let told = |pins: BTreeMap<String, String>| -> Option<String> {
+            let pins: BTreeMap<String, String> = (pins.into_iter())
+                .filter(|(k, _)| kinds.contains(k.as_str()))
+                .filter(|(k, _)| admin_pins::sees_kind(rights, code, k))
+                .collect();
+            (!pins.is_empty()).then(|| crate::lost_entries::in_words(&pins))
+        };
+        let mut at: Vec<String> = (told(self.net.line_pins(code).map_err(e)?).into_iter())
+            .map(|pins| format!("the line to {pins}"))
+            .collect();
+        let routes: Vec<String> = (self.net.route_pins(code).map_err(e)?.into_iter())
+            .filter(|(r, _)| self.route_seen_at(rights, code, r))
+            .filter_map(|(r, pins)| Some(format!("route {r} to {}", told(pins)?)))
+            .collect();
+        let more = routes.len().saturating_sub(NAMED);
+        at.extend(routes.into_iter().take(NAMED));
+        if more > 0 {
+            at.push(format!("{more} more routes"));
+        }
+        Ok((!at.is_empty()).then(|| {
+            format!(
+                "The library files and the routes' own entries are those of that log entry again, \
+                 but the library pins stay as they are now: {}. The next Update library pins puts \
+                 the files of the releases in again, and the routes' entries with them",
+                at.join("; ")
+            )
+        }))
+    }
+
     /// Tells `client`, who brought a state of model `code` back with `op`,
     /// what the session said of it: the library releases the routes hold
     /// stay as they are, or a route came back without its own.
@@ -4340,6 +4393,15 @@ impl NetHost {
         op: &Op,
         applied: Option<&ohl_session::Applied>,
     ) {
+        if let (Op::RollbackAfter { .. }, Some(a)) = (op, applied) {
+            // (Its words are the asker's own.)
+            match self.pins_stay_words(code, rights, a) {
+                Ok(Some(text)) => self.push(client, None, None, Some(ServerMsg::Notice { text })),
+                Ok(None) => {}
+                Err(e) => log(&format!("line {code}: its library pins: {e}")),
+            }
+            return;
+        }
         let said = match op {
             // (Of whichever branch.)
             Op::RollBackLine { .. } => {

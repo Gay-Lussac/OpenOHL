@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (back to a log entry: the library pins stay, and that is said)
+
+Built, in active development (not approved yet). [Guide](../user-guide/versions.md#the-operation-log-window). No change of what is rolled back; words only.
+
+- **Back to here** on a network puts library files and routes' own library entries back as they were after that log entry. The pins of the line and of its routes do not move
+  with them, so the next Update library pins brings the newer releases' files and entries back.
+- **Now** whoever does it is told so with the result, with the releases the pins name, by the notice message there is; only the library kinds the roll-back changed, and only
+  the kinds and routes they may see.
+
 ## 2026-12-31 (routes whose library entries are missing: listed, put back)
 
 Built, in active development (not approved yet). [Guide](../user-guide/ohl-server.md#a-route-whose-entries-are-missing). No file format, protocol or schema changes;

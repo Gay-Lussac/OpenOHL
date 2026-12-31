@@ -36,7 +36,7 @@ use crate::admin::{
 const TAG_MAX: usize = 200;
 
 /// May `me` see the entries of library `kind` of line `line` at all?
-fn sees_kind(me: &UserRights, line: &str, kind: &str) -> bool {
+pub(super) fn sees_kind(me: &UserRights, line: &str, kind: &str) -> bool {
     let t = Target::Library {
         line,
         kind,
@@ -89,7 +89,7 @@ impl HiddenNames {
 
 impl NetHost {
     /// May `me` see route `route` of model `line` (a look-up)?
-    fn route_seen_at(&self, me: &UserRights, line: &str, route: &str) -> bool {
+    pub(super) fn route_seen_at(&self, me: &UserRights, line: &str, route: &str) -> bool {
         self.models.get(line).is_some_and(|m| {
             m.places
                 .get(Kind::Route, route)

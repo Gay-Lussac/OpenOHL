@@ -904,7 +904,7 @@ project's: it lists every branch's entries. **Operation log: user guide ↗** at
 | Control | Who | What it does |
 |---|---|---|
 | **Reverse** | admins | Undoes that one entry, anyone's, as a new entry. Greyed out on an entry of another branch than the one you work on, its hover saying so (work on that branch — [Branches](project-lines.md#the-branches-window) — to reverse it); not shown on an entry reversed already. Refused for an import and a move into another coordinate system, and when an object it changed was changed again since (undo those first). |
-| **Back to here** | admins | Brings the branch back to its state just after that entry, as **one** new entry (undoable); the later entries still in effect are marked reversed by it. |
+| **Back to here** | admins | Brings the branch back to its state just after that entry, as **one** new entry (undoable); the later entries still in effect are marked reversed by it. Library files and [routes' own library entries](#routes-on-library-releases-of-their-own) changed since then go back too; on a network the **library pins do not**: they still name the newer releases, and the next *Update library pins* puts those releases' files and entries in again. That is said with the result (built 2026-12-31, in active development, not approved yet). Until then a route whose entries went is NOT CHECKED. To stay on the earlier release, choose it for the route or the line. |
 
 Nothing is ever taken out of the log: a reverse is an entry of its own.
 Revisions are the named states between the entries (above).

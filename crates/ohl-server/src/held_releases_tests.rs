@@ -261,3 +261,75 @@ fn a_branch_rolled_back_from_another_and_a_route_back_without_its_own_are_told()
     server.stop();
     drop(t);
 }
+
+/// Everything after a log entry rolled back: the files and the routes'
+/// entries are those of then, the pins stay, which is said with what the
+/// next update of the pins does — and it does so.
+#[test]
+fn everything_after_an_entry_rolled_back_says_that_the_pins_stay() {
+    let Some(t) = test_network("held-releases-after", 120) else {
+        return;
+    };
+    let net = Network::connect(&t.url).unwrap();
+    let a = t.codes[0].clone();
+    let open = || Session::open_on(Box::new(net.store(&a).unwrap()), &a).unwrap();
+    let route = open().line().routes[0].id.clone();
+    let release = |tag: &str, text: String| {
+        let kind = "cables".to_owned();
+        let put = L::PutFile {
+            kind: kind.clone(),
+            file: "acsr.ohlw".into(),
+            text,
+            emergency: true,
+        };
+        net.library_command("admin", &put).unwrap();
+        let (tag, notes) = (tag.to_owned(), String::new());
+        let out = L::Release { kind, tag, notes };
+        net.library_command("admin", &out).unwrap();
+    };
+    release("P0", wires("1.108 in", "1.108 in", 0));
+    let server = Server::start_network(local("abcd2357"), net_options(&t.url)).unwrap();
+    let how = NetJoin::default();
+    let boss = join_network(&server.invitation_for("admin"), "admin", &how, &mut |_| {}).unwrap();
+    let mut id = 0;
+    let mut on = |op: Op| ask(&boss, &mut id, &a, MAIN, op);
+    let pins = |route: Option<&str>| Op::UpdateLibraryPins {
+        kinds: vec!["cables".into()],
+        release: None,
+        route: route.map(str::to_owned),
+    };
+    on(pins(None));
+    // An edit alone taken back: nothing to say of the libraries.
+    let before = open().last_seq().unwrap();
+    let x = open().line().structures[1].clone();
+    let shift = || moved(&x.id, [x.position[0] + 0.5, x.position[1], x.position[2]]);
+    on(shift());
+    let (_, told) = on(Op::RollbackAfter { seq: before });
+    assert!(!told.iter().any(|t| t.contains("library pins")), "{told:?}");
+
+    let start = open().last_seq().unwrap();
+    let files = open().library_files("cables").unwrap();
+    release("P1", wires("1.120 in", "1.108 in", 0));
+    on(pins(Some(&route)));
+    release("P2", wires("1.130 in", "1.108 in", 0));
+    on(pins(None));
+    let entries = open().route_library_entries();
+    let after = open().library_files("cables").unwrap();
+    assert!(entries.len() == 1 && after != files);
+    let (_, told) = on(Op::RollbackAfter { seq: start });
+    let want = format!(
+        "the library pins stay as they are now: the line to wires P2; route {route} to wires P1. \
+         The next Update library pins puts the files of the releases in again"
+    );
+    assert!(told.iter().any(|t| t.contains(&want)), "{told:?}");
+    assert_eq!(open().library_files("cables").unwrap(), files);
+    assert!(open().route_library_entries().is_empty());
+    assert_eq!(net.line_pins(&a).unwrap()["cables"], "P2");
+    on(pins(None));
+    assert_eq!(open().library_files("cables").unwrap(), after);
+    assert_eq!(open().route_library_entries(), entries);
+    server.probe(Probe::Compare(a.clone())).unwrap();
+    drop(boss);
+    server.stop();
+    drop(t);
+}
