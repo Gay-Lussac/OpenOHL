@@ -1213,7 +1213,8 @@ library options of `ohl line`. The weather case of the summary's points
 is `--case` (default: the first of `--weather`; without `--weather` the
 summary has no points, said). The ground is `--terrain` (survey points)
 or `--surface` (a project's stored surface); for a project its surface
-of the checks, else its active surface, is taken by default. The
+of the checks, else its active surface, else the only one it keeps, is
+taken by default. The
 criteria take every `.ohlr` file next to the line unless `--rules` is
 given, and the one `.ohllc` next to it unless `--load-cases` is. `--csv`
 writes the main table (the summary's spans, else its sections; the

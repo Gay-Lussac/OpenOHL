@@ -545,8 +545,9 @@ exposure first. `--csv` writes them (`rule, method, case, section, span,
 from, to, phase, span_length_m, exposed_m, worst_along_m, worst_depth,
 margin, current_ka, status`), `--json` the rows and every
 cross-section. The ground: `--terrain` or `--surface`, else the
-project's surface of the checks, else its point cloud's ground, else
-straight between the structures' feet (a warning). Exit status 0: every
+project's surface of the checks, else the only one it keeps, else its
+point cloud's ground (`--lidar-ground`: that one whatever surfaces there
+are), else straight between the structures' feet (a warning). Exit status 0: every
 phase covered, 1: some exposed, 2: an error, 3: none exposed, but not
 everything checked ([exit status](getting-started.md#what-a-checks-exit-status-says)). The example line
 (`examples/lightning/`, the synthetic line's five structures with a
@@ -769,7 +770,8 @@ are.
 | `--weather FILE` | Weather cases (`.ohlwc`; for a project, also the name of one of its own). Default: the file of the same name as the rule file, next to it or in a `weather` folder beside it (a design code's preset), else the project's weather case file used last, else the project's first weather case file. A file used last that is not in the project is not read: the answer says so, give it here. |
 | `--case NAME` | Only these weather cases (wildcards; repeatable). Default: every case the rules name. |
 | `--cloud SPEC` | Point cloud: `FILE.ohl`, `FILE.ohl#name` or `FILE.copc.laz`. Default: the project's own point cloud, if it holds one; of several one has to be named. `--no-cloud` reads none. |
-| `--terrain FILE`, `--surface NAME` | The ground: survey points, or a surface stored in the project. Default: the project's surface of the checks, else its active surface (as set by an earlier build), else the ground classes of the point cloud along the spans (lowest point per square metre, triangles of up to 50 m) — as the program builds it. |
+| `--terrain FILE`, `--surface NAME` | The ground: survey points, or a surface stored in the project. Default: the project's surface of the checks, else its active surface (as set by an earlier build), else the only one it keeps, else the ground classes of the point cloud along the spans (lowest point per square metre, triangles of up to 50 m) — as the program builds it. |
+| `--lidar-ground` | The ground classes of the point cloud as the ground, whatever surfaces the project keeps. |
 | `--lidar-classes FILE` | Class scheme (`.ohlc`); default the point cloud's own, else ASPRS. |
 | `--library`, `--structures`, `--insulators` | As for `ohl line`: for a project, the libraries it keeps with its current line; else (and for a kind the project holds none of) the shipped wire and insulator libraries, the `Structures` folder next to the file. |
 | `--swing-arc`, `--wind-step PA`, `--wind-sides both\|left\|right`, `--band-margin M`, `--jumper-band-margin M` | Override the rule file's `[wind]`: add the swing arc, step the wind by this step, the sides, the swing band's margin (m, 2026-10-21; default the file's, else 0.15 m), the jumpers' bands' own margin (m, 2026-10-21; default the file's, else 0 m). |

@@ -553,6 +553,10 @@ result then names it, with what the lowest point of each cell leaves out
 ([The lowest point of each cell](#the-lowest-point-of-each-cell)), and no longer
 says that nobody chose it.
 
+On the command line `ohl` starts the same way at every run: the surface of the
+checks, else the only one, named on a line of its own; of several without a
+choice none, said.
+
 ## Point clouds
 
 ### Coordinates on the cloud's scale

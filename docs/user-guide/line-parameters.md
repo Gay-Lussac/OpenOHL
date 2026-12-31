@@ -132,7 +132,7 @@ ohl electrical parameters LINE.ohl.json|PROJECT.ohl
     [--weather CASES.ohlwc --case NAME | --temperature 20]
     [--height solved|mean] [--soil OHM_M]
     [--earth carson_series|complex_depth|carson_first_terms]
-    [--terrain FILE | --surface NAME]
+    [--terrain FILE | --surface NAME | --lidar-ground]
     [--section ID]… [--matrices] [--cross-sections] [--csv OUT.csv]
     [--library WIRES.ohlw]
 ```
@@ -141,8 +141,12 @@ Without a weather case the wires hang in still air at `--temperature`
 (20 °C by default). `--height`, `--soil` and `--earth` override the
 line's settings for this run (`mean` is the two-thirds rule).
 `--terrain` (a terrain file) or `--surface` (a terrain surface of the
-project, `ohl surface list`) gives the ground under the spans; without
-one the ground is straight between the structures' feet, which over a
+project, `ohl surface list`) gives the ground under the spans. Without
+them it is the project's own, as for the fields (since 2026-12-31): its
+surface of the checks, else the only one it keeps, else the ground of its
+point cloud within 60 m of the spans (`--lidar-ground`: that one whatever
+surfaces there are). Where there is none of these, and for a line file, the
+ground is straight between the structures' feet (a warning), which over a
 valley lies above the wires: such a span's wires are left out, said in
 the notes, and the circuit's totals are short of it (the note says so
 too). `--section` keeps only the stretches holding those sections;

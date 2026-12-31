@@ -91,7 +91,7 @@ engineering impact in "15 °C" (1 sections in 25.7ms, ground: surface DTM):
 
 The weather case: `--weather FILE [--case NAME]`, or still air at
 `--temperature` (15 °C). The ground: `--surface NAME`, default the surface of
-the checks. Wires missing in a state come from `--library` (default: the
+the checks, else the only one the project keeps. Wires missing in a state come from `--library` (default: the
 shipped libraries). Limits: `--max-sections` (500) and `--time-limit`
 (60 s); what is left is reported as not solved.
 

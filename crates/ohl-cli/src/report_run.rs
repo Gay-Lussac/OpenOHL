@@ -346,8 +346,8 @@ fn next_to(file: &Path, ext: &str) -> Vec<PathBuf> {
     out
 }
 
-/// The ground: survey points, a surface named, or the project's surface
-/// of the checks or active surface; none.
+/// The ground: survey points, a surface named, or the project's own
+/// ([`crate::ground::stored`]; one it took by itself said); none.
 fn ground(a: &ReportArgs) -> Result<Option<(ohl_terrain::Terrain, String)>, String> {
     if let Some(p) = &a.terrain {
         let t = ohl_terrain::Terrain::load(p).map_err(|e| format!("{}: {e}", p.display()))?;
@@ -364,13 +364,16 @@ fn ground(a: &ReportArgs) -> Result<Option<(ohl_terrain::Terrain, String)>, Stri
         return Ok(None);
     }
     let session = crate::project::open_read_only(&a.model.file)?;
-    let ground = crate::zones_run::stored_ground(&session, a.surface.as_deref())?;
+    let ground = crate::ground::stored_ground(&session, a.surface.as_deref())?;
     let Some((terrain, mut from)) = ground else {
         return Ok(None);
     };
     // Files of an import gone on without: said with the ground.
-    let name = crate::zones_run::ground_surface(&session, a.surface.as_deref());
-    let on: Vec<&str> = name.as_deref().into_iter().collect();
+    let stored = crate::ground::stored(&session, a.surface.as_deref())?;
+    if stored.as_ref().is_some_and(|g| g.by_itself()) {
+        println!("ground: {from}");
+    }
+    let on: Vec<&str> = stored.iter().map(|g| g.name.as_str()).collect();
     for words in crate::zones_run::missing_points(&a.model.file, &session, &on)? {
         from.push_str(" — ");
         from.push_str(&ohl_pointcloud::importing::as_note(&words));
@@ -384,7 +387,7 @@ fn no_ground(a: &ReportArgs) -> Result<Option<String>, String> {
         return Ok(None);
     }
     let session = crate::project::open_read_only(&a.model.file)?;
-    Ok(crate::zones_run::no_ground_chosen(&session, false))
+    Ok(crate::ground::none_chosen(&session, false))
 }
 
 /// The options that only some reports take: whether each is given, and the
@@ -1800,6 +1803,7 @@ fn zones_args(a: &ReportArgs) -> Result<crate::zones_run::ZonesArgs, String> {
         no_cloud: a.no_cloud,
         terrain: a.terrain.clone(),
         surface: a.surface.clone(),
+        lidar_ground: false,
         lidar_classes: None,
         library: a.model.library.clone(),
         structures: a.model.structures.clone(),

@@ -517,7 +517,7 @@ ohl electrical magnetic LINE.ohl.json|PROJECT.ohl
     [--cut ALIGNMENT@STATION[#LABEL]]… [--cut-step 1]
     [--volume FROM:TO]… [--volume-step 1] [--above 10] [--level µT]…
     [--obj SURFACES.obj]
-    [--terrain FILE | --surface NAME] [--all-points] [--csv OUT.csv]
+    [--terrain FILE | --surface NAME | --lidar-ground] [--all-points] [--csv OUT.csv]
     [--json OUT.json]
     [--preset-plugin DIR [--params FILE.toml] [--preset NAME] [--out DIR]
         [--cloud FILE.copc.laz|PROJECT.ohl[#NAME]]]
@@ -525,9 +525,10 @@ ohl electrical magnetic LINE.ohl.json|PROJECT.ohl
 ```
 
 **The ground** (both fields, 2026-10-31): `--terrain` or `--surface`;
-without either, a project's **surface of the checks**, else its **point
-cloud's ground** along the whole line (some seconds, said), as in
-OHL-Design. A line file without terrain takes the ground straight between
+without either, a project's **surface of the checks**, else the only
+surface it keeps, else its **point cloud's ground** along the whole line
+(some seconds, said), as in OHL-Design. `--lidar-ground` takes the point
+cloud's ground whatever surfaces there are. A line file without terrain takes the ground straight between
 the structures' feet and says so as a **warning**: across a valley that
 line passes close under the wires (a 220 kV span read 14.5 kV/m at 1 m
 there, 0.007 kV/m over the real valley floor).
@@ -797,7 +798,7 @@ gradient](../theory/surface-gradient.md). Not in 3D. On the command line:
 ```sh
 ohl electrical gradient LINE.ohl.json|PROJECT.ohl [--voltage CIRCUIT=KV]… \
     [--profile FROM:TO[@FRACTION]]… [--no-ends] [--charges N] \
-    [--weather FILE --case NAME] [--terrain FILE | --surface NAME] \
+    [--weather FILE --case NAME] [--terrain FILE | --surface NAME | --lidar-ground] \
     [--subconductors] [--csv FILE]
 ```
 

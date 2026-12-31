@@ -284,7 +284,7 @@ It prints both tables and the notes; the options below add the rest
 the line). The
 ground comes from `--terrain` (a survey file) or `--surface` (a terrain
 surface of the project); for a project without either, its surface of the
-checks; else the ground columns stay empty and the command says so.
+checks, else the only one it keeps; else the ground columns stay empty and the command says so.
 `--csv` writes the structures, `--feet-csv` the feet, `--json` the whole
 table.
 

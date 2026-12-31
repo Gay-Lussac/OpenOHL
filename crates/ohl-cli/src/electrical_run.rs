@@ -19,6 +19,7 @@ use ohl_electrical::limit::{Judged, Kind, Limited};
 use ohl_line::electrical::{EarthReturn, MeanHeight};
 
 use crate::analysis_run::{ModelArgs, load};
+use crate::ground::project_ground;
 use crate::verdict::Verdict;
 
 /// `ohl electrical …`.
@@ -98,12 +99,18 @@ pub struct GradientArgs {
     #[arg(long, default_value_t = ohl_electrical::surface_gradient::CHARGES)]
     pub charges: usize,
     /// Terrain file for the ground (default: the project's surface of the
-    /// checks or point cloud, else straight between the structures' feet).
+    /// checks, else the only one it keeps, else its point cloud's ground,
+    /// else straight between the structures' feet — said).
     #[arg(long, conflicts_with = "surface")]
     pub terrain: Option<PathBuf>,
     /// A terrain surface of the project file for the ground.
     #[arg(long)]
     pub surface: Option<String>,
+    /// The ground from the project's point cloud even when the project
+    /// keeps terrain surfaces: its ground classes within 30 m of the
+    /// spans, the lowest point per metre triangulated.
+    #[arg(long, conflicts_with_all = ["terrain", "surface"])]
+    pub lidar_ground: bool,
     /// Print every subconductor (default: a row per bundle).
     #[arg(long)]
     pub subconductors: bool,
@@ -140,13 +147,19 @@ pub struct FieldCommonArgs {
     /// along each cut handed to the report.
     #[arg(long)]
     pub plan: Option<PathBuf>,
-    /// Terrain file for the ground (default: straight between the
-    /// structures' feet, level across).
+    /// Terrain file for the ground (default: the project's surface of the
+    /// checks, else the only one it keeps, else its point cloud's ground,
+    /// else straight between the structures' feet, level across — said).
     #[arg(long, conflicts_with = "surface")]
     pub terrain: Option<PathBuf>,
     /// A terrain surface of the project file for the ground.
     #[arg(long)]
     pub surface: Option<String>,
+    /// The ground from the project's point cloud even when the project
+    /// keeps terrain surfaces: its ground classes as far beside the spans
+    /// as the field needs them, the lowest point per metre triangulated.
+    #[arg(long, conflicts_with_all = ["terrain", "surface"])]
+    pub lidar_ground: bool,
     /// The 2D model (infinite straight parallel conductors) instead of 3D.
     #[arg(long)]
     pub two_d: bool,
@@ -340,14 +353,6 @@ pub struct ElectricOptions {
     /// structure, 24: 0.005 %).
     #[arg(long, default_value_t = ohl_electrical::electric::STRETCHES)]
     pub stretches: usize,
-    /// The ground from the project's point cloud even when the project has
-    /// a surface of the checks: its ground classes within the floor's
-    /// reach of the spans computed, the lowest point per metre
-    /// triangulated. (Without --terrain or --surface the ground is by
-    /// default the project's surface of the checks, else its point
-    /// cloud's, as in OHL-Design.)
-    #[arg(long, conflicts_with_all = ["terrain", "surface"])]
-    pub lidar_ground: bool,
     /// The structures' steel earthed (3D on the tiled floor): their types'
     /// members and poles at detail levels 2 and 3, else their own stick
     /// drawings; the others left out, said.
@@ -461,6 +466,12 @@ pub struct FieldPluginArgs {
     pub cloud: Option<String>,
 }
 
+/// What the straight ground means for a field.
+const CLOSE_UNDER: &str = "Across a valley it passes close under the wires: far too high values";
+/// What the straight ground means for the line parameters.
+const OVER_THE_WIRES: &str = "Across a valley it lies above the wires: such a span's wires are \
+                              left out, the circuit's totals short of it";
+
 /// `ohl electrical parameters`.
 #[derive(Args)]
 pub struct ParametersArgs {
@@ -489,14 +500,20 @@ pub struct ParametersArgs {
     /// (default: the line's setting).
     #[arg(long)]
     pub earth: Option<String>,
-    /// Terrain file for the ground under the spans (default: straight
-    /// between the structures' feet).
+    /// Terrain file for the ground under the spans (default: the project's
+    /// surface of the checks, else the only one it keeps, else its point
+    /// cloud's ground, else straight between the structures' feet — said).
     #[arg(long, conflicts_with = "surface")]
     pub terrain: Option<PathBuf>,
     /// A terrain surface of the project file (`ohl surface list`) for the
     /// ground under the spans.
     #[arg(long)]
     pub surface: Option<String>,
+    /// The ground from the project's point cloud even when the project
+    /// keeps terrain surfaces: its ground classes within 60 m of the
+    /// spans, the lowest point per metre triangulated.
+    #[arg(long, conflicts_with_all = ["terrain", "surface"])]
+    pub lidar_ground: bool,
     /// Only the stretches holding this section (repeatable).
     #[arg(long)]
     pub section: Vec<String>,
@@ -627,15 +644,11 @@ fn gradient(a: &GradientArgs) -> Result<(), String> {
         ..Default::default()
     };
     let s = solve(line, library, case, Vec::new());
-    let terrain = match (&a.terrain, &a.surface) {
-        (Some(path), _) => Some(ohl_terrain::Terrain::load(path).map_err(|e| e.to_string())?),
-        (None, Some(name)) => {
-            let session = crate::project::open_read_only(&a.model.file)?;
-            let (points, triangles) = session.surface(name).map_err(|e| e.to_string())?;
-            Some(ohl_terrain::Terrain::from_mesh(points, triangles).map_err(|e| e.to_string())?)
-        }
-        (None, None) => project_ground(&a.model.file, &s.line, 30.0, false)?,
-    };
+    let terrain = crate::ground::given_or(
+        &a.model.file,
+        (a.terrain.as_deref(), a.surface.as_deref()),
+        || project_ground(&a.model.file, &s.line, 30.0, a.lidar_ground, CLOSE_UNDER),
+    )?;
     let height = ground_of(&terrain);
     let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> = terrain
         .as_ref()
@@ -752,25 +765,18 @@ fn parameters(a: &ParametersArgs) -> Result<(), String> {
     for (section, e) in not {
         println!("  section {section} not solved: {e}");
     }
-    let terrain = match (&a.terrain, &a.surface) {
-        (Some(path), _) => Some(ohl_terrain::Terrain::load(path).map_err(|e| e.to_string())?),
-        (None, Some(name)) => {
-            let session = crate::project::open_read_only(&a.model.file)?;
-            let (points, triangles) = session.surface(name).map_err(|e| e.to_string())?;
-            Some(ohl_terrain::Terrain::from_mesh(points, triangles).map_err(|e| e.to_string())?)
-        }
-        (None, None) => None,
-    };
+    let terrain = crate::ground::given_or(
+        &a.model.file,
+        (a.terrain.as_deref(), a.surface.as_deref()),
+        || {
+            let reach = crate::zones_run::GROUND_CORRIDOR;
+            project_ground(&a.model.file, &line, reach, a.lidar_ground, OVER_THE_WIRES)
+        },
+    )?;
     let height = |x: f64, y: f64| terrain.as_ref().and_then(|t| t.height(x, y));
     let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> = terrain
         .as_ref()
         .map(|_| &height as &(dyn Fn(f64, f64) -> Option<f64> + Sync));
-    if terrain.is_none() {
-        println!(
-            "note: ground: none given — straight between the structures' feet and level across the \
-             line (--terrain or --surface)"
-        );
-    }
     let p = ohl_electrical::run(&line, &library, &shapes, case.temperature, ground);
     let (rho, assumed) = line.electrical.soil_resistivity();
     println!(
@@ -898,108 +904,6 @@ fn parameters(a: &ParametersArgs) -> Result<(), String> {
         println!("written: {}", path.display());
     }
     Ok(())
-}
-
-/// `FROM:TO`.
-/// The ground of the fields when no --terrain or --surface is given
-/// (decided 2026-10-31: the same as OHL-Design's; across a valley the
-/// straight ground between the structures' feet passed close under the
-/// wires): a project's surface of the checks (its setting
-/// `app.check_surface`), else its point cloud's ground classes within
-/// `reach` of every span (the whole line, as OHL-Design: the spans not
-/// computed carry charges too, from their own cross-sections; some
-/// seconds), the lowest point per metre triangulated; else none — straight between the structures' feet and
-/// level across, said as a warning. `lidar`: the point cloud even with a
-/// surface of the checks.
-pub(crate) fn project_ground(
-    file: &std::path::Path,
-    line: &ohl_line::Line,
-    reach: f64,
-    lidar: bool,
-) -> Result<Option<ohl_terrain::Terrain>, String> {
-    let project = file.extension().is_some_and(|e| e == "ohl");
-    // Surfaces kept, and none chosen: said, with what is taken instead.
-    let mut not_chosen = [None, None];
-    if project && !lidar {
-        let session = crate::project::open_read_only(file)?;
-        not_chosen = [false, true].map(|l| crate::zones_run::no_ground_chosen(&session, l));
-        if let Some(name) = session.setting("app.check_surface").ok().flatten() {
-            let (points, triangles) = session.surface(&name).map_err(|e| e.to_string())?;
-            println!("  ground: the project's surface of the checks {name}");
-            for words in crate::zones_run::missing_points(file, &session, &[&name])? {
-                println!("  WARNING {}", ohl_pointcloud::importing::as_note(&words));
-            }
-            return Ok(Some(
-                ohl_terrain::Terrain::from_mesh(points, triangles).map_err(|e| e.to_string())?,
-            ));
-        }
-    }
-    let [without, with_points] = not_chosen;
-    let straight = || {
-        println!(
-            "  WARNING ground: none given and none {} — straight between the structures' \
-             feet and level across; across a valley it passes close under the wires (far too \
-             high values): give --terrain or --surface",
-            if without.is_some() {
-                "chosen"
-            } else {
-                "in the file"
-            }
-        );
-        if let Some(n) = &without {
-            println!("  WARNING {n}");
-        }
-        Ok(None)
-    };
-    if !project {
-        return straight();
-    }
-    let Some(spec) = crate::zones_run::project_cloud(file)? else {
-        return straight();
-    };
-    let source = ohl_pointcloud::of_spec::open_whole_read_only(&spec)?;
-    let all: Vec<(String, String)> = ohl_electrical::cross_section::line_spans(line)
-        .into_iter()
-        .map(|s| (s.from, s.to))
-        .collect();
-    let at = |id: &str| {
-        line.structure(id)
-            .map(|s| [s.position[0], s.position[1]])
-            .ok_or_else(|| format!("no structure {id}"))
-    };
-    let mut lines = Vec::new();
-    for (from, to) in &all {
-        lines.push(vec![at(from)?, at(to)?]);
-    }
-    if lines.is_empty() {
-        return straight();
-    }
-    let corridor = ohl_lidar::Corridor::new(&lines, reach);
-    let classes = ohl_pointcloud::of_spec::scheme_of(source.as_ref())?.codes_with_role("ground");
-    let mut cells = ohl_lidar::LowestPerCell::new(Some(1.0));
-    // Exit clause: decoding is about 1 s per 10⁷ points.
-    let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
-    source.visit(
-        Some(&corridor),
-        Some(&classes),
-        &budget,
-        &mut |x, y, z, _| cells.add(x, y, z),
-    )?;
-    if cells.points().len() < 3 {
-        return straight();
-    }
-    if let Some(n) = source.missing() {
-        println!("  WARNING {n}");
-    }
-    if let Some(n) = &with_points {
-        println!("  WARNING {n}");
-    }
-    println!(
-        "  ground: {} LiDAR ground cells of 1 m within {reach:.0} m of {} span(s)",
-        cells.points().len(),
-        lines.len()
-    );
-    Ok(Some(cells.terrain(Some(50.0)).map_err(|e| e.to_string())?))
 }
 
 /// The structures' steel (`--steel`), as OHL-Design takes it: a type's
@@ -1393,27 +1297,17 @@ fn solve(
 }
 
 /// The ground: `--terrain`, `--surface`, else the project's
-/// ([`project_ground`], within `reach` of the spans; `lidar`: its point
-/// cloud's).
+/// ([`project_ground`], within `reach` of the spans).
 fn terrain(
     c: &FieldCommonArgs,
     line: &ohl_line::Line,
     reach: f64,
-    lidar: bool,
 ) -> Result<Option<ohl_terrain::Terrain>, String> {
-    match (&c.terrain, &c.surface) {
-        (Some(path), _) => Ok(Some(
-            ohl_terrain::Terrain::load(path).map_err(|e| e.to_string())?,
-        )),
-        (None, Some(name)) => {
-            let session = crate::project::open_read_only(&c.model.file)?;
-            let (points, triangles) = session.surface(name).map_err(|e| e.to_string())?;
-            Ok(Some(
-                ohl_terrain::Terrain::from_mesh(points, triangles).map_err(|e| e.to_string())?,
-            ))
-        }
-        (None, None) => project_ground(&c.model.file, line, reach, lidar),
-    }
+    crate::ground::given_or(
+        &c.model.file,
+        (c.terrain.as_deref(), c.surface.as_deref()),
+        || project_ground(&c.model.file, line, reach, c.lidar_ground, CLOSE_UNDER),
+    )
 }
 
 /// The places both fields take from `c`: the profiles, the cuts (with
@@ -1778,7 +1672,7 @@ fn magnetic(a: &MagneticArgs) -> Result<Verdict, String> {
     let mut settings =
         magnetic_settings(&a.common, &a.magnetic, &p, currents, ends, levels, limit)?;
     let s = solve(line, library, case, per);
-    let terrain = terrain(&a.common, &s.line, p.width + 20.0, false)?;
+    let terrain = terrain(&a.common, &s.line, p.width + 20.0)?;
     let height = ground_of(&terrain);
     let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> = terrain
         .as_ref()
@@ -1839,12 +1733,7 @@ fn electric(a: &ElectricArgs) -> Result<Verdict, String> {
     }
     let mut settings = electric_settings(&a.common, &a.electric, &p, &line, levels, limit)?;
     let s = solve(line, library, case, per);
-    let terrain = terrain(
-        &a.common,
-        &s.line,
-        electric_reach(p.width, &a.electric),
-        a.electric.lidar_ground,
-    )?;
+    let terrain = terrain(&a.common, &s.line, electric_reach(p.width, &a.electric))?;
     let height = ground_of(&terrain);
     let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> = terrain
         .as_ref()
@@ -1927,7 +1816,6 @@ fn fields(a: &FieldsArgs) -> Result<Verdict, String> {
         &a.common,
         &s.line,
         electric_reach(pe.width, &a.electric).max(p.width + 20.0),
-        a.electric.lidar_ground,
     )?;
     let height = ground_of(&terrain);
     let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> = terrain

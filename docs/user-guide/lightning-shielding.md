@@ -398,8 +398,9 @@ ohl lightning examples/lightning/shielded-line.ohl.json \
 It prints the notes and one line per phase, span, rule and case, the
 exposed first; `--csv` writes every field, `--json` the rows and every
 cross-section. The ground: `--terrain` or `--surface`, else the
-project's surface of the checks, else its point cloud's ground, else
-straight between the structures' feet (a warning). Exit status 0: every
+project's surface of the checks, else the only one it keeps, else its
+point cloud's ground (`--lidar-ground`: that one whatever surfaces there
+are), else straight between the structures' feet (a warning). Exit status 0: every
 phase covered, 1: some exposed, 2: an error, 3: none exposed, but not
 everything checked ([exit status](getting-started.md#what-a-checks-exit-status-says)). With `--local`, or `local = true`
 under `[check]` in the rule file, it takes the structures' [local

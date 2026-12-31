@@ -137,7 +137,7 @@ pub enum VersionCommand {
         #[arg(long)]
         library: Option<PathBuf>,
         /// Terrain surface of the project for clearances (default: the
-        /// surface of the checks).
+        /// surface of the checks, else the only one it keeps).
         #[arg(long)]
         surface: Option<String>,
         /// Sections solved at most.
@@ -412,7 +412,7 @@ pub enum VersionCommand {
         #[arg(long)]
         library: Option<PathBuf>,
         /// Terrain surface of the project for clearances (default: the
-        /// surface of the checks).
+        /// surface of the checks, else the only one it keeps).
         #[arg(long)]
         surface: Option<String>,
         /// Sections solved at most.
@@ -1974,16 +1974,10 @@ fn impact_text(
     for state in [a, b] {
         crate::wires::say_left_out(&ohl_session::impact::wire_library(state, Some(&library)));
     }
-    let surface = args
-        .surface
-        .or_else(|| s.setting("app.check_surface").ok().flatten());
-    let terrain = match &surface {
-        Some(name) => {
-            let (points, triangles) = s.surface(name).map_err(err)?;
-            Some(ohl_terrain::Terrain::from_mesh(points, triangles).map_err(|e| e.to_string())?)
-        }
-        None => None,
-    };
+    let surface = crate::ground::stored(s, args.surface.as_deref())?;
+    let terrain = (surface.as_ref())
+        .map(|g| crate::ground::mesh(s, &g.name))
+        .transpose()?;
     let ground = |x: f64, y: f64| terrain.as_ref().and_then(|t| t.height(x, y));
     let ground_ref: Option<ohl_session::impact::Ground<'_>> = match &terrain {
         Some(_) => Some(&ground),
@@ -2011,12 +2005,15 @@ fn impact_text(
         impact.sections.len(),
         started.elapsed(),
         surface
-            .as_deref()
-            .map(|n| format!(", ground: surface {n}"))
+            .as_ref()
+            .map(|g| format!(", ground: surface {}", g.name))
             .unwrap_or_else(|| ", no terrain surface".into())
     );
+    if let Some(g) = surface.as_ref().filter(|g| g.by_itself()) {
+        let _ = writeln!(out, "  ground: {}", g.words());
+    }
     if surface.is_none()
-        && let Some(n) = crate::zones_run::no_ground_chosen(s, false)
+        && let Some(n) = crate::ground::none_chosen(s, false)
     {
         let _ = writeln!(out, "  WARNING {n}");
     }

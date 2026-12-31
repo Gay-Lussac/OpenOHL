@@ -27,7 +27,8 @@ pub struct StakingArgs {
     #[arg(long)]
     insulators: Option<PathBuf>,
     /// Terrain file (survey points CSV / XYZ, LandXML) for the ground
-    /// (default: a project's surface of the checks; none: no ground).
+    /// (default: a project's surface of the checks, else the only one it
+    /// keeps; none: no ground).
     #[arg(long, conflicts_with = "surface")]
     terrain: Option<PathBuf>,
     /// A terrain surface of the project file for the ground.
@@ -111,34 +112,26 @@ pub fn run(a: &StakingArgs) -> Result<(), String> {
     libs.print_project(&a.file, &["structures", "insulators"]);
     let (line, types) = crate::project::load_resolved(&a.file, &libs.structures, &libs.insulators)?;
     let project = a.file.extension().is_some_and(|e| e == "ohl");
-    let terrain = match (&a.terrain, &a.surface) {
-        (Some(path), _) => Some(ohl_terrain::Terrain::load(path).map_err(|e| e.to_string())?),
-        (None, Some(name)) => {
+    let terrain = crate::ground::given_or(
+        &a.file,
+        (a.terrain.as_deref(), a.surface.as_deref()),
+        || {
+            if !project {
+                return Ok(None);
+            }
             let session = crate::project::open_read_only(&a.file)?;
-            let (points, triangles) = session.surface(name).map_err(|e| e.to_string())?;
-            Some(ohl_terrain::Terrain::from_mesh(points, triangles).map_err(|e| e.to_string())?)
-        }
-        (None, None) if project => {
-            let session = crate::project::open_read_only(&a.file)?;
-            match session.setting("app.check_surface").ok().flatten() {
-                Some(name) => {
-                    let (points, triangles) = session.surface(&name).map_err(|e| e.to_string())?;
-                    println!("ground: the project's surface of the checks {name}");
-                    Some(
-                        ohl_terrain::Terrain::from_mesh(points, triangles)
-                            .map_err(|e| e.to_string())?,
-                    )
-                }
+            let stored = crate::ground::stored(&session, None)?;
+            match &stored {
+                Some(g) => println!("ground: {}", g.words()),
                 None => {
-                    if let Some(n) = crate::zones_run::no_ground_chosen(&session, false) {
+                    if let Some(n) = crate::ground::none_chosen(&session, false) {
                         println!("WARNING {n}");
                     }
-                    None
                 }
             }
-        }
-        (None, None) => None,
-    };
+            (stored.map(|g| crate::ground::mesh(&session, &g.name))).transpose()
+        },
+    )?;
     if terrain.is_none() {
         println!(
             "ground: none given — the ground columns are left empty (give --terrain or --surface)"

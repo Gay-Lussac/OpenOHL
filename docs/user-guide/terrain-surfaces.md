@@ -488,13 +488,18 @@ the surface of the checks, else with the only one it keeps, and nothing of
 this is said. Once you have opened it, OHL-Design chooses nothing for you.
 
 **`ohl` on the command line** knows no choice of yours. It takes the surface
-given with `--surface`, else the surface of the checks. Where the project keeps
-surfaces and none is given or chosen, `ohl zones`, `ohl lightning`, `ohl
-electrical magnetic`, `electric`, `fields` and `gradient` take the LiDAR
-ground, or none; `ohl staking`, `ohl report heights` and `summary`, and the
-engineering impact of `ohl project` take none. Each says so in the same words
-(*NOT ON THE SAFE SIDE: no ground is chosen for this run, …*). `ohl lidar
-vegetation` always takes the ground of the points it is given.
+given with `--surface`, else the surface of the checks, else the only one the
+project keeps; that one it names on a line of its own (*ground: surface survey
+2026, the only one the project keeps (none is chosen for the checks)*). Where the
+project keeps several and none is given or chosen, `ohl zones`, `ohl lightning`
+and `ohl electrical` (`magnetic`, `electric`, `fields`, `gradient`,
+`parameters`) take the LiDAR ground, or none; `ohl staking`, `ohl report
+heights` and `summary`, and the engineering impact of `ohl project` take none.
+Each says so in the same words (*NOT ON THE SAFE SIDE: no ground is chosen for
+this run, …*). Where the LiDAR ground is the one meant, give `--lidar-ground` to
+`ohl zones`, `ohl lightning` or `ohl electrical`: it is taken whatever surfaces
+there are, and nothing red is said of it. `ohl lidar vegetation` always takes the
+ground of the points it is given.
 
 ### A surface that cannot be read
 

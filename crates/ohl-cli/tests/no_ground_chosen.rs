@@ -3,8 +3,10 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A project that keeps terrain surfaces, none chosen for the checks: every
-//! command that needs a ground says that none is chosen and what it takes
-//! instead, in the words of OHL-Design; not where one is given or chosen.
+//! command that needs a ground takes the only one and names it; of several
+//! it takes none, says so and what it takes instead, in the words of
+//! OHL-Design; not where one is given or chosen, nor the LiDAR points on
+//! purpose.
 
 use std::path::{Path, PathBuf};
 
@@ -14,44 +16,62 @@ use common::{example, ohl, root};
 mod temp_dirs;
 
 const SAID: &str = "NOT ON THE SAFE SIDE: no ground is chosen for this run, though the project \
-                    keeps the terrain surface \"survey\"";
+                    keeps 2 terrain surfaces";
+const ONLY: &str = "surface survey, the only one the project keeps (none is chosen for the checks)";
 
 fn text(p: &Path) -> String {
     p.display().to_string()
 }
 
+/// The example's survey into the project `file` as the surface `name`.
+fn keep(file: &Path, name: &str) {
+    let survey = text(&example("synthetic-survey.csv"));
+    done(&[
+        "surface",
+        "import",
+        &survey,
+        "--into",
+        &text(file),
+        "--user",
+        "tester",
+        "--name",
+        name,
+    ]);
+}
+
+/// `ohl` run with these arguments, without an error.
+fn done(args: &[&str]) {
+    let out = ohl(args);
+    assert!(
+        out.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
 /// The example line as a project keeping its survey as the surface
-/// "survey"; `cloud`: with its LiDAR points.
+/// "survey", with a change not committed; `cloud`: with its LiDAR points.
 fn project(dir: &Path, cloud: bool) -> PathBuf {
     let file = dir.join(if cloud { "cloud.ohl" } else { "bare.ohl" });
     let line = ohl_line::Line::load(&example("synthetic-line.ohl.json")).unwrap();
-    ohl_session::Session::open(&file)
-        .unwrap()
-        .import(&line, "tester")
-        .unwrap();
+    let mut s = ohl_session::Session::open(&file).unwrap();
+    s.import(&line, "tester").unwrap();
+    s.commit("tester", "start").unwrap();
+    drop(s);
     let into = text(&file);
-    let survey = text(&example("synthetic-survey.csv"));
-    let import = |args: &[&str]| {
-        let out = ohl(args);
-        assert!(
-            out.status.success(),
-            "{}{}",
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
-        );
-    };
-    import(&[
-        "surface", "import", &survey, "--into", &into, "--user", "tester", "--name", "survey",
-    ]);
+    let change = r#"{"op": "set_wind_factor", "section": "S1", "spans": [1, 2], "factor": 1.3}"#;
+    done(&["project", "apply", &into, "--user", "tester", change]);
+    keep(&file, "survey");
     if cloud {
         let las = text(&example("synthetic-lidar.las"));
-        import(&["pointcloud", "import", &las, "--into", &into]);
+        done(&["pointcloud", "import", &las, "--into", &into]);
     }
     file
 }
 
 #[test]
-fn a_run_without_a_chosen_ground_says_so() {
+fn a_run_takes_the_only_surface_and_says_where_none_of_several_is_chosen() {
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-no-ground-{}", std::process::id())),
     );
@@ -79,7 +99,7 @@ fn a_run_without_a_chosen_ground_says_so() {
     for cloud in [false, true] {
         let file = project(&dir, cloud);
         let f = text(&file);
-        let runs: [(&str, Vec<&str>); 6] = [
+        let runs: [(&str, Vec<&str>); 8] = [
             (
                 "zones",
                 vec![
@@ -105,9 +125,11 @@ fn a_run_without_a_chosen_ground_says_so() {
                 ],
             ),
             ("gradient", vec!["electrical", "gradient", &f]),
+            ("parameters", vec!["electrical", "parameters", &f]),
             ("staking", vec!["staking", &f]),
             ("heights", vec!["report", "heights", &f, "--html", &page]),
             ("summary", vec!["report", "summary", &f, "--html", &page]),
+            ("impact", vec!["project", "diff", &f, "--impact"]),
         ];
         let said = |args: &[&str]| {
             let mut all = args.to_vec();
@@ -121,11 +143,22 @@ fn a_run_without_a_chosen_ground_says_so() {
                 String::from_utf8_lossy(&out.stderr)
             )
         };
+        // The only one: taken, and named on a line of its own.
+        for (what, args) in &runs {
+            let t = said(args);
+            let named = |l: &str| l.trim_start().starts_with("ground: ") && l.contains(ONLY);
+            assert_eq!(t.lines().filter(|l| named(l)).count(), 1, "{what}: {t}");
+            assert!(!t.contains("no ground is chosen"), "{what}: {t}");
+        }
+        // One of two: nobody's choice.
+        keep(&file, "older");
         for (what, args) in &runs {
             let t = said(args);
             assert!(t.contains(SAID), "{what}, cloud {cloud}: {t}");
-            // (These two never take the points.)
-            let of_points = cloud && !matches!(*what, "staking" | "heights" | "summary");
+            assert!(!t.contains(ONLY), "{what}, cloud {cloud}: {t}");
+            // (These never take the points.)
+            let takes_points = !matches!(*what, "staking" | "heights" | "summary" | "impact");
+            let of_points = cloud && takes_points;
             assert_eq!(
                 t.contains("made from the LiDAR points is taken instead"),
                 of_points,
@@ -136,6 +169,15 @@ fn a_run_without_a_chosen_ground_says_so() {
             given.extend(["--surface", "survey"]);
             let t = said(&given);
             assert!(!t.contains("no ground is chosen"), "{what} given: {t}");
+            // The LiDAR points on purpose: nothing red; without any, no run.
+            if takes_points {
+                let mut points = args.clone();
+                points.push("--lidar-ground");
+                let t = said(&points);
+                assert!(!t.contains("no ground is chosen"), "{what} points: {t}");
+                let (made, none) = (t.contains("LiDAR ground"), t.contains("--lidar-ground: "));
+                assert_eq!((made, none), (cloud, !cloud), "{what} points: {t}");
+            }
         }
         ohl_session::Session::open(&file)
             .unwrap()

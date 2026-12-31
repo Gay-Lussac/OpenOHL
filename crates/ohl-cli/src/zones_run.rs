@@ -34,10 +34,6 @@ use crate::verdict::{self, Verdict};
 /// desktop application keeps it: a path, or the name of one of the
 /// project's own weather case files).
 const WEATHER_SETTING: &str = "app.weather";
-/// The project setting naming the surface the checks use.
-const CHECK_SURFACE_SETTING: &str = "app.check_surface";
-/// The project setting of earlier builds with the active surface (JSON).
-const SURFACES_SETTING: &str = "app.surfaces";
 
 /// Arguments of `ohl zones`.
 #[derive(clap::Args, Clone)]
@@ -74,12 +70,17 @@ pub struct ZonesArgs {
     pub no_cloud: bool,
     /// Survey points (CSV / XYZ) for the terrain surface (default: the
     /// project's surface of the checks, else its active surface, else the
-    /// ground classes of the point cloud).
+    /// only one it keeps, else the ground classes of the point cloud).
     #[arg(long)]
     pub terrain: Option<PathBuf>,
     /// A terrain surface stored in the project, by name, as the ground.
     #[arg(long, conflicts_with = "terrain")]
     pub surface: Option<String>,
+    /// The ground from the ground classes of the point cloud even when the
+    /// project keeps terrain surfaces (the lowest point per square metre
+    /// along the spans).
+    #[arg(long, conflicts_with_all = ["terrain", "surface", "no_cloud"])]
+    pub lidar_ground: bool,
     /// Class scheme (.ohlc) of the LiDAR (default: the point cloud's own,
     /// else ASPRS LAS 1.4): the classes of the rules' roles.
     #[arg(long)]
@@ -303,12 +304,6 @@ pub(crate) fn project_cloud(file: &Path) -> Result<Option<String>, String> {
     Ok((!clouds.is_empty()).then(|| file.display().to_string()))
 }
 
-/// A surface stored in the project.
-fn stored_surface(session: &ohl_session::Session, name: &str) -> Result<Terrain, String> {
-    let (points, triangles) = session.surface(name).map_err(|e| format!("{name}: {e}"))?;
-    Terrain::from_mesh(points, triangles).map_err(|e| format!("{name}: {e}"))
-}
-
 /// What the points of the project's cloud and the surfaces built from them
 /// (`surfaces`, by name; `points`: the cloud itself is read) leave out where
 /// files of an import are lost and gone on without, in the words of a list
@@ -339,64 +334,6 @@ pub(crate) fn missing_points(
     Ok(out)
 }
 
-/// The name of the stored surface that is the ground: `surface`, else the
-/// project's surface of the checks, else its active surface (none: no such
-/// setting).
-pub(crate) fn ground_surface(s: &ohl_session::Session, surface: Option<&str>) -> Option<String> {
-    let active = || {
-        s.setting(SURFACES_SETTING)
-            .ok()
-            .flatten()
-            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-            .and_then(|v| v.get("active")?.as_str().map(str::to_owned))
-    };
-    (surface.map(str::to_owned))
-        .or_else(|| s.setting(CHECK_SURFACE_SETTING).ok().flatten())
-        .or_else(active)
-}
-
-/// A surface stored in the project as the ground: `surface` by name, else
-/// the project's surface of the checks, else its active surface (none:
-/// no such setting); with where it comes from, in words. Also `ohl
-/// report`'s.
-pub(crate) fn stored_ground(
-    s: &ohl_session::Session,
-    surface: Option<&str>,
-) -> Result<Option<(Terrain, String)>, String> {
-    // A stored surface in words: built from LiDAR said (help review
-    // 2026-12-06, Q12).
-    let named = |s: &ohl_session::Session, name: &str| {
-        let cell = s
-            .surfaces()
-            .ok()
-            .and_then(|v| v.into_iter().find(|i| i.name == name))
-            .and_then(|i| ohl_lidar::cell_of_source(&i.source));
-        match cell {
-            Some(c) => format!("surface {name} (built from LiDAR: lowest point per {c} m cell)"),
-            None => format!("surface {name}"),
-        }
-    };
-    match ground_surface(s, surface) {
-        Some(name) => Ok(Some((stored_surface(s, &name)?, named(s, &name)))),
-        None => Ok(None),
-    }
-}
-
-/// What a command says where it was given no ground and the project names
-/// none, though it keeps surfaces to choose from: `lidar`, it takes the one
-/// made from the LiDAR points, else none ([`ohl_session::surfaces::not_chosen_words`],
-/// OHL-Design's words).
-pub(crate) fn no_ground_chosen(s: &ohl_session::Session, lidar: bool) -> Option<String> {
-    let names: Vec<String> = (s.surfaces().ok()?.into_iter()).map(|i| i.name).collect();
-    ohl_session::surfaces::not_chosen_words(
-        &names,
-        "for this run",
-        lidar,
-        "give --surface NAME, or choose the surface of the checks in OHL-Design (Project › \
-         Terrain › Terrain surfaces (TIN)…, column \"checks\")",
-    )
-}
-
 /// The survey file's points (`--terrain`) sorted by the class scheme's
 /// survey codes (O28): the ground's points and the targets.
 fn read_survey(
@@ -424,11 +361,11 @@ pub(crate) fn coded_without_height(s: &SurveySplit) -> Option<String> {
     })
 }
 
-/// The ground: survey points given, a surface named, the project's surface
-/// of the checks, its active surface; else, to be built from the ground
-/// classes of the point cloud along the spans ([`cloud_ground`], as the
-/// desktop application does) once the wires are solved; with where it
-/// comes from.
+/// The ground: survey points given, a surface named, the project's own
+/// ([`crate::ground::stored`]); else, or where `--lidar-ground` asks for
+/// it, to be built from the ground classes of the point cloud along the
+/// spans ([`cloud_ground`], as the desktop application does) once the wires
+/// are solved; with where it comes from.
 fn ground_of(
     args: &ZonesArgs,
     session: Option<&ohl_session::Session>,
@@ -445,7 +382,8 @@ fn ground_of(
         )));
     }
     if let Some(s) = session
-        && let Some((t, from)) = stored_ground(s, args.surface.as_deref())?
+        && !args.lidar_ground
+        && let Some((t, from)) = crate::ground::stored_ground(s, args.surface.as_deref())?
     {
         return Ok(Some((GroundFrom::Surface(t), from)));
     }
@@ -453,11 +391,17 @@ fn ground_of(
         return Err("--surface: a project file holds the surfaces".into());
     }
     let Some(spec) = cloud else {
-        return Ok(None);
+        return match args.lidar_ground {
+            true => Err(crate::ground::NO_POINTS.into()),
+            false => Ok(None),
+        };
     };
     let classes = scheme.codes_with_role("ground");
     if classes.is_empty() {
-        return Ok(None);
+        return match args.lidar_ground {
+            true => Err("--lidar-ground: no class of the scheme is ground".into()),
+            false => Ok(None),
+        };
     }
     let from = format!("LiDAR ground: lowest point per 1 m cell (classes {classes:?} of {spec})");
     Ok(Some((
@@ -479,7 +423,7 @@ enum GroundFrom {
 
 /// How far beside the spans' chords the ground of a point cloud is read at
 /// least, m (the desktop application's `--corridor`).
-const GROUND_CORRIDOR: f64 = 60.0;
+pub(crate) const GROUND_CORRIDOR: f64 = 60.0;
 
 /// The ground from the points of `classes` of the cloud `spec` within
 /// `width` of the spans' chords (at least [`GROUND_CORRIDOR`]): the lowest
@@ -722,7 +666,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
             && !named.iter().any(|(m, _)| m == n)
         {
             match session.as_ref() {
-                Some(s) => match stored_surface(s, n) {
+                Some(s) => match crate::ground::mesh(s, n) {
                     Ok(t) => named.push((n.clone(), t)),
                     Err(e) => println!("  note: \"{}\": {e}", r.name),
                 },
@@ -808,9 +752,10 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     };
     if let Some(s) = &session
         && wants_ground
+        && !args.lidar_ground
         && !matches!(ground, Some((GroundFrom::Surface(_), _)))
     {
-        survey_notes.extend(no_ground_chosen(s, ground.is_some()));
+        survey_notes.extend(crate::ground::none_chosen(s, ground.is_some()));
     }
     let cloud = cloud.filter(|_| wants_points);
     // The files gone on without, of the points read and of the stored
@@ -827,7 +772,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     if let Some(s) = &session {
         let main = match &ground {
             Some((GroundFrom::Surface(_), _)) if args.terrain.is_none() => {
-                ground_surface(s, args.surface.as_deref())
+                crate::ground::stored(s, args.surface.as_deref())?.map(|g| g.name)
             }
             _ => None,
         };

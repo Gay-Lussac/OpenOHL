@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (`ohl` takes the only surface; the LiDAR points' ground on purpose)
+
+Built, in active development (not approved yet). [Guide](../user-guide/terrain-surfaces.md#no-ground-is-chosen). No file format changes.
+
+- **`ohl` takes the only terrain surface a project keeps** where none is chosen for the checks, as OHL-Design does at a first opening, and names it on a line of its own. With
+  one surface there is nothing to choose between, and the ground surveyed is better than none. Of several, none is taken, said in red as before.
+- **Results of scripts change on such projects** (one surface, none for the checks, no `--surface`): *zones*, *lightning*, the fields and the surface gradient took the LiDAR
+  ground there, or the straight line between the feet; *staking*, the reports of heights and of the summary and the engineering impact took no ground. All now take the surface. To
+  have the LiDAR ground as before: `--lidar-ground`.
+- **`--lidar-ground` for `ohl zones` and `ohl lightning`**, also *magnetic*, *gradient* and *parameters*; before, only the electric field had it. The ground on purpose is not said in
+  red. Without points it is refused; the electric field went on with the straight ground.
+- **`ohl electrical parameters` takes the project's ground as the fields do.** It took the straight line between the feet unless given another: over a valley that line lies above the
+  wires, which were left out. The capacitances and the earth return change with the wires' real heights.
+- **One place for the choice** (`crates/ohl-cli/src/ground.rs`): five commands had each their own. The active surface kept in the project by earlier versions, which only *zones* and the
+  reports knew, now counts for all of them. A setting that cannot be read is an error, no longer "none".
+- **`ohl lightning` on the straight ground** says what that means for the shielding (*the sphere comes in lower than checked*); it said the fields' words.
+
 ## 2026-12-31 (revisions keep which library releases their routes held)
 
 Built, in active development (not approved yet). [Guide](../user-guide/versions.md#routes-on-library-releases-of-their-own), [data model](data-model.md#the-library-releases-routes-held-at-a-revision).

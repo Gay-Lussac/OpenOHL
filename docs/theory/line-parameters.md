@@ -39,7 +39,8 @@ solved in a weather case:
 The ground: a terrain when the caller gives one, else **straight between
 the two structures' feet** (their positions) and **level across the
 line** — **Simplification** where no terrain is given (the command
-line takes `--terrain` or a project surface; the window none yet). Over a
+line takes `--terrain`, else the project's surface or the ground of its
+point cloud; the window none yet). Over a
 valley the straight line between the feet can lie above the wires: those
 wires are then left out of the span, said, and the circuit's totals are
 short of the span (said).

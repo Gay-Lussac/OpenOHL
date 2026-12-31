@@ -19,6 +19,10 @@ use ohl_electrical::lightning;
 use crate::analysis_run::{CaseArgs, ModelArgs, cases, load};
 use crate::verdict::{Verdict, left_out_words};
 
+/// What the straight ground means for the shielding (OHL-Design's words).
+const FALLS_AWAY: &str = "NOT ON THE SAFE SIDE where the real ground falls away across the line: \
+                          the sphere comes in lower than checked";
+
 /// `ohl lightning`.
 #[derive(Args)]
 pub struct LightningArgs {
@@ -30,13 +34,18 @@ pub struct LightningArgs {
     #[arg(long)]
     pub rules: PathBuf,
     /// Terrain file for the ground (default: the project's surface of the
-    /// checks, else its point cloud's ground, else straight between the
-    /// structures' feet and level across — said).
+    /// checks, else the only one it keeps, else its point cloud's ground,
+    /// else straight between the structures' feet and level across — said).
     #[arg(long, conflicts_with = "surface")]
     pub terrain: Option<PathBuf>,
     /// A terrain surface of the project file for the ground.
     #[arg(long)]
     pub surface: Option<String>,
+    /// The ground from the project's point cloud even when the project
+    /// keeps terrain surfaces: its ground classes within 250 m of the
+    /// spans, the lowest point per metre triangulated.
+    #[arg(long, conflicts_with_all = ["terrain", "surface"])]
+    pub lidar_ground: bool,
     /// Write every row as CSV here.
     #[arg(long)]
     pub csv: Option<PathBuf>,
@@ -56,15 +65,14 @@ pub fn run(a: &LightningArgs) -> Result<Verdict, String> {
     }
     let (mut line, library) = load(&a.model)?;
     let chosen = cases(&a.cases, &mut line)?;
-    let terrain = match (&a.terrain, &a.surface) {
-        (Some(path), _) => Some(ohl_terrain::Terrain::load(path).map_err(|e| e.to_string())?),
-        (None, Some(name)) => {
-            let session = crate::project::open_read_only(&a.model.file)?;
-            let (points, triangles) = session.surface(name).map_err(|e| e.to_string())?;
-            Some(ohl_terrain::Terrain::from_mesh(points, triangles).map_err(|e| e.to_string())?)
-        }
-        (None, None) => crate::electrical_run::project_ground(&a.model.file, &line, 250.0, false)?,
-    };
+    let terrain = crate::ground::given_or(
+        &a.model.file,
+        (a.terrain.as_deref(), a.surface.as_deref()),
+        || {
+            let (file, lidar) = (&a.model.file, a.lidar_ground);
+            crate::ground::project_ground(file, &line, 250.0, lidar, FALLS_AWAY)
+        },
+    )?;
     let height = |x: f64, y: f64| terrain.as_ref().and_then(|t| t.height(x, y));
     let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> =
         terrain.as_ref().map(|_| &height as _);
