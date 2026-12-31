@@ -88,12 +88,11 @@ impl Computed {
                     .map(|t| format!("NOT ALL CHECKED: {t}")),
             ),
         }
-        out.extend(
-            self.words
-                .iter()
-                .filter(|w| w.starts_with("NOT ALL CHECKED"))
-                .cloned(),
-        );
+        for w in &self.words {
+            if w.starts_with("NOT ALL CHECKED") && !out.contains(w) {
+                out.push(w.clone());
+            }
+        }
         for (s, u) in &self.usage {
             match u {
                 Err(e) => out.push(format!(

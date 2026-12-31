@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (offline: a neighbour's own library versions are said)
+
+Built, in active development (not approved yet). [Guide](../user-guide/offline-working-set.md#checks-with-the-exports-neighbours),
+[file](data-model.md): one field more, no format step. No calculation changes.
+
+- **What was wrong:** an offline working set holds each other line near with that line's library files, not the versions its routes hold of their own. Its checks computed such
+  neighbours with the line's version **without a word**: NOT ON THE SAFE SIDE where the route's wire hangs nearer, pulls harder or gives a larger field. The network's own checks
+  read the right ones.
+- **Now** the export names the sections, jumpers and structures concerned, and every check of the file (`ohl network check-offline`, OHL-Design's windows) is NOT ALL CHECKED for
+  them, with the reason. Versions a user may not read are counted among what was left out, never named.
+- **A file exported before** does not tell: said for every other line it holds, until the working set is exported again.
+
 ## 2026-12-31 (Spot structures: the route's own versions)
 
 Built, in active development (not approved yet). [Guide](../user-guide/spotting.md#in-the-application). No calculation and no file format changes.

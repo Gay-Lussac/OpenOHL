@@ -15,7 +15,8 @@
 //! set moved or grown offline, a reach larger than the export's — says
 //! **NOT ALL CHECKED**, as does an export that left out neighbours its
 //! user may not see (they are computed on the server only), and a
-//! neighbour line whose library file was left out.
+//! neighbour line whose library file was left out, or whose routes hold
+//! library versions of their own, which the file does not.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -410,6 +411,9 @@ pub struct NeighbourWires {
     pub library: Arc<ohl_cables::Library>,
     /// What could not be read of its library, in words.
     pub notes: Vec<String>,
+    /// Why a check with it is not the network's
+    /// ([`ohl_session::offline::NeighbourLine::versions_left_out`]).
+    pub versions: Option<String>,
 }
 
 /// The other lines' neighbours offline working set `session` holds, each
@@ -443,6 +447,7 @@ pub fn neighbour_wires(session: &Session) -> Result<Vec<NeighbourWires>, String>
                 &work,
             );
             NeighbourWires {
+                versions: n.versions_left_out(),
                 model: n.model,
                 line: n.line,
                 library: Arc::new(libs.cables.clone()),
@@ -462,6 +467,9 @@ struct FileGaps {
     reach: f64,
     /// What its user may not see, left out of the export.
     left_out: ohl_session::offline::LeftOut,
+    /// Of the other lines, the library versions of their routes' own that the
+    /// export does not hold.
+    versions: Vec<String>,
 }
 
 impl FileGaps {
@@ -485,6 +493,7 @@ impl FileGaps {
                 self.left_out.other_lines, self.left_out.this_line
             ));
         }
+        out.extend(self.versions.iter().cloned());
         out
     }
 }
@@ -505,6 +514,9 @@ fn on_file<T>(
         .map_err(|e| e.to_string())?
         .ok_or("not an offline working set (ohl network export-working-set)")?;
     let neighbours = session.offline_neighbours().map_err(|e| e.to_string())?;
+    let versions = (neighbours.iter())
+        .filter_map(ohl_session::offline::NeighbourLine::versions_left_out)
+        .collect();
     let wanted: BTreeSet<(Kind, String)> = session.part().cloned().unwrap_or_default();
     let of = |k: Kind| -> Vec<String> {
         wanted
@@ -563,6 +575,7 @@ fn on_file<T>(
             beyond,
             reach,
             left_out,
+            versions,
         },
     ))
 }

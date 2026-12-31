@@ -901,6 +901,16 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("The wires are not in these heights"),
     ),
     (
+        "does not tell whether its routes hold library versions of their own",
+        None,
+        Some("Neighbours from an older export: their routes' own library versions are not known"),
+    ),
+    (
+        "hold library versions of their own, which this file does not hold",
+        None,
+        Some("Neighbours computed without their routes' own library versions"),
+    ),
+    (
         "its project's own libraries cannot be read",
         None,
         Some("Another line is not checked against: its libraries cannot be read"),

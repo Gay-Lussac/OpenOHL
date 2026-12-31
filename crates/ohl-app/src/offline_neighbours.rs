@@ -225,6 +225,7 @@ impl Neighbours {
                     n.model
                 ));
             }
+            out.extend(n.versions.iter().map(|v| format!("NOT ALL CHECKED: {v}")));
         }
         out
     }
@@ -578,11 +579,13 @@ impl MagneticNeighbours {
         }
         out.push(n.stale_words());
         out.extend(n.gaps());
-        out.extend(
-            f.not_all_checked
-                .iter()
-                .map(|t| format!("NOT ALL CHECKED: {t}")),
-        );
+        // (Not again what the export's own gaps said.)
+        let gaps = n.gaps();
+        let told = f
+            .not_all_checked
+            .iter()
+            .map(|t| format!("NOT ALL CHECKED: {t}"));
+        out.extend(told.filter(|t| !gaps.contains(t)));
         if !f.others.lines.is_empty() {
             out.extend(
                 f.others
@@ -826,11 +829,13 @@ impl ElectricNeighbours {
                 p.max_offset = offset;
             }
         }
-        out.extend(
-            f.not_all_checked
-                .iter()
-                .map(|t| format!("NOT ALL CHECKED: {t}")),
-        );
+        // (Not again what the export's own gaps said.)
+        let gaps = n.gaps();
+        let told = f
+            .not_all_checked
+            .iter()
+            .map(|t| format!("NOT ALL CHECKED: {t}"));
+        out.extend(told.filter(|t| !gaps.contains(t)));
         out.extend(failed.into_iter().map(|t| {
             format!("NOT ALL CHECKED: {t}: the lines not solved together there (this line alone)")
         }));

@@ -212,7 +212,12 @@ met* then): neighbours you may not see were left out of the export
 again with a larger reach, or check on the network); a neighbour line
 that does not solve; a neighbour's wire library that could not be read;
 a rule to other lines across weather cases (case pairs: not in this
-window).
+window); **a neighbour whose route holds
+[library versions of its own](library-editors.md)** (since 2026-12-31, in step
+2's checks too): the file holds the line's version of the wire alone, so its
+distances, fields and pulls are not the network's: run the same check on the
+network. A file exported before that date does not tell whether there are
+such neighbours, and says so.
 
 **Good to know**:
 

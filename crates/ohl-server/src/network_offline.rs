@@ -118,6 +118,40 @@ pub(super) struct NeighbourPlan {
     types: Option<(u64, Arc<LibFiles>)>,
     /// [`NeighbourLine::type_versions`].
     type_versions: BTreeMap<String, BTreeSet<String>>,
+    /// Whether the user may read every library entry its routes hold of
+    /// their own: else what reads them is counted, not named
+    /// ([`NeighbourLine::own_versions`]).
+    entries_seen: bool,
+}
+
+/// What of `line` its routes read in library versions of their own
+/// ([`NeighbourLine::own_versions`]); its structures resolved.
+///
+/// Expected cost: none without such routes; else a pass over the line.
+fn own_versions(line: &ohl_line::Line) -> BTreeMap<String, BTreeSet<String>> {
+    let libs = &line.route_libraries;
+    let mut out = BTreeMap::<String, BTreeSet<String>>::new();
+    let mut add = |kind: Kind, id: &str| {
+        let of = out.entry(kind.as_str().to_owned()).or_default();
+        of.insert(id.to_owned());
+    };
+    if libs.has_wires() {
+        let read = line.route_wires();
+        for (s, wires) in line.sections.iter().zip(&read.section_each) {
+            if wires.iter().any(|w| *w != s.cable) {
+                add(Kind::Section, &s.id);
+            }
+        }
+        for (j, wire) in line.jumpers.iter().zip(&read.jumpers) {
+            if *wire != j.cable {
+                add(Kind::Jumper, &j.id);
+            }
+        }
+    }
+    for id in libs.resolved.values().flat_map(BTreeMap::keys) {
+        add(Kind::Structure, id);
+    }
+    out
 }
 
 /// What an export's record and report need, decided on the authority.
@@ -222,11 +256,11 @@ pub(super) fn remove_project(path: &Path) {
 /// removed. Reads nothing of the authority.
 pub(super) fn write_export(plan: ExportPlan) -> ExportWritten {
     let ExportPlan {
-        head,
+        mut head,
         replica,
         mut meta,
         neighbours,
-        offline,
+        mut offline,
         message,
         tiles,
         caches,
@@ -260,11 +294,19 @@ pub(super) fn write_export(plan: ExportPlan) -> ExportWritten {
                 }
                 None => n.part,
             };
+            let mut own = own_versions(&line);
+            if !n.entries_seen {
+                let hidden: usize = own.values().map(BTreeSet::len).sum();
+                offline.left_out.other_lines += hidden;
+                head.left_out.other_lines += hidden;
+                own.clear();
+            }
             NeighbourLine {
                 model: n.model,
                 line,
                 libraries: n.libraries,
                 type_versions: n.type_versions,
+                own_versions: Some(own),
             }
         })
         .collect();
@@ -748,6 +790,10 @@ impl NetHost {
                     }
                 }
             }
+            let entries = self.models[&model].session.route_library_entries();
+            let entries_seen = (entries.iter())
+                .filter(|e| part.routes.iter().any(|r| e.routes.contains(&r.id)))
+                .all(|e| self.visible(rights, &model, Kind::Library, &e.id()));
             let type_versions = self.twins_types(rights, &code, &extent, &model, &part)?;
             let m = self.models.get_mut(&model).expect("a model");
             let types = m.session.any_typed().then(|| (m.libs_rev, m.libs()));
@@ -757,6 +803,7 @@ impl NetHost {
                 libraries,
                 types,
                 type_versions,
+                entries_seen,
             });
         }
         let number = self.net.next_offline_export().map_err(s)?;

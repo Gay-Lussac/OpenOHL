@@ -145,6 +145,49 @@ pub struct NeighbourLine {
     /// user may not read the type, or an export of before (2026-12-26).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub type_versions: BTreeMap<String, BTreeSet<String>>,
+    /// Its objects the network computes with library versions of their
+    /// routes' own, by kind (`section`, `jumper`: their wire; `structure`:
+    /// on routes of several versions of its type or strings). `libraries`
+    /// and `line` hold the line's version, or one version, alone. Those a
+    /// user may not read are counted in [`LeftOut`], not here. None: an
+    /// export of before (2026-12-31), which does not tell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_versions: Option<BTreeMap<String, BTreeSet<String>>>,
+}
+
+impl NeighbourLine {
+    /// Why a check with this line here is not the network's: library versions
+    /// of its routes' own that the file does not hold, or does not tell of.
+    pub fn versions_left_out(&self) -> Option<String> {
+        const SAFE: &str = "Unsafe: with its route's own wire, type or string a neighbour can \
+                            hang nearer, pull harder or give a larger field than computed here. \
+                            Safe: the same check on the network's server";
+        let line = &self.model;
+        let Some(own) = &self.own_versions else {
+            return Some(format!(
+                "line {line}: an export by a program of before 2026-12-31 does not tell whether \
+                 its routes hold library versions of their own. Left out: such versions, where \
+                 there are any, the line's being taken. {SAFE}, or the working set exported again"
+            ));
+        };
+        let named: Vec<String> = (own.iter())
+            .filter(|(_, ids)| !ids.is_empty())
+            .map(|(kind, ids)| {
+                let mut first: Vec<&str> = ids.iter().take(10).map(String::as_str).collect();
+                if ids.len() > 10 {
+                    first.push("…");
+                }
+                format!("{} {kind}(s) ({})", ids.len(), first.join(", "))
+            })
+            .collect();
+        (!named.is_empty()).then(|| {
+            format!(
+                "line {line}: the routes of {} hold library versions of their own, which this \
+                 file does not hold. Left out: those versions, the line's being taken. {SAFE}",
+                named.join(", ")
+            )
+        })
+    }
 }
 
 /// What a bundle brought back changes ([`offline_changes`]).

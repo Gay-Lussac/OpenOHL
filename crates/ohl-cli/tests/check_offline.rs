@@ -8,7 +8,7 @@
 //! error. The offline working set is written here without a network: two
 //! invented lines on the same three towers, one wire each, 8 m apart.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use ohl_session::offline::{NEIGHBOURS_KEY, NeighbourLine, OfflineMeta};
@@ -57,8 +57,9 @@ fn line(dir: &Path, tower: &str, section: &str, across: f64) -> ohl_line::Line {
     ohl_line::Line::load(&file).unwrap()
 }
 
-/// The offline working set of line A with the neighbours of line B.
-fn exported(dir: &Path) -> PathBuf {
+/// The offline working set of line A with the neighbours of line B, whose
+/// routes read what of it in library versions of their own (`own`).
+fn exported(dir: &Path, own: Option<BTreeMap<String, BTreeSet<String>>>) -> PathBuf {
     let wires = std::fs::read_to_string(root().join("libraries/cables").join(WIRES)).unwrap();
     let mut whole = Session::open(&dir.join("whole.ohl")).unwrap();
     whole.import(&line(dir, "T", "S1", 4.0), "ana").unwrap();
@@ -75,6 +76,7 @@ fn exported(dir: &Path) -> PathBuf {
         line: line(dir, "U", "R1", -4.0),
         libraries: BTreeMap::from([("cables".into(), BTreeMap::from([(WIRES.into(), wires)]))]),
         type_versions: BTreeMap::new(),
+        own_versions: own,
     }];
     let meta = OfflineMeta {
         network: "test".into(),
@@ -116,7 +118,7 @@ fn the_check_of_an_offline_file_ends_with_what_it_found() {
     );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
-    exported(&dir);
+    exported(&dir, Some(BTreeMap::new()));
     for (name, m) in [("near", 4), ("far", 12)] {
         let rule = format!(
             "[[rule]]\nname = \"other lines\"\ntarget = \"other_lines\"\nradial = \"{m} m\"\n"
@@ -153,4 +155,49 @@ fn the_check_of_an_offline_file_ends_with_what_it_found() {
     // An error: no such file's record, no such check.
     assert_eq!(run(&["whole.ohl", "--check", "loads"]).0, 2);
     assert_eq!(run(&["ws.ohl", "--check", "nothing"]).0, 2);
+}
+
+/// A neighbour whose route holds a wire version of its own, and a file of
+/// before 2026-12-31 that does not tell: every check of it is not all checked,
+/// with why (before, the line's version was taken without a word).
+#[test]
+fn a_neighbours_own_versions_leave_the_check_unfinished() {
+    let of_route = BTreeMap::from([("section".to_owned(), BTreeSet::from(["R1".to_owned()]))]);
+    for (name, own, why) in [
+        (
+            "own",
+            Some(of_route),
+            "line B: the routes of 1 section(s) (R1) hold library versions of their own",
+        ),
+        (
+            "before",
+            None,
+            "line B: an export by a program of before 2026-12-31",
+        ),
+    ] {
+        let dir = temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-check-{name}-{}", std::process::id())),
+        );
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        exported(&dir, own);
+        let rule = "[[rule]]\nname = \"other lines\"\ntarget = \"other_lines\"\nradial = \"4 m\"\n";
+        std::fs::write(dir.join("near.ohlr"), rule).unwrap();
+        for check in [
+            &["clearances", "--case", "10 °C", "--rules", "near.ohlr"][..],
+            &["fields", "--case", "10 °C", "--amps", "100"],
+            &["electric", "--case", "10 °C"],
+            &["loads"],
+        ] {
+            let args = [&["network", "check-offline", "ws.ohl", "--check"], check].concat();
+            let out = ohl_in(&dir, &args);
+            let said = text(&out);
+            let report: Value = serde_json::from_slice(&out.stdout).expect(&said);
+            assert_eq!(report["status"], "NOT ALL CHECKED", "{said}");
+            let reasons = report["not_all_checked"].as_array().unwrap();
+            let told = |r: &Value| r.as_str().unwrap().starts_with(why);
+            assert_eq!(reasons.iter().filter(|r| told(r)).count(), 1, "{said}");
+            assert_eq!(out.status.code(), Some(3), "{said}");
+        }
+    }
 }

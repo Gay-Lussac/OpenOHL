@@ -614,6 +614,7 @@ fn wire_clearances_check_all_four_pairs_of_two_still_shapes() {
             line: beside.clone(),
             library: std::sync::Arc::new(m.library.clone()),
             notes: Vec::new(),
+            versions: None,
         }],
         record: None,
     };
@@ -635,6 +636,19 @@ fn wire_clearances_check_all_four_pairs_of_two_still_shapes() {
     };
     let rep = run(jumpers.clone());
     assert!(rep.not_all_checked.is_empty(), "{:?}", rep.not_all_checked);
+    // Versions of its routes' own that the file does not hold: not all
+    // checked.
+    let mut without = neighbours.clone();
+    without.lines[0].versions = Some("line B: its routes".into());
+    let left_out = "NOT ALL CHECKED: line B: its routes".to_owned();
+    assert_eq!(without.gaps(), std::slice::from_ref(&left_out));
+    let said = crate::clearance::run(&crate::clearance::Input {
+        solved: Some(vec![(shapes.clone(), jumpers.clone())]),
+        neighbours: Some(std::sync::Arc::new(Ok(without))),
+        ..clearance_input(&m, rules.clone())
+    })
+    .unwrap();
+    assert_eq!(said.not_all_checked, [left_out]);
     // What the other line's solve leaves out: said with its name (its
     // strings have no wind area).
     let named = format!(

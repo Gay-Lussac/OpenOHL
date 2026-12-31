@@ -18,6 +18,7 @@
 //!   rights changed — nothing applied, the refusal audited and naming
 //!   nothing hidden.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -1384,4 +1385,147 @@ fn bundles_on_their_thread_as_on_the_authority() {
         "rights changed while the bundle"
     ));
     server.stop();
+}
+
+/// The largest difference between what two reports found of the same things.
+fn difference(a: &ScopedReport, b: &ScopedReport) -> f64 {
+    let key = |f: &crate::Finding| {
+        let on = (f.what.clone(), f.on.clone(), f.against.clone());
+        (on, f.measure.clone())
+    };
+    let theirs: BTreeMap<_, f64> = b.findings.iter().map(|f| (key(f), f.value)).collect();
+    (a.findings.iter())
+        .filter_map(|f| Some((f.value - theirs.get(&key(f))?).abs()))
+        .fold(0.0, f64::max)
+}
+
+/// **A neighbour whose routes hold a wire of their own** (2026-12-31): the
+/// network computes it with that wire; an offline file holds the line's
+/// version of the wire alone, and says so (before, every check of it differed
+/// from the network's without a word).
+#[test]
+fn a_neighbours_routes_own_wire_is_said_offline() {
+    let Some(t) = test_network("ownwire", 300) else {
+        return;
+    };
+    let (code, _, other, _, at) = shared(&t.url, &t.codes);
+    let open = |code: &str| {
+        let net = Network::connect(&t.url).unwrap();
+        Session::open_on(Box::new(net.store(code).unwrap()), code).unwrap()
+    };
+    let shipped = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../libraries/cables")
+            .join("acsr-examples.ohlw"),
+    )
+    .unwrap();
+    // Dora may read everything but the libraries of the other line.
+    let net = Network::connect(&t.url).unwrap();
+    add_user(&net, "dora", "designer", Scope::network());
+    drop(net);
+    let libraries = Scope {
+        line: Some(other.clone()),
+        kind: Some("library".into()),
+        ..Scope::default()
+    };
+    assign(&t.url, "user:dora", None, true, libraries);
+    open(&other)
+        .put_library_file("admin", "cables", "acsr-examples.ohlw", &shipped)
+        .unwrap();
+    let spec = WorkingSetSpec {
+        name: String::new(),
+        model: code.clone(),
+        picks: vec![area(at, 400.0)],
+    };
+    let checks = [
+        ScopedCheck::Clearances {
+            case: "10 °C".into(),
+            rules: RULES.into(),
+        },
+        ScopedCheck::Fields {
+            case: "10 °C".into(),
+            distance: None,
+            amps: Some(800.0),
+            limit_ut: None,
+        },
+        ScopedCheck::ElectricField {
+            case: "10 °C".into(),
+            distance: None,
+            limit_kv_m: None,
+        },
+        ScopedCheck::StructureLoads {
+            structures: Vec::new(),
+        },
+    ];
+    // The network's report of each check, and that of the file exported there.
+    let ask_all = |name: &str| -> Vec<(ScopedReport, ScopedReport)> {
+        let server = Server::start_network(local("abcd2345"), net_options(&t.url)).unwrap();
+        let mut log = Vec::new();
+        let path = |who: &str| t.dir.join(format!("{name}-{who}.ohl"));
+        let bob = join(&server, "bob");
+        let out = export_via(&bob, &mut log, 1, &spec, &path("bob")).unwrap();
+        assert!(out.left_out.is_empty(), "{out:?}");
+        let dora = join(&server, "dora");
+        let out = export_via(&dora, &mut log, 2, &spec, &path("dora")).unwrap();
+        assert!(out.left_out.other_lines > 0, "{out:?}");
+        // What she may not read is counted, not told.
+        let held = Session::open(&path("dora")).unwrap();
+        for n in held.offline_neighbours().unwrap() {
+            let said = serde_json::to_string(&n).unwrap();
+            assert!(!said.contains("0123456789ab"), "{said}");
+            assert!(
+                n.model != other || !said.contains("own_versions\":{\""),
+                "{said}"
+            );
+        }
+        let both = (checks.iter().enumerate())
+            .map(|(k, c)| {
+                (
+                    check(&bob, &mut log, 10 + k as u64, &spec, c),
+                    crate::offline_checks::check_offline(&path("bob"), c).unwrap(),
+                )
+            })
+            .collect();
+        server.stop();
+        both
+    };
+    let said = |r: &ScopedReport| {
+        (r.not_all_checked.iter())
+            .filter(|n| n.contains("library versions of their own"))
+            .count()
+    };
+    for (net, file) in ask_all("none") {
+        same_report(&net, &file);
+        assert_eq!((said(&net), said(&file)), (0, 0), "{file:?}");
+    }
+    let mut silent = Vec::new();
+    for (name, weight) in [("heavier", "1.3675 lbm/ft"), ("lighter", "0.8205 lbm/ft")] {
+        let text = shipped.replace("\"1.094 lbm/ft\"", &format!("{weight:?}"));
+        assert_ne!(text, shipped);
+        let mut s = open(&other);
+        let routes: Vec<String> = s.line().routes.iter().map(|r| r.id.clone()).collect();
+        let before = s.route_library_entries();
+        let entry = ohl_session::country::RouteEntry {
+            kind: "cables".into(),
+            file: "acsr-examples.ohlw".into(),
+            entry: "acsr-drake-26-7".into(),
+            version: format!("0123456789ab{name}"),
+            text,
+            routes,
+        };
+        let mut entries: Vec<_> = before.iter().map(|e| (e.id(), None)).collect();
+        entries.push((entry.id(), Some(entry)));
+        s.library_pins_update_with("admin", &[], &entries, &Default::default(), "pinned")
+            .unwrap()
+            .unwrap();
+        drop(s);
+        for (net, file) in ask_all(name) {
+            assert_eq!(said(&net), 0, "{net:?}");
+            assert!(difference(&net, &file) > 0.01, "{name}: {}", net.check);
+            if said(&file) == 0 || file.status != "NOT ALL CHECKED" {
+                silent.push(format!("{name}: {}", net.check));
+            }
+        }
+    }
+    assert!(silent.is_empty(), "not said: {silent:?}");
 }
