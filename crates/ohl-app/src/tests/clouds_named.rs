@@ -116,6 +116,33 @@ fn a_project_with_several_clouds_opens_without_points() {
     assert!(crate::cloud_choice::no_cloud(&m).starts_with("no LiDAR points are read"));
 }
 
+/// An engineering impact without a ground says why once in red: that no
+/// surface is chosen where there are some, else that no cloud is.
+#[test]
+fn an_impact_without_a_ground_says_why_once() {
+    let file = with_clouds("clouds-named-impact", &["scan-1", "scan-2"]);
+    let red = |m: &model::Model| {
+        assert!(m.ground.is_none());
+        let mut of = crate::check_ground::of_impact(m);
+        of.retain(|n| ohl_document::is_warning(n));
+        of
+    };
+    let one = red(&load(&file, None));
+    assert!(one.len() == 1 && one[0].starts_with(SAID), "{one:?}");
+    let mesh = [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+    let s = ohl_session::Session::open(&file).unwrap();
+    for name in ["survey", "older"] {
+        s.put_surface("tester", name, "typed", &mesh, &[[0, 1, 2]])
+            .unwrap();
+    }
+    drop(s);
+    let one = red(&load(&file, None));
+    assert!(
+        one.len() == 1 && one[0].contains("no ground is chosen on this computer"),
+        "{one:?}"
+    );
+}
+
 /// The one chosen is read, now and at the next opening; one that is not
 /// there any more is no choice.
 #[test]

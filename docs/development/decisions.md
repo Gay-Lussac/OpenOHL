@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (the fields without a terrain; the ground of an engineering impact)
+
+Built, in active development (not approved yet). [Theory](../theory/electric-field.md#where-the-ground-comes-from). No value and no file format changes.
+
+- **The fields without any terrain are marked NOT ON THE SAFE SIDE.** The ground is then straight between the structures' feet. An example settles which way that errs: with ground 5 m
+  higher at mid-span the electric field 1 m above it is 1.60 kV/m, over the straight ground 0.99 kV/m. Before, a plain note said only that the ground was straight. The engines say
+  it, so the windows, the reports and `ohl` do alike. The magnetic field at points given with their elevation asks for no ground: nothing is said there.
+- **The engineering impact names its ground** in OHL-Design, as `ohl` did: on the Changes page, with a merge, a revert and a branch's changes. Two people with different grounds got
+  different clearances for the same merge without seeing why.
+
 ## 2026-12-31 (`ohl` takes the only surface; the LiDAR points' ground on purpose)
 
 Built, in active development (not approved yet). [Guide](../user-guide/terrain-surfaces.md#no-ground-is-chosen). No file format changes.

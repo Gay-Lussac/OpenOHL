@@ -577,6 +577,12 @@ unsafe and what makes it safe:
   says **NOT ON THE SAFE SIDE far from the line** — a net current's field
   falls off only as 1/d and governs there. Give the currents per phase
   with the unbalance to assume to include one.
+- **No terrain at all** (since 2026-12-31; before, a plain note): the ground is
+  taken straight between the structures' feet and level across, and the result says
+  **NOT ON THE SAFE SIDE**. Why it can be unsafe: ground that rises between the
+  feet, or beside the line, is nearer to the wires, and the field on it higher
+  ([example](../theory/electric-field.md#where-the-ground-comes-from)); what makes
+  it safe: a terrain surface that covers the spans and the profiles' width.
 - **A terrain that ends beside the line** (since 2026-12-24): where the
   terrain has no ground at a place the field is computed at — beyond its
   edge, in a hole — the ground is taken straight between the structures'

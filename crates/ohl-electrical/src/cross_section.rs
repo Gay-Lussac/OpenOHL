@@ -401,6 +401,19 @@ impl<'a> Asked<'a> {
             )
         })
     }
+
+    /// The note where no terrain is given at all, with `unsafe_when` and
+    /// `width` as [`Self::note`] (2026-12-31: before, it was said as a plain
+    /// note).
+    pub(crate) fn straight(&self, unsafe_when: &str, width: &str) -> Option<String> {
+        (!self.given()).then(|| {
+            format!(
+                "NOT ON THE SAFE SIDE: no terrain is given: the ground is taken straight between \
+                 the structures' feet and level across the line. {unsafe_when} Safe: a terrain \
+                 surface that covers the spans {width}"
+            )
+        })
+    }
 }
 
 /// The axis of a span: start, unit direction, unit right, length (plan).

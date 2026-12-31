@@ -470,7 +470,7 @@ impl Prepared {
         }
         let work = progress.total.load(Ordering::Relaxed) as f64
             * pieces.as_ref().map_or(0, K::count) as f64;
-        add_run_notes(field.notes(), per_notes, ground_note, g.is_some());
+        add_run_notes(field.notes(), per_notes, ground_note);
         // (The engines say the lifted strings in the same words.)
         field.notes().retain(|n| !of_the_solve.contains(n));
         say_first(field.notes(), of_the_solve);

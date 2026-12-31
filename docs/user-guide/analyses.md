@@ -528,10 +528,12 @@ ohl electrical magnetic LINE.ohl.json|PROJECT.ohl
 without either, a project's **surface of the checks**, else the only
 surface it keeps, else its **point cloud's ground** along the whole line
 (some seconds, said), as in OHL-Design. `--lidar-ground` takes the point
-cloud's ground whatever surfaces there are. A line file without terrain takes the ground straight between
-the structures' feet and says so as a **warning**: across a valley that
-line passes close under the wires (a 220 kV span read 14.5 kV/m at 1 m
-there, 0.007 kV/m over the real valley floor).
+cloud's ground whatever surfaces there are. A line file without terrain takes
+the ground straight between the structures' feet and says so as a
+**warning**: across a valley that line passes close under the wires (a 220 kV
+span read 14.5 kV/m at 1 m there, 0.007 kV/m over the real valley floor); over
+ground that rises between the feet the values are too low (**NOT ON THE SAFE
+SIDE**, [example](../theory/electric-field.md#where-the-ground-comes-from)).
 
 `CIRCUIT` is a circuit's name or its system's id, `*` every circuit;
 `:reverse` sets the load flow against the line. `--thermal` takes each

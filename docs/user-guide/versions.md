@@ -95,6 +95,13 @@ the checks, else the only one the project keeps. Wires missing in a state come f
 shipped libraries). Limits: `--max-sections` (500) and `--time-limit`
 (60 s); what is left is reported as not solved.
 
+In OHL-Design **Engineering impact** stands on the Changes page, with a merge, a
+revert and a branch's changes. Above its table it names the ground the clearances
+were measured to when it was worked out (since 2026-12-31): *Ground: terrain surface
+"survey 2026"*; below it, in red, what of that ground is not on the safe side: made
+from the LiDAR points, [chosen by nobody](terrain-surfaces.md#no-ground-is-chosen),
+or not read. Without a ground the clearances stay empty (*—*).
+
 ## Merging and conflicts
 
 `merge` merges another branch into the current one, against their latest

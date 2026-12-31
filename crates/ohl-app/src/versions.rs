@@ -128,7 +128,7 @@ pub struct VersionsWindow {
     from: String,
     to: String,
     changes: Option<Result<Compared, String>>,
-    impact: Option<Impact>,
+    impact: Option<ImpactShown>,
     /// The Merge page: the project line, tag or revision typed or picked.
     pub(crate) other: String,
     /// The Merge page: the merge previewed, its conflicts as settled so
@@ -1442,6 +1442,15 @@ fn compare(s: &ohl_session::Session, from: &str, to: &str) -> Result<Compared, S
     })
 }
 
+/// An engineering impact with the ground its clearances were measured to, as
+/// it was then.
+pub(crate) struct ImpactShown {
+    impact: Impact,
+    /// The lines naming the ground, with what is not on the safe side of it
+    /// ([`crate::check_ground`]).
+    ground: Vec<String>,
+}
+
 /// The engineering impact of going from state `a` to state `b` (their
 /// differences `d`) in the weather case shown: the sections touched solved
 /// on both sides (at most 200, 10 s). `None`: no weather case is shown. `held`:
@@ -1451,7 +1460,7 @@ pub(crate) fn impact_between(
     [a, b]: [&State; 2],
     held: [&Releases; 2],
     d: &Diff,
-) -> Option<Impact> {
+) -> Option<ImpactShown> {
     let model = &r.model;
     // (Its buttons are grey meanwhile.)
     if model.ground_waits().is_some() {
@@ -1487,10 +1496,18 @@ pub(crate) fn impact_between(
         impact.sections.clear();
         impact.stopped = Some(why);
     }
-    Some(impact)
+    let ground = crate::check_ground::of_impact(model);
+    Some(ImpactShown { impact, ground })
 }
 
-pub(crate) fn impact_ui(ui: &mut egui::Ui, impact: &Impact) {
+pub(crate) fn impact_ui(ui: &mut egui::Ui, shown: &ImpactShown) {
+    let impact = &shown.impact;
+    for (k, n) in shown.ground.iter().enumerate() {
+        match ohl_document::is_warning(n) {
+            true => crate::check_help::told_here(ui, ("impact-ground", k), n),
+            false => weak(ui, n),
+        }
+    }
     egui::Grid::new("impact")
         .striped(true)
         .spacing([12.0, 3.0])

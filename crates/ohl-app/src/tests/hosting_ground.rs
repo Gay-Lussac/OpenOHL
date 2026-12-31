@@ -536,3 +536,35 @@ fn the_note_has_its_short_line() {
     let drawn = crate::check_ground::missing_drawn(&model, false).unwrap();
     assert!(note.starts_with(&drawn), "{drawn}");
 }
+
+/// The engineering impact names the ground its clearances were measured to,
+/// and says in red where nobody chose it.
+#[test]
+fn the_engineering_impact_names_its_ground() {
+    let file = crate::lidar_tests::project_with_cloud_along("impact-ground");
+    keep(&file, "survey", 0.0);
+    keep(&file, "raised", 3.0);
+    ohl_session::Session::open(&file)
+        .unwrap()
+        .commit("tester", "start")
+        .unwrap();
+    const RED: &str = "No ground is chosen, though the project keeps terrain surfaces";
+    for ground in [Some("survey"), None] {
+        let mut h = window(&file, ground, None, None);
+        run_until(&mut h, settled);
+        moved(&mut h, "T2", 3.0);
+        let r = h.state_mut().ready().unwrap();
+        r.versions.show_page(crate::versions::Page::Changes);
+        h.run_steps(5);
+        h.get_by_label("Compare").click();
+        h.run_steps(5);
+        h.get_by_label("Engineering impact").click();
+        h.run_steps(5);
+        match ground {
+            Some(_) => h.get_by_label("Ground: terrain surface \"survey\""),
+            None => h.get_by_label_contains("Ground: LiDAR ground"),
+        };
+        let red = h.query_all_by_label_contains(RED).count();
+        assert_eq!(red > 0, ground.is_none(), "{red}");
+    }
+}

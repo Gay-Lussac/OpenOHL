@@ -298,7 +298,7 @@ pub(crate) struct RoutesPage {
     /// the project's state they were worked out at: stale after the next
     /// command).
     page_checks: Option<Read<Vec<CheckRow>>>,
-    page_impact: Option<Read<Option<ohl_session::impact::Impact>>>,
+    page_impact: Option<Read<Option<crate::versions::ImpactShown>>>,
     /// Where the page was last saved as HTML.
     page_saved: Option<String>,
     /// The branch chosen's rights (R4), read at the project's state.

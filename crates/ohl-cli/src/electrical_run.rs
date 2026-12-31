@@ -467,7 +467,8 @@ pub struct FieldPluginArgs {
 }
 
 /// What the straight ground means for a field.
-const CLOSE_UNDER: &str = "Across a valley it passes close under the wires: far too high values";
+const CLOSE_UNDER: &str = "Across a valley it passes close under the wires: far too high values; \
+                           over ground that rises between the feet the values are too low";
 /// What the straight ground means for the line parameters.
 const OVER_THE_WIRES: &str = "Across a valley it lies above the wires: such a span's wires are \
                               left out, the circuit's totals short of it";

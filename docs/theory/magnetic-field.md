@@ -546,7 +546,10 @@ nor not in general (the images oppose their sources' near fields).
   a surface for the run; without any, and wherever that surface has no
   ground, straight between the structures' feet and level across
   (**Simplification**; places without ground in a surface given are counted
-  and said as not on the safe side, since 2026-12-24).
+  and said as not on the safe side, since 2026-12-24; so is a run without any
+  terrain, since 2026-12-31: over ground that rises between the feet the field comes
+  out too small, [example](electric-field.md#where-the-ground-comes-from). Points
+  given with their elevation need no ground, and nothing is said).
 - **What a run makes**: **2D** — the cuts asked and, asked, the profiles and
   points; **3D** — the volumes only. Each kind is a step of its own, one
   after another: the cuts and the volumes from the wires in 3D, the

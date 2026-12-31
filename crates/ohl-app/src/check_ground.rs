@@ -370,6 +370,20 @@ pub fn notes<'a>(
     out
 }
 
+/// What an engineering impact says of the ground its clearances are measured
+/// to ([`notes`], [`missing_notes`]). It takes the LiDAR points as the ground
+/// and nothing else: where there is none because neither a surface nor a
+/// point cloud is chosen, that is said once, with the surface to choose.
+pub fn of_impact(model: &Model) -> Vec<String> {
+    let mut out = notes(model, [("", None)]);
+    let mut more = missing_notes(model, [None], false);
+    if model.check_surface.is_none() && not_chosen(model).is_some() {
+        more.retain(|n| !crate::cloud_choice::is_note(n));
+    }
+    out.extend(more);
+    out
+}
+
 /// Whether a line of a check's notes names its ground ([`notes`]), or the
 /// files its points are without ([`missing_notes`]): shown
 /// above the results, not only in the folded notes.

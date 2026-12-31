@@ -443,9 +443,16 @@ the lowest per metre, made into a surface for the run (said in the
 notes). The tiles take their corners' elevations from it; the profiles
 their height above the ground; the cuts and volumes their bottom.
 Without any, straight between the structures' feet and level across
-(**Simplification**, said in the notes; neither conservative nor not in
-general — under a span over a hollow the ground is then too high, the
-profile nearer the wires, the field higher; over a ridge the reverse).
+(**Simplification**). Over a hollow that ground is too high: the profile
+is nearer the wires, the field too large. Over ground that rises between the
+feet it is too low, the profile too far from the wires, the field **too small**:
+on the double-circuit example, 1 m above the ground at mid-span, 0.99 kV/m
+where ground 5 m higher there gives 1.60 kV/m (8.9 and 15.0 µT at 1 000 A;
+`crates/ohl-electrical/tests/straight_ground.rs`). So since 2026-12-31 the result
+says it as **NOT ON THE SAFE SIDE**: left out is the ground's own shape; it can be
+unsafe where the ground rises between the feet or beside the line; what makes
+it safe is a terrain surface that covers the spans and the width computed.
+Before, it was a plain note.
 The same wherever the surface given has no ground (beyond its edge, in a
 hole): since 2026-12-24 the places the field is computed at that have none
 are counted and said as **not on the safe side** — an invented 380 kV span

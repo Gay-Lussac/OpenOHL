@@ -23,7 +23,6 @@
 //! columns), what the merge changes, the engineering impact on demand.
 
 use eframe::egui;
-use ohl_session::impact::Impact;
 use ohl_session::revision_releases::HeldAt;
 use ohl_session::versions::{Choices, Side};
 
@@ -31,7 +30,7 @@ use crate::app::Ready;
 pub use crate::merge_plan::{ConflictObject, Names, Plan, Refusal, Source, from_server, work_out};
 use crate::model::Model;
 use crate::selection::Selection;
-use crate::versions::weak;
+use crate::versions::{ImpactShown, weak};
 
 /// With at most this many objects in conflict their fields are shown at
 /// once; with more, each opens on a click.
@@ -66,7 +65,7 @@ pub struct Settling {
     /// The server is working the plan out.
     working: bool,
     cache: Option<Box<Cache>>,
-    impact: Option<Impact>,
+    impact: Option<Box<ImpactShown>>,
 }
 
 impl std::fmt::Debug for Settling {
@@ -626,7 +625,7 @@ fn preview(ui: &mut egui::Ui, plan: &Plan) {
 
 /// The engineering impact of the merge (the line before against the line
 /// merged), solved when asked for.
-fn impact_row(ui: &mut egui::Ui, r: &Ready, plan: &Plan, impact: &mut Option<Impact>) {
+fn impact_row(ui: &mut egui::Ui, r: &Ready, plan: &Plan, impact: &mut Option<Box<ImpactShown>>) {
     let Some((merged, d)) = &plan.merged else {
         return;
     };
@@ -658,7 +657,8 @@ fn impact_row(ui: &mut egui::Ui, r: &Ready, plan: &Plan, impact: &mut Option<Imp
                 .and_then(|s| s.releases_held(HeldAt::Branch(&plan.names.into)).ok())
                 .unwrap_or_default();
             if let Some(before) = before {
-                *impact = crate::versions::impact_between(r, [&before, merged], [&held; 2], d);
+                let sides = [&before, merged];
+                *impact = crate::versions::impact_between(r, sides, [&held; 2], d).map(Box::new);
             }
         }
         if let Some(c) = &case {

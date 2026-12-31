@@ -473,7 +473,7 @@ points is then taken, or there is none. That is said
   the whole text, a click opens this window;
 - in red with every result made on that ground: the clearance checks, the
   thermal rating's clearances, the vegetation and shielding checks, the fields'
-  profiles and cuts, the measurements, the reports that name the ground, the
+  profiles and cuts, the engineering impact of a merge, the measurements, the reports that name the ground, the
   staking table, the bill of the foundations, the files for OHL-Foundations,
   the spotting and the drawings.
 

@@ -1126,10 +1126,9 @@ pub fn run_keeping(
              floor's tiles, there straight between the structures' feet and level across the line"
         ));
     }
-    field.notes.extend(asked.note(
-        "Real ground higher than that is nearer to the wires, and the field on it higher.",
-        "and the width of what is computed",
-    ));
+    let (higher, width) = magnetic::HIGHER_GROUND;
+    let note = (asked.straight(higher, width)).or_else(|| asked.note(higher, width));
+    field.notes.extend(note);
     Ok((field, kept))
 }
 

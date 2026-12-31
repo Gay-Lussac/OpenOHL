@@ -2660,12 +2660,25 @@ pub fn run_keeping(
         ..*src
     };
     let (mut field, kept) = run_on(&src, settings, progress)?;
-    field.notes.extend(asked.note(
-        "Real ground higher than that is nearer to the wires, and the field on it higher.",
-        "and the width of what is computed",
-    ));
+    let (higher, width) = HIGHER_GROUND;
+    // (Points given with their elevation need no ground.)
+    let on_ground = settings.points.iter().any(|p| p.z.is_none())
+        || !(field.profiles.is_empty()
+            && field.grids.is_empty()
+            && field.cuts.is_empty()
+            && field.volumes.is_empty());
+    let straight = asked.straight(higher, width).filter(|_| on_ground);
+    let note = straight.or_else(|| asked.note(higher, width));
+    field.notes.extend(note);
     Ok((field, kept))
 }
+
+/// Why a field on the ground taken straight is not on the safe side, and how
+/// far a terrain has to reach.
+pub(crate) const HIGHER_GROUND: (&str, &str) = (
+    "Real ground higher than that is nearer to the wires, and the field on it higher.",
+    "and the width of what is computed",
+);
 
 /// The places across the line of a profile or a grid's row at most.
 const MOST_ACROSS: f64 = 1e6;

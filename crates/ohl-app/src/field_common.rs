@@ -1281,24 +1281,17 @@ impl<A: Send + 'static> FieldShared<A> {
 }
 
 /// Adds the notes of a run to `notes`: the systems' and the ground's notes
-/// first; a word when there is no terrain surface. The engines' own note of
-/// a section without a solution, one per cross-section, goes: the result
-/// says it once, first ([`crate::field_unsolved`]).
+/// first. The engines' own note of a section without a solution, one per
+/// cross-section, goes: the result says it once, first
+/// ([`crate::field_unsolved`]).
 pub(crate) fn add_run_notes(
     notes: &mut Vec<String>,
     per_notes: Vec<String>,
     ground_note: Option<String>,
-    has_ground: bool,
 ) {
     notes.retain(|n| !n.ends_with(": not solved, left out"));
     for n in per_notes.into_iter().rev().chain(ground_note) {
         notes.insert(0, n);
-    }
-    if !has_ground {
-        notes.push(
-            "ground: straight between the structures' feet and level across (no terrain surface)"
-                .into(),
-        );
     }
 }
 
