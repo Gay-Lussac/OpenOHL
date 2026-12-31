@@ -115,7 +115,14 @@ first, then the routes' in their order), and:
   route's parameters by an assembly, a spacer or a jumper (at calculation levels 3
   and 4 also through a structure), the two are taken under one set at a time: the
   results say so, **NOT ON THE SAFE SIDE**;
-- the **string check** takes a jumper on a **fixed post insulator** under the
+- the **string check** takes the strings and posts of a section under every set of
+  its own routes in the same way (since 2026-12-31; before, under the first one
+  only: **run the check again** on a line with such sections): of each limit the
+  worst is kept and its parameters named, in the column **Parameters**, in the CSV
+  file, in what `ohl strings` writes and in the usage report. Two joined sections
+  of different sets are taken under one at a time there too, **NOT ON THE SAFE
+  SIDE**;
+- it takes a jumper on a **fixed post insulator** under the
   parameters of its route, and where its two ends are on routes of different
   parameters under each, the largest usage kept (at most 64 combinations per post; above, the result
   says **NOT ALL CHECKED** and names the post); the notes name these posts
@@ -142,7 +149,7 @@ first, then the routes' in their order), and:
   depth, the largest band, margin and width: conservative), and say
   which in their notes.
 
-The wire tensions are the same in OHL-Design and on the command line; the wire
+The wire tensions and the string check are the same in OHL-Design and on the command line; the wire
 clearances and the structure loads there and in a network's checks (since 2026-12-24; before, the last
 two took the first route's parameters only: make those results of such lines
 again).

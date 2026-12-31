@@ -46,7 +46,7 @@
 //! limit) and pass or fail, the largest usage first ([`StringRow`]). No
 //! limit is built in: they are the strings' own and the rules'.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use ohl_line::Line;
 use ohl_line::solve::SectionShape;
@@ -288,11 +288,14 @@ impl StringRule {
 /// plain note, as that of missing swing limits.
 fn no_rating_note(rule: &str, what: &str, give: &str) -> String {
     format!(
-        "{}: rule \"{rule}\": {what}; their load can be above what they bear: give the {give} \
+        "{}: rule \"{rule}\": {what}; {THEIR_LOAD}: give the {give} \
          of their insulator types",
         crate::not_checked::MARK
     )
 }
+
+/// In [`no_rating_note`].
+const THEIR_LOAD: &str = "their load can be above what they bear";
 
 fn yes() -> bool {
     true
@@ -473,9 +476,19 @@ pub struct StringRow {
     /// Uplift: the wire lifts it ([`ohl_line::solve::LiftedString`],
     /// 2026-12-17).
     pub lifted: bool,
+    /// The parameter set the row is under, in words, where its section can be
+    /// under several or it is held with a section of another set: the worst of
+    /// them ([`worst_of_sets`], 2026-12-31). Of a post: the wires' on it. None:
+    /// a string of one set.
+    pub under: Option<String>,
 }
 
 impl StringRow {
+    /// ", under route B's parameters"; empty for a string of one set.
+    pub fn under_words(&self) -> String {
+        crate::tension::under_words(self.under.as_deref())
+    }
+
     /// An uplift row's result in words: how the string hangs.
     pub fn uplift_words(&self) -> &'static str {
         if self.pass {
@@ -543,11 +556,194 @@ pub fn envelope(
             c * 100.0
         )
     });
+    let mut unrated = rigid.unrated;
+    unrated.extend(level.unrated);
     let report = StringReport {
         rows: merged.rows,
         notes: merged.notes,
+        unrated,
     };
     (report, change)
+}
+
+/// The fixed posts of a line's sections under another set of their routes
+/// ([`crate::parameter_sets::solves_again_of_strings`]): their loads for [`check_one_set`].
+pub struct PostsAgain<'a> {
+    set: &'a crate::parameter_sets::Again,
+    /// The line, each route with its own parameters.
+    line: &'a Line,
+    /// Per calculation asked.
+    of: Vec<(crate::calculation::Calc, ohl_loads::post_sets::PostsUnder)>,
+}
+
+impl<'a> PostsAgain<'a> {
+    /// Of the sections `again` of `line`.
+    pub fn of(line: &'a Line, again: &'a crate::parameter_sets::SolvedAgain) -> Self {
+        Self {
+            set: &again.set,
+            line: again.with_own_sets(line),
+            of: Vec::new(),
+        }
+    }
+
+    /// The loads on the posts the sections reach in `case` solved by `calc`,
+    /// with every combination of the sets of the jumpers there: `under` those
+    /// sections under the set, `drawn` the line's as drawn. Adds the jumpers
+    /// whose own pull is missing to `own_pull`.
+    ///
+    /// Expected cost: none without a jumper or a fixed post; else once per
+    /// calculation a copy of the line, and the jumpers at these posts solved
+    /// once per set ([`ohl_loads::post_sets::PostsUnder`]).
+    pub fn loads(
+        &mut self,
+        library: &ohl_cables::Library,
+        case: &ohl_weather::WeatherCase,
+        calc: crate::calculation::Calc,
+        [drawn, under]: [&[SectionShape]; 2],
+        own_pull: &mut ohl_loads::own_pull::OwnPull,
+    ) -> Vec<ohl_line::post::PostLoad> {
+        let posts = |s: &ohl_line::Structure| s.strings.iter().any(|x| x.post && !x.hinged);
+        // (A route's version of a structure's type can have a post of its own.)
+        if self.line.jumpers.is_empty()
+            && self.line.route_libraries.resolved.is_empty()
+            && !self.line.structures.iter().any(posts)
+        {
+            return Vec::new();
+        }
+        let k = match self.of.iter().position(|(c, _)| *c == calc) {
+            Some(k) => k,
+            None => {
+                let line = crate::calculation::line_for(self.line, calc);
+                let (p, on) = (&self.set.parameters, &self.set.sections);
+                let of = ohl_loads::post_sets::PostsUnder::of(&line, p, on);
+                self.of.push((calc, of));
+                self.of.len() - 1
+            }
+        };
+        let of = &self.of[k].1;
+        let there: HashSet<&str> = of.line().sections.iter().map(|s| s.id.as_str()).collect();
+        let beside = |s: &&SectionShape| {
+            there.contains(s.section.as_str()) && !self.set.sections.contains(&s.section)
+        };
+        let theirs = |s: &&SectionShape| self.set.sections.contains(&s.section);
+        let shapes = (drawn.iter().filter(beside)).chain(under.iter().filter(theirs));
+        own_pull.add(of.line(), library, case, &case.name, shapes.clone());
+        if !of.any() {
+            return Vec::new();
+        }
+        let shapes: Vec<SectionShape> = shapes.cloned().collect();
+        of.loads(library, case, &shapes)
+    }
+}
+
+/// The check of `line` with its sections on routes of different parameters
+/// under every set their own routes give (2026-12-31; before, each under its
+/// first route's set alone): `drawn` the report of the line as it is drawn,
+/// `others` per other set that of the sections solved again under it
+/// ([`crate::parameter_sets::solves_again_of_strings`]) and of the posts they reach
+/// ([`PostsAgain`]), each [`check_one_set`]'s (at calculation level 3 or 4 its
+/// [`envelope`]). Of each limit, string, weather case and rule the worst is
+/// kept, once, its set named; `flexible`: at level 3 or 4.
+///
+/// Conservative assumption: a string is taken under each set in turn. What
+/// remains unsafe is said: two sections joined, each under its own.
+pub fn worst_of_sets(
+    line: &Line,
+    drawn: StringReport,
+    others: Vec<(crate::parameter_sets::Again, StringReport)>,
+    rules: &[StringRule],
+    flexible: bool,
+) -> StringReport {
+    use crate::levels::LevelRow;
+    let mut out = drawn;
+    if !line.has_route_parameters() {
+        return out;
+    }
+    let sets = line.parameter_sets();
+    let several = |k: usize| sets.own[k].len() > 1;
+    let place: HashMap<&str, usize> = (line.sections.iter().enumerate())
+        .map(|(k, s)| (s.id.as_str(), k))
+        .collect();
+    let shared = shared_by_sets(line, &sets.own);
+    let mut at: HashMap<_, usize> = HashMap::with_capacity(out.rows.len());
+    for (n, r) in out.rows.iter_mut().enumerate() {
+        r.under = (place.get(r.section.as_str()))
+            .filter(|&&k| several(k) || shared.contains(&(k, r.structure.as_str())))
+            .map(|&k| sets.words(sets.governing(k)));
+        at.insert(r.key(), n);
+    }
+    let mut checked: HashSet<String> = out.rows.iter().map(|r| r.section.clone()).collect();
+    let mut notes = Vec::new();
+    for (set, other) in others {
+        for mut r in other.rows {
+            checked.insert(r.section.clone());
+            r.under = Some(set.words.clone());
+            match at.get(&r.key()) {
+                Some(&n) if r.governs(&out.rows[n]) => out.rows[n] = r,
+                Some(_) => {}
+                // (Not solved as drawn: said there. Or a rating that only the
+                // set's version of the string has.)
+                None => {
+                    at.insert(r.key(), out.rows.len());
+                    out.rows.push(r);
+                }
+            }
+        }
+        // (What a rule without a case, a post that holds nothing and a string
+        // without a rating are is said with the line's own.)
+        let more = (other.notes.into_iter()).filter(|n| {
+            let of_the_line = crate::not_checked::is_no_case(n)
+                || n.contains(NOTHING_HOLDS_IT)
+                || n.contains(THEIR_LOAD);
+            (crate::not_checked::is_warning(n) || n.ends_with(INCOMPLETE))
+                && !of_the_line
+                && !out.notes.contains(n)
+        });
+        notes.extend(more.map(|n| format!("under {}: {n}", set.words)));
+        let without: BTreeSet<Unrated> = other.unrated.difference(&out.unrated).cloned().collect();
+        let without_notes = no_rating_notes(rules, &without);
+        notes.extend(without_notes.map(|n| format!("under {}: {n}", set.words)));
+        out.unrated.extend(without);
+    }
+    out.rows.sort_by(StringRow::order);
+    let mut checked_in_order = Vec::from_iter(line.sections.iter().map(|s| s.id.as_str()));
+    checked_in_order.retain(|id| checked.contains(*id));
+    let worst: Vec<&&str> = (checked_in_order.iter())
+        .filter(|id| {
+            let k = place[**id];
+            several(k) || shared.iter().any(|(x, _)| *x == k)
+        })
+        .collect();
+    if !worst.is_empty() {
+        notes.push(format!(
+            "Section(s) {} on routes of different parameters: their strings and posts under each \
+             set their routes give; per string, limit, weather case and rule the worst is kept \
+             and its parameters named (the safe side; Criteria › Parameters per route).",
+            crate::solve_notes::named(&worst)
+        ));
+    }
+    notes.extend(crate::parameter_sets::joined_note(
+        line,
+        checked_in_order,
+        flexible,
+        "pull a string harder or swing it further",
+    ));
+    out.notes.extend(notes);
+    out
+}
+
+/// The sections (their places) held at a structure by an assembly together
+/// with one that is under another set of `own` (each section's): the strings
+/// there are taken under the sets of both. With the structure.
+fn shared_by_sets<'a>(line: &'a Line, own: &[Vec<usize>]) -> HashSet<(usize, &'a str)> {
+    let mut out = HashSet::new();
+    for (structure, on) in crate::parameter_sets::held_together(line) {
+        let sets: BTreeSet<usize> = on.iter().flat_map(|&k| &own[k]).copied().collect();
+        if sets.len() > 1 {
+            out.extend(on.into_iter().map(|k| (k, structure)));
+        }
+    }
+    out
 }
 
 impl crate::levels::LevelRow for StringRow {
@@ -610,10 +806,48 @@ impl crate::levels::LevelRow for StringRow {
 /// What is said of hinged post `post` at `structure`, holding nothing.
 pub fn free_post_note(structure: &str, post: &str) -> String {
     format!(
-        "{}: hinged post {post} at {structure}: nothing holds it (free to pivot), so what it \
+        "{}: hinged post {post} at {structure}: {NOTHING_HOLDS_IT} (free to pivot), so what it \
          bears is not known: hold it by a string or a wire",
         crate::not_checked::MARK
     )
+}
+
+/// In [`free_post_note`].
+const NOTHING_HOLDS_IT: &str = "nothing holds it";
+
+/// The end of the note on a post with a jumper that is not solved.
+const INCOMPLETE: &str = "its load incomplete";
+
+/// A string or fixed post a rule asks the load of that has no rating.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Unrated {
+    /// Index of the rule.
+    pub rule: usize,
+    /// A fixed post.
+    pub post: bool,
+    /// The structure.
+    pub structure: String,
+    /// Its label.
+    pub string: String,
+}
+
+/// What is said of `of`, per rule of `rules` the strings, then the fixed posts.
+fn no_rating_notes<'a>(
+    rules: &'a [StringRule],
+    of: &'a BTreeSet<Unrated>,
+) -> impl Iterator<Item = String> + 'a {
+    let each = rules.iter().enumerate();
+    each.flat_map(|(k, rule)| [(k, rule, false), (k, rule, true)])
+        .filter_map(|(k, rule, post)| {
+            let n = (of.iter())
+                .filter(|u| u.rule == k && u.post == post)
+                .count();
+            let (what, give) = match post {
+                false => ("string(s) without a maximum load", "load rating"),
+                true => ("fixed post(s) without ratings", "ratings"),
+            };
+            (n > 0).then(|| no_rating_note(&rule.name, &format!("{n} {what}"), give))
+        })
 }
 
 /// The result of a check.
@@ -623,6 +857,9 @@ pub struct StringReport {
     pub rows: Vec<StringRow>,
     /// What was not checked, and why.
     pub notes: Vec<String>,
+    /// The strings and posts without the rating a rule asks (said in
+    /// [`Self::notes`]).
+    pub unrated: BTreeSet<Unrated>,
 }
 
 impl StringReport {
@@ -701,13 +938,13 @@ impl StringReport {
         use std::fmt::Write;
         let q = ohl_core::text::csv_field;
         let mut out = String::from(
-            "rule,case,structure,string,kind,section,point,measure,limit_from,strength_factor,value,limit,unit,usage_pct,status,x,y,z,rating\n",
+            "rule,case,structure,string,kind,section,point,measure,limit_from,strength_factor,value,limit,unit,usage_pct,status,x,y,z,rating,parameters\n",
         );
         for r in &self.rows {
             let unit = if r.measure.is_force() { "N" } else { "deg" };
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{},{},{},{},{},{:.2},{:.2},{unit},{:.2},{},{:.3},{:.3},{:.3},{}",
+                "{},{},{},{},{},{},{},{},{},{},{:.2},{:.2},{unit},{:.2},{},{:.3},{:.3},{:.3},{},{}",
                 q(&rules[r.rule].name),
                 q(&crate::calculation::label(&r.case, r.calculation)),
                 q(&r.structure),
@@ -744,6 +981,7 @@ impl StringReport {
                 } else {
                     ""
                 },
+                q(r.under.as_deref().unwrap_or_default()),
             );
         }
         out
@@ -806,7 +1044,24 @@ fn combinations_note(line: &Line, posts: &[PostCase]) -> Option<String> {
 /// solved in it — and `posts`, the fixed posts' loads in the same cases,
 /// against `rules`. A string shared by two sections (a TAK's) is checked
 /// once per case, rule and limit (the larger usage).
+///
+/// Of a line with sections on routes of different parameters: `solved` has them
+/// under one set, which the notes say. [`worst_of_sets`] takes them all.
 pub fn check(
+    line: &Line,
+    solved: &[(&str, crate::calculation::Calc, &[SectionShape])],
+    posts: &[PostCase],
+    rules: &[StringRule],
+    filter: &ohl_weather::CaseFilter,
+) -> StringReport {
+    let mut report = check_one_set(line, solved, posts, rules, filter);
+    crate::solve_notes::add(&mut report.notes, crate::solve_notes::one_set_only(line));
+    report
+}
+
+/// [`check`] for a caller that gives the result to [`worst_of_sets`]: without
+/// the note that the sections are under one parameter set.
+pub fn check_one_set(
     line: &Line,
     solved: &[(&str, crate::calculation::Calc, &[SectionShape])],
     posts: &[PostCase],
@@ -818,7 +1073,10 @@ pub fn check(
             line,
             None,
             solved.iter().flat_map(|(_, _, shapes)| *shapes),
-            crate::solve_notes::Check::FORCES,
+            crate::solve_notes::Check {
+                every_set: true,
+                ..crate::solve_notes::Check::FORCES
+            },
         ),
         ..StringReport::default()
     };
@@ -959,6 +1217,7 @@ pub fn check(
                                     None
                                 },
                                 lifted: false,
+                                under: None,
                             };
                         // The ratings divided by the rule's strength
                         // factor (none: 1) — a design value compared as
@@ -1130,7 +1389,7 @@ pub fn check(
                 };
                 for m in &p.missing {
                     let note = format!(
-                        "\"{}\": post {} on {} in \"{case}\": {m} — its load incomplete",
+                        "\"{}\": post {} on {} in \"{case}\": {m} — {INCOMPLETE}",
                         rule.name, p.label, p.structure
                     );
                     if !report.notes.contains(&note) {
@@ -1187,6 +1446,7 @@ pub fn check(
                         level: 2,
                         rating: kind,
                         lifted: false,
+                        under: None,
                     });
                 }
             }
@@ -1247,20 +1507,19 @@ pub fn check(
                 report.notes.push(note);
             }
         }
-        if !no_load.is_empty() {
-            report.notes.push(no_rating_note(
-                &rule.name,
-                &format!("{} string(s) without a maximum load", no_load.len()),
-                "load rating",
-            ));
-        }
-        if !no_rating.is_empty() {
-            report.notes.push(no_rating_note(
-                &rule.name,
-                &format!("{} fixed post(s) without ratings", no_rating.len()),
-                "ratings",
-            ));
-        }
+        let without = |post, of: BTreeSet<(String, String)>| {
+            of.into_iter().map(move |(structure, string)| Unrated {
+                rule: k,
+                post,
+                structure,
+                string,
+            })
+        };
+        let without: BTreeSet<Unrated> = without(false, no_load)
+            .chain(without(true, no_rating))
+            .collect();
+        report.notes.extend(no_rating_notes(rules, &without));
+        report.unrated.extend(without);
         if !no_swing.is_empty() && rule.swing {
             report.notes.push(format!(
                 "\"{}\": {} string(s) without swing limits of their own{}",
@@ -1276,7 +1535,7 @@ pub fn check(
     }
     report
         .rows
-        .sort_by(|a, b| a.pass.cmp(&b.pass).then(b.usage.total_cmp(&a.usage)));
+        .sort_by(<StringRow as crate::levels::LevelRow>::order);
     report
 }
 
@@ -2110,5 +2369,313 @@ mod tests {
         )
         .unwrap_err();
         assert!(e.contains("strength factor"), "{e}");
+    }
+
+    fn library() -> ohl_cables::Library {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        ohl_cables::Library::load(&root.join("libraries/cables")).unwrap()
+    }
+
+    /// 800 Pa from 45°: the laws of the wind on a wire at an angle to it
+    /// differ.
+    fn oblique() -> WeatherCase {
+        let mut case = WeatherCase::still("oblique", Temperature::from_celsius(5.0));
+        case.wind_pressure = Stress::from_pascals(800.0);
+        case.wind_direction = Some(ohl_weather::WindDirection::Angle(45.0));
+        case
+    }
+
+    /// `line` with the routes "main" and "branch", the branch with the other
+    /// law of an oblique wind and another exit angle for the jumpers; `of` the
+    /// structures' routes.
+    fn on_routes(mut line: Line, of: impl Fn(&str) -> &'static [&'static str]) -> Line {
+        line.routes = ["main", "branch"]
+            .map(|r| ohl_line::Route::new(r, r))
+            .to_vec();
+        line.solver.wind.law = ohl_weather::ObliqueLaw::CrossFlow;
+        let mut p = line.parameters();
+        p.solver.wind.law = ohl_weather::ObliqueLaw::Projected;
+        p.defaults.jumper_exit_angle_deg = 80.0;
+        line.routes[1].parameters = Some(p);
+        for s in &mut line.structures {
+            s.routes = of(&s.id).iter().map(|r| (*r).to_owned()).collect();
+        }
+        line.validate().unwrap();
+        line
+    }
+
+    /// Loads and a swing limit for every string.
+    fn all_limits() -> [StringRule; 1] {
+        [StringRule {
+            max_swing_deg: Some(60.0),
+            ..StringRule::blank("invented")
+        }]
+    }
+
+    /// The check of `line` under one set, its posts' loads those of `line`.
+    fn under_one_set(line: &Line) -> StringReport {
+        let case = oblique();
+        let shapes = solved(line, &case);
+        let posts = ohl_loads::post_sets::post_loads(line, &library(), &case, &shapes);
+        check(
+            line,
+            &[("oblique", None, &shapes)],
+            &[("oblique", None, &posts)],
+            &all_limits(),
+            &Default::default(),
+        )
+    }
+
+    /// The check of `line`, each section under every set it takes; with the
+    /// loads of the posts taken again.
+    fn every_set(line: &Line) -> (StringReport, Vec<ohl_line::post::PostLoad>) {
+        let (case, rules, library) = (oblique(), all_limits(), library());
+        let of = |line: &Line, shapes: &[SectionShape], posts: &[_]| {
+            let solved = [("oblique", None, shapes)];
+            let posts = [("oblique", None, posts)];
+            check_one_set(line, &solved, &posts, &rules, &Default::default())
+        };
+        let shapes = solved(line, &case);
+        let posts = ohl_loads::post_sets::post_loads(line, &library, &case, &shapes);
+        let drawn = of(line, &shapes, &posts);
+        let mut pull = Default::default();
+        let mut again = Vec::new();
+        let sets = crate::parameter_sets::solves_again_of_strings(line, &|_| true, false);
+        let others = (sets.into_iter())
+            .map(|a| {
+                let mut under = solved(&a.line, &case);
+                a.keep(&mut under);
+                let mut of_posts = PostsAgain::of(line, &a);
+                let posts = of_posts.loads(&library, &case, None, [&shapes, &under], &mut pull);
+                let report = of(&a.line, &under, &posts);
+                again.extend(posts);
+                (a.set, report)
+            })
+            .collect();
+        (worst_of_sets(line, drawn, others, &rules, false), again)
+    }
+
+    fn said(r: &StringReport, words: &str) -> usize {
+        r.notes.iter().filter(|n| n.contains(words)).count()
+    }
+
+    /// Every row of `found` is once there and the worst of `each` (the line
+    /// under each set), that set named: how often each governs.
+    fn the_worst_of(found: &StringReport, each: &[(String, StringReport)]) -> Vec<usize> {
+        use crate::levels::LevelRow;
+        let mut governs = vec![0; each.len()];
+        let mut keys = HashSet::new();
+        for r in &found.rows {
+            assert!(keys.insert(r.key()), "twice: {r:?}");
+            let of = |r: &StringRow, i: usize| {
+                let mut rows = each[i].1.rows.iter();
+                rows.find(|x| x.key() == r.key()).map(|x| x.usage)
+            };
+            let most = (0..each.len())
+                .filter_map(|i| of(r, i))
+                .fold(f64::NEG_INFINITY, f64::max);
+            assert_eq!(r.usage, most, "{r:?}");
+            let i = (each.iter()).position(|(w, _)| Some(w) == r.under.as_ref());
+            let i = i.unwrap_or_else(|| panic!("no set named: {r:?}"));
+            assert_eq!(of(r, i), Some(most), "{r:?}");
+            governs[i] += 1;
+        }
+        governs
+    }
+
+    fn whole_line_under_each(line: &Line) -> Vec<(String, StringReport)> {
+        let sets = line.parameter_sets();
+        (sets.sets.iter().enumerate())
+            .map(|(i, (p, _))| (sets.words(i), under_one_set(&line.with_parameters(p))))
+            .collect()
+    }
+
+    /// Every section on two routes (2026-12-31; before, under the first one's
+    /// parameters alone, said to be not on the safe side): each limit of each
+    /// string is the worst of the whole line under each set, whichever is the
+    /// first, and named.
+    #[test]
+    fn the_check_keeps_the_worst_of_a_strings_sets() {
+        let mut line = example();
+        for x in line.structures.iter_mut().flat_map(|s| &mut s.strings) {
+            x.max_load = Some(120_000.0);
+        }
+        let line = on_routes(line, |_| &["main", "branch"]);
+        let each = whole_line_under_each(&line);
+        let (found, _) = every_set(&line);
+        assert_eq!(found.rows.len(), each[0].1.rows.len());
+        let governs = the_worst_of(&found, &each);
+        assert!(governs.iter().all(|n| *n > 0), "{governs:?}");
+        assert_eq!(said(&found, "kept and its parameters named"), 1);
+        assert_eq!(said(&found, "each solve has both under one set"), 1);
+        assert_eq!(said(&found, "under the first route's only"), 0);
+        let csv = found.csv(&all_limits());
+        let rows: Vec<&str> = csv.lines().collect();
+        assert!(rows[0].ends_with(",rating,parameters"), "{}", rows[0]);
+        let under = found.rows[0].under.as_deref().unwrap();
+        assert!(rows[1].ends_with(under), "{}", rows[1]);
+        // Under one set, said.
+        let one = under_one_set(&line);
+        assert_eq!(said(&one, "under the first route's only"), 1);
+        assert!(one.rows.iter().all(|r| r.under.is_none()));
+    }
+
+    /// Without the loads they bear in the line's version the strings are said
+    /// once, not again under every set.
+    #[test]
+    fn a_string_without_a_load_is_said_once_for_all_sets() {
+        let line = on_routes(example(), |_| &["main", "branch"]);
+        let (found, _) = every_set(&line);
+        assert_eq!(
+            said(&found, "without a maximum load"),
+            1,
+            "{:?}",
+            found.notes
+        );
+        assert_eq!(said(&found, "NOT CHECKED"), 1, "{:?}", found.notes);
+    }
+
+    /// Two sections X and Y whose strain strings hang from one suspension string
+    /// of T2, INVENTED. The first solves the three strings; the second has none.
+    fn on_a_shared_string() -> Line {
+        Line::from_json(
+            r#"{
+  "format": "ohl-line", "version": 17, "name": "shared", "crs": "local",
+  "structures": [
+    {"id": "T1", "position": [0, 0, 0], "orientation_deg": -90,
+     "wires": [{"label": "W1", "position": [0, 0, 40], "set": 1}]},
+    {"id": "T2", "position": [300, 0, 0], "orientation_deg": -90,
+     "points": [{"label": "K", "position": [300, 0, 45]}],
+     "strings": [
+       {"label": "k", "top": "K", "wire": "N", "weight": 500.0, "max_load": 80000.0},
+       {"label": "b", "top": "N", "wire": "EB", "weight": 300.0, "max_load": 80000.0},
+       {"label": "f", "top": "N", "wire": "EF", "weight": 300.0, "max_load": 80000.0}],
+     "wires": [{"label": "N", "position": [300, 0, 40]},
+               {"label": "EB", "position": [297, 0, 40], "set": 1},
+               {"label": "EF", "position": [303, 0, 40], "set": 2}]},
+    {"id": "T3", "position": [650, 0, 0], "orientation_deg": -90,
+     "wires": [{"label": "W1", "position": [650, 0, 40], "set": 1}]}
+  ],
+  "sections": [
+    {"id": "X", "cable": "acsr-drake-26-7", "bundle": 1,
+     "points": [{"structure": "T1", "set": 1}, {"structure": "T2", "set": 1}],
+     "stringing": {"kind": "tension", "horizontal_tension": 20000.0, "temperature": 15.0}},
+    {"id": "Y", "cable": "acsr-drake-26-7", "bundle": 1,
+     "points": [{"structure": "T2", "set": 2}, {"structure": "T3", "set": 1}],
+     "stringing": {"kind": "tension", "horizontal_tension": 20000.0, "temperature": 15.0}}]
+}"#,
+        )
+        .unwrap()
+    }
+
+    /// The strings between two sections of different sets are in the result
+    /// once per limit, the worst of both sets, which is named, though the
+    /// solution of the one section alone has them; the same with one of the two
+    /// on both routes. That the two are solved under one set is said.
+    #[test]
+    fn a_string_between_two_routes_is_checked_once_under_each_set() {
+        let (main, branch) = (&["main"][..], &["branch"][..]);
+        let both = &["main", "branch"][..];
+        for (left, right) in [(main, branch), (branch, main), (both, branch), (main, both)] {
+            let line = on_routes(on_a_shared_string(), |s| match s {
+                "T1" => left,
+                "T2" => both,
+                _ => right,
+            });
+            let sets = line.parameter_sets();
+            assert_eq!(
+                [&sets.own[0], &sets.own[1]].map(Vec::len),
+                [left, right].map(<[_]>::len)
+            );
+            let each = whole_line_under_each(&line);
+            let (found, _) = every_set(&line);
+            assert_eq!(found.rows.len(), each[0].1.rows.len());
+            let governs = the_worst_of(&found, &each);
+            assert!(governs[1] > 0, "{left:?} {right:?} {governs:?}");
+            for label in ["k", "b", "f"] {
+                assert!(found.rows.iter().any(|r| r.string == label), "{label}");
+            }
+            assert_eq!(said(&found, "each solve has both under one set"), 1);
+            assert_eq!(said(&found, "under the first route's only"), 0);
+        }
+    }
+
+    /// A fixed post P1 whose wire is on two routes, with a jumper from its
+    /// clamp to a second post P2 that holds nothing else, and P3 apart with a
+    /// jumper of its own: with the wire under the second set P1 and P2 are
+    /// loaded again, once for each set of the jumper between them, P3 not; the
+    /// loads with both under one set are those of the line with it.
+    #[test]
+    fn a_posts_wires_are_taken_under_each_set_with_its_jumpers_under_each() {
+        let mut json: serde_json::Value = serde_json::from_str(&on_a_post().to_json()).unwrap();
+        let t2 = &mut json["structures"][1];
+        for (list, more) in [
+            (
+                "points",
+                serde_json::json!([
+                    {"label": "A2", "position": [300.0, 4.0, 28.4]},
+                    {"label": "A3", "position": [300.0, 9.0, 28.4]}]),
+            ),
+            (
+                "strings",
+                serde_json::json!([
+                    {"label": "P2", "top": "A2", "wire": "W2", "length": 1.6, "post": true,
+                     "cantilever_load": 80000.0},
+                    {"label": "P3", "top": "A3", "wire": "W3", "length": 1.6, "post": true,
+                     "cantilever_load": 80000.0}]),
+            ),
+            (
+                "wires",
+                serde_json::json!([
+                    {"label": "W2", "position": [300.0, 4.0, 30.0], "set": 2},
+                    {"label": "W3", "position": [300.0, 9.0, 30.0], "set": 3},
+                    {"label": "FIX", "position": [300.0, 7.0, 29.0], "set": 9}]),
+            ),
+        ] {
+            let all = t2[list].as_array_mut().unwrap();
+            all.extend(more.as_array().unwrap().iter().cloned());
+        }
+        let jumper = |id: &str, from: u32, to: u32| {
+            serde_json::json!({"id": id, "cable": "acsr-drake-26-7",
+                "from": {"structure": "T2", "set": from}, "to": {"structure": "T2", "set": to},
+                "sag": 0.8, "temperature": 15.0})
+        };
+        json["jumpers"] = serde_json::json!([jumper("J12", 1, 2), jumper("J39", 3, 9)]);
+        let line = Line::from_json(&json.to_string()).unwrap();
+        let line = on_routes(line, |_| &["main", "branch"]);
+        let (found, again) = every_set(&line);
+        let count = |label: &str| again.iter().filter(|p| p.label == label).count();
+        assert_eq!(["P1", "P2", "P3"].map(count), [2, 2, 0]);
+        let sets = line.parameter_sets();
+        let branch = line.with_parameters(&sets.sets[1].0);
+        let (case, library) = (oblique(), library());
+        let shapes = solved(&branch, &case);
+        for p in ohl_line::post::post_loads(&branch, &library, &case, &shapes) {
+            let same = |x: &&ohl_line::post::PostLoad| {
+                let near = |a: [f64; 3], b: [f64; 3]| (0..3).all(|c| (a[c] - b[c]).abs() < 1e-6);
+                x.label == p.label
+                    && near(x.top_force, p.top_force)
+                    && near(x.clamp_moment, p.clamp_moment)
+            };
+            // (P1's jumper leaves it alike under both sets.)
+            assert_eq!(
+                again.iter().any(|x| same(&x)),
+                p.label != "P3",
+                "{p:?} {again:?}"
+            );
+        }
+        // The larger of them, once, never below either set alone.
+        for (_, of) in whole_line_under_each(&line) {
+            for r in of.rows.iter().filter(|r| r.measure == Measure::Cantilever) {
+                let mut at = (found.rows.iter())
+                    .filter(|x| (x.measure, &x.string) == (r.measure, &r.string));
+                let row = at.next().unwrap();
+                assert!(at.next().is_none() && row.usage >= r.usage, "{row:?} {r:?}");
+            }
+        }
+        let p1 = |r: &&StringRow| r.string == "P1" && r.measure == Measure::Cantilever;
+        let p1 = found.rows.iter().find(p1).unwrap();
+        // The projected area loads a wire more than the cross flow.
+        assert_eq!(p1.under, Some(sets.words(1)), "{p1:?}");
     }
 }

@@ -176,10 +176,11 @@ mod tests {
             level: 2,
             rating: None,
             lifted: false,
+            under: None,
         };
         let report = |case: &str| StringReport {
             rows: (0..40).map(|k| string(case, k)).collect(),
-            notes: Vec::new(),
+            ..StringReport::default()
         };
         let run = || {
             let mut level = report("solved twice");

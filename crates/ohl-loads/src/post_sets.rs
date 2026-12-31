@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_line::jumper::{EndLoads, EndRest, JumperShape};
-use ohl_line::parameters::ParameterSets;
+use ohl_line::parameters::{ParameterSets, Parameters};
 use ohl_line::post::PostLoad;
 use ohl_line::solve::SectionShape;
 use ohl_line::{JumperEnd, Line, LineError, Point, SectionPoint, Tap};
@@ -185,22 +185,168 @@ pub fn post_loads(
     case: &WeatherCase,
     shapes: &[SectionShape],
 ) -> Vec<PostLoad> {
+    loads_of(line, library, case, shapes, None)
+}
+
+/// Fixed posts, each by its structure and its label.
+type Posts = BTreeSet<(String, String)>;
+
+/// [`post_loads`] of the posts `only` (none: of every one).
+fn loads_of(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    shapes: &[SectionShape],
+    only: Option<&Posts>,
+) -> Vec<PostLoad> {
+    let taken = |structure: &str, label: &str| {
+        only.is_none_or(|on| on.contains(&(structure.to_owned(), label.to_owned())))
+    };
+    let of_the_line = || {
+        let mut loads = ohl_line::post::post_loads(line, library, case, shapes);
+        loads.retain(|p| taken(&p.structure, &p.label));
+        loads
+    };
     let sets = (!line.jumpers.is_empty() && line.has_route_parameters())
         .then(|| line.parameter_sets())
         .filter(|s| !s.is_trivial());
     let Some(sets) = sets else {
-        return ohl_line::post::post_loads(line, library, case, shapes);
+        return of_the_line();
     };
-    let at = jumpers_at(line);
+    let mut at = jumpers_at(line);
+    at.retain(|(structure, label), _| taken(structure, label));
     if at.is_empty() {
-        return ohl_line::post::post_loads(line, library, case, shapes);
+        return of_the_line();
     }
     let own = of(line, &sets);
     // (With posts that give way: of the line with rigid posts too, the same
     // combinations.)
     ohl_line::post::with_rigid(line, library, case, shapes, &|line, shapes| {
-        in_every_way(line, library, case, shapes, &sets, &at, &own)
+        let mut loads = in_every_way(line, library, case, shapes, &sets, &at, &own);
+        loads.retain(|p| taken(&p.structure, &p.label));
+        loads
     })
+}
+
+/// The fixed posts of a line that load otherwise once some of its sections are
+/// solved under another set of their own routes (2026-12-31): those one of
+/// these sections is held at, and those with a jumper that hangs from one of
+/// them. The jumpers at them are still under every combination of their sets:
+/// what [`post_loads`] of the line as drawn does not have, as it has these
+/// sections under the set they are drawn with.
+#[derive(Debug, Clone)]
+pub struct PostsUnder {
+    /// The line with the set preferred ([`Line::preferring`]): these sections
+    /// under it, every other one under its own governing set.
+    line: Line,
+    posts: Posts,
+}
+
+impl PostsUnder {
+    /// Of `line`, its sections `sections` (ids) under the set `parameters`,
+    /// one of their own routes'.
+    ///
+    /// Expected cost: the line's sets, a copy of it and a pass over its
+    /// jumpers and those sections.
+    pub fn of(line: &Line, parameters: &Parameters, sections: &BTreeSet<String>) -> Self {
+        let sets = line.parameter_sets();
+        let i = sets.sets.iter().position(|(p, _)| p == parameters);
+        let line = i.map_or_else(|| line.clone(), |i| line.preferring(&sets, i));
+        let posts = reached(&line, sections);
+        Self { line, posts }
+    }
+
+    /// The line, each section under one set.
+    pub fn line(&self) -> &Line {
+        &self.line
+    }
+
+    /// The loads on these posts in `case` ([`post_loads`]): `shapes` its
+    /// sections solved there, those of [`PostsUnder::of`] under its set, the
+    /// others as drawn.
+    ///
+    /// Expected cost: none without such a post; else [`post_loads`]' for the
+    /// jumpers at them.
+    pub fn loads(
+        &self,
+        library: &ohl_cables::Library,
+        case: &WeatherCase,
+        shapes: &[SectionShape],
+    ) -> Vec<PostLoad> {
+        if self.posts.is_empty() {
+            return Vec::new();
+        }
+        loads_of(&self.line, library, case, shapes, Some(&self.posts))
+    }
+
+    /// Whether there is one.
+    pub fn any(&self) -> bool {
+        !self.posts.is_empty()
+    }
+}
+
+/// The fixed posts of `line` whose loads the solution of the sections
+/// `sections` is in ([`PostsUnder`]).
+fn reached(line: &Line, sections: &BTreeSet<String>) -> Posts {
+    let mut out = Posts::new();
+    let held = |s: &&ohl_line::Section| sections.contains(&s.id);
+    let mut points: BTreeSet<(&str, u32)> = BTreeSet::new();
+    for p in line.sections.iter().filter(held).flat_map(|s| &s.points) {
+        points.insert((&p.structure, p.set));
+        let Some(s) = line.structure(&p.structure) else {
+            continue;
+        };
+        let wire = s.wire_at_set(p.set).map(|w| w.label.as_str());
+        let posts = (s.strings.iter())
+            .filter(|x| x.post && !x.hinged && Some(x.wire.as_str()) == wire)
+            .map(|x| (s.id.clone(), x.label.clone()));
+        out.extend(posts);
+    }
+    if line.jumpers.is_empty() {
+        return out;
+    }
+    let from = |end: &JumperEnd| match end {
+        JumperEnd::Wire(p) => points.contains(&(p.structure.as_str(), p.set)),
+        JumperEnd::Tap { tap } => {
+            (line.tap_section(tap, 0)).is_some_and(|s| sections.contains(&s.id))
+        }
+    };
+    let mut moved: Vec<bool> = (line.jumpers.iter())
+        .map(|j| from(&j.from) || from(&j.to))
+        .collect();
+    // Those that hang on each other, or share a post that gives way, move
+    // with them.
+    let number: BTreeMap<&str, usize> = (line.jumpers.iter().enumerate())
+        .map(|(k, j)| (j.id.as_str(), k))
+        .collect();
+    let mut together: Vec<BTreeSet<usize>> = ohl_line::post::deflection::sharing(line);
+    for (k, j) in line.jumpers.iter().enumerate() {
+        for tap in j.taps() {
+            if let Tap::Jumper { jumper, .. } = tap
+                && let Some(&host) = number.get(jumper.as_str())
+            {
+                together.push([k, host].into());
+            }
+        }
+    }
+    loop {
+        let before = moved.iter().filter(|m| **m).count();
+        for group in &together {
+            if group.iter().any(|&k| moved[k]) {
+                group.iter().for_each(|&k| moved[k] = true);
+            }
+        }
+        if moved.iter().filter(|m| **m).count() == before {
+            break;
+        }
+    }
+    let with_one = jumpers_at(line).into_iter();
+    out.extend(
+        with_one
+            .filter(|(_, there)| there.iter().any(|&k| moved[k]))
+            .map(|((structure, label), _)| (structure.to_owned(), label.to_owned())),
+    );
+    out
 }
 
 /// [`post_loads`] with the posts as `line` has them: `at` the jumpers at each

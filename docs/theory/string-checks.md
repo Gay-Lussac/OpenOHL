@@ -21,6 +21,10 @@ the rules'.
 
 ![Three strings: one swung across the line by the wind, its axial force along it; one swung along the line; a suspension string pulled upwards by its wires, slack](../images/analyses/string-checks.svg)
 
+**A string on routes of different parameters** is checked under each set its
+section's routes give, and each limit keeps the worst, its set named (since
+2026-12-31): [Parameters per route](route-parameters.md).
+
 ## Which strings
 
 A rule takes **every string**, the **suspension strings** or the **strain

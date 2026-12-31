@@ -32,6 +32,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use ohl_line::Line;
 use ohl_line::index::LineIndex;
 use ohl_line::parameters::{Parameters, SetPart, SetParts};
+use ohl_line::solve::SectionShape;
 
 use crate::checks::{PairResult, Wire};
 use crate::rules::{Rule, Target};
@@ -369,7 +370,7 @@ pub fn again(line: &Line) -> Vec<Again> {
         .collect()
 }
 
-/// Sections a check looks at each by itself (the wire tensions), solved again
+/// Sections a check looks at each by itself (the wire tensions, the strings), solved again
 /// under a set they take besides the one they are drawn with
 /// ([`solves_again`]).
 #[derive(Debug, Clone)]
@@ -379,6 +380,43 @@ pub struct SolvedAgain {
     pub set: Again,
     /// The line to solve: under the set.
     pub line: Line,
+    /// The same with each route's own parameters still; none: the whole line.
+    part: Option<Line>,
+    /// The sections of which only the strings at these structures are taken:
+    /// those they share with a section of the set, which it is not one of
+    /// theirs ([`solves_again_of_strings`]).
+    shared: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl SolvedAgain {
+    /// Whether something of section `id` is taken from the solve.
+    pub fn takes(&self, id: &str) -> bool {
+        self.set.sections.contains(id) || self.shared.contains_key(id)
+    }
+
+    /// Only what is taken from the solve of [`SolvedAgain::line`].
+    pub fn keep(&self, shapes: &mut Vec<SectionShape>) {
+        shapes.retain(|s| self.takes(&s.section));
+        for s in shapes.iter_mut() {
+            let Some(at) = self.shared.get(&s.section) else {
+                continue;
+            };
+            let section = self.line.sections.iter().find(|x| x.id == s.section);
+            let points = section.into_iter().flat_map(|x| &x.points);
+            for (p, strings) in points.zip(&mut s.strings) {
+                if !at.contains(&p.structure) {
+                    strings.clear();
+                }
+            }
+            s.lifted.retain(|l| at.contains(&l.structure));
+        }
+    }
+
+    /// [`SolvedAgain::line`] with each route's own parameters still, `line`
+    /// the whole one.
+    pub fn with_own_sets<'a>(&'a self, line: &'a Line) -> &'a Line {
+        self.part.as_ref().unwrap_or(line)
+    }
 }
 
 /// The sets each section of `line` takes from its own routes besides the one it
@@ -418,40 +456,115 @@ pub fn solves_again(
     on: &dyn Fn(&ohl_line::Section) -> bool,
     flexible: bool,
 ) -> Vec<SolvedAgain> {
-    let mut sets = again_of_own_routes(line);
+    let sets = again_of_own_routes(line).into_iter();
+    solves_of(line, on, flexible, sets.map(|s| (s, BTreeMap::new())))
+}
+
+/// [`solves_again`] for a check of the strings: with the assemblies that hold a
+/// section of a set together with one that does not take it. Only one of the
+/// two carries the assembly's strings in its solution (the first), so they are
+/// taken from that one under the sets of both.
+///
+/// Expected cost: as [`solves_again`]'s, and a pass over the sections' points.
+pub fn solves_again_of_strings(
+    line: &Line,
+    on: &dyn Fn(&ohl_line::Section) -> bool,
+    flexible: bool,
+) -> Vec<SolvedAgain> {
+    let mut sets = again(line);
     if sets.is_empty() {
+        return Vec::new();
+    }
+    let own = line.parameter_sets().own;
+    let of_own: BTreeMap<usize, Again> = (again_of_own_routes(line).into_iter())
+        .map(|s| (s.set, s))
+        .collect();
+    let together = held_together(line);
+    let mut shared: BTreeMap<usize, BTreeMap<String, BTreeSet<String>>> = BTreeMap::new();
+    for (structure, sections) in &together {
+        let of_both: BTreeSet<usize> = sections.iter().flat_map(|&k| &own[k]).copied().collect();
+        for &k in sections {
+            for i in of_both.iter().filter(|i| !own[k].contains(i)) {
+                let at = shared.entry(*i).or_default();
+                let at = at.entry(line.sections[k].id.clone()).or_default();
+                at.insert((*structure).to_owned());
+            }
+        }
+    }
+    for set in &mut sets {
+        set.sections = (of_own.get(&set.set)).map_or_else(BTreeSet::new, |s| s.sections.clone());
+    }
+    let sets = (sets.into_iter()).map(|s| {
+        let shared = shared.remove(&s.set).unwrap_or_default();
+        (s, shared)
+    });
+    solves_of(line, on, flexible, sets)
+}
+
+/// The sections (their places) that share an assembly at a structure, with the
+/// structure.
+///
+/// Expected cost: a pass over the sections' points.
+pub(crate) fn held_together(line: &Line) -> Vec<(&str, BTreeSet<usize>)> {
+    let mut out = Vec::new();
+    for group in ohl_line::solve::coupled_groups(line) {
+        let mut at: BTreeMap<&str, BTreeSet<usize>> = BTreeMap::new();
+        for &k in &group {
+            for p in &line.sections[k].points {
+                at.entry(p.structure.as_str()).or_default().insert(k);
+            }
+        }
+        out.extend(at.into_iter().filter(|(_, on)| on.len() > 1));
+    }
+    out
+}
+
+/// The solves of `sets`, each with the strings it takes of sections that are
+/// not its own ([`SolvedAgain::shared`]), of the sections `on` says.
+fn solves_of(
+    line: &Line,
+    on: &dyn Fn(&ohl_line::Section) -> bool,
+    flexible: bool,
+    sets: impl Iterator<Item = (Again, BTreeMap<String, BTreeSet<String>>)>,
+) -> Vec<SolvedAgain> {
+    let mut sets = sets.peekable();
+    if sets.peek().is_none() {
         return Vec::new();
     }
     let taken: BTreeSet<&str> = (line.sections.iter())
         .filter(|s| on(s))
         .map(|s| s.id.as_str())
         .collect();
-    for set in &mut sets {
-        set.sections.retain(|id| taken.contains(id.as_str()));
-    }
-    sets.retain(|set| !set.sections.is_empty());
     let of_line = line.parameter_sets();
-    let under = |set: &Again| {
+    let part = |set: &Again, shared: &BTreeMap<String, BTreeSet<String>>| {
         if flexible {
-            return line.with_parameters(&set.parameters);
+            return None;
         }
         // Only the sections asked for are this set's here.
+        let of_set = |id: &String| set.sections.contains(id) || shared.contains_key(id);
         let mut only = of_line.clone();
         only.governing_set = (line.sections.iter())
-            .map(|s| match set.sections.contains(&s.id) {
+            .map(|s| match of_set(&s.id) {
                 true => set.set,
                 false => usize::MAX,
             })
             .collect();
-        let part = SetParts::new(line, &only).part(set.set);
-        (part.as_ref().map_or(line, |p| &p.line)).with_parameters(&set.parameters)
+        SetParts::new(line, &only).part(set.set).map(|p| p.line)
     };
-    (sets.into_iter())
-        .map(|set| SolvedAgain {
-            line: under(&set),
-            set,
+    sets.filter_map(|(mut set, mut shared)| {
+        set.sections.retain(|id| taken.contains(id.as_str()));
+        shared.retain(|id, _| taken.contains(id.as_str()));
+        (!set.sections.is_empty() || !shared.is_empty()).then(|| {
+            let part = part(&set, &shared);
+            SolvedAgain {
+                line: (part.as_ref().unwrap_or(line)).with_parameters(&set.parameters),
+                set,
+                part,
+                shared,
+            }
         })
-        .collect()
+    })
+    .collect()
 }
 
 /// The line section `k` of `line` (indexed by `index`) is solved on by itself
@@ -477,6 +590,37 @@ pub(crate) fn joined_to_another_set(line: &Line, flexible: bool) -> BTreeSet<Str
     (coupled(line, &sets.own, flexible).into_iter())
         .map(|k| line.sections[k].id.clone())
         .collect()
+}
+
+/// What a check of each section by itself leaves out of its sections `checked`
+/// (ids, in the line's order) that are [`joined_to_another_set`]; `worse`: what
+/// what joins them can then do. None: no such section.
+///
+/// Expected cost: as [`joined_to_another_set`].
+pub(crate) fn joined_note(
+    line: &Line,
+    mut checked: Vec<&str>,
+    flexible: bool,
+    worse: &str,
+) -> Option<String> {
+    let joined = joined_to_another_set(line, flexible);
+    checked.retain(|id| joined.contains(*id));
+    let how = if flexible {
+        "is held with another one by a structure that gives way, or joined to it"
+    } else {
+        "is joined to another one"
+    };
+    (!checked.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: each of section(s) {} {how} by an assembly, a spacer or a \
+             jumper, and the two can be under different routes' parameters at the same time; each \
+             solve has both under one set. Left out: the two each under its own route's \
+             parameters. Why it can be unsafe: what joins them then weighs or moves otherwise and \
+             can {worse} than in any of the solves. Safe: the same parameters on the routes that \
+             meet (Criteria › Parameters per route)",
+            crate::solve_notes::named(&checked)
+        )
+    })
 }
 
 #[cfg(test)]

@@ -139,13 +139,14 @@ the plan and the profile while the window is open.
 | **From** | — | where the limit comes from: *string* (its own or its library entry's), *string / 2* (its rating divided by the rule's strength factor 2), *string (design value)* (a rating stated as a design value: compared as given) or *rule* |
 | **Usage [%]** | % | value / limit (none for uplift) |
 | **Verdict** | — | *pass* or *fail* |
+| **Parameters** | — | only on a line with sections on routes of different [parameters](route-parameters.md): under which ones the row was found, the worst of those its routes give (since 2026-12-31). The views draw such a section under its first route's |
 
 **Export CSV…** writes the rows shown (`string-checks-table.csv`);
 **Full report (CSV)…** (`string-checks.csv`) every row with every field —
 section, point, the strength factor of a load row (`strength_factor`,
-1.0 without one; 1.0 for a design value), forces in N, the point, and
-last `rating` (*failing_load*, *design_value*, *failing_load_not_stated*)
-— as `ohl strings` writes it. The
+1.0 without one; 1.0 for a design value), forces in N, the point,
+`rating` (*failing_load*, *design_value*, *failing_load_not_stated*) and
+last `parameters` — as `ohl strings` writes it. The
 results are marked *out of date* when the line changes
 ([Results out of date](desktop-app.md#results-out-of-date)).
 

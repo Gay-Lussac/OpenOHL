@@ -576,8 +576,29 @@ modelled for), the envelope may miss the mixed state.
   > same time: each solve has both under one; *why it can be unsafe:* what joins
   > them then weighs or moves otherwise and can pull a wire tighter than in any of the
   > solves; *what makes it safe:* the same parameters on the routes that meet.
-- **Every other result** (the drawn wires, the tables, the profile, the
-  strings, the internal clearances, the clearance zones
+- **The string check** (since 2026-12-31; before, each section under its first
+  route's set alone, said as not on the safe side;
+  `ohl_clearance::strings::worst_of_sets`): the strings and posts of a section
+  whose own routes give several sets are checked again under each one it is not
+  drawn with, against the limits of that set's version of the string where a
+  route has one. Of each limit of a string, weather case and rule the worst is
+  kept, once, and its set is named. *Conservative:* the solve the wires are drawn
+  with is among them.
+  - An **assembly that holds two sections** of different sets is taken under
+    the sets of both: only one of the two has its strings in its solution.
+  - A **fixed post** is loaded again where its wire, or a wire a jumper of it
+    hangs from, is under the other set: the jumpers there again in every
+    combination of their sets (at most 64, as above), as each of them moves with
+    the wire it hangs from. A post reached by none of these wires has its
+    combinations already and is not computed twice.
+
+  > **NOT ON THE SAFE SIDE** (where two sections are joined, as for the wire
+  > tensions) — *what is left out:* the two each under its own route's set at the
+  > same time; *why it can be unsafe:* what joins them then weighs or moves
+  > otherwise and can pull a string harder or swing it further than in any of the
+  > solves; *what makes it safe:* the same parameters on the routes that meet.
+- **Every other result** (the drawn wires, the tables, the profile,
+  the internal clearances, the clearance zones
   and the vegetation, the thermal rating) takes each section's governing
   set's solve. A check says so, **NOT ON THE SAFE SIDE**, with the sections
   it concerns: *what is left out:* the other sets of their routes; *why it

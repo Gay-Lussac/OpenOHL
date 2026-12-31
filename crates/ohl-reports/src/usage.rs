@@ -351,7 +351,7 @@ fn section_words(line: &Line, id: &str) -> String {
 
 /// A string's row in words.
 fn string_words(r: &StringRow) -> String {
-    match r.measure {
+    let words = match r.measure {
         Measure::Uplift => format!("{}: {:.2} kN", r.uplift_words(), r.value / 1000.0),
         m if m.is_force() => format!(
             "{} {:.2} kN of {:.2} kN",
@@ -360,7 +360,8 @@ fn string_words(r: &StringRow) -> String {
             r.limit / 1000.0
         ),
         m => format!("{} {:.1}° of {:.1}°", m.describe(), r.value, r.limit),
-    }
+    };
+    words + &r.under_words()
 }
 
 fn strings(line: &Line, report: &StringReport, rules: &[StringRule], out: &mut Usage) {

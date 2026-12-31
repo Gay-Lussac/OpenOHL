@@ -541,24 +541,12 @@ pub fn worst_of_sets(
             crate::solve_notes::named(&several)
         ));
     }
-    let joined = crate::parameter_sets::joined_to_another_set(line, flexible);
-    checked.retain(|id| joined.contains(*id));
-    if !checked.is_empty() {
-        let how = if flexible {
-            "is held with another one by a structure that gives way, or joined to it"
-        } else {
-            "is joined to another one"
-        };
-        notes.push(format!(
-            "NOT ON THE SAFE SIDE: each of section(s) {} {how} by an assembly, a spacer or a \
-             jumper, and the two can be under different routes' parameters at the same time; each \
-             solve has both under one set. Left out: the two each under its own route's \
-             parameters. Why it can be unsafe: what joins them then weighs or moves otherwise and \
-             can pull a wire tighter than in any of the solves. Safe: the same parameters on the \
-             routes that meet (Criteria › Parameters per route)",
-            crate::solve_notes::named(&checked)
-        ));
-    }
+    notes.extend(crate::parameter_sets::joined_note(
+        line,
+        checked,
+        flexible,
+        "pull a wire tighter",
+    ));
     out.notes.extend(notes);
     out
 }

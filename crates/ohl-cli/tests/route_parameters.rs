@@ -286,6 +286,68 @@ fn the_wire_tensions_keep_the_worst_set() {
     }
 }
 
+/// The string check (2026-12-31; before, under the first route's set alone,
+/// said to be not on the safe side): each string's largest swing under either
+/// set, whichever is the line's, with the set in the table and the file.
+#[test]
+fn the_string_check_keeps_the_worst_set() {
+    let dir = folder("string-sets");
+    std::fs::write(
+        dir.join("rules.ohlr"),
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"invented\"\n\
+         [[string_rule]]\nname = \"swing\"\nstrings = \"suspension\"\nload = false\n\
+         max_swing_deg = 80\n",
+    )
+    .unwrap();
+    let run = |name: &str, line: ObliqueLaw, main: Option<ObliqueLaw>| {
+        let file = example(&dir, name, line, main);
+        let csv = dir.join(format!("{name}.csv"));
+        let (_, out, err) = common::ohl_status(&[
+            "strings".as_ref(),
+            file.as_os_str(),
+            "--weather".as_ref(),
+            dir.join("cases.ohlwc").as_os_str(),
+            "--rules".as_ref(),
+            dir.join("rules.ohlr").as_os_str(),
+            "--csv".as_ref(),
+            csv.as_os_str(),
+        ]);
+        assert!(!err.contains("error:"), "{out}{err}");
+        let table = std::fs::read_to_string(&csv).unwrap();
+        (column(&table, 10, &|r| r[7] == "swing"), table, out)
+    };
+    let sorted = |mut of: Vec<f64>| {
+        of.sort_by(f64::total_cmp);
+        of
+    };
+    let (projected, table, said) = run("projected", Projected, None);
+    let (cross, _, _) = run("cross", CrossFlow, None);
+    assert!(
+        !said.contains("parameters") && !projected.is_empty(),
+        "{said}"
+    );
+    let projected = sorted(projected);
+    let more = projected.iter().zip(sorted(cross));
+    assert!(more.clone().all(|(p, c)| *p > c + 0.5), "{table}");
+    for (name, line, main, of) in [
+        ("both", Projected, CrossFlow, "the line's parameters"),
+        ("round", CrossFlow, Projected, "route main's parameters"),
+    ] {
+        let (both, table, said) = run(name, line, Some(main));
+        assert_eq!(sorted(both), projected, "{name}");
+        let named = |r: &&str| r.contains(",swing,") && r.ends_with(of);
+        assert_eq!(
+            table.lines().filter(named).count(),
+            projected.len(),
+            "{table}"
+        );
+        let words = format!(", under {of}");
+        let rows = said.lines().filter(|l| l.ends_with(&words)).count();
+        assert!(rows >= projected.len(), "{said}");
+        assert!(!said.contains("the first route's only"), "{said}");
+    }
+}
+
 /// Two wires each under its own route's set (2026-12-25; before, only said to
 /// be left out): S1 and S2 beside each other on the same towers, the wind from
 /// 45° swinging the one more under the projected area than the other under the

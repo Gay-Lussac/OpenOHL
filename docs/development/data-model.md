@@ -2531,7 +2531,10 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   window shows it above the results, `ohl strings` prints it as a
   warning; the CSV gains `strength_factor` after
   `limit_from` (the factor of a force row, empty for the others) and,
-  since 2026-12-08, `rating` last. A rule
+  since 2026-12-08, `rating`, and since 2026-12-31, last, `parameters` (the
+  set of parameters the row is the worst under, `StringRow::under`; empty for a
+  string of one set). `strings::check` takes one set per section;
+  `strings::check_one_set` per set and `strings::worst_of_sets` take all. A rule
   file with a strength factor is written as **version 2**
   (`RuleSet::written_version`), one without as before.
 - **Internal clearance rules** (2026-10-25, additive): a rule file may

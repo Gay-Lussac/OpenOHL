@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (the string check under every set a section's routes give)
+
+Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). Only lines with sections on routes of
+different parameters, or of different versions of a wire type or an insulator; every other result is the same.
+
+- **What was wrong:** the string check took the strings of such a section under its first route's parameters alone. It said so, not on the safe
+  side, but a string could pass that is overloaded, or swings too far, under the other route's.
+- **Now** they are checked under every set the section's routes give, as the wire tensions are since 2026-12-30. Each limit of a string, weather
+  case and rule keeps the worst, and the row names its parameters: a column in the window, `parameters` as the last column of the CSV file (added),
+  a few words in what `ohl strings` writes and in the usage report. The same in OHL-Design, on the command line and at calculation levels 3 and 4.
+- **A string between two sections** of different sets is in the result once, the worst of both sections' sets (before, under one's alone, as the
+  solution of only one of the two has it).
+- **Fixed posts:** a post is computed again only where its wire, or one a jumper of it hangs from, is under another set; its jumpers are then again under
+  every combination of their sets. The other posts have theirs since 2026-12-29 and are not computed twice.
+- **The mark** that only one route's parameters are taken is gone. In its place, only where two sections of different sets are joined: each solve has
+  both under one set, which is not on the safe side.
+- **Not changed:** the internal clearances, the clearance zones and the thermal rating still take the first route's and say so.
+- **Time:** [measured](performance.md#the-string-check-under-every-parameter-set-2026-12-31) on a country.
+
 ## 2026-12-31 (OHL-Server: the rights when what they name gets another id)
 
 Built, in active development (not approved yet). [Guide](../user-guide/ohl-server.md#when-what-they-name-gets-another-id).

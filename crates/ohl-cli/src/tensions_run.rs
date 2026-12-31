@@ -251,13 +251,7 @@ fn under_one_set(
         |r| r.calculation,
         level,
     );
-    for s in &mut solved {
-        s.rigid.retain(|x| on(&x.section));
-        s.flexible
-            .iter_mut()
-            .for_each(|f| f.retain(|x| on(&x.section)));
-        s.failed.retain(|(id, _)| on(id));
-    }
+    solved.iter_mut().for_each(|s| s.keep(on));
     let check = |solves: Vec<(&str, _, &[ohl_line::solve::SectionShape])>| {
         let rules = &set.tension_rules;
         tension::check_one_set(line, &l.library, &solves, rules, &Default::default())

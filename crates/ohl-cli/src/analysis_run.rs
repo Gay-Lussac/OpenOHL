@@ -591,6 +591,15 @@ pub(crate) struct RuleSolve {
     pub failed: Vec<(String, String)>,
 }
 
+impl RuleSolve {
+    /// Only the sections `on` says (by id).
+    pub(crate) fn keep(&mut self, on: &dyn Fn(&str) -> bool) {
+        self.rigid.retain(|x| on(&x.section));
+        (self.flexible.iter_mut()).for_each(|f| f.retain(|x| on(&x.section)));
+        self.failed.retain(|(id, _)| on(id));
+    }
+}
+
 /// The chosen weather cases (the line gets the file's condition cases).
 pub(crate) fn cases(c: &CaseArgs, line: &mut Line) -> Result<Vec<WeatherCase>, String> {
     let set = WeatherCases::load(&c.weather)?;

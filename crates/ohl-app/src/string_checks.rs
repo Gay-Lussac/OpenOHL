@@ -18,8 +18,11 @@
 use crate::check_ui::ticks;
 
 use eframe::egui;
+use ohl_clearance::calculation::Calc;
+use ohl_clearance::parameter_sets::{SolvedAgain, solves_again_of_strings};
 use ohl_clearance::rules::{PresetCheck, RuleSet};
 use ohl_clearance::strings::{self, Measure, Source, StringKind, StringReport, StringRule};
+use ohl_line::solve::SectionShape;
 
 use crate::check_help as help;
 use crate::check_ui;
@@ -105,6 +108,192 @@ impl check_ui::WindowRule for StringRule {
     }
 }
 
+/// The solves of the wires under one parameter set ([`OneSet::solve`]).
+struct OneSet<'a> {
+    library: &'a ohl_cables::Library,
+    rules: &'a [StringRule],
+    cases: &'a [ohl_weather::WeatherCase],
+    /// Each weather case (its place) once per calculation its rules ask.
+    plan: &'a [(usize, Calc)],
+    on: &'a RunOn,
+    cancel: &'a ohl_core::budget::CancelToken,
+}
+
+/// A weather case (its place) solved by one calculation: the sections and the
+/// fixed posts' loads (their ratings).
+struct Solve {
+    case: usize,
+    calc: Calc,
+    shapes: Vec<SectionShape>,
+    posts: Vec<ohl_line::post::PostLoad>,
+}
+
+/// What [`OneSet::solve`] gives.
+#[derive(Default)]
+struct Solves {
+    /// The rigid solves.
+    solves: Vec<Solve>,
+    /// Those at calculation level 3 or 4.
+    at_level: Vec<Solve>,
+    /// The sections not solved.
+    notes: Vec<String>,
+    tally: ohl_loads::LevelTally,
+}
+
+/// What [`OneSet::check`] gives.
+struct OneSetReport {
+    report: StringReport,
+    /// The largest change of level 3 or 4 against rigid, in words.
+    change: Option<String>,
+}
+
+/// The sections of a line solved in a weather case.
+type Sections = Vec<Result<SectionShape, ohl_line::LineError>>;
+
+impl OneSet<'_> {
+    /// The sections `takes` says of `line` (each under one set) solved in each
+    /// case at the calculation level `at`; at level 2 by `rigid`.
+    fn solve(
+        &self,
+        line: &ohl_line::Line,
+        at: &ohl_loads::CheckLevel,
+        takes: &dyn Fn(&str) -> bool,
+        rigid: &dyn Fn(&ohl_line::Line, &ohl_weather::WeatherCase) -> Sections,
+    ) -> Result<Solves, String> {
+        let mut out = Solves::default();
+        let budget = ohl_loads::default_budget().cancel_token(self.cancel.clone());
+        for &(k, calc) in self.plan {
+            if self.cancel.is_cancelled() {
+                return Err("cancelled".into());
+            }
+            let case = &self.cases[k];
+            let line = ohl_clearance::calculation::line_for(line, calc);
+            let label = ohl_clearance::calculation::label(&case.name, calc);
+            let (still, level3) = if at.setup.is_some() {
+                let s = at.solve(&line, self.library, case, &budget);
+                out.tally.add(&s);
+                let f = s.flexible().map(<[_]>::to_vec);
+                (s.rigid, f)
+            } else {
+                (rigid(&line, case), None)
+            };
+            let mut keep = |results: Sections, what: &str| {
+                let (mut shapes, failed) = self.on.exact_of(&line, results);
+                let failed = failed.into_iter().filter(|(id, _)| takes(id));
+                out.notes.extend(failed.map(|(id, e)| {
+                    format!(
+                        "{}: \"{label}\"{what}: section {id} not solved: {e}",
+                        ohl_clearance::not_checked::MARK
+                    )
+                }));
+                shapes.retain(|s| takes(&s.section));
+                Solve {
+                    case: k,
+                    calc,
+                    shapes,
+                    posts: Vec::new(),
+                }
+            };
+            out.solves.push(keep(still, ""));
+            if let Some(f) = level3 {
+                let tag = format!(" (level {})", at.level.number());
+                out.at_level.push(keep(f, &tag));
+            }
+        }
+        Ok(out)
+    }
+
+    /// The fixed posts' loads of the line as drawn put to its solves, and what
+    /// the check does not look at taken out of them; the jumpers whose own pull
+    /// is missing added to `own_pull`.
+    fn held(
+        &self,
+        line: &ohl_line::Line,
+        solves: &mut Solves,
+        own_pull: &mut ohl_loads::own_pull::OwnPull,
+    ) {
+        let on = self.on;
+        for s in solves.solves.iter_mut().chain(&mut solves.at_level) {
+            let case = &self.cases[s.case];
+            let line = ohl_clearance::calculation::line_for(line, s.calc);
+            own_pull.add(&line, self.library, case, &case.name, s.shapes.iter());
+            if !on.reads_targets() {
+                s.shapes.retain(|s| on.checks(&s.section));
+            }
+            s.posts = ohl_loads::post_sets::post_loads(&line, self.library, case, &s.shapes);
+            if on.reads_targets() {
+                // The strings and posts of the sections checked, with what the
+                // others put on them.
+                let held = on.strings(&line, &s.shapes);
+                for shape in &mut s.shapes {
+                    on.keep_strings(&line, shape, &held);
+                }
+                s.posts.retain(|p| on.checks_post(&line, p));
+            }
+        }
+    }
+
+    /// [`OneSet::held`] of the sections of `line` solved `again` under another
+    /// set of theirs, beside those `drawn`: the posts that they reach.
+    fn held_again(
+        &self,
+        line: &ohl_line::Line,
+        again: &SolvedAgain,
+        solves: &mut Solves,
+        drawn: &Solves,
+        own_pull: &mut ohl_loads::own_pull::OwnPull,
+    ) {
+        let on = self.on;
+        let mut posts = strings::PostsAgain::of(line, again);
+        for (theirs, drawn) in [
+            (&mut solves.solves, &drawn.solves),
+            (&mut solves.at_level, &drawn.at_level),
+        ] {
+            for s in theirs {
+                again.keep(&mut s.shapes);
+                let same = |d: &&Solve| (d.case, d.calc) == (s.case, s.calc);
+                let beside = (drawn.iter().find(same)).map_or(&[][..], |d| &d.shapes);
+                let (case, of) = (&self.cases[s.case], [beside, &s.shapes]);
+                s.posts = posts.loads(self.library, case, s.calc, of, own_pull);
+                if on.reads_targets() {
+                    let mut held = on.strings(line, beside);
+                    held.extend(on.strings(&again.line, &s.shapes));
+                    for shape in &mut s.shapes {
+                        on.keep_strings(&again.line, shape, &held);
+                    }
+                    s.posts.retain(|p| on.checks_post(line, p));
+                }
+            }
+        }
+    }
+
+    /// The check of `line` (each section under one set) by the solves
+    /// `solves`, at calculation level 3 or 4 the worse of these and `at_level`.
+    fn check(
+        &self,
+        line: &ohl_line::Line,
+        at: &ohl_loads::CheckLevel,
+        solves: &[Solve],
+        at_level: &[Solve],
+    ) -> OneSetReport {
+        let check = |solved: &[Solve]| {
+            let name = |s: &Solve| self.cases[s.case].name.as_str();
+            let views: Vec<(&str, Calc, &[SectionShape])> = (solved.iter())
+                .map(|s| (name(s), s.calc, s.shapes.as_slice()))
+                .collect();
+            let posts: Vec<strings::PostCase> = (solved.iter())
+                .map(|s| (name(s), s.calc, s.posts.as_slice()))
+                .collect();
+            strings::check_one_set(line, &views, &posts, self.rules, &Default::default())
+        };
+        let (mut report, mut change) = (check(solves), None);
+        if at.setup.is_some() {
+            (report, change) = strings::envelope(report, check(at_level), at.level.number());
+        }
+        OneSetReport { report, change }
+    }
+}
+
 impl StringChecksWindow {
     /// Starts a check: each weather case of the rules solved in the
     /// background (as the line is), every string checked.
@@ -156,19 +345,6 @@ impl StringChecksWindow {
             // At level 3 the structures set up once for every case.
             let at = level.prepare(line, &library, &cases);
             let flexible = at.setup.is_some();
-            let mut tally = ohl_loads::LevelTally::default();
-            let budget = ohl_loads::default_budget().cancel_token(cancel.clone());
-            // Per solve (rigid, level 3): the sections and the fixed
-            // posts' loads (their ratings) of each case and calculation.
-            type Solved = Vec<(
-                String,
-                ohl_clearance::calculation::Calc,
-                Vec<ohl_line::solve::SectionShape>,
-                Vec<ohl_line::post::PostLoad>,
-            )>;
-            let (mut solved, mut at_level): (Solved, Solved) = (Vec::new(), Vec::new());
-            // The jumpers whose own pull is missing (2026-12-29).
-            let mut own_pull = ohl_loads::own_pull::OwnPull::default();
             // Each case once per calculation its rules ask (2026-11-01).
             let names: Vec<&str> = cases.iter().map(|c| c.name.as_str()).collect();
             let plan = ohl_clearance::calculation::solves(
@@ -177,76 +353,44 @@ impl StringChecksWindow {
                 |r, c| r.applies(c),
                 |r| r.calculation,
             );
-            for (k, calc) in plan {
-                if cancel.is_cancelled() {
-                    return Err("cancelled".into());
-                }
-                let case = &cases[k];
-                let line = ohl_clearance::calculation::line_for(line, calc);
-                let label = ohl_clearance::calculation::label(&case.name, calc);
-                let (rigid, level3) = if flexible {
-                    let s = at.solve(&line, &library, case, &budget);
-                    tally.add(&s);
-                    let f = s.flexible().map(<[_]>::to_vec);
-                    (s.rigid, f)
-                } else {
-                    (local.sections(&line, &library, case), None)
-                };
-                let mut keep_shapes =
-                    |results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
-                     what: &str| {
-                        own_pull.add(&line, &library, case, &case.name, results.iter().flatten());
-                        let (mut shapes, failed) = on.exact_of(&line, results);
-                        notes.extend(failed.into_iter().map(|(id, e)| {
-                            format!(
-                                "{}: \"{label}\"{what}: section {id} not solved: {e}",
-                                ohl_clearance::not_checked::MARK
-                            )
-                        }));
-                        if !on.reads_targets() {
-                            shapes.retain(|s| on.checks(&s.section));
-                        }
-                        let mut posts =
-                            ohl_loads::post_sets::post_loads(&line, &library, case, &shapes);
-                        if on.reads_targets() {
-                            // The strings and posts of the sections checked,
-                            // with what the others put on them.
-                            let held = on.strings(&line, &shapes);
-                            for s in &mut shapes {
-                                on.keep_strings(&line, s, &held);
-                            }
-                            posts.retain(|p| on.checks_post(&line, p));
-                        }
-                        (case.name.clone(), calc, shapes, posts)
-                    };
-                solved.push(keep_shapes(rigid, ""));
-                if let Some(f) = level3 {
-                    at_level.push(keep_shapes(f, &format!(" (level {})", at.level.number())));
-                }
-            }
-            let check = |solved: &Solved| {
-                let views: Vec<(
-                    &str,
-                    ohl_clearance::calculation::Calc,
-                    &[ohl_line::solve::SectionShape],
-                )> = solved
-                    .iter()
-                    .map(|(n, c, s, _)| (n.as_str(), *c, s.as_slice()))
-                    .collect();
-                let post_views: Vec<strings::PostCase> = solved
-                    .iter()
-                    .map(|(n, c, _, p)| (n.as_str(), *c, p.as_slice()))
-                    .collect();
-                strings::check(line, &views, &post_views, &rules, &Default::default())
+            let run = OneSet {
+                library: &library,
+                rules: &rules,
+                cases: &cases,
+                plan: &plan,
+                on: &on,
+                cancel: &cancel,
             };
-            let mut report = check(&solved);
-            on.drop_free_posts(line, &mut report.notes);
-            let mut change = None;
-            if flexible {
-                let mut flexible = check(&at_level);
-                on.drop_free_posts(line, &mut flexible.notes);
-                (report, change) = strings::envelope(report, flexible, at.level.number());
+            // The jumpers whose own pull is missing (2026-12-29).
+            let mut own_pull = ohl_loads::own_pull::OwnPull::default();
+            let kept = |line: &ohl_line::Line, case: &ohl_weather::WeatherCase| {
+                local.sections(line, &library, case)
+            };
+            let mut drawn = run.solve(line, &at, &|_| true, &kept)?;
+            run.held(line, &mut drawn, &mut own_pull);
+            let mut report = run.check(line, &at, &drawn.solves, &drawn.at_level);
+            on.drop_free_posts(line, &mut report.report.notes);
+            // The sections on routes of different parameters under each other
+            // set (2026-12-31), solved on the part of the line they read; of
+            // the other routes' those whose strings are looked at.
+            let takes = |s: &ohl_line::Section| on.exact(&s.id) && on.takes(&s.id);
+            let mut others = Vec::new();
+            for again in solves_again_of_strings(line, &takes, flexible) {
+                let at = level.prepare(&again.line, &library, &cases);
+                let once = |line: &ohl_line::Line, case: &ohl_weather::WeatherCase| {
+                    ohl_line::solve::solve_line(line, &library, case)
+                };
+                let theirs = |id: &str| again.takes(id);
+                let mut under = run.solve(&again.line, &at, &theirs, &once)?;
+                run.held_again(line, &again, &mut under, &drawn, &mut own_pull);
+                let mut found = run.check(&again.line, &at, &under.solves, &under.at_level);
+                (found.report.notes).extend(at.notes(&under.tally, None));
+                found.report.notes.extend(under.notes);
+                others.push((again.set, found.report));
             }
+            let (tally, change) = (drawn.tally, report.change);
+            notes.extend(drawn.notes);
+            let mut report = strings::worst_of_sets(line, report.report, others, &rules, flexible);
             notes.extend(at.notes(&tally, change.clone()));
             // The jumpers' loads where they are estimated (2026-12-28).
             notes.extend(ohl_loads::jumper_notes::estimate_note(line, &|s| {
@@ -553,14 +697,15 @@ impl StringChecksWindow {
         let worst = report.report.rows.first();
         let text = match worst {
             Some(r) if failed > 0 => format!(
-                "✖ {failed} limit{} beyond — worst {} {}: {} {}, rule {}, case {}",
+                "✖ {failed} limit{} beyond — worst {} {}: {} {}, rule {}, case {}{}",
                 if failed == 1 { "" } else { "s" },
                 r.structure,
                 r.string,
                 r.measure.describe(),
                 against(r),
                 report.rules[r.rule].name,
-                r.case
+                r.case,
+                r.under_words()
             ),
             Some(_) => format!(
                 "✔ Every string within its limits ({} limits × strings × cases)",
@@ -592,21 +737,23 @@ impl StringChecksWindow {
         // Built once per answer, not every frame.
         let key = (self.common.job.generation, report.report.rows.len());
         let rows = self.common.rows.get_or_build(key, || table_rows(report));
-        if let Some(k) = check_ui::ResultTable::new(
-            "string-check-rows",
-            vec![
-                Col::text("String"),
-                Col::text("Kind"),
-                Col::text("Rule"),
-                Col::text("Case"),
-                Col::text("Check"),
-                Col::num("Value"),
-                Col::num("Limit"),
-                Col::text("From"),
-                Col::num("Usage [%]"),
-                Col::text("Verdict"),
-            ],
-        )
+        let mut columns = vec![
+            Col::text("String"),
+            Col::text("Kind"),
+            Col::text("Rule"),
+            Col::text("Case"),
+            Col::text("Check"),
+            Col::num("Value"),
+            Col::num("Limit"),
+            Col::text("From"),
+            Col::num("Usage [%]"),
+            Col::text("Verdict"),
+        ];
+        // The set each worst is under, on a line with such sections.
+        if several_sets(&report.report) {
+            columns.push(Col::text("Parameters"));
+        }
+        if let Some(k) = check_ui::ResultTable::new("string-check-rows", columns)
         .rows_kept(rows)
         .group_by(&[2, 3, 0, 4])
         .csv("string-checks-table.csv")
@@ -625,9 +772,15 @@ impl StringChecksWindow {
     }
 }
 
+/// Whether some row is of a string on routes of different parameters.
+fn several_sets(report: &StringReport) -> bool {
+    report.rows.iter().any(|r| r.under.is_some())
+}
+
 /// The results table's rows: one per limit × string × case.
 fn table_rows(report: &Report) -> Vec<check_ui::Row> {
     use check_ui::Cell;
+    let several = several_sets(&report.report);
     report
         .report
         .rows
@@ -651,8 +804,9 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                     Cell::num(Some(100.0 * r.usage), 1),
                 ),
             };
+            let under = r.under.as_deref().unwrap_or_default();
             check_ui::Row::new(
-                vec![
+                [
                     Cell::text(format!("{} {}", r.structure, r.string)),
                     Cell::text(if r.strain { "strain" } else { "suspension" }),
                     Cell::text(&rule.name),
@@ -663,7 +817,10 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                     Cell::text(limit_from(r, rule)),
                     usage.bad(!r.pass),
                     Cell::text(if r.pass { "pass" } else { "fail" }).bad(!r.pass),
-                ],
+                ]
+                .into_iter()
+                .chain(several.then(|| Cell::text(under)))
+                .collect(),
                 !r.pass,
             )
         })

@@ -650,3 +650,95 @@ fn the_wire_tensions_window_keeps_the_worst_set() {
         assert!(r.usage >= two.usage * (1.0 - 1e-6), "{r:?} {two:?}");
     }
 }
+
+/// The String checks window on a line whose sections are on two routes, one
+/// with a heavier wire of its own (2026-12-31; before, the first route's wire
+/// alone): each limit of a string is the worst of the whole line solved under
+/// each set, bit for bit, once, in a column that names the set; with one route
+/// worked on, the same rows of its strings; at calculation level 3 never below
+/// level 2.
+#[test]
+fn the_string_checks_window_keeps_the_worst_set() {
+    use ohl_clearance::strings::{self, StringRow, StringRule};
+    let mut m = synthetic();
+    let (own, heavy) = wires(&mut m);
+    let (main, branch) = (m.line.routes[0].id.clone(), m.line.routes[1].id.clone());
+    // S3 alone on both.
+    let at: Vec<String> = m.line.sections[2]
+        .points
+        .iter()
+        .map(|p| p.structure.clone())
+        .collect();
+    let mut line = with_set(&m.line, &own, &heavy, Some(vec![branch.clone()]));
+    for s in &mut line.structures {
+        if at.contains(&s.id) {
+            s.routes = vec![main.clone(), branch.clone()];
+        }
+        s.strings.iter_mut().for_each(|x| x.max_load = Some(2e5));
+    }
+    m.line = line.into();
+    let sets = m.line.parameter_sets();
+    assert!(sets.own[2].len() == 2, "{:?}", sets.of_section);
+    let rule = StringRule {
+        cases: vec!["glaze ice".into()],
+        max_swing_deg: Some(60.0),
+        ..StringRule::blank("invented")
+    };
+    let run = |m: &model::Model| {
+        let mut w: crate::string_checks::StringChecksWindow =
+            crate::check_ui::with_rules(vec![rule.clone()]);
+        w.start(m, &egui::Context::default());
+        super::calculation_level::wait(&mut w.job).unwrap()
+    };
+    let key = |r: &StringRow| (r.structure.clone(), r.string.clone(), r.measure);
+    let ice = &(m.cases.iter().find(|c| c.case.name == "glaze ice").unwrap()).case;
+    let under = |i: usize| -> Vec<StringRow> {
+        let line = m.line.with_parameters(&sets.sets[i].0);
+        let shapes: Vec<ohl_line::solve::SectionShape> =
+            (ohl_line::solve::solve_line(&line, &m.library, ice).into_iter())
+                .map(Result::unwrap)
+                .collect();
+        let solved = [("glaze ice", None, &shapes[..])];
+        let rules = std::slice::from_ref(&rule);
+        strings::check(&line, &solved, &[], rules, &Default::default()).rows
+    };
+    let each = [under(0), under(1)];
+    let whole = run(&m).report;
+    assert!(!whole.rows.is_empty());
+    let mut taken = std::collections::BTreeSet::new();
+    let mut keys = std::collections::HashSet::new();
+    for r in &whole.rows {
+        assert!(keys.insert(key(r)), "twice: {r:?}");
+        let mut sections = m.line.sections.iter();
+        let k = sections.position(|s| s.id == r.section).unwrap();
+        let of = |i: usize| each[i].iter().find(|x| key(x) == key(r)).unwrap().usage;
+        let most = (sets.own[k].iter()).map(|&i| of(i)).fold(0.0, f64::max);
+        assert_eq!(r.usage, most, "{r:?}");
+        assert_eq!(r.under.is_some(), sets.own[k].len() > 1, "{r:?}");
+        taken.extend(r.under.clone());
+    }
+    assert!(taken.contains(&sets.words(1)), "{taken:?}");
+    let said = |notes: &[String], words: &str| notes.iter().any(|n| n.contains(words));
+    assert!(!said(&whole.notes, "under the first route's only"));
+    assert!(said(&whole.notes, "kept and its parameters named"));
+
+    // The branch worked on.
+    m.set_work_routes([branch].into());
+    let part = run(&m).report;
+    let strings: std::collections::HashSet<_> = part.rows.iter().map(key).collect();
+    assert!(part.rows.iter().any(|r| r.section == "S3"));
+    let of_whole: Vec<&StringRow> = (whole.rows.iter())
+        .filter(|r| strings.contains(&key(r)))
+        .collect();
+    assert_eq!(dbg(&part.rows.iter().collect::<Vec<_>>()), dbg(&of_whole));
+    m.set_work_routes(Default::default());
+
+    // At calculation level 3 (the example's types have a pole among them).
+    m.line.solver.structures = ohl_line::StructuresInSolve::Linear;
+    let three = run(&m).report;
+    assert_eq!(three.rows.len(), whole.rows.len());
+    for r in &three.rows {
+        let two = whole.rows.iter().find(|x| key(x) == key(r)).unwrap();
+        assert!(r.usage >= two.usage * (1.0 - 1e-6), "{r:?} {two:?}");
+    }
+}

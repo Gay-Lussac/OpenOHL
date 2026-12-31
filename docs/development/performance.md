@@ -7357,3 +7357,18 @@ OHL_BENCH_FILE=country.ohl OHL_BENCH_SETS=20 OHL_BENCH_ROUTES=all OHL_BENCH_ONLY
 
 With one set for the whole line nothing is solved again. With several, only the sections on routes of different sets are. The window was held for 25 ms at
 the most, before and now: the solves run beside it.
+
+### The string check under every parameter set (2026-12-31)
+
+The strings of a section on routes of different parameters are checked under each of its routes' sets and the worst is kept. *String checks* on the same
+synthetic country, one route worked on (514 of 50 936 sections, 2 388 rows), 5 weather cases, one run each, other builds running (load 6 to 14; Apple M1 Max,
+2026-12-31); the command is the one above with `OHL_BENCH_ONLY="strings"` and `OHL_BENCH_ROUTES=one`:
+
+| Sets | Sections of the country under more than one | Before: one set per section | Now: every set |
+|---|---|---|---|
+| 1 | 0 | 0.60 s | 0.69 s |
+| 2 | 8 909 | 1.02 s | 1.14 s |
+| 20 | 12 949 | 1.12 s | 1.57 s |
+
+With one set nothing is computed again: 0.09 s apart is within what two runs beside other builds differ by. The window was held for 0.3 s with one set
+and 0.6 s with several, before and now.
