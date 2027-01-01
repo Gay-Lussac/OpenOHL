@@ -132,8 +132,8 @@ use crate::server::{
 };
 use crate::stream::{OWN_QUEUE, Own, To, Touch, Update, View};
 use crate::{
-    Change, HeldTile, ModelInfo, NetworkInfo, Op, Position, RouteInfo, RowsMsg, SavedSet,
-    ServerMsg, TileKey, random_code,
+    Change, HeldTile, ModelInfo, NetworkInfo, ON_NO_OTHER_ROUTE, ON_OTHER_ROUTES, Op, Position,
+    RouteInfo, RowsMsg, SavedSet, ServerMsg, TileKey, random_code,
 };
 pub(crate) use checks::CheckDone;
 pub(crate) use exports::ExportBack;
@@ -641,6 +641,9 @@ struct Ws {
     perimeter: f64,
     /// Its user's rights as its rows were last filtered by.
     rights: Arc<UserRights>,
+    /// How many of its objects are read without the parameters or releases of
+    /// one of their routes, as last told ([`Session::read_without`]).
+    without: usize,
     /// Protocol 5: its routes out of date as last told
     /// ([`ServerMsg::OutOfDate`]; `None`: not told yet).
     out_of_date: Option<BTreeMap<String, Stale>>,
@@ -733,7 +736,7 @@ fn near_note(n: usize) -> String {
 /// library releases of one of their routes ([`Session::read_without`]).
 fn routes_note(n: usize) -> String {
     format!(
-        "NOT ON THE SAFE SIDE: {n} object(s) also on routes not in your working set\n\
+        "NOT ON THE SAFE SIDE: {n} {ON_OTHER_ROUTES}\n\
          These sections, jumpers and structures stand on another route as well, which has \
          parameters or library releases of its own. They are read here with those of the routes \
          of your working set alone: a heavier wire, a longer string or a lower cross-arm of the \
@@ -779,7 +782,7 @@ impl Ws {
         spec: WorkingSetSpec,
         extent: Extent,
         users: BTreeMap<String, Vec<User>>,
-        perimeter: f64,
+        (perimeter, without): (f64, usize),
         rights: Arc<UserRights>,
     ) -> Self {
         let mut ws = Ws {
@@ -791,6 +794,7 @@ impl Ws {
             sent: BTreeMap::new(),
             perimeter,
             rights,
+            without,
             out_of_date: None,
             told_from: None,
         };
@@ -2345,7 +2349,7 @@ impl NetHost {
                     m.parts.follow(None);
                     m.moved = nr::Moved::default();
                 }
-                let (extent, perimeter) = match self.extent_for(&rights, spec) {
+                let (extent, read) = match self.extent_for(&rights, spec) {
                     Ok(e) => e,
                     Err((why, hidden)) => {
                         if hidden {
@@ -2365,7 +2369,7 @@ impl NetHost {
                     &mut self.stats.replica_ms,
                     started.elapsed().as_secs_f64() * 1e3,
                 );
-                let mut ws = Ws::new(spec.clone(), extent, users, perimeter, rights.clone());
+                let mut ws = Ws::new(spec.clone(), extent, users, read, rights.clone());
                 ws.sent = sent;
                 Some(ws)
             }
@@ -2482,14 +2486,16 @@ impl NetHost {
     /// The working set of `spec` as `rights` may have it, and the perimeter
     /// it is taken with: the network's (O17's C4), or none where its user
     /// may not see all that the perimeter alone takes in — left out whole
-    /// (as an export's neighbours are), counted in the notes. Refused when
+    /// (as an export's neighbours are), counted in the notes. With it how
+    /// many of its objects are read without a route ([`Ws::without`]), in the
+    /// notes too. Refused when
     /// its picks do not hold, or (`true`) when it reaches what the user may
     /// not see.
     fn extent_for(
         &mut self,
         rights: &UserRights,
         spec: &WorkingSetSpec,
-    ) -> Result<(Extent, f64), (String, bool)> {
+    ) -> Result<(Extent, (f64, usize)), (String, bool)> {
         let perimeter = self.net.perimeter().map_err(|e| (e.to_string(), false))?;
         let extent = match self.models.get_mut(&spec.model) {
             Some(m) => (m.session)
@@ -2513,7 +2519,7 @@ impl NetHost {
         if others > 0 {
             extent.summary.notes.push(routes_note(others));
         }
-        Ok((extent, perimeter))
+        Ok((extent, (perimeter, others)))
     }
 
     /// How many objects a replica of `extent` (of model `code`) reads without
@@ -2533,6 +2539,49 @@ impl NetHost {
             .collect();
         for text in notes {
             self.push(client, None, None, Some(ServerMsg::Notice { text }));
+        }
+    }
+
+    /// Counts again, after a change of model `code`, what the working sets on
+    /// it are read without ([`Ws::without`]), and tells each client whose
+    /// number differs: every set's where the change may have changed a route's
+    /// parameters or releases (`parameters`), else those in `sets` and those
+    /// holding an object of `routes` (on other routes than before).
+    ///
+    /// Expected cost: for an ordinary edit a look-up per object of `routes`
+    /// and client; else [`Session::read_without`] for each set counted.
+    fn renew_left_out(
+        &mut self,
+        code: &str,
+        parameters: bool,
+        sets: &BTreeSet<u64>,
+        routes: &BTreeSet<(Kind, String)>,
+    ) {
+        let Some(m) = self.models.get_mut(code) else {
+            return;
+        };
+        let mut told = Vec::new();
+        for (id, c) in &mut self.clients {
+            let Some(ws) = c.ws.as_mut().filter(|w| w.spec.model == code) else {
+                continue;
+            };
+            let asked = parameters
+                || sets.contains(id)
+                || routes.iter().any(|k| ws.extent.keep.contains(k));
+            if !asked {
+                continue;
+            }
+            let n = m.session.read_without(&ws.extent.keep).len();
+            if n != std::mem::replace(&mut ws.without, n) {
+                told.push((*id, n));
+            }
+        }
+        for (id, n) in told {
+            let text = match n {
+                0 => ON_NO_OTHER_ROUTE.to_owned(),
+                n => routes_note(n),
+            };
+            self.push(id, None, None, Some(ServerMsg::Notice { text }));
         }
     }
 
@@ -2908,6 +2957,8 @@ impl NetHost {
         keep(&mut self.stats.rows_whole, whole as f64);
         let mut out = Vec::new();
         let mut said: Vec<(u64, String)> = Vec::new();
+        // The sets that hold other objects than before.
+        let mut others: BTreeSet<u64> = BTreeSet::new();
         for f in sets {
             let Fed {
                 client: id,
@@ -2996,6 +3047,12 @@ impl NetHost {
             if let Some(u) = &rows.users {
                 ws.users = u.clone();
             }
+            if !rows.deletes.is_empty()
+                || (rows.puts.iter()).any(|p| !ws.sent.contains_key(&(p.kind, p.id.clone())))
+                || (new.as_ref()).is_some_and(|e| e.keep != ws.extent.keep)
+            {
+                others.insert(id);
+            }
             ws.note_sent(&rows);
             if let Some(new) = new {
                 ws.extent = new;
@@ -3036,6 +3093,9 @@ impl NetHost {
         for (id, text) in said {
             self.push(id, None, None, Some(ServerMsg::Notice { text }));
         }
+        let parameters = all
+            || (changed.iter()).any(|(k, _)| matches!(k, Kind::Route | Kind::Meta | Kind::Library));
+        self.renew_left_out(code, parameters, &others, &moved.routes);
         keep(
             &mut self.stats.rows_ms,
             started.elapsed().as_secs_f64() * 1e3,
@@ -3363,7 +3423,7 @@ impl NetHost {
                         ));
                     }
                 }
-                let (new, perimeter) = match self.extent_for(&rights, &spec) {
+                let (new, (perimeter, without)) = match self.extent_for(&rights, &spec) {
                     Ok(e) => e,
                     Err((why, hidden)) => {
                         if hidden {
@@ -3399,10 +3459,16 @@ impl NetHost {
                 ws.note_sent(&rows);
                 ws.extent = new;
                 ws.perimeter = perimeter;
+                let none_now = without == 0 && ws.without > 0;
+                ws.without = without;
                 ws.rights = rights.clone();
                 ws.spec = spec.clone();
                 ws.note_routes();
                 self.tell_left_out(client);
+                if none_now {
+                    let text = ON_NO_OTHER_ROUTE.to_owned();
+                    self.push(client, None, None, Some(ServerMsg::Notice { text }));
+                }
                 keep(
                     &mut self.stats.replica_ms,
                     started.elapsed().as_secs_f64() * 1e3,

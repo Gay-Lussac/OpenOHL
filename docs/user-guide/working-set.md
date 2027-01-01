@@ -96,7 +96,9 @@ too. Where the perimeter is left out, it reads the object as your own
 routes have it alone, **not on the safe side** (the other wire may be
 heavier and hang lower). The note says how many objects this is, never
 which route or release. Add the other route to the working set if you may
-see it; else have the checks run on the network's server.
+see it; else have the checks run on the network's server. While you are
+connected, the number is kept true: it is told again when somebody changes
+that route's parameters or releases.
 
 Both notes stand in red under what you picked, and again in the
 [Working set window](#the-working-set-window) when the set opens.

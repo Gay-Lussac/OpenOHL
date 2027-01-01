@@ -613,3 +613,22 @@ fn a_join_ending_without_an_answer_says_so() {
     assert_eq!(w.error.as_deref(), Some(crate::remote::JOIN_STOPPED));
     assert!(w.running.is_none(), "no longer waiting");
 }
+
+/// The number of objects read without one of their routes stands once, the one
+/// told last, and goes when there are none; the other notes stay.
+#[test]
+fn the_number_read_without_a_route_is_the_one_told_last() {
+    let mut n = crate::network_window::NetState::default();
+    let note = |k: usize| {
+        let on = ohl_server::ON_OTHER_ROUTES;
+        format!("NOT ON THE SAFE SIDE: {k} {on}\nThese are read without.")
+    };
+    n.tell("NOT ON THE SAFE SIDE: 3 object(s) near\nLeft out.".into());
+    n.tell(note(5));
+    n.tell(note(6));
+    assert_eq!(n.told.len(), 2);
+    assert_eq!(n.told[1], note(6));
+    n.tell(ohl_server::ON_NO_OTHER_ROUTE.into());
+    assert_eq!(n.told.len(), 1);
+    assert_eq!(n.note, Some((ohl_server::ON_NO_OTHER_ROUTE.into(), false)));
+}

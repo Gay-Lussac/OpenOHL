@@ -2200,13 +2200,15 @@ impl Session {
         // What the copy makes of them.
         let line = &self.line;
         let mut copy = line.settings_only();
-        let has = |kind: Kind, id: &str| keep.contains(&(kind, id.to_owned()));
+        let places = self.index.as_ref().expect("made for the routes");
         macro_rules! held {
             ($of:ident, $kind:expr) => {
-                copy.$of = (line.$of.iter())
-                    .filter(|x| has($kind, &x.id))
-                    .cloned()
+                let mut at: Vec<usize> = (keep.iter())
+                    .filter(|(k, _)| *k == $kind)
+                    .filter_map(|(k, id)| places.position(of_kind(*k)?, id))
                     .collect();
+                at.sort_unstable();
+                copy.$of = at.into_iter().map(|k| line.$of[k].clone()).collect();
             };
         }
         held!(routes, Kind::Route);

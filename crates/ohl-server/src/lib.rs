@@ -2235,6 +2235,14 @@ pub struct SceneSpan {
     pub max_tension: f64,
 }
 
+/// In the note on objects of a working set that are read without one of their
+/// routes: the number told last holds.
+pub const ON_OTHER_ROUTES: &str = "object(s) also on routes not in your working set";
+
+/// Told when there are none of them any more.
+pub const ON_NO_OTHER_ROUTE: &str = "Your working set is read again with the parameters and \
+     library releases of every route its objects are on.";
+
 /// Said to who may not join because the network does not know them (any
 /// more): OHL-Design then deletes what it kept of the network for them.
 pub const NOT_A_USER: &str = "is not a user of this network";

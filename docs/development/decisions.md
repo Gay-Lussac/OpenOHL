@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (what a working set is read without is told again)
+
+Built, in active development (not approved yet). [Guide](../user-guide/working-set.md#the-working-set-window). One more text among the server's notices; no protocol change.
+
+- **The number of objects also on routes that are not in the set** is counted again while a user is connected: when a route's parameters or library releases change, when an object
+  comes onto another route, and when the set holds other objects. Told only when it differs; the window shows the last one, and none when there are none left.
+- **An ordinary edit** counts nothing. A count takes 5 ms for a route of 1 700 objects and 22 ms for the largest (3 950, 458 of them also on another route), on 12 000 structures with
+  one route on a release of its own; nothing where no route has parameters or releases of its own.
+
 ## 2027-01-01 (outside libraries: another known fault replaced)
 
 Built, in active development (not approved yet). No calculation and no file format changes. Decision (2027-01-01): "Okay for the steps".

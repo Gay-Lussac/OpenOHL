@@ -106,7 +106,14 @@ impl NetState {
     /// A notice of the server: one of several lines is about the working
     /// set itself, and kept; the others are answers to the window.
     pub(crate) fn tell(&mut self, text: String) {
-        if text.contains('\n') {
+        let none = text == ohl_server::ON_NO_OTHER_ROUTE;
+        if none || text.contains(ohl_server::ON_OTHER_ROUTES) {
+            // (A number: the one told last.)
+            (self.told).retain(|t| !t.contains(ohl_server::ON_OTHER_ROUTES));
+        }
+        if none {
+            self.note = Some((text, false));
+        } else if text.contains('\n') {
             self.told.push(text);
             let more = self.told.len().saturating_sub(TOLD_KEPT);
             self.told.drain(..more);

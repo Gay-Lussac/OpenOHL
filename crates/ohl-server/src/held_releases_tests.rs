@@ -1094,8 +1094,100 @@ fn a_limited_users_results_beside_a_route_with_its_own_wire() {
         assert!(less > 0, "the neighbour's wire changes nothing here");
         assert!(of.2.contains(note), "{who}: {}", of.2);
     }
-    for hidden_name in [y.as_str(), z, "P2", "acsr", DRAKE] {
-        assert!(!hidden.2.contains(hidden_name), "{}", hidden.2);
+    let names_none = |told: &str| {
+        for hidden_name in [y.as_str(), z, "P2", "P3", "acsr", DRAKE] {
+            assert!(!told.contains(hidden_name), "{told}");
+        }
+    };
+    names_none(&hidden.2);
+
+    // While she is connected the number told is kept true: an ordinary edit
+    // says nothing, every route on one release that there is none any more,
+    // the neighbour's next one how many again; and a tower put on both routes
+    // is one more.
+    let how = NetJoin {
+        working_set: Some(WorkingSetSpec {
+            name: String::new(),
+            model: a.clone(),
+            picks: vec![Pick::Route { route: x.clone() }],
+        }),
+        file: Some(dir.join("rita-stays.ohl")),
+        ..NetJoin::default()
+    };
+    let rita = join_network(&server.invitation_for("rita"), "rita", &how, &mut |_| {}).unwrap();
+    let count = |told: &str| -> Option<usize> {
+        let line = told.lines().find(|l| l.contains(crate::ON_OTHER_ROUTES))?;
+        line.split(' ').find_map(|w| w.parse().ok())
+    };
+    let first = count(&told_now(&rita, &a)).expect("told");
+    let boss = join_network(
+        &server.invitation_for("admin"),
+        "admin",
+        &NetJoin::default(),
+        &mut |_| {},
+    )
+    .unwrap();
+    let mut id = 0;
+    let mut by_boss = |op: Op| ask(&boss, &mut id, &a, MAIN, op);
+    let pins = |route: Option<&str>| Op::UpdateLibraryPins {
+        kinds: vec!["cables".into()],
+        release: None,
+        route: route.map(str::to_owned),
+    };
+    let alone = {
+        let mut s = open();
+        let keys: Vec<_> = (s.line().structures.iter())
+            .map(|w| (ohl_session::Kind::Structure, w.id.clone()))
+            .collect();
+        let on = s.object_routes(&keys);
+        let at = on.iter().position(|r| r.iter().eq([x])).expect("a tower");
+        s.line().structure(&keys[at].1).expect("there").clone()
+    };
+    let mut p = alone.position;
+    p[2] += 0.1;
+    by_boss(moved(&alone.id, p));
+    assert_eq!(told_now(&rita, &a), "");
+    for route in [None, Some(x), Some(y), Some(z)] {
+        by_boss(pins(route.map(String::as_str)));
+    }
+    let told = told_now(&rita, &a);
+    assert!(
+        told.trim_end().ends_with(crate::ON_NO_OTHER_ROUTE),
+        "{told}"
+    );
+    names_none(&told);
+    let heavier = wires("1.130 in", "1.108 in", 0).replace("1.094 lbm/ft", "1.7 lbm/ft");
+    release("P3", heavier);
+    by_boss(pins(Some(y)));
+    let told = told_now(&rita, &a);
+    assert_eq!(count(&told), Some(first), "{told}");
+    names_none(&told);
+    // A tower naming no route, where the one route runs; then where both do.
+    let shared_at = {
+        let mut s = open();
+        let keys: Vec<_> = (s.line().structures.iter())
+            .map(|w| (ohl_session::Kind::Structure, w.id.clone()))
+            .collect();
+        let on = s.object_routes(&keys);
+        let at = on.iter().position(|r| r.iter().eq([x, y]));
+        let id = &keys[at.expect("a tower of both")].1;
+        s.line().structure(id).expect("there").position
+    };
+    let mut more = alone;
+    (more.id, more.routes) = ("more".into(), Vec::new());
+    for (at, n) in [(p, None), (shared_at, Some(first + 1))] {
+        more.position = at;
+        by_boss(Op::Do {
+            command: ohl_session::Command::Put {
+                kind: ohl_session::Kind::Structure,
+                id: more.id.clone(),
+                value: serde_json::to_value(&more).unwrap(),
+                ord: None,
+            },
+        });
+        let told = told_now(&rita, &a);
+        assert_eq!(count(&told), n, "{told}");
+        names_none(&told);
     }
     server.stop();
     drop(t);
