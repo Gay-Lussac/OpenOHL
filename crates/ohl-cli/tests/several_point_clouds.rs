@@ -50,7 +50,7 @@ fn a_command_names_the_clouds_to_choose_from() {
     let drawn = text(&dir.join("sheets"));
     let las_out = text(&dir.join("x.las"));
     // (`cloud`: how the command is told the cloud.)
-    let runs: [(&str, Vec<&str>, &str); 5] = [
+    let runs: [(&str, Vec<&str>, &str); 6] = [
         (
             "line",
             [&["line", &f][..], &checked].concat(),
@@ -69,6 +69,19 @@ fn a_command_names_the_clouds_to_choose_from() {
         (
             "gradient",
             vec!["electrical", "gradient", &f, "--library", &cables],
+            "",
+        ),
+        // (The points as the ground on purpose: whose, is not guessed.)
+        (
+            "gradient on the points",
+            vec![
+                "electrical",
+                "gradient",
+                &f,
+                "--library",
+                &cables,
+                "--lidar-ground",
+            ],
             "",
         ),
         (

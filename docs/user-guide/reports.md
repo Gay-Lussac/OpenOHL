@@ -1124,7 +1124,7 @@ ohl report criteria LINE [--weather CASES.ohlwc] [--rules R.ohlr …] [--load-ca
 ohl report heights  LINE [--terrain SURVEY.csv | --surface NAME] [--height-limit M] [--rules R.ohlr …] \
     [--weather CASES.ohlwc [--case NAME]] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ohl report clearances LINE --rules R.ohlr [--measure vertical|radial] [--weather CASES.ohlwc] [--case NAME] \
-    [--terrain SURVEY.csv | --surface NAME] [--cloud SPEC | --no-cloud] [--circuit NAME …] \
+    [--terrain SURVEY.csv | --surface NAME | --lidar-ground] [--cloud SPEC | --no-cloud] [--circuit NAME …] \
     [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ohl report wires LINE --rules R.ohlr --weather CASES.ohlwc [--case NAME] [--terrain SURVEY.csv] \
     [--cloud SPEC] [--other-line OTHER.ohl.json …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
@@ -1214,7 +1214,8 @@ is `--case` (default: the first of `--weather`; without `--weather` the
 summary has no points, said). The ground is `--terrain` (survey points)
 or `--surface` (a project's stored surface); for a project its surface
 of the checks, else its active surface, else the only one it keeps, is
-taken by default. The
+taken by default. The clearance report takes the LiDAR points' ground
+instead with `--lidar-ground`, as `ohl zones` does. The
 criteria take every `.ohlr` file next to the line unless `--rules` is
 given, and the one `.ohllc` next to it unless `--load-cases` is. `--csv`
 writes the main table (the summary's spans, else its sections; the

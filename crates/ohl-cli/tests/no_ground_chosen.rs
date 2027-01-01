@@ -99,7 +99,7 @@ fn a_run_takes_the_only_surface_and_says_where_none_of_several_is_chosen() {
     for cloud in [false, true] {
         let file = project(&dir, cloud);
         let f = text(&file);
-        let runs: [(&str, Vec<&str>); 8] = [
+        let runs: [(&str, Vec<&str>); 9] = [
             (
                 "zones",
                 vec![
@@ -129,6 +129,20 @@ fn a_run_takes_the_only_surface_and_says_where_none_of_several_is_chosen() {
             ("staking", vec!["staking", &f]),
             ("heights", vec!["report", "heights", &f, "--html", &page]),
             ("summary", vec!["report", "summary", &f, "--html", &page]),
+            (
+                "clearances",
+                vec![
+                    "report",
+                    "clearances",
+                    &f,
+                    "--rules",
+                    rules.to_str().unwrap(),
+                    "--weather",
+                    &weather,
+                    "--html",
+                    &page,
+                ],
+            ),
             ("impact", vec!["project", "diff", &f, "--impact"]),
         ];
         let said = |args: &[&str]| {

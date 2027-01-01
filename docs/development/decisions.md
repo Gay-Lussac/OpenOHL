@@ -46,7 +46,7 @@ Built, in active development (not approved yet). [Guide](../user-guide/terrain-s
 - **Results of scripts change on such projects** (one surface, none for the checks, no `--surface`): *zones*, *lightning*, the fields and the surface gradient took the LiDAR
   ground there, or the straight line between the feet; *staking*, the reports of heights and of the summary and the engineering impact took no ground. All now take the surface. To
   have the LiDAR ground as before: `--lidar-ground`.
-- **`--lidar-ground` for `ohl zones` and `ohl lightning`**, also *magnetic*, *gradient* and *parameters*; before, only the electric field had it. The ground on purpose is not said in
+- **`--lidar-ground` for `ohl zones` and `ohl lightning`**, also *magnetic*, *gradient*, *parameters* and *report clearances*; before, only the electric field had it. The ground on purpose is not said in
   red. Without points it is refused; the electric field went on with the straight ground.
 - **`ohl electrical parameters` takes the project's ground as the fields do.** It took the straight line between the feet unless given another: over a valley that line lies above the
   wires, which were left out. The capacitances and the earth return change with the wires' real heights.

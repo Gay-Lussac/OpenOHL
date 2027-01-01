@@ -228,6 +228,11 @@ pub struct ReportArgs {
     /// thermal limit, whose ground is that of --terrain or --cloud.
     #[arg(long, conflicts_with = "terrain")]
     pub surface: Option<String>,
+    /// Clearances: the ground from the ground classes of the point cloud
+    /// even when the project keeps terrain surfaces (as `ohl zones
+    /// --lidar-ground`).
+    #[arg(long, conflicts_with_all = ["terrain", "surface", "no_cloud"])]
+    pub lidar_ground: bool,
     /// Summary: leave out the sagging data (one Sagging panel table per
     /// section).
     #[arg(long)]
@@ -517,6 +522,7 @@ fn taken_by(a: &ReportArgs) -> Vec<(&'static str, bool, &'static [Kind])> {
             a.surface.is_some(),
             &[Summary, Heights, Clearances],
         ),
+        ("--lidar-ground", a.lidar_ground, &[Clearances]),
         ("--no-sagging", a.no_sagging, &[Summary]),
         ("--no-wire-lengths", a.no_wire_lengths, &[Summary]),
         ("--height-limit", a.height_limit.is_some(), &[Heights]),
@@ -1803,7 +1809,7 @@ fn zones_args(a: &ReportArgs) -> Result<crate::zones_run::ZonesArgs, String> {
         no_cloud: a.no_cloud,
         terrain: a.terrain.clone(),
         surface: a.surface.clone(),
-        lidar_ground: false,
+        lidar_ground: a.lidar_ground,
         lidar_classes: None,
         library: a.model.library.clone(),
         structures: a.model.structures.clone(),
