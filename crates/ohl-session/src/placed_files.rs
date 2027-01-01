@@ -24,6 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_structures::placed_files as names;
 
+use crate::rights_renamed::Steps;
 use crate::{Command, Kind, Session, library_entry_of, library_id, library_value};
 
 /// The library kind of these files.
@@ -39,23 +40,6 @@ pub(crate) struct Following {
     /// The part of it the user is told at once: loads no structure has any
     /// more.
     pub not_taken: Vec<String>,
-}
-
-/// The structures `command` renames (from, to).
-pub(crate) fn structures_renamed(command: &Command, out: &mut Vec<(String, String)>) {
-    match command {
-        Command::Batch { commands } => {
-            for c in commands {
-                structures_renamed(c, out);
-            }
-        }
-        Command::Rename {
-            kind: Kind::Structure,
-            id,
-            new_id,
-        } => out.push((id.clone(), new_id.trim().to_owned())),
-        _ => {}
-    }
 }
 
 /// Of the puts and deletes `prims` of an undo: the files of kind `loads`
@@ -159,15 +143,10 @@ pub fn said_whose<'a>(
 }
 
 impl Session {
-    /// Adds to `prims` (the puts and deletes of a user's command, which
-    /// renames the structures `renamed`) those of the files that follow its
-    /// structures (see the module). Files the command itself changes are
-    /// left to it.
-    pub(crate) fn placed_files_follow(
-        &self,
-        renamed: &[(String, String)],
-        prims: &mut Vec<Command>,
-    ) -> Following {
+    /// Adds to `prims` (the puts and deletes of a user's command, which tells
+    /// `steps` of the ids) those of the files that follow its structures
+    /// (see the module). Files the command itself changes are left to it.
+    pub(crate) fn placed_files_follow(&self, steps: &Steps, prims: &mut Vec<Command>) -> Following {
         let mut out = Following::default();
         let mut adds: Vec<Command> = Vec::new();
         // The structures there afterwards, of those the command touches.
@@ -199,21 +178,31 @@ impl Session {
             }
         }
         let was = |id: &str| (self.objects).contains_key(&(Kind::Structure, id.to_owned()));
+        // From the id a structure had to the one it has: one may have the
+        // other's (T4 deleted, T5 now T4, T6 now T5).
+        let told: Vec<(String, String)> = (steps.told())
+            .filter(|((k, from), to)| {
+                *k == Kind::Structure && was(from) && after.get(to.as_str()) == Some(&true)
+            })
+            .map(|((_, from), to)| (from, to))
+            .collect();
+        let becomes: BTreeMap<&str, &str> = (told.iter())
+            .map(|(from, to)| (from.as_str(), to.as_str()))
+            .collect();
+        let taken: BTreeSet<&str> = becomes.values().copied().collect();
         let gone: BTreeSet<&str> = (after.iter())
-            .filter(|(id, there)| !**there && was(id))
+            .filter(|(id, there)| {
+                was(id) && (!**there || taken.contains(*id) || becomes.contains_key(*id))
+            })
             .map(|(id, _)| *id)
             .collect();
         let new: BTreeSet<&str> = (after.iter())
-            .filter(|(id, there)| **there && !was(id))
+            .filter(|(id, there)| **there && (!was(id) || taken.contains(*id)))
             .map(|(id, _)| *id)
             .collect();
         if gone.is_empty() && new.is_empty() {
             return out;
         }
-        let becomes: BTreeMap<&str, &str> = (renamed.iter())
-            .filter(|(from, to)| gone.contains(from.as_str()) && new.contains(to.as_str()))
-            .map(|(from, to)| (from.as_str(), to.as_str()))
-            .collect();
         // The files afterwards, of those that change: by name.
         let mut files: BTreeMap<String, Option<String>> = BTreeMap::new();
         let mut moved: BTreeSet<(String, String)> = BTreeSet::new();

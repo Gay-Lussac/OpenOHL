@@ -186,6 +186,56 @@ fn two_rows_with_two_ids_are_applied() {
     assert_eq!(count(&mut h), (n, false, false, false, true));
 }
 
+/// A gap closed and two ids exchanged in one Apply, whatever the order of
+/// the rows, with other cells of the same rows changed: one step for Undo.
+#[test]
+fn ids_are_handed_on_in_one_apply() {
+    let mut h = harness("tables-handed-on");
+    let kind = TableKind::Structures;
+    let standing = |h: &mut Harness<'_, App>| -> Vec<(String, f64, String)> {
+        let r = h.state_mut().ready().unwrap();
+        (r.model.session().unwrap().line().structures.iter())
+            .filter(|s| s.position[1] == 5000.0)
+            .map(|s| (s.id.clone(), s.position[0], s.description.clone()))
+            .collect()
+    };
+    let before = standing(&mut h);
+    let of = |list: &[(&str, f64, &str)]| -> Vec<(String, f64, String)> {
+        (list.iter())
+            .map(|(id, x, d)| ((*id).to_owned(), *x, (*d).to_owned()))
+            .collect()
+    };
+    fill(&mut h, kind, &[("P2", "P1"), ("P3", "P2")], &[]);
+    let east = kind
+        .columns()
+        .iter()
+        .position(|c| c.0.starts_with("E"))
+        .unwrap();
+    {
+        let r = h.state_mut().ready().unwrap();
+        let page = r.tables.get_mut(&kind).unwrap();
+        page.deleted.insert("P1".into());
+        page.set("P3", east, "350", "300");
+    }
+    apply_table(&mut h, kind, true).unwrap();
+    let want = of(&[("P1", 200.0, "first P2"), ("P2", 350.0, "first P3")]);
+    assert_eq!(standing(&mut h), want);
+    h.state_mut().ready().unwrap().model.undo().unwrap();
+    assert_eq!(standing(&mut h), before);
+    // Three in a ring.
+    let ring: Pairs = &[("P1", "P2"), ("P2", "P3"), ("P3", "P1")];
+    fill(&mut h, kind, ring, &[]);
+    apply_table(&mut h, kind, true).unwrap();
+    let want = of(&[
+        ("P2", 100.0, "first P1"),
+        ("P3", 200.0, "first P2"),
+        ("P1", 300.0, "first P3"),
+    ]);
+    assert_eq!(standing(&mut h), want);
+    h.state_mut().ready().unwrap().model.undo().unwrap();
+    assert_eq!(standing(&mut h), before);
+}
+
 /// A new alignment point typed on two rows: at one place it is one point on
 /// both alignments; at two places it is refused.
 #[test]

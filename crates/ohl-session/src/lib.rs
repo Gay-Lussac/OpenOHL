@@ -2024,10 +2024,16 @@ fn sides_kept_through(before: &Line, after: &Line, changed: &[(Kind, String)]) -
 /// alignments (a value put back by undoing an older command) are read
 /// into routes and alignments.
 fn line_of(objects: &BTreeMap<(Kind, String), Object>) -> Result<Line, SessionError> {
+    let line = unchecked_line_of(objects)?;
+    line.validate().map_err(|e| refused(e.to_string()))?;
+    Ok(line)
+}
+
+/// [`line_of`], not validated.
+fn unchecked_line_of(objects: &BTreeMap<(Kind, String), Object>) -> Result<Line, SessionError> {
     let mut line = raw_line_of(objects)?;
     line.upgrade_routes();
     line.place_strings().map_err(|e| refused(e.to_string()))?;
-    line.validate().map_err(|e| refused(e.to_string()))?;
     Ok(line)
 }
 
@@ -4723,8 +4729,6 @@ impl Session {
     ) -> Result<Applied, SessionError> {
         let mut prims = Vec::new();
         let mut notes = Vec::new();
-        let mut renamed = Vec::new();
-        placed_files::structures_renamed(&command, &mut renamed);
         let steps = (cascade && !import).then(|| rights_renamed::Steps::of(&command));
         if cascade {
             self.primitives_one_id(command, &mut prims, &mut notes)?;
@@ -4736,8 +4740,8 @@ impl Session {
             deleted_once(&mut prims);
             self.starts_follow(&mut prims);
             self.check_part_objects(&prims)?;
-            if !import {
-                following = self.placed_files_follow(&renamed, &mut prims);
+            if let Some(steps) = &steps {
+                following = self.placed_files_follow(steps, &mut prims);
             }
         } else if undoes.is_some() {
             following.keys = placed_files::files_with_their_structure(&prims);

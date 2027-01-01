@@ -333,10 +333,9 @@ fn nobody_moves_rights_by_moving_pylons() {
     server.stop();
 }
 
-/// The pylons after one deleted get its number and the next ones, in steps
-/// (all in one command is refused: each new id is to be free before it):
-/// what is on each goes along, what was left on the one deleted ends;
-/// undone and done again too. Deleted and made under another id: a deny is
+/// The pylons after one deleted get its number and the next ones, all in one
+/// command and in steps: what is on each goes along, what was left on the
+/// one deleted ends; undone and done again too. Deleted and made under another id: a deny is
 /// on both.
 #[test]
 fn numbers_moved_down_take_their_rights_along() {
@@ -406,9 +405,19 @@ fn numbers_moved_down_take_their_rights_along() {
     let all = Command::Batch {
         commands: steps().collect(),
     };
-    let e = ask(&boss, run(all)).unwrap_err();
-    assert!(e.contains("exists already"), "{e}");
     assert_eq!((on(), there(old)), ([1, 2, 1, 3], true));
+    ask(&boss, run(all)).unwrap();
+    assert_eq!((on(), there(old)), ([0, 1, 0, 2], false));
+    ask(&dora, up(1)).unwrap_err();
+    ask(&dora, up(2)).unwrap();
+    ask(&dora, Op::Undo).unwrap();
+    ask(&boss, Op::Undo).unwrap();
+    assert_eq!((on(), there(old)), ([1, 2, 1, 3], false));
+    ask(&dora, up(2)).unwrap_err();
+    ask(&boss, Op::Redo).unwrap();
+    assert_eq!((on(), there(old)), ([0, 1, 0, 2], false));
+    ask(&dora, up(1)).unwrap_err();
+    ask(&boss, Op::Undo).unwrap();
 
     for step in steps() {
         ask(&boss, run(step)).unwrap();

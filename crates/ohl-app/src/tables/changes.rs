@@ -7,6 +7,124 @@
 
 use super::*;
 
+/// The kind, id and new id of a rename.
+fn renames(c: &Command) -> Option<(Kind, &str, &str)> {
+    match c {
+        Command::Rename { kind, id, new_id } => Some((*kind, id, new_id)),
+        Command::RenameSystem { id, new_id } => Some((Kind::System, id, new_id)),
+        _ => None,
+    }
+}
+
+/// `commands` with the renames in an order in which each new id is free when
+/// it is given: one onto another's id after that one has left it (T5 to T4,
+/// then T6 to T5, whatever the order of the rows), ids exchanged through one
+/// set aside. Refused: a jumper written with a tap on an id that is another
+/// jumper's afterwards (which of the two is meant it does not say).
+fn renames_in_order(commands: Vec<(String, Command)>) -> Result<Vec<(String, Command)>, String> {
+    let of: BTreeMap<(Kind, String), usize> = (commands.iter().enumerate())
+        .filter_map(|(k, (_, c))| renames(c).map(|(kind, id, _)| ((kind, id.to_owned()), k)))
+        .collect();
+    // (The rename that frees the id rename `k` gives.)
+    let frees = |k: usize| -> Option<usize> {
+        let (kind, _, to) = renames(&commands[k].1)?;
+        of.get(&(kind, to.trim().to_owned())).copied()
+    };
+    if !(0..commands.len()).any(|k| frees(k).is_some()) {
+        return Ok(commands);
+    }
+    for (_, c) in &commands {
+        let Command::Put {
+            kind: Kind::Jumper,
+            id,
+            value,
+            ..
+        } = c
+        else {
+            continue;
+        };
+        let Ok(mut j) = serde_json::from_value::<ohl_line::Jumper>(value.clone()) else {
+            continue;
+        };
+        for t in [&mut j.from, &mut j.to]
+            .into_iter()
+            .filter_map(ohl_line::JumperEnd::tap_mut)
+        {
+            if let ohl_line::Tap::Jumper { jumper, .. } = t
+                && of.contains_key(&(Kind::Jumper, jumper.clone()))
+                && (of.values()).any(|k| {
+                    renames(&commands[*k].1)
+                        .is_some_and(|(k, _, to)| k == Kind::Jumper && to.trim() == jumper)
+                })
+            {
+                return Err(format!(
+                    "jumper {id} has its tap on {jumper}, an id one jumper leaves and another one \
+                     takes: apply the ids first, then the other changes of {id}"
+                ));
+            }
+        }
+    }
+    let mut order: Vec<Vec<usize>> = Vec::new();
+    let mut done = vec![false; commands.len()];
+    for k in 0..commands.len() {
+        if done[k] {
+            continue;
+        }
+        // Those to be done before it, the last first; a ring closes at `k`.
+        let mut chain = vec![k];
+        let mut ring = false;
+        while let Some(next) = frees(*chain.last().expect("one")) {
+            if done[next] {
+                break;
+            }
+            if next == k {
+                ring = true;
+                break;
+            }
+            chain.push(next);
+        }
+        for i in &chain {
+            done[*i] = true;
+        }
+        chain.reverse();
+        match ring && chain.len() > 1 {
+            true => order.push(chain),
+            false => order.extend(chain.into_iter().map(|i| vec![i])),
+        }
+    }
+    let mut commands: Vec<Option<(String, Command)>> = commands.into_iter().map(Some).collect();
+    let mut out = Vec::new();
+    for group in order {
+        let mut steps: Vec<(String, Command)> =
+            (group.iter()).filter_map(|i| commands[*i].take()).collect();
+        if steps.len() < 2 {
+            out.append(&mut steps);
+            continue;
+        }
+        // A ring: the last one's object set aside, then the others, each
+        // onto the id left, then it onto its own.
+        let (_, last) = steps.last_mut().expect("two or more");
+        let mut aside = last.clone();
+        if let (
+            Command::Rename { id, .. } | Command::RenameSystem { id, .. },
+            Command::Rename { new_id, .. } | Command::RenameSystem { new_id, .. },
+        ) = (&mut *last, &mut aside)
+        {
+            *new_id = format!("{id} (set aside)");
+            id.clone_from(new_id);
+        }
+        let what: Vec<String> = steps.iter().map(|(what, _)| what.clone()).collect();
+        let each = steps.into_iter().map(|(_, c)| c);
+        out.push((
+            what.join(", "),
+            Command::Batch {
+                commands: std::iter::once(aside).chain(each).collect(),
+            },
+        ));
+    }
+    Ok(out)
+}
+
 impl TableKind {
     /// One object of the kinds whose first column is their id, in words.
     fn with_an_id(self) -> Option<&'static str> {
@@ -640,6 +758,7 @@ impl TableKind {
             }
         }
         self.plugin_changes(model, stored, page, &mut out)?;
+        out.commands = renames_in_order(std::mem::take(&mut out.commands))?;
         Ok(out)
     }
 

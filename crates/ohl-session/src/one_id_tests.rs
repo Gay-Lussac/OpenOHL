@@ -340,3 +340,184 @@ fn deletions_on_one_object_add_up() {
         assert_eq!(*s.line(), before, "{what}: undone");
     }
 }
+
+/// Steps that meet do what they do one after the other, in one entry: on
+/// ids given up in the same batch, on objects of two steps, on what an
+/// earlier one made.
+#[test]
+fn steps_that_meet_do_what_they_do_one_after_the_other() {
+    let move_to = |id: &str, x: f64| Command::MoveStructure {
+        id: id.into(),
+        position: [x, 5000.0, 0.0],
+    };
+    let wind = |span: usize, factor: f64| Command::SetWindFactor {
+        section: "S1".into(),
+        spans: [span, span],
+        factor,
+    };
+    let bend = |index: usize, x: f64| Command::InsertAlignmentPoint {
+        route: "main".into(),
+        index,
+        position: [x, 40.0, 0.0],
+        point: None,
+    };
+    let line = project("meet-line").line().clone();
+    // S1 led past T3, whose deletion then leaves it.
+    let mut past = line.sections.iter().find(|x| x.id == "S1").unwrap().clone();
+    past.points.retain(|p| p.structure != "T3");
+    // The branch's alignment put on the main route, then its route deleted.
+    let of_branch = line.alignments.iter().find(|a| a.route == "branch");
+    let mut other = of_branch.unwrap().clone();
+    other.route = "main".into();
+    let cases: Vec<Vec<Command>> = vec![
+        vec![delete("P1"), rename("P2", "P1"), rename("P3", "P2")],
+        vec![delete("T5"), rename("T4", "T5"), rename("T2", "T4")],
+        // A swap.
+        vec![rename("T1", "_"), rename("T2", "T1"), rename("_", "T2")],
+        // Two structures of one section, one of both routes.
+        vec![rename("T1", "A"), rename("T2", "B"), rename("T3", "C")],
+        // Moved, then renamed; made, then renamed and moved.
+        vec![move_to("P1", 150.0), rename("P1", "X")],
+        vec![rename("P1", "X"), move_to("X", 150.0), rename("X", "Y")],
+        vec![made("N", 900.0), rename("N", "M"), move_to("M", 950.0)],
+        vec![made("N", 900.0), delete("N")],
+        // A section and its structure, a route and its structures.
+        vec![
+            rename_of(Kind::Section, "S1", "W"),
+            rename("T1", "A"),
+            delete_of(Kind::Section, "W"),
+        ],
+        vec![
+            rename_of(Kind::Route, "main", "R"),
+            rename("T3", "C"),
+            rename_of(Kind::Route, "branch", "main"),
+        ],
+        vec![wind(0, 1.2), wind(1, 0.8)],
+        vec![bend(1, 60.0), bend(1, 30.0)],
+        vec![put(Kind::Section, "S1", &past), delete("T3")],
+        vec![
+            put(Kind::Alignment, &other.id, &other),
+            delete_of(Kind::Route, "branch"),
+        ],
+        vec![system("ex220", "X"), rename("T1", "A"), system("X", "Y")],
+    ];
+    for whole in [false, true] {
+        for (n, commands) in cases.iter().enumerate() {
+            let what = format!("{n} (whole: {whole}): {commands:?}");
+            let mut steps = project(&format!("meet-steps-{n}-{whole}"));
+            for c in commands {
+                (steps.apply("ana", c.clone())).unwrap_or_else(|e| panic!("{what}: {e}"));
+            }
+            let mut s = project(&format!("meet-{n}-{whole}"));
+            s.set_whole_only(whole);
+            let (before, last) = (s.line().clone(), s.last_seq().unwrap());
+            let ahead = one_id::AHEAD.get();
+            s.apply("ana", batch(commands.clone()))
+                .unwrap_or_else(|e| panic!("{what}: {e}"));
+            assert!(one_id::AHEAD.get() > ahead, "{what}: not in steps");
+            assert_eq!(*s.line(), *steps.line(), "{what}");
+            s.check_kept().unwrap();
+            assert_eq!(s.last_seq().unwrap(), last + 1, "{what}");
+            s.undo("ana").unwrap();
+            assert_eq!(*s.line(), before, "{what}: undone");
+            s.redo("ana").unwrap();
+            assert_eq!(*s.line(), *steps.line(), "{what}: done again");
+            s.check_kept().unwrap();
+        }
+    }
+}
+
+/// A batch refused after steps were carried out in memory leaves nothing of
+/// them; one whose steps do not meet carries out none.
+#[test]
+fn a_batch_refused_half_way_leaves_nothing() {
+    let mut s = project("half-way");
+    let (before, last) = (s.line().clone(), s.last_seq().unwrap());
+    let chain = [delete("P1"), rename("P2", "P1"), rename("P3", "P2")];
+    let not_sure = Command::Delete {
+        kind: Kind::Structure,
+        id: "T1".into(),
+        confirm: false,
+    };
+    let unread = Command::Put {
+        kind: Kind::Structure,
+        id: "P9".into(),
+        value: serde_json::json!({"id": "P9", "position": "here"}),
+        ord: None,
+    };
+    let mut bare = before.sections[0].clone();
+    bare.points[0].structure = "nowhere".into();
+    let cases: Vec<(Vec<Command>, &str)> = vec![
+        (vec![rename("P1", "T1")], "exists already"),
+        (vec![rename("nowhere", "X")], "no structure nowhere"),
+        (vec![not_sure], ""),
+        (vec![unread, rename("P1", "P9")], "P9"),
+        (vec![unread_then_moved()], "P9"),
+        (vec![put(Kind::Section, "S1", &bare)], "nowhere"),
+    ];
+    for whole in [false, true] {
+        s.set_whole_only(whole);
+        for (more, says) in &cases {
+            let commands: Vec<Command> = chain.iter().chain(more).cloned().collect();
+            let e = s.apply("ana", batch(commands)).unwrap_err().to_string();
+            assert!(e.contains(says), "{more:?}: {e}");
+            assert_eq!(*s.line(), before, "{more:?}");
+            assert_eq!(s.last_seq().unwrap(), last, "{more:?}");
+            s.check_kept().unwrap();
+        }
+    }
+    s.set_whole_only(false);
+    let ahead = one_id::AHEAD.get();
+    let apart = vec![
+        rename("P1", "X"),
+        rename("P2", "Y"),
+        delete("P3"),
+        made("N", 900.0),
+        rename("T6", "Z"),
+        delete_of(Kind::Section, "S1"),
+    ];
+    s.apply("ana", batch(apart)).unwrap();
+    assert_eq!(one_id::AHEAD.get(), ahead);
+}
+
+/// A batch putting what does not read, then planned on.
+fn unread_then_moved() -> Command {
+    let put = Command::Put {
+        kind: Kind::Structure,
+        id: "P9".into(),
+        value: serde_json::json!({"id": "P9", "position": [1.0]}),
+        ord: None,
+    };
+    let to = Command::MoveStructure {
+        id: "P9".into(),
+        position: [0.0, 5000.0, 0.0],
+    };
+    batch(vec![put, to])
+}
+
+/// A note on a structure goes with it, and does not come on the one that has
+/// its id in the same batch.
+#[test]
+fn a_note_does_not_pass_to_the_next_structure_of_the_id() {
+    use crate::annotations::{Anchor, Annotation, AnnotationKind};
+    let note = Annotation {
+        id: "N1".into(),
+        kind: AnnotationKind::Note,
+        tool: String::new(),
+        anchors: vec![Anchor::Structure {
+            structure: "P1".into(),
+        }],
+        text: "of the first P1".into(),
+        author: "ana".into(),
+        time: String::new(),
+        last: None,
+        size: None,
+    };
+    let mut s = project("note");
+    s.apply("ana", note.put()).unwrap();
+    s.apply("ana", batch(vec![delete("P1"), rename("P2", "P1")]))
+        .unwrap();
+    assert!(s.annotations().is_empty());
+    s.undo("ana").unwrap();
+    assert_eq!(s.annotations(), [note]);
+}

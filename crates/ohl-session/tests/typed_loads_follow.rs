@@ -233,3 +233,36 @@ fn a_merge_says_which_loads_have_no_structure() {
         "{said}"
     );
 }
+
+/// The same chain in one step: every structure's loads are where they are
+/// after the renames one after the other.
+#[test]
+fn a_chain_in_one_step_keeps_every_structures_loads() {
+    let chain = || {
+        let gone = Command::DeleteStructure {
+            id: "T5".into(),
+            confirm: true,
+        };
+        vec![gone, rename("T4", "T5"), rename("T3", "T4")]
+    };
+    let swap = || vec![rename("T1", "tmp"), rename("T2", "T1"), rename("tmp", "T2")];
+    for (k, commands) in [chain(), swap()].into_iter().enumerate() {
+        let made = |name: &str| {
+            let mut s = project(&format!("{name}-{k}"));
+            for (n, id) in (1..).zip(["T1", "T2", "T3", "T4", "T5"]) {
+                keep(&mut s, &format!("a.{id}.loads.csv"), &table(n, Some(id)));
+            }
+            s
+        };
+        let mut steps = made("one-by-one");
+        for c in commands.clone() {
+            steps.apply("ana", c).unwrap();
+        }
+        let mut s = made("one-step");
+        let before = files(&s);
+        s.apply("ana", Command::Batch { commands }).unwrap();
+        assert_eq!(files(&s), files(&steps), "{k}");
+        s.undo("ana").unwrap();
+        assert_eq!(files(&s), before, "{k}");
+    }
+}

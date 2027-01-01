@@ -676,11 +676,13 @@ pub(super) fn alignment_list_commands(
     let alignments: Vec<ohl_line::Alignment> = list.into_iter().map(|x| x.1).collect();
     // Renamed ones are put under their new id after the rename.
     let mut renamed = stored.clone();
-    for (_, c) in &out.commands {
-        if let Command::Rename { id, new_id, .. } = c
-            && let Some(a) = renamed.alignments.iter_mut().find(|a| &a.id == id)
-        {
-            a.id = new_id.clone();
+    for (now, was) in renamed.alignments.iter_mut().zip(stored.alignments.iter()) {
+        let to = (out.commands.iter()).find_map(|(_, c)| match c {
+            Command::Rename { id, new_id, .. } if *id == was.id => Some(new_id),
+            _ => None,
+        });
+        if let Some(to) = to {
+            now.id.clone_from(to);
         }
     }
     out.commands.push((

@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the steps of one change see each other)
+
+Built, in active development (not approved yet). [Guide](../user-guide/tables.md). No file format, protocol or schema changes.
+
+- **Now** one change of several steps does what the steps do one after the other: *delete T4, T5 ➡ T4, T6 ➡ T5* in one Apply, two structures of one section renamed, two ids
+  exchanged, an object moved and then renamed. It is one step for Undo; refused, it leaves nothing.
+- **How:** a step that meets what one before it renamed, deleted, made or wrote is planned on the line as those left it, in memory; only the last state is checked. Steps that
+  do not meet are planned as before, at the same cost. Measured on the synthetic country (12 000 structures): 500 renames apart 2.3 s, as before; 100 structures each moved
+  down to the number of the one before 1.3 s, 20 of them 0.4 s.
+- **What follows a structure follows each one:** the loads typed for it, its rights. A note on one deleted does not come on the next of its id.
+- **What was wrong:** a later step on an object that an earlier one had written was planned on the object of before, and its change replaced the earlier one: two wind factors
+  on one section in one change left the second alone.
+- **The tables** put the renames in an order in which each new id is free, and exchange ids through one set aside.
+
 ## 2027-01-01 (a working set says what it is read without)
 
 Built, in active development (not approved yet). [Guide](../user-guide/working-set.md#picking-a-working-set). No value and no file format changes.
@@ -743,8 +757,7 @@ Built, in active development (not approved yet). [Guide](../user-guide/tables.md
 - **The session's rule:** a batch is refused where the same steps one after the other would be, as far as ids go. One object is not given two ids; no
   step works on an object that an earlier one deleted or renamed.
 - **What a step only takes along stays deleted** when an earlier step deleted it: before, renaming a structure wrote its deleted section again.
-- **Left as it was:** two puts of one new id in a batch are an object made and then changed, as one after the other. Each step still does not see the line as the
-  steps before it left it: a chain of ids in one Apply is refused.
+- **Left as it was:** two puts of one new id in a batch are an object made and then changed, as one after the other.
 
 ## 2026-12-31 (drawings: the vertical scale at which everything fits, offered; small places in the way of a beginner)
 

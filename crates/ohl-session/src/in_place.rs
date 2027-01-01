@@ -49,6 +49,8 @@ pub const WHOLE_ABOVE: usize = 2000;
 
 /// The objects of a line, as the session keeps them.
 type Objects = BTreeMap<(Kind, String), Object>;
+/// The inverse of puts and deletes, and the objects they changed.
+type Undone = (Vec<Command>, Vec<(Kind, String)>);
 /// A line object as it was and its place (none: not there).
 type Was = Option<(Item, usize)>;
 /// The spatial index entries of a line.
@@ -214,10 +216,21 @@ pub(crate) fn revert(
     }
     if !j.items.is_empty() {
         let index = Arc::make_mut(index.get_or_insert_with(|| Arc::new(LineIndex::of(line))));
-        for (of, id, _) in &j.items {
+        // A kind whose objects all stand where they stood is replaced in
+        // place: taking one out and putting it back numbers all after it.
+        let moved: Vec<Of> = (j.items.iter())
+            .filter(|(of, id, was)| index.position(*of, id) != was.as_ref().map(|w| w.1))
+            .map(|(of, ..)| *of)
+            .collect();
+        let (placed, same): (Vec<_>, Vec<_>) =
+            (j.items.into_iter()).partition(|(of, ..)| moved.contains(of));
+        for (item, _) in same.into_iter().filter_map(|x| x.2) {
+            index.replace(line, item);
+        }
+        for (of, id, _) in &placed {
             index.remove(line, *of, id);
         }
-        let mut back: Vec<(Item, usize)> = j.items.into_iter().filter_map(|x| x.2).collect();
+        let mut back: Vec<(Item, usize)> = placed.into_iter().filter_map(|x| x.2).collect();
         back.sort_by_key(|a| (a.0.of(), a.1));
         for (item, at) in back {
             index.insert(line, item, at);
@@ -323,6 +336,93 @@ impl Session {
         self.sides = sides;
         self.places_changed(&changed, false);
     }
+}
+
+/// Applies the puts and deletes `prims` to `objects`, as they were into `j`:
+/// the inverse of each, in their order, and the objects changed.
+pub(crate) fn change_objects(
+    objects: &mut Objects,
+    prims: &[Command],
+    j: &mut Journal,
+) -> Result<Undone, SessionError> {
+    let mut inverse = Vec::new();
+    let mut changed: Vec<(Kind, String)> = Vec::new();
+    for p in prims.iter() {
+        match p {
+            Command::Put {
+                kind,
+                id,
+                value,
+                ord: wanted,
+            } => {
+                let key = (*kind, id.clone());
+                let next = if objects.contains_key(&key) {
+                    0
+                } else {
+                    next_ord(objects, *kind)
+                };
+                match objects.get_mut(&key) {
+                    Some(o) => {
+                        j.objects.push((key.clone(), Some(o.clone())));
+                        let moved = wanted.filter(|w| *w != o.ord);
+                        inverse.push(Command::Put {
+                            kind: *kind,
+                            id: id.clone(),
+                            value: o.value.value(),
+                            ord: moved.map(|_| o.ord),
+                        });
+                        o.value = crate::Json::of(value);
+                        o.version += 1;
+                        if let Some(w) = moved {
+                            o.ord = w;
+                        }
+                    }
+                    None => {
+                        j.objects.push((key.clone(), None));
+                        inverse.push(Command::Delete {
+                            kind: *kind,
+                            id: id.clone(),
+                            confirm: false,
+                        });
+                        objects.insert(
+                            key,
+                            Object {
+                                ord: wanted.unwrap_or(next),
+                                version: 1,
+                                value: crate::Json::of(value),
+                            },
+                        );
+                    }
+                }
+                changed.push((*kind, id.clone()));
+            }
+            Command::Delete { kind, id, .. } => {
+                let key = (*kind, id.clone());
+                let old = objects
+                    .remove(&key)
+                    .ok_or_else(|| refused(format!("no {} {id}", kind.as_str())))?;
+                inverse.push(Command::Put {
+                    kind: *kind,
+                    id: id.clone(),
+                    value: old.value.value(),
+                    ord: Some(old.ord),
+                });
+                j.objects.push((key, Some(old)));
+                changed.push((*kind, id.clone()));
+            }
+            _ => unreachable!("expanded before"),
+        }
+    }
+    Ok((inverse, changed))
+}
+
+/// The annotations of `objects` attached to what `line` does not have.
+pub(crate) fn orphans(objects: &Objects, line: &Line) -> Vec<String> {
+    let of: Vec<_> = (objects.range((Kind::Annotation, String::new())..))
+        .take_while(|((k, _), _)| *k == Kind::Annotation)
+        .map(|((_, id), o)| (id, o.value.value()))
+        .collect();
+    crate::annotations::orphaned(of.iter().map(|(id, v)| (*id, v)), line)
 }
 
 /// The next place among the objects of `kind` (after the last).
@@ -435,6 +535,43 @@ impl Session {
             )
     }
 
+    /// Applies the puts and deletes `prims` to the objects and, where that
+    /// can be in place, to the line and its index, neither validated nor
+    /// written, `j` to put it back ([`revert`]): whether the line is up to
+    /// date (else it is to be made again).
+    pub(crate) fn unchecked_in_place(
+        &mut self,
+        prims: &[Command],
+        j: &mut Journal,
+    ) -> Result<bool, SessionError> {
+        let suits = self.suits_in_place(prims);
+        let (_, changed) = change_objects(&mut self.objects, prims, j)?;
+        if !suits {
+            return Ok(false);
+        }
+        let mut parts = Parts {
+            objects: &self.objects,
+            line: &mut self.line,
+            index: &mut self.index,
+            sides: None,
+            spatial: &self.spatial,
+            validated: false,
+        };
+        let done = update_line(&mut parts, &changed, false, j)?.is_some();
+        if !done && !j.items.is_empty() {
+            // Found out half-way: the line back as it was.
+            revert(
+                &mut self.objects,
+                &mut self.line,
+                &mut self.index,
+                &mut self.spatial,
+                std::mem::take(j),
+            );
+            change_objects(&mut self.objects, prims, j)?;
+        }
+        Ok(done)
+    }
+
     /// Applies the puts and deletes `prims` (and the point changes
     /// `point_prims`) in place, validated locally, logged as
     /// `entry_kind`. `Ok(None)`: it cannot go in place (nothing changed:
@@ -511,75 +648,7 @@ impl Session {
     ) -> Result<Option<Applied>, SessionError> {
         self.line_index();
         // The objects, in place; the inverse (in reverse order).
-        let mut inverse = Vec::new();
-        let mut changed: Vec<(Kind, String)> = Vec::new();
-        for p in prims.iter() {
-            match p {
-                Command::Put {
-                    kind,
-                    id,
-                    value,
-                    ord: wanted,
-                } => {
-                    let key = (*kind, id.clone());
-                    let next = if self.objects.contains_key(&key) {
-                        0
-                    } else {
-                        next_ord(&self.objects, *kind)
-                    };
-                    match self.objects.get_mut(&key) {
-                        Some(o) => {
-                            j.objects.push((key.clone(), Some(o.clone())));
-                            let moved = wanted.filter(|w| *w != o.ord);
-                            inverse.push(Command::Put {
-                                kind: *kind,
-                                id: id.clone(),
-                                value: o.value.value(),
-                                ord: moved.map(|_| o.ord),
-                            });
-                            o.value = crate::Json::of(value);
-                            o.version += 1;
-                            if let Some(w) = moved {
-                                o.ord = w;
-                            }
-                        }
-                        None => {
-                            j.objects.push((key.clone(), None));
-                            inverse.push(Command::Delete {
-                                kind: *kind,
-                                id: id.clone(),
-                                confirm: false,
-                            });
-                            self.objects.insert(
-                                key,
-                                Object {
-                                    ord: wanted.unwrap_or(next),
-                                    version: 1,
-                                    value: crate::Json::of(value),
-                                },
-                            );
-                        }
-                    }
-                    changed.push((*kind, id.clone()));
-                }
-                Command::Delete { kind, id, .. } => {
-                    let key = (*kind, id.clone());
-                    let old = self
-                        .objects
-                        .remove(&key)
-                        .ok_or_else(|| refused(format!("no {} {id}", kind.as_str())))?;
-                    inverse.push(Command::Put {
-                        kind: *kind,
-                        id: id.clone(),
-                        value: old.value.value(),
-                        ord: Some(old.ord),
-                    });
-                    j.objects.push((key, Some(old)));
-                    changed.push((*kind, id.clone()));
-                }
-                _ => unreachable!("expanded before"),
-            }
-        }
+        let (mut inverse, mut changed) = change_objects(&mut self.objects, prims, j)?;
         inverse.reverse();
         let objects_changed = !changed.is_empty();
         for p in &point_prims {
@@ -604,6 +673,7 @@ impl Session {
                 index: &mut self.index,
                 sides: Some(&mut self.sides),
                 spatial: &self.spatial,
+                validated: true,
             };
             match update_line(&mut parts, &changed, spatial::places_checked(entry_kind), j)? {
                 Some(c) => Some(c),
@@ -614,16 +684,7 @@ impl Session {
         };
         // Annotations attached to what the command deleted go with it.
         if cascade && objects_changed {
-            let gone = crate::annotations::orphaned(
-                self.objects
-                    .iter()
-                    .filter(|((k, _), _)| *k == Kind::Annotation)
-                    .map(|((_, id), o)| (id, o.value.value()))
-                    .collect::<Vec<_>>()
-                    .iter()
-                    .map(|(id, v)| (*id, v)),
-                &self.line,
-            );
+            let gone = orphans(&self.objects, &self.line);
             for id in gone {
                 let key = (Kind::Annotation, id.clone());
                 if let Some(old) = self.objects.remove(&key) {
@@ -839,6 +900,7 @@ pub(crate) fn line_like(
         index: &mut index,
         sides: None,
         spatial: its_spatial,
+        validated: true,
     };
     // (Refused: the whole way says why.)
     let change = update_line(&mut parts, &changed, false, &mut j).ok()??;
@@ -864,6 +926,8 @@ pub(crate) struct Parts<'a> {
     pub(crate) sides: Option<&'a mut Option<ohl_line::solve::Sides>>,
     /// Its index entries, as they were.
     pub(crate) spatial: &'a Spatial,
+    /// Whether the line is validated (locally).
+    pub(crate) validated: bool,
 }
 
 /// Makes the line's objects changed (`changed`) again from their rows,
@@ -1213,14 +1277,17 @@ fn update_line(
     }
     scope.merge(Scope::of_change(line, index, &made));
     placed.extend(placed_by(line, index, &made));
-    let checked = line.validate_local(index, &scope);
+    let checked = match p.validated {
+        true => line.validate_local(index, &scope),
+        false => Ok(()),
+    };
     // The checks of the whole validation reading the settings changed
     // (session schema 7), in its order: the groups, the systems with
     // every conductor path's phase, the circuits. The line was valid
     // before, so the first of these failing is the whole way's first
     // problem — unless a check of the objects failed too: then only the
     // whole way knows which comes first, and it is taken.
-    let has = |k: Kind| setting_kinds.contains(&k);
+    let has = |k: Kind| p.validated && setting_kinds.contains(&k);
     let mut problems: Vec<ohl_line::LineError> = Vec::new();
     if has(Kind::StructureGroup)
         && let Some(p) = line.groups_problem()
