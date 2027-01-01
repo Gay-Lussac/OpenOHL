@@ -79,7 +79,7 @@ impl Walk {
     /// may have changed.
     ///
     /// Expected cost: about a second per million points made, on every core.
-    /// Exit clause: [`MOST`]; the pieces not made by then are said
+    /// Exit clause: 10 minutes; the pieces not made by then are said
     /// ([`Walk::why_not`]).
     pub fn at(&mut self, here: Key, boxes: &[Box2], next: &[Vec<Box2>]) -> bool {
         let mut needed: BTreeSet<Key> = self.ground.keys_near(boxes).into_iter().collect();
