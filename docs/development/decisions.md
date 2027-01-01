@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the fields and the right of way: the CSV files say whether a row holds)
+
+Built, in active development (not approved yet). Guide: [the fields](../user-guide/analyses.md#field-status), [the right of way](../user-guide/analyses.md#blowout-and-the-right-of-way). No field and no distance is computed otherwise.
+
+- **A last column `status`** in the CSV files of the electric and the magnetic field (the commands' and the windows') and in `ohl clearance row --csv`: `pass`, `fail`, `not all checked`, `not checked`, or
+  empty where no limit is given. The other columns keep their places; `label` is the last but one in the fields' files.
+- **Against a largest value what is larger fails,** exactly at it holds, as everywhere. It has its own function beside that of the distances, where what is smaller fails.
+- **Never a pass** in a run that left something out, nor where the ground was not known: it is taken straight between the structures' feet there, and the height above it is a guess.
+- **The points of a cut** are not compared with the limit, only the field at the run's height above the ground. So its rows say `not checked`; where the field at that height is over the limit, the points next
+  to it that are over it say `fail`: a script that looks for failures finds the cut.
+- **As many digits as show it:** what is over by less than the digits show has more, in the value, the limit and the margin, and with `--all-points` on the terminal. Every row that holds is byte for byte as
+  before but for the column added.
+- **The conductor surface gradient** has no limit: no status.
+
 ## 2027-01-01 (the internal clearances under every parameter set)
 
 Built, in active development (not approved yet). [Theory](../theory/route-parameters.md#the-internal-clearances-under-every-set).

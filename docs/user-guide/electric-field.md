@@ -434,7 +434,8 @@ runs: the step, which floor is being solved, a bar, the time left;
   row over the limit is red** and says *over the limit by …*.
 - **Save in the library of performed checks as** [a name] and **Save in
   Performed checks**: keeps the run with its inputs.
-- **The header**, with **Export CSV…** beside it (every point): *In
+- **The header**, with **Export CSV…** beside it (every point, last
+  [whether it holds](analyses.md#field-status)): *In
   "case"*, the weather case; the method with the ground the run took —
   *3D (the wires as solved, over a tiled conducting floor on the
   terrain)*, *3D (the wires as solved, their images in a plane under

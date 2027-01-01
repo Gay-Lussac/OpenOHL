@@ -442,7 +442,8 @@ ends the run.
   row over the limit is red** and says *over the limit by …*.
 - **Save in the library of performed checks as** [a name] and **Save in
   Performed checks**: keeps the run with its inputs.
-- **The header**, with **Export CSV…** beside it (every point): *In
+- **The header**, with **Export CSV…** beside it (every point, last
+  [whether it holds](analyses.md#field-status)): *In
   "case"; 3D (the wires as solved: sag, line angles, finite lengths)* or
   the 2D model; the height above the ground; the limit.
 - **The currents used**: per circuit *circuit C: x A, f Hz, along the

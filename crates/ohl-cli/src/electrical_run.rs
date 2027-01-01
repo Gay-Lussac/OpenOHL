@@ -2039,12 +2039,14 @@ fn print_magnetic(
         if all_points {
             for q in &p.points {
                 println!(
-                    "    {:>8.1} m  {:>9.4} µT  (largest over the cycle {:.4}){}",
+                    "    {:>8.1} m  {:>9} µT  (largest over the cycle {:.4}){}",
                     q.offset,
-                    q.b_ut,
+                    shown(q.b_ut, m.limit_ut, 4),
                     q.major_ut,
-                    q.margin_ut
-                        .map_or(String::new(), |x| format!("  margin {x:.4}"))
+                    m.limit_ut.map_or(String::new(), |l| format!(
+                        "  margin {}",
+                        margin(q.b_ut, l, 4)
+                    ))
                 );
             }
         }
@@ -2175,11 +2177,13 @@ fn print_electric(
         if all_points {
             for q in &p.points {
                 println!(
-                    "    {:>8.1} m  {:>9.4} kV/m{}",
+                    "    {:>8.1} m  {:>9} kV/m{}",
                     q.offset,
-                    q.e_kv_m,
-                    q.margin_kv_m
-                        .map_or(String::new(), |x| format!("  margin {x:.4}"))
+                    shown(q.e_kv_m, m.limit_kv_m, 4),
+                    m.limit_kv_m.map_or(String::new(), |l| format!(
+                        "  margin {}",
+                        margin(q.e_kv_m, l, 4)
+                    ))
                 );
             }
         }

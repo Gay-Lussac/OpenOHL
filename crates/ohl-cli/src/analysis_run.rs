@@ -21,6 +21,7 @@ use ohl_clearance::wirefit::{FitParams, WireCollector};
 use ohl_clearance::{Wire, wires_of};
 use ohl_core::budget::Budget;
 use ohl_core::text::csv_field;
+use ohl_document::limit::{over, shown};
 use ohl_io::vegetation_batches::{self, Batches, Pieces, Point, metres, millimetres};
 use ohl_line::Line;
 use ohl_line::solve::SectionShape;
@@ -755,6 +756,43 @@ fn say(
     ohl_clearance::not_checked::left_out(notes) + ohl_clearance::not_checked::left_out(&of)
 }
 
+/// A row of `ohl clearance row`: how far the wire of this span (`of`, with
+/// its structures) goes to the right and to the left of the centreline,
+/// whose edges are at `edges`; what goes beyond its edge with as many digits
+/// as show it. `all`: the case compared everything.
+pub(crate) fn row_row(
+    rows: &mut String,
+    case: &str,
+    of: (&Wire, [String; 2]),
+    r: &ohl_clearance::blowout::RowResult,
+    edges: [f64; 2],
+    all: bool,
+) {
+    let (w, [from, to]) = of;
+    let [right, left] = edges;
+    let at = if r.right.0 - right >= r.left.0 - left {
+        r.right.1
+    } else {
+        r.left.1
+    };
+    let _ = writeln!(
+        rows,
+        "{},{},{},{},{},{},{},{},{:.3},{:.3},{:.3},{}",
+        csv_field(case),
+        csv_field(&w.section),
+        w.span,
+        csv_field(&from),
+        csv_field(&to),
+        shown(r.right.0, Some(right), 3),
+        shown(r.left.0, Some(left), 3),
+        shown(r.encroachment, Some(0.0), 3),
+        at[0],
+        at[1],
+        at[2],
+        ohl_clearance::written::status_at_most(r.encroachment, Some(0.0), all),
+    );
+}
+
 fn wire_name(w: &Wire) -> String {
     format!("{} span {}", w.section, w.span)
 }
@@ -986,23 +1024,24 @@ pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
                 case_args.local,
                 crate::local::TO_TAKE_FLAG,
             );
-            open += say(
+            let of_line = say(
                 &local,
                 &line,
                 &library,
                 ohl_clearance::solve_notes::Check::own(ohl_clearance::solve_notes::Own::RightOfWay),
             );
+            open += of_line;
             let (left, right) = (left.unwrap_or(half_width), right.unwrap_or(half_width));
             let centres = ohl_clearance::blowout::centrelines(&line);
             let mut rows = String::from(
-                "case,section,span,from_structure,to_structure,right_m,left_m,encroachment_m,x,y,z\n",
+                "case,section,span,from_structure,to_structure,right_m,left_m,encroachment_m,x,y,z,status\n",
             );
             for case in &chosen {
                 let shapes = solve(&line, &library, case, &mut rows);
                 let wires = wires_of(&line, &shapes, &[]);
                 let mut results = ohl_clearance::blowout::row_check(&wires, &centres, left, right);
                 results.sort_by(|a, b| b.encroachment.total_cmp(&a.encroachment));
-                let beyond = results.iter().filter(|r| r.encroachment > 0.0).count();
+                let beyond = results.iter().filter(|r| over(r.encroachment, 0.0)).count();
                 broken += beyond;
                 let mut left_out = Vec::new();
                 match line.sections.len() - shapes.len() {
@@ -1031,41 +1070,23 @@ pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
                 }
                 for r in results.iter().take(10) {
                     println!(
-                        "  {:<18} right {:>7.2} m  left {:>7.2} m  {}",
+                        "  {:<18} right {:>7} m  left {:>7} m  {}",
                         wire_name(&wires[r.wire]),
-                        r.right.0,
-                        r.left.0,
-                        if r.encroachment > 0.0 {
-                            format!("{:.2} m beyond", r.encroachment)
+                        shown(r.right.0, Some(right), 2),
+                        shown(r.left.0, Some(left), 2),
+                        if over(r.encroachment, 0.0) {
+                            format!("{} m beyond", shown(r.encroachment, Some(0.0), 2))
                         } else {
                             format!("{:.2} m inside", -r.encroachment)
                         }
                     );
                 }
+                let all = of_line + left_out.len() == 0;
                 for r in &results {
                     let w = &wires[r.wire];
-                    let at = if r.right.0 - right >= r.left.0 - left {
-                        r.right.1
-                    } else {
-                        r.left.1
-                    };
                     // The span's structures (2026-12-02).
-                    let [from, to] = line.span_structures(&w.section, w.span);
-                    let _ = writeln!(
-                        rows,
-                        "{},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
-                        csv_field(&case.name),
-                        csv_field(&w.section),
-                        w.span,
-                        csv_field(&from),
-                        csv_field(&to),
-                        r.right.0,
-                        r.left.0,
-                        r.encroachment,
-                        at[0],
-                        at[1],
-                        at[2]
-                    );
+                    let of = (w, line.span_structures(&w.section, w.span));
+                    row_row(&mut rows, &case.name, of, r, [right, left], all);
                 }
             }
             if let Some(path) = csv {

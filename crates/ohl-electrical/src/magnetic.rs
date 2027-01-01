@@ -50,6 +50,7 @@ use crate::earth::MU0;
 use crate::field_views::{self, CutValues, VerticalCut, VolumeBox, VolumeValues, compute_all};
 use crate::matrices::{self, Wire};
 use crate::parameters::{CircuitKey, DEFAULT_FREQUENCY_HZ};
+use crate::written::Written;
 use ohl_core::geometry::vec3::{dot, sub};
 
 /// A complex number.
@@ -3735,11 +3736,13 @@ pub fn parse_points(text: &str) -> Result<Vec<GivenPoint>, String> {
 }
 
 /// The results as CSV: one row per profile point, grid point, given
-/// point and cut point (a cut's rows with its label in the last column).
+/// point and cut point (a cut's rows with its label in the column before
+/// the last; last each row's status against the limit).
 pub fn csv(m: &MagneticField) -> String {
     let mut out = String::from(
-        "kind,from,to,station_m,name,x,y,z,offset_m,height_m,b_ut,b_major_ut,limit_ut,margin_ut,label\n",
+        "kind,from,to,station_m,name,x,y,z,offset_m,height_m,b_ut,b_major_ut,limit_ut,margin_ut,label,status\n",
     );
+    let written = Written::new(m.limit_ut, &m.notes);
     let num = |x: Option<f64>| x.map_or(String::new(), |v| format!("{v:.4}"));
     let row = |out: &mut String,
                kind: &str,
@@ -3747,10 +3750,12 @@ pub fn csv(m: &MagneticField) -> String {
                to: &str,
                at: Option<f64>,
                p: &FieldPoint,
-               label: &str| {
+               label: &str,
+               status: &str| {
+        let [value, limit, margin] = written.cells(p.b_ut);
         let _ = writeln!(
             out,
-            "{kind},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.5},{:.5},{},{},{}",
+            "{kind},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{value},{:.5},{limit},{margin},{},{status}",
             csv_field(from),
             csv_field(to),
             num(at),
@@ -3760,29 +3765,39 @@ pub fn csv(m: &MagneticField) -> String {
             p.z,
             p.offset,
             p.height,
-            p.b_ut,
             p.major_ut,
-            num(m.limit_ut),
-            num(p.margin_ut),
             csv_field(label),
         );
     };
     for pr in &m.profiles {
         for p in &pr.points {
-            row(&mut out, "profile", &pr.from, &pr.to, Some(pr.at), p, "");
+            let status = written.place(p.b_ut, p.height);
+            row(
+                &mut out,
+                "profile",
+                &pr.from,
+                &pr.to,
+                Some(pr.at),
+                p,
+                "",
+                status,
+            );
         }
     }
     for g in &m.grids {
         for p in &g.points {
-            row(&mut out, "grid", &g.from, &g.to, None, p, "");
+            let status = written.place(p.b_ut, p.height);
+            row(&mut out, "grid", &g.from, &g.to, None, p, "", status);
         }
     }
     for p in &m.points {
-        row(&mut out, "point", "", "", None, p, "");
+        let status = written.place(p.b_ut, p.height);
+        row(&mut out, "point", "", "", None, p, "", status);
     }
     for c in &m.cuts {
         let v = &c.values;
         let nc = v.offsets.len();
+        let status = written.cut(v, m.height);
         for (r, &z) in v.elevations.iter().enumerate() {
             for (k, &s) in v.offsets.iter().enumerate() {
                 let xy = v.cut.at(s);
@@ -3806,6 +3821,7 @@ pub fn csv(m: &MagneticField) -> String {
                     Some(c.at),
                     &p,
                     c.label.as_deref().unwrap_or(""),
+                    status(r * nc + k),
                 );
             }
         }

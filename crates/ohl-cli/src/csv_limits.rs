@@ -5,7 +5,8 @@
 //! The CSV files of the commands that write a distance beside the one
 //! required (2027-01-01): 0.4 mm short shows it, exactly at the limit the
 //! row is as it always was. One table over every writer here; those of
-//! `ohl-clearance` and of OHL-Design have the same in their own tests.
+//! `ohl-clearance` and of OHL-Design have the same in their own tests. And the
+//! right of way, where what is larger than the edge's distance fails.
 
 use ohl_clearance::{
     EnvelopeEntry, Hit, NotChecked, Required, Requirement, RuleSet, Wire, WireResult, ZoneFinding,
@@ -158,6 +159,80 @@ fn galloping(found: f64, required: Option<f64>, all: bool) -> String {
     let mut rows = String::new();
     crate::analysis_run::galloping_row(&mut rows, "ice", &pair, &line(), all);
     rows
+}
+
+/// The right of way, 20 m to the right and 15 m to the left: 0.4 mm beyond
+/// an edge shows it, exactly at it holds.
+#[test]
+fn the_right_of_way_never_writes_a_wire_beyond_as_inside() {
+    let wire = Wire {
+        section: "S1".into(),
+        span: 0,
+        circuit: String::new(),
+        phase: String::new(),
+        potential: None,
+        bundle: Vec::new(),
+        points: Vec::new(),
+        ends: Vec::new(),
+        surface_radius: 0.0,
+        polyline_error: 0.0,
+        other_shape: false,
+        under: None,
+    };
+    let row = |right: f64, left: f64, all: bool| {
+        let r = ohl_clearance::blowout::RowResult {
+            wire: 0,
+            right: (right, [1.0, 2.0, 3.0]),
+            left: (left, [4.0, 5.0, 6.0]),
+            encroachment: (right - 20.0).max(left - 15.0),
+        };
+        let mut rows = String::new();
+        let of = (&wire, ["T1".to_owned(), "T2".to_owned()]);
+        crate::analysis_run::row_row(&mut rows, "wind", of, &r, [20.0, 15.0], all);
+        rows
+    };
+    let start = "wind,S1,0,T1,T2,";
+    for (right, left, want, whole, part) in [
+        (
+            20.0,
+            9.0,
+            "20.000,9.000,0.000,1.000,2.000,3.000",
+            "pass",
+            "not all checked",
+        ),
+        (
+            19.9996,
+            9.0,
+            "20.000,9.000,-0.000,1.000,2.000,3.000",
+            "pass",
+            "not all checked",
+        ),
+        (
+            20.0004,
+            9.0,
+            "20.0004,9.000,0.0004,1.000,2.000,3.000",
+            "fail",
+            "fail",
+        ),
+        (
+            9.0,
+            15.0004,
+            "9.000,15.0004,0.0004,4.000,5.000,6.000",
+            "fail",
+            "fail",
+        ),
+        (
+            21.5,
+            9.0,
+            "21.500,9.000,1.500,1.000,2.000,3.000",
+            "fail",
+            "fail",
+        ),
+    ] {
+        for (all, status) in [(true, whole), (false, part)] {
+            assert_eq!(row(right, left, all), format!("{start}{want},{status}\n"));
+        }
+    }
 }
 
 #[test]

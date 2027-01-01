@@ -996,7 +996,8 @@ all cores). `electric::run_keeping` also returns the 3D model's
 the field at a point later: `Charges3d::field` with
 `GroundPlane::fitted` over `ground_radius`, on the terrain or else
 `electric::feet_ground`), `electric::csv` the results as CSV (`kind`
-profile / point / cut, …, `e_kv_m`, `limit_kv_m`, `margin_kv_m`).
+profile / point / cut, …, `e_kv_m`, `limit_kv_m`, `margin_kv_m`, `label`
+and, since 2027-01-01, `status`).
 OHL-Design's Electric field window (2026-10-29) draws its cuts and
 surfaces on the layer `scene::Layer::ElectricField` (*Electric field
 (isolines, surfaces)*, `field_overlay::Overlay`, as the magnetic
@@ -1114,7 +1115,11 @@ Wavefront OBJ; `points`, each a
 axis), `height` (above the ground), `b_ut` (rms of the vector), `major_ut`
 (the cycle's largest), `margin_ut` (limit − B)}, `notes`; `csv` writes
 them (since 2026-10-31 a last column `label`, a cut's label on its rows;
-the electric field's CSV the same). Methods: [Magnetic field](../theory/magnetic-field.md).
+the electric field's CSV the same; since 2027-01-01 `label` is the last but
+one and the last is `status`: `pass`, `fail`, `not all checked`, `not
+checked` or empty, `ohl_clearance::written::status_at_most`; of a cut only
+the points around the run's height are ever `fail`, none is `pass`; the
+cells of a value over its limit by `ohl_document::limit::cells`). Methods: [Magnetic field](../theory/magnetic-field.md).
 
 **Thermal rating at a current** (`ohl_thermal`, 2026-11-04):
 `sections::section_temperatures(line, library, method, ambient,
@@ -2319,7 +2324,9 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   Since 2027-01-01 the last column of `galloping`, of the window's full
   report and of that of the distance between conductors is `status`
   (`ohl_clearance::written::status`): `pass`, `fail`, `not all checked`,
-  `not checked` (the row of a section not solved too) or empty.
+  `not checked` (the row of a section not solved too) or empty. That of
+  `row` is `status` too (`written::status_at_most` of the encroachment
+  against 0), never empty.
   The app's full reports (Wire
   tensions, Ice shedding, Galloping ellipses, Vegetation's *Export points
   CSV…*) write the same; the tables' *Export CSV…* add `From structure`,

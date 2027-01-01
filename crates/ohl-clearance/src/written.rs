@@ -48,9 +48,29 @@ pub fn status(found: f64, required: Option<f64>, all: bool) -> &'static str {
         Some(r) if found < r => "fail",
         Some(r) if found >= r && all => "pass",
         Some(r) if found >= r => NOT_ALL_CHECKED,
-        Some(_) => "not checked",
+        Some(_) => NOT_CHECKED,
     }
 }
+
+/// The `status` of a row whose value may be at most `allowed` (a field, a
+/// height, a distance beyond an edge), in the words of [`status`], which is
+/// for a distance that has to be at least the required one: `fail` where it
+/// is larger ([`ohl_document::limit::over`]; a value that is no number holds
+/// nothing), `pass` at the limit or below it where the run compared
+/// everything (`all`), else [`NOT_ALL_CHECKED`]; nothing where there is no
+/// limit.
+pub fn status_at_most(value: f64, allowed: Option<f64>, all: bool) -> &'static str {
+    match allowed {
+        None => "",
+        Some(l) if l.is_nan() => NOT_CHECKED,
+        Some(l) if ohl_document::limit::over(value, l) => "fail",
+        Some(_) if all => "pass",
+        Some(_) => NOT_ALL_CHECKED,
+    }
+}
+
+/// The [`status`] of a row nothing was compared for.
+pub const NOT_CHECKED: &str = "not checked";
 
 /// The [`status`] of a row that keeps its distance in a run that left
 /// something out: never a pass.
@@ -73,7 +93,7 @@ pub fn margin_cell(margin: Option<f64>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{cells, decimals, margin_cell, margin_digits, status};
+    use super::{cells, decimals, margin_cell, margin_digits, status, status_at_most};
     use crate::ice_shedding::{IceSheddingReport, IceSheddingRow, IceSheddingRule};
     use crate::internal::{InternalReport, InternalRow, InternalRule, Part};
     use crate::work_sites::{Finding, site_points_csv, sites_csv, work_sites};
@@ -119,6 +139,22 @@ mod tests {
         ] {
             let said = [true, false].map(|all| status(found, required, all));
             assert_eq!(said, [whole, part], "{found} {required:?}");
+        }
+    }
+
+    /// The other way round: what is larger fails, exactly at the limit holds.
+    #[test]
+    fn a_status_at_most_fails_what_is_larger() {
+        for (value, allowed, whole, part) in [
+            (5.0, Some(5.0), "pass", "not all checked"),
+            (4.0, Some(5.0), "pass", "not all checked"),
+            (5.0 + 1e-9, Some(5.0), "fail", "fail"),
+            (f64::NAN, Some(5.0), "fail", "fail"),
+            (4.0, Some(f64::NAN), "not checked", "not checked"),
+            (4.0, None, "", ""),
+        ] {
+            let said = [true, false].map(|all| status_at_most(value, allowed, all));
+            assert_eq!(said, [whole, part], "{value} {allowed:?}");
         }
     }
 

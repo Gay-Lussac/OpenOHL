@@ -28,6 +28,41 @@ pub fn margin(value: f64, limit: f64, digits: usize) -> String {
     enough(m, digits, |v| m >= 0.0 || v < 0.0)
 }
 
+/// The cells of a CSV: `value`, its `limit` and the margin between them
+/// (both empty where there is no limit), each with its number of `digits`
+/// after the point. Where `value` is over the limit each has as many more as
+/// show it, in the value beside the limit and in the margin below 0: never
+/// `5.00000,5.0000,-0.0000`.
+pub fn cells(value: f64, limit: Option<f64>, digits: [usize; 3]) -> [String; 3] {
+    let Some(l) = limit else {
+        return [
+            format!("{value:.*}", digits[0]),
+            String::new(),
+            String::new(),
+        ];
+    };
+    let write = |more: usize| {
+        let d = digits.map(|d| d + more);
+        [
+            format!("{value:.*}", d[0]),
+            format!("{l:.*}", d[1]),
+            format!("{:.*}", d[2], l - value),
+        ]
+    };
+    let fails = value > l;
+    if !fails {
+        return write(0);
+    }
+    let says = |t: &[String; 3]| {
+        let [v, l, m] = t.each_ref().map(|t| t.parse::<f64>().unwrap_or(f64::NAN));
+        v > l && m < 0.0
+    };
+    (0..MOST)
+        .map(write)
+        .find(says)
+        .unwrap_or_else(|| write(MOST))
+}
+
 /// By how much `value` is over `limit`: "over the limit by 2.363 kV/m"
 /// (none: it is not).
 pub fn over_by(value: f64, limit: f64, digits: usize, unit: &str) -> Option<String> {
@@ -59,6 +94,26 @@ mod tests {
         assert!(!over(5.0, 5.0) && !over(4.999_999, 5.0));
         assert!(over(5.000_000_1, 5.0) && over(f64::NAN, 5.0));
         assert_eq!(over_by(5.0, 5.0, 3, "kV/m"), None);
+    }
+
+    #[test]
+    fn the_cells_of_a_csv_show_what_is_over() {
+        for (value, limit, want) in [
+            (7.363, 5.0, "7.36300,5.0000,-2.3630"),
+            (5.0, 5.0, "5.00000,5.0000,0.0000"),
+            (4.999_999, 5.0, "5.00000,5.0000,0.0000"),
+            (5.000_03, 5.0, "5.000030,5.00000,-0.00003"),
+            // A limit that rounds up past the value.
+            (4.999_99, 4.999_96, "4.999990,4.99996,-0.00003"),
+        ] {
+            let cells = cells(value, Some(limit), [5, 4, 4]);
+            assert_eq!(cells.join(","), want, "{value} {limit}");
+        }
+        assert_eq!(cells(5.0, None, [5, 4, 4]), ["5.00000", "", ""]);
+        assert_eq!(cells(f64::NAN, Some(5.0), [3; 3])[0], "NaN");
+        // Apart by the last bit only: still written.
+        let next = f64::from_bits(5.0_f64.to_bits() + 1);
+        assert_eq!(cells(next, Some(5.0), [3; 3])[1], "5.000000000000000");
     }
 
     #[test]

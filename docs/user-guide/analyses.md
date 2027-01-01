@@ -168,7 +168,13 @@ to its outer surface (bundle radius and conductor radius, iced in a case
 with ice, included), and how far it goes beyond the right of way (`--left`,
 `--right` for different widths each side). The CSV (`--csv`): case,
 section, span, `from_structure`, `to_structure` (2026-12-02), right,
-left, encroachment and the point. Clearances of the blown-out wires
+left, encroachment, the point and, last, `status` (since 2027-01-01; built,
+in active development, not approved yet): `fail` beyond the right of way,
+`pass` at its edge or inside in a case that compared everything, `not all
+checked` inside in a case that did not (a section not solved, a wire without
+a centreline), `not checked` the row of a section not solved. A wire beyond
+by less than three digits show is written with as many as show it
+(`20.0004` and `0.0004`). Clearances of the blown-out wires
 to buildings, trees and other wires are the radial clearances of a rule file
 run in the windy case (`ohl line --rules`, the Wire clearances window).
 
@@ -586,7 +592,25 @@ a span (written by `--obj` as a Wavefront OBJ file, one object per span
 and level); both say how far their drawings lie off the levels, and with
 `--modelled-within` what the wires left out change. A cut may carry a
 **label** after `#` (e.g. `--cut main@150#house 12`): it is printed with
-the cut and written in the CSV's last column (`label`) and the JSON.
+the cut and written in the CSV (`label`, before the last column) and the JSON.
+
+<a id="field-status"></a>**Whether a row holds, `status`** (the last
+column of the CSV files of both fields, the commands' and the windows',
+since 2027-01-01; built, in active development, not approved yet). Against
+a limit what is larger fails, exactly at it holds:
+
+| `status` | The row |
+|---|---|
+| `pass` | a point of a profile, of a grid from above or a given point at or below the limit, in a run that compared everything over a known ground |
+| `fail` | over the limit; of a cut: the points next to the run's height above the ground that are over it, where the field at that height is |
+| `not all checked` | at or below the limit, but the run left something out (a section not solved, a wire in the ground …) or had no ground there (taken straight between the structures' feet): read its notes first |
+| `not checked` | every other point of a cut: only the field at the run's height above the ground is compared, not the points beside the wires, which are over any limit |
+| empty | no limit is given |
+
+A value over the limit by less than its digits show has as many as it
+takes to see it, and so have the limit and the margin: `5.000030`,
+`5.00000`, `-0.00003`. Every other row keeps five digits for the value and
+four for the limit and the margin.
 
 `--json` writes the results as JSON (format `ohl-field-results-set`: one
 `ohl-field-results` document per field run — the cuts with their

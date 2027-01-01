@@ -322,9 +322,10 @@ fn cut_labels_and_the_results_json() {
     let table = std::fs::read_to_string(&csv).unwrap();
     let rows: Vec<&str> = table
         .lines()
-        .filter(|l| l.starts_with("cut,") && l.ends_with(",house 1"))
+        .filter(|l| l.starts_with("cut,") && l.contains(",house 1,"))
         .collect();
-    assert!(!rows.is_empty() && rows.iter().all(|l| l.ends_with(",house 1")));
+    // (No limit is given: nothing after the label.)
+    assert!(!rows.is_empty() && rows.iter().all(|l| l.ends_with(",house 1,")));
     let set: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
     assert_eq!(set["format"], "ohl-field-results-set");

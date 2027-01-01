@@ -58,6 +58,7 @@ use crate::field_views::{self, CutValues, VolumeBox, VolumeValues, compute_all};
 use crate::magnetic::{self, GivenPoint, Model, Progress, StationSpec};
 use crate::matrices::{self, Wire};
 use crate::parameters::{CircuitKey, DEFAULT_FREQUENCY_HZ};
+use crate::written::Written;
 
 /// A complex number.
 pub type C = Complex<f64>;
@@ -2713,12 +2714,14 @@ pub fn feet_ground(line: &ohl_line::Line) -> impl Fn(f64, f64) -> f64 + Send + S
 }
 
 /// The results as CSV: one row per profile point, given point and cut
-/// point (kV/m; a cut's rows with its label in the last column).
+/// point (kV/m; a cut's rows with its label in the column before the last;
+/// last each row's status against the limit).
 pub fn csv(e: &ElectricField) -> String {
     use std::fmt::Write;
     let mut out = String::from(
-        "kind,from,to,station_m,name,x,y,z,offset_m,height_m,e_kv_m,limit_kv_m,margin_kv_m,label\n",
+        "kind,from,to,station_m,name,x,y,z,offset_m,height_m,e_kv_m,limit_kv_m,margin_kv_m,label,status\n",
     );
+    let written = Written::new(e.limit_kv_m, &e.notes);
     let num = |x: Option<f64>| x.map_or(String::new(), |v| format!("{v:.4}"));
     let row = |out: &mut String,
                kind: &str,
@@ -2726,10 +2729,12 @@ pub fn csv(e: &ElectricField) -> String {
                to: &str,
                at: Option<f64>,
                p: &FieldPoint,
-               label: &str| {
+               label: &str,
+               status: &str| {
+        let [value, limit, margin] = written.cells(p.e_kv_m);
         let _ = writeln!(
             out,
-            "{kind},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.5},{},{},{}",
+            "{kind},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{value},{limit},{margin},{},{status}",
             csv_field(from),
             csv_field(to),
             num(at),
@@ -2739,23 +2744,32 @@ pub fn csv(e: &ElectricField) -> String {
             p.z,
             p.offset,
             p.height,
-            p.e_kv_m,
-            num(e.limit_kv_m),
-            num(p.margin_kv_m),
             csv_field(label),
         );
     };
     for pr in &e.profiles {
         for p in &pr.points {
-            row(&mut out, "profile", &pr.from, &pr.to, Some(pr.at), p, "");
+            let status = written.place(p.e_kv_m, p.height);
+            row(
+                &mut out,
+                "profile",
+                &pr.from,
+                &pr.to,
+                Some(pr.at),
+                p,
+                "",
+                status,
+            );
         }
     }
     for p in &e.points {
-        row(&mut out, "point", "", "", None, p, "");
+        let status = written.place(p.e_kv_m, p.height);
+        row(&mut out, "point", "", "", None, p, "", status);
     }
     for c in &e.cuts {
         let v = &c.values;
         let nc = v.offsets.len();
+        let status = written.cut(v, e.height);
         for (r, &z) in v.elevations.iter().enumerate() {
             for (k, &s) in v.offsets.iter().enumerate() {
                 let xy = v.cut.at(s);
@@ -2778,6 +2792,7 @@ pub fn csv(e: &ElectricField) -> String {
                     Some(c.at),
                     &p,
                     c.label.as_deref().unwrap_or(""),
+                    status(r * nc + k),
                 );
             }
         }

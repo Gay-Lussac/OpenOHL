@@ -352,14 +352,15 @@ fn a_vertical_cut_across_the_line() {
         ..Settings::default()
     };
     let (m, wires) = field_keeping(&line, &library, &s);
-    // The label carried to the result and the CSV's last column.
+    // The label carried to the result and the CSV, before its status (none:
+    // no limit).
     assert_eq!(m.cuts[0].label.as_deref(), Some("house A"));
     let csv = magnetic::csv(&m);
-    assert!(csv.lines().next().unwrap().ends_with(",label"));
+    assert!(csv.lines().next().unwrap().ends_with(",label,status"));
     assert!(
         csv.lines()
             .filter(|l| l.starts_with("cut,"))
-            .all(|l| l.ends_with(",house A"))
+            .all(|l| l.ends_with(",house A,"))
     );
     // The results as `ohl-field-results` JSON: the CSV's values, the
     // label, the isolines of the levels.
