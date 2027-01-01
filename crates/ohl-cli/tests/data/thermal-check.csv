@@ -1,4 +1,4 @@
 section,cable,limit_c,status,rule,span,from_structure,to_structure,measure,clearance_m,required_m
 S1,acsr-drake-26-7,150.00,above_range,,,,,,,
-S2,acsr-drake-26-7,66.25,limited,ground,2,T2,T3,vertical,5.000,5.000
+S2,acsr-drake-26-7,66.25,limited,ground,2,T2,T3,vertical,4.9998,5.0000
 S3,acsr-drake-26-7,150.00,above_range,,,,,,,

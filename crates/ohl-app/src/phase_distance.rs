@@ -3320,7 +3320,7 @@ fn explanation(ui: &mut egui::Ui, rules: Option<&str>, kind: Kind) {
     body(ui);
 }
 
-fn csv(r: &Report) -> String {
+pub(crate) fn csv(r: &Report) -> String {
     use ohl_core::text::csv_field as q;
     use std::fmt::Write as _;
     // A value not given (under unequal wind: no sag term, no k): blank,
@@ -3340,9 +3340,11 @@ fn csv(r: &Report) -> String {
          other_x,other_y,other_z,wind_pa,other_wind_pa,wind_from\n",
     );
     for row in &r.rows {
+        let [distance, required, margin] =
+            ohl_clearance::written::cells(row.distance, Some(row.required));
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},{},{},{},{},{},{},{},{:.3},{:.3},{:.3},{:.1},{},{},{},{},{},\
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{distance},{required},{margin},{:.1},{},{},{},{},{},\
              {},{},{},{},{},{},{},{:.1},{:.1},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{},{}",
             q(&row.case),
             q(&row.span[0].0),
@@ -3357,9 +3359,6 @@ fn csv(r: &Report) -> String {
             q(&row.what[1]),
             if row.same_system { "C1" } else { "C2" },
             row.kv,
-            row.distance,
-            row.required,
-            row.margin(),
             row.length_below,
             n(row.sag[0], 3),
             n(row.sag[1], 3),
@@ -3507,10 +3506,10 @@ mod guide_tests {
 }
 
 #[cfg(test)]
-mod column_tests {
+pub(crate) mod column_tests {
     use super::{Kind, PhaseDistanceWindow, Report, Row, csv, plugin_c};
 
-    fn row() -> Row {
+    pub(crate) fn row() -> Row {
         Row {
             case: "10".into(),
             span: [("A".into(), 0), ("B".into(), 1)],

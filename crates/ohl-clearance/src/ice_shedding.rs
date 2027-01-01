@@ -870,9 +870,10 @@ impl IceSheddingReport {
             let rule = &rules[r.rule];
             let [from, to] = line.span_structures(&r.section, r.span);
             let [other_from, other_to] = line.span_structures(&r.other, r.other_span);
+            let [after, required, margin] = crate::written::cells(r.after, Some(r.required));
             let _ = write!(
                 out,
-                "{},{},{},{},{},{},{},{},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+                "{},{},{},{},{},{},{},{},{},{},{},{},{:.3},{:.3},{:.3},{after},{required},{margin},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
                 ohl_core::text::csv_field(&rule.name),
                 ohl_core::text::csv_field(&crate::calculation::label(&r.case, r.calculation)),
                 ohl_core::text::csv_field(&r.bare),
@@ -892,9 +893,6 @@ impl IceSheddingReport {
                 r.rise,
                 r.jump,
                 r.before,
-                r.after,
-                r.required,
-                r.margin(),
                 if r.passes() { "pass" } else { "fail" },
                 r.at,
                 r.points[0][0],

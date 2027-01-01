@@ -95,6 +95,15 @@ and `to_structure`, the first and last structure in the line's direction,
 2026-12-02), distance, required, overlap, where (fraction of the span),
 both ellipses' axes, the first wire's position.
 
+**A distance just short, in the CSV files.** Distances are written with three digits. One that is below the required
+one by less than that shows is written with as many digits as it takes to
+see it, and the required one and the margin with the same number:
+`3.9996,4.0000,-0.0004`, never `4.000,4.000,-0.000` (since 2027-01-01, in
+the CSV files of the clearance checks, the thermal limit, galloping, the
+distance between conductors, the vegetation, the distances inside the
+structures and the dropped ice). So a file of one check may hold numbers
+of different length.
+
 The output starts with the *NOT CHECKED* notes of the case
 (2026-11-15): the pairs beyond the requirement's table, and those with a
 wire without a diameter under a method that uses it, are not checked

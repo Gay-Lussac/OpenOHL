@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 
 use ohl_clearance::calculation::Calc;
 use ohl_clearance::parameter_sets::{Again, EachUnder, Under, again};
+use ohl_clearance::written;
 use ohl_clearance::{
     CaseTargets, NotChecked, Outcome, PairMode, PairResult, Rule, RuleSet, Skipped, Target, Wire,
     WireResult, WireSet, wires_both_shapes,
@@ -766,7 +767,7 @@ fn structure_fields(line: Option<&Line>, w: Option<&Wire>) -> String {
 /// One row per result and measure for the CSV: `a` is a wire of
 /// `line`, `b` of `b_line` (none: another line's, its structures not
 /// known).
-fn csv_rows(
+pub(crate) fn csv_rows(
     out: &mut String,
     rule: &Rule,
     (a, line): (&Wire, &Line),
@@ -775,9 +776,10 @@ fn csv_rows(
 ) {
     for (kind, hit, required, count) in r.measures() {
         let Some(h) = hit else { continue };
+        let [distance, required, _] = written::cells(h.distance, required);
         let _ = writeln!(
             out,
-            "{},{kind},{},{},{},{},{},{},{:.3},{},{count},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
+            "{},{kind},{},{},{},{},{},{},{distance},{required},{count},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
             csv_field(&rule.name),
             csv_field(&a.named_section()),
             a.span,
@@ -785,8 +787,6 @@ fn csv_rows(
             b.map_or(String::new(), |w| csv_field(&w.named_section())),
             b.map_or(String::new(), |w| w.span.to_string()),
             structure_fields(b_line, b),
-            h.distance,
-            required.map_or(String::new(), |v| format!("{v:.3}")),
             h.wire[0],
             h.wire[1],
             h.wire[2],
@@ -2063,33 +2063,44 @@ pub fn envelope_report<'a>(
             );
         }
         for e in entries {
-            for (measure, value, required) in [
-                ("vertical", &e.vertical, e.required.vertical),
-                ("radial", &e.radial, e.required.radial),
-            ] {
-                let Some((h, c)) = value else { continue };
-                let _ = writeln!(
-                    csv,
-                    "envelope,{},{measure},{},,{},{},,{},{:.3},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{}",
-                    csv_field(&rule.name),
-                    csv_field(&e.a),
-                    structures(Some(&e.a)),
-                    csv_field(e.b.as_deref().unwrap_or("")),
-                    structures(e.b.as_deref()),
-                    h.distance,
-                    required.map_or(String::new(), |v| format!("{v:.3}")),
-                    e.violated_in.len(),
-                    h.wire[0],
-                    h.wire[1],
-                    h.wire[2],
-                    h.target[0],
-                    h.target[1],
-                    h.target[2],
-                    h.class.map_or(String::new(), |c| c.to_string()),
-                    csv_field(c)
-                );
-            }
+            let on = [structures(Some(&e.a)), structures(e.b.as_deref())];
+            envelope_rows(csv, &rule.name, e, &on);
         }
+    }
+}
+
+/// The CSV rows of an envelope's entry `e` under rule `rule`; `on`: the
+/// structures of its two wires' spans, as cells.
+pub(crate) fn envelope_rows(
+    csv: &mut String,
+    rule: &str,
+    e: &ohl_clearance::EnvelopeEntry,
+    on: &[String; 2],
+) {
+    for (measure, value, required) in [
+        ("vertical", &e.vertical, e.required.vertical),
+        ("radial", &e.radial, e.required.radial),
+    ] {
+        let Some((h, c)) = value else { continue };
+        let [distance, required, _] = written::cells(h.distance, required);
+        let _ = writeln!(
+            csv,
+            "envelope,{},{measure},{},,{},{},,{},{distance},{required},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{}",
+            csv_field(rule),
+            csv_field(&e.a),
+            on[0],
+            csv_field(e.b.as_deref().unwrap_or("")),
+            on[1],
+            e.violated_in.len(),
+            h.wire[0],
+            h.wire[1],
+            h.wire[2],
+            h.target[0],
+            h.target[1],
+            h.target[2],
+            h.class.map_or(String::new(), |c| c.to_string()),
+            csv_field(c)
+        );
     }
 }
 

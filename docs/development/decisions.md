@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (a distance just short of the required one, in the CSV files)
+
+Built, in active development (not approved yet). [Guide](../user-guide/analyses.md#galloping-ellipses-ohlg). No distance is computed otherwise, and no column is added, moved or renamed.
+
+- **What was wrong:** the windows, the reports and the printed lines show a distance that is short with as many digits as it takes to see it (2026-12-26); eleven CSV files did not. One
+  0.4 mm short of 4 m was written as `4.000,4.000`, its margin as `-0.000`: read as kept.
+- **Now** such a row has as many digits as show it, at most six, the same number in the distance, the required one and the margin: `3.9996,4.0000,-0.0004`. Never fewer than three.
+- **A row that holds is byte for byte as before**, and so is one that is short by a millimetre or more.
+- **Where:** `ohl line` with rules (its rules' rows and its envelope's), the clearance windows and `ohl zones`, the thermal limit and the check at the operating current, galloping (the command and the
+  window), the distance between conductors, the vegetation's worst points, the distances inside the structures, and the wires that drop their ice.
+- **The thermal limit's file** names the clearance that fails just above the limit, so almost every limited section now shows it: `4.9998,5.0000` where it read `5.000,5.000`.
+- **Left for later** (ROADMAP, U14): a column that says whether the row holds, in the two galloping files and that of the distance between conductors, which have none.
+
 ## 2026-12-31 (a field's limit on a network: judged as in the windows)
 
 Built, in active development (not approved yet). [Theory](../theory/scoped-checks.md#a-field-against-its-limit). No field is computed otherwise; the messages between

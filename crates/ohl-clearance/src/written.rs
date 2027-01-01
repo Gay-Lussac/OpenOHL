@@ -5,7 +5,7 @@
 //! How a distance found is written beside the one required (2026-12-26):
 //! one that fails never reads as the same number ("4.00 m" against
 //! "4.00 m"). The one function for the windows, the commands, the reports'
-//! tables and their drawings.
+//! tables and their drawings; and the cells of the CSV files (2027-01-01).
 
 /// The decimals of `found`, `required` and the margin between them: `least`,
 /// and where `found` is below `required` as many as it takes to see it (3.996
@@ -24,9 +24,23 @@ pub fn decimals(found: f64, required: f64, least: usize) -> usize {
     }
 }
 
+/// The cells of a CSV: the distance `found`, the one `required` and the
+/// margin between them (both empty where nothing is required). Three digits;
+/// where `found` is below `required` as many as show it ([`decimals`]), the
+/// same number in all three: never `4.000,4.000,-0.000`.
+pub fn cells(found: f64, required: Option<f64>) -> [String; 3] {
+    let Some(r) = required else {
+        return [format!("{found:.3}"), String::new(), String::new()];
+    };
+    let d = decimals(found, r, 3);
+    [found, r, found - r].map(|v| format!("{v:.d$}"))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::decimals;
+    use super::{cells, decimals};
+    use crate::ice_shedding::{IceSheddingReport, IceSheddingRow, IceSheddingRule};
+    use crate::internal::{InternalReport, InternalRow, InternalRule, Part};
 
     /// By hand: a millimetre and less below, exactly at it, above it, a
     /// margin alone (against 0), and two that round apart while the margin
@@ -47,5 +61,69 @@ mod tests {
             assert_eq!(decimals(found, required, 2), want, "{found} {required}");
         }
         assert_eq!(decimals(1.4998, 1.5, 3), 4);
+    }
+
+    /// The CSV files that write a distance beside the required one: 0.4 mm
+    /// short shows it in every cell, exactly at the limit and above it each
+    /// row is as it always was. (The commands' and the windows' own files:
+    /// the same table in their programs' tests, `csv_limits`.)
+    #[test]
+    fn a_csv_never_writes_a_failure_as_the_limit() {
+        assert_eq!(cells(4.25, None), ["4.250", "", ""]);
+        let none = r#"{"name": "none", "structures": [], "sections": []}"#;
+        let line = ohl_line::Line::from_json(none).unwrap();
+        for (found, required, want, status) in [
+            (3.9996, 4.0, "3.9996,4.0000,-0.0004", "fail"),
+            (4.0, 4.0, "4.000,4.000,0.000", "pass"),
+            (4.0004, 4.0, "4.000,4.000,0.000", "pass"),
+            (3.2, 4.0, "3.200,4.000,-0.800", "fail"),
+        ] {
+            assert_eq!(cells(found, Some(required)).join(","), want);
+            let internal = InternalReport {
+                rows: vec![InternalRow {
+                    rule: 0,
+                    case: "c".into(),
+                    structure: "T1".into(),
+                    part: Part::Jumper("J1".into()),
+                    member: None,
+                    equipment: false,
+                    grounded: None,
+                    distance: found,
+                    required,
+                    to_surface: true,
+                    at: [0.0; 3],
+                    on_member: [0.0; 3],
+                }],
+                ..InternalReport::default()
+            };
+            let text = internal.csv(&[InternalRule::blank("r")]);
+            let said = format!(",{want},surface,{status},0.000,");
+            assert!(text.contains(&said), "{text}");
+            let ice = IceSheddingReport {
+                rows: vec![IceSheddingRow {
+                    rule: 0,
+                    case: "ice".into(),
+                    bare: "bare".into(),
+                    calculation: None,
+                    section: "S1".into(),
+                    span: 0,
+                    other: "S2".into(),
+                    other_span: 0,
+                    rise: 1.0,
+                    jump: 2.0,
+                    before: 5.0,
+                    after: found,
+                    required,
+                    kv: None,
+                    at: 0.5,
+                    points: [[0.0; 3]; 2],
+                    over_time: None,
+                }],
+                ..IceSheddingReport::default()
+            };
+            let text = ice.csv(&[IceSheddingRule::blank("r")], &line);
+            let said = format!(",1.000,2.000,5.000,{want},{status},0.500,");
+            assert!(text.contains(&said), "{text}");
+        }
     }
 }

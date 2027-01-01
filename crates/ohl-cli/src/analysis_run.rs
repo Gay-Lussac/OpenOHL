@@ -819,6 +819,42 @@ pub(crate) fn galloping_case(
     Ok((c, failed))
 }
 
+/// The CSV row of pair `p` in `case`, its spans' structures those of `line`
+/// (2026-12-02).
+pub(crate) fn galloping_row(
+    rows: &mut String,
+    case: &str,
+    p: &ohl_reports::galloping::Pair,
+    line: &Line,
+) {
+    let [a_from, a_to] = line.span_structures(&p.a.0, p.a.1);
+    let [b_from, b_to] = line.span_structures(&p.b.0, p.b.1);
+    let [distance, required, _] = ohl_clearance::written::cells(p.distance, p.required);
+    let _ = writeln!(
+        rows,
+        "{},{},{},{},{},{},{},{},{},{},{distance},{required},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+        csv_field(case),
+        csv_field(&p.method),
+        csv_field(&p.a.0),
+        p.a.1,
+        csv_field(&a_from),
+        csv_field(&a_to),
+        csv_field(&p.b.0),
+        p.b.1,
+        csv_field(&b_from),
+        csv_field(&b_to),
+        p.distance <= 0.0,
+        p.at,
+        p.axes[0][0],
+        p.axes[0][1],
+        p.axes[1][0],
+        p.axes[1][1],
+        p.rest[0][0],
+        p.rest[0][1],
+        p.rest[0][2],
+    );
+}
+
 /// Runs `ohl clearance …`.
 pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
     // Not kept, and not checked, over the cases.
@@ -914,34 +950,7 @@ pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
                     );
                 }
                 for p in &c.rows {
-                    // The spans' structures (2026-12-02).
-                    let [a_from, a_to] = line.span_structures(&p.a.0, p.a.1);
-                    let [b_from, b_to] = line.span_structures(&p.b.0, p.b.1);
-                    let _ = writeln!(
-                        rows,
-                        "{},{},{},{},{},{},{},{},{},{},{:.3},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
-                        csv_field(&c.case),
-                        csv_field(&p.method),
-                        csv_field(&p.a.0),
-                        p.a.1,
-                        csv_field(&a_from),
-                        csv_field(&a_to),
-                        csv_field(&p.b.0),
-                        p.b.1,
-                        csv_field(&b_from),
-                        csv_field(&b_to),
-                        p.distance,
-                        p.required.map_or(String::new(), |r| format!("{r:.3}")),
-                        p.distance <= 0.0,
-                        p.at,
-                        p.axes[0][0],
-                        p.axes[0][1],
-                        p.axes[1][0],
-                        p.axes[1][1],
-                        p.rest[0][0],
-                        p.rest[0][1],
-                        p.rest[0][2],
-                    );
+                    galloping_row(&mut rows, &c.case, p, &line);
                 }
             }
             if let Some(path) = csv {

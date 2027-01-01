@@ -1388,9 +1388,20 @@ pub fn csv(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme, line: &ohl_line
                 line.span_structures(&f.section, f.span),
             ),
         };
+        // A screen: the distance in plan and the band b.
+        let (distance, required) = f.band.map_or((f.distance, f.required), |b| {
+            let [dx, dy] = [0, 1].map(|k| f.wire[k] - f.target[k]);
+            (dx.hypot(dy), b)
+        });
+        let [distance, required] = if status == "violation" {
+            let [d, r, _] = ohl_clearance::written::cells(distance, Some(required));
+            [d, r]
+        } else {
+            [distance, required].map(|v| format!("{v:.3}"))
+        };
         let _ = writeln!(
             out,
-            "{status},{},{},{span},{},{},{},{:.0},{},{},{},{:.3},{:.3},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
+            "{status},{},{},{span},{},{},{},{:.0},{},{},{},{distance},{required},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
             csv_field(&r.rules[f.rule].name),
             csv_field(&section),
             csv_field(&from),
@@ -1403,10 +1414,6 @@ pub fn csv(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme, line: &ohl_line
             },
             csv_field(&target_name(f.class, scheme)),
             f.class.map_or(String::new(), |c| c.to_string()),
-            // A screen: the distance in plan and the band b.
-            f.band.map_or(f.distance, |_| (f.wire[0] - f.target[0])
-                .hypot(f.wire[1] - f.target[1])),
-            f.band.unwrap_or(f.required),
             f.count,
             f.wire[0],
             f.wire[1],

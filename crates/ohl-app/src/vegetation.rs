@@ -957,7 +957,8 @@ impl Report {
             t.push_str(",across_m,up_m,required_up_m\n");
         }
         let none = if wide { ",,," } else { "" };
-        let f = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.3}"));
+        let digits = |v: Option<f64>, d: usize| v.map_or(String::new(), |v| format!("{v:.d$}"));
+        let f = |v: Option<f64>| digits(v, 3);
         let structures = |section: &str, span: usize| {
             line.span_structures(section, span)
                 .map(|s| ohl_core::text::csv_field(&s))
@@ -977,9 +978,15 @@ impl Report {
         }
         for s in &self.spans {
             for w in &s.worst {
+                // (One that grows or falls in: as many digits as show it, in
+                // the distances, the margins and what is required.)
+                let seen = ohl_clearance::written::decimals;
+                let d = (w.distance.filter(|_| !wide && w.margin < 0.0))
+                    .map_or(3, |v| seen(v, s.required, 3))
+                    .max(seen(w.margin, 0.0, 3));
                 let _ = writeln!(
                     t,
-                    "{},{},{},worst,{},{:.3},{:.3},{:.3},{},{},{},{:.3},{:.3},{}{}",
+                    "{},{},{},worst,{},{:.3},{:.3},{:.3},{},{},{},{:.d$},{:.d$},{}{}",
                     ohl_core::text::csv_field(&s.section),
                     s.span,
                     structures(&s.section, s.span),
@@ -987,15 +994,15 @@ impl Report {
                     w.point[0],
                     w.point[1],
                     w.point[2],
-                    f(w.distance),
+                    digits(w.distance, d),
                     f(w.height),
-                    f(w.fall_margin),
+                    digits(w.fall_margin, d),
                     w.margin,
                     s.required,
                     ohl_core::text::csv_field(self.label(w.label)),
                     if wide {
-                        let gap = |k: usize| f(w.gap.map(|g| g[k]));
-                        format!(",{},{},{}", gap(0), gap(1), f(s.required_up))
+                        let gap = |k: usize| digits(w.gap.map(|g| g[k]), d);
+                        format!(",{},{},{}", gap(0), gap(1), digits(s.required_up, d))
                     } else {
                         String::new()
                     },

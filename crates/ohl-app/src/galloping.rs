@@ -888,7 +888,7 @@ fn verdict(report: &Report) -> (check_ui::Found, String) {
 
 /// The full report: every pair, with both spans' structures in `line`
 /// (2026-12-02).
-fn csv(r: &Report, line: &ohl_line::Line) -> String {
+pub(crate) fn csv(r: &Report, line: &ohl_line::Line) -> String {
     use std::fmt::Write as _;
     let mut out = String::from(
         "case,method,section,span,from_structure,to_structure,other_section,other_span,\
@@ -898,9 +898,10 @@ fn csv(r: &Report, line: &ohl_line::Line) -> String {
     for row in &r.rows {
         let [a_from, a_to] = line.span_structures(&row.a.0, row.a.1);
         let [b_from, b_to] = line.span_structures(&row.b.0, row.b.1);
+        let [distance, required, _] = ohl_clearance::written::cells(row.distance, row.required);
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},{},{},{},{},{:.3},{},{:.3}",
+            "{},{},{},{},{},{},{},{},{},{},{distance},{required},{:.3}",
             ohl_core::text::csv_field(&r.case),
             ohl_core::text::csv_field(&row.method),
             ohl_core::text::csv_field(&row.a.0),
@@ -911,8 +912,6 @@ fn csv(r: &Report, line: &ohl_line::Line) -> String {
             row.b.1,
             q(&b_from),
             q(&b_to),
-            row.distance,
-            row.required.map_or(String::new(), |v| format!("{v:.3}")),
             row.at
         );
     }

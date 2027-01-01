@@ -780,17 +780,8 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
             Some(g) => {
                 // The governing span's structures (2026-12-02).
                 let [from, to] = line.span_structures(&s.section, g.span);
-                let _ = write!(
-                    row,
-                    "{},{},{},{},{},{:.3},{:.3}",
-                    csv_field(&g.rule),
-                    g.span + 1,
-                    csv_field(&from),
-                    csv_field(&to),
-                    g.measure,
-                    g.clearance,
-                    g.required
-                );
+                let [cells, _] = governing_cells(g, [&from, &to]);
+                row.push_str(&cells);
             }
             None => row.push_str(",,,,,,"),
         }
@@ -1021,18 +1012,8 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
             Some(g) => {
                 // The governing span's structures (2026-12-02).
                 let [from, to] = line.span_structures(&h.section, g.span);
-                let _ = writeln!(
-                    csv,
-                    "{},{},{},{},{},{:.3},{:.3},{:.3}",
-                    csv_field(&g.rule),
-                    g.span + 1,
-                    csv_field(&from),
-                    csv_field(&to),
-                    g.measure,
-                    g.clearance,
-                    g.required,
-                    g.margin()
-                );
+                let [cells, margin] = governing_cells(g, [&from, &to]);
+                let _ = writeln!(csv, "{cells},{margin}");
             }
             None => csv.push_str(",,,,,,,\n"),
         }
@@ -1062,6 +1043,22 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
     }
     let left_out = not + not_checked.entries().len();
     Ok(Verdict::with_notes(failed, left_out, &notes))
+}
+
+/// The CSV cells of the clearance that governs, its span between `on`
+/// (rule, span, structures, measure, clearance, required), and its margin.
+pub(crate) fn governing_cells(g: &ohl_thermal::limit::Governing, on: [&str; 2]) -> [String; 2] {
+    let [clearance, required, margin] =
+        ohl_clearance::written::cells(g.clearance, Some(g.required));
+    let cells = format!(
+        "{},{},{},{},{},{clearance},{required}",
+        csv_field(&g.rule),
+        g.span + 1,
+        csv_field(on[0]),
+        csv_field(on[1]),
+        g.measure,
+    );
+    [cells, margin]
 }
 
 #[cfg(test)]

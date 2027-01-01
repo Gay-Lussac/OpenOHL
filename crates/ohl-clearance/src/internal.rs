@@ -624,17 +624,15 @@ impl InternalReport {
             "rule,case,structure,part,member,distance_m,required_m,margin_m,to,status,x,y,z,member_x,member_y,member_z\n",
         );
         for r in &self.rows {
+            let [distance, required, margin] = crate::written::cells(r.distance, Some(r.required));
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{:.3},{:.3},{:.3},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+                "{},{},{},{},{},{distance},{required},{margin},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
                 q(&rules[r.rule].label()),
                 q(&r.case),
                 q(&r.structure),
                 q(&r.part.to_string()),
                 q(&r.against()),
-                r.distance,
-                r.required,
-                r.distance - r.required,
                 if r.to_surface {
                     "surface"
                 } else {
