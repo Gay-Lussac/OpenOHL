@@ -8,6 +8,13 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (outside libraries: another known fault replaced)
+
+Built, in active development (not approved yet). No calculation and no file format changes. Decision (2027-01-01): "Okay for the steps".
+
+- **`zbus` 5.19.3** (with `zbus_macros`) in place of 5.19.2, which the list of known faults has named since these days (RUSTSEC-2026-0752: two tasks can wait for each other for ever). It is in the programs for Linux only, for
+  screen readers.
+
 ## 2027-01-01 (the structure window: an extension one of several versions does not have)
 
 Built, in active development (not approved yet). [Guide](../user-guide/structure-picker.md). Display only.
