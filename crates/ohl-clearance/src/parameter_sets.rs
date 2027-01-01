@@ -599,10 +599,12 @@ pub(crate) fn joined_to_another_set(line: &Line, flexible: bool) -> BTreeSet<Str
 }
 
 /// What a check of each section by itself leaves out of its sections `checked`
-/// (ids, in the line's order) that are [`joined_to_another_set`]; `worse`: what
-/// what joins them can then do. None: no such section.
+/// (ids, in the line's order) that are joined to another one under another set
+/// at the same time; `worse`: what what joins them can then do. None: no such
+/// section.
 ///
-/// Expected cost: as [`joined_to_another_set`].
+/// Expected cost: none when no route carries parameters; else the sets of the
+/// line once and a pass over its sections, spacers and jumpers.
 pub fn joined_note(
     line: &Line,
     mut checked: Vec<&str>,

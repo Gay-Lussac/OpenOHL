@@ -443,9 +443,18 @@ mod tests {
         r.ice_shedding.show(&r.model);
         r.ice_shedding.rules = rules;
         r.ice_shedding.scope.sections = Some(on.iter().map(|s| (*s).to_owned()).collect());
-        h.run();
-        h.run();
+        estimated(&mut h);
         h
+    }
+
+    /// Frames until the time expected is there (worked out beside the window,
+    /// which is drawn again when it is) and nothing moves any more.
+    fn estimated(h: &mut Harness<'static, App>) {
+        h.step();
+        until(h, |w| {
+            w.expected.making.is_none() && w.expected.kept.is_some()
+        });
+        h.run();
     }
 
     fn until(h: &mut Harness<'static, App>, done: impl Fn(&IceSheddingWindow) -> bool) {
@@ -597,6 +606,7 @@ mod tests {
             r.ice_shedding.rules = vec![rule(8.0)];
             r.ice_shedding.scope.sections = Some(vec!["S2".into()]);
         }
+        estimated(&mut h);
         h.run_steps(8);
         let shot = |h: &mut Harness<'static, App>, name: &str| {
             h.run_steps(4);
