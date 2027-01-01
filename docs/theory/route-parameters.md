@@ -403,6 +403,12 @@ modelled for), the envelope may miss the mixed state.
   says which one it is built by.) What a jumper puts on a section's clamp is
   solved with the section, under the section's set.
 
+  **A jumper given by its sag** gets its length once, between the spans at its
+  ends as they hang at its design temperature: spans of the wire their own
+  route holds (since 2027-01-01; before, outside the line's own solve, of the
+  model's version of the wire: the jumper a few millimetres to centimetres off,
+  either way).
+
   **The case "Each section's own case"** draws each jumper under the set of the
   section at its first end, as every weather case does (since 2026-12-28;
   before, under the line's own).

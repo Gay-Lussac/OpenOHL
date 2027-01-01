@@ -759,3 +759,89 @@ fn a_post_with_jumpers_between_two_routes_is_loaded_under_each_combination() {
         }
     }
 }
+
+/// Every route on a heavier version of the wire: the jumpers given by their sag
+/// are cut and hang as on the line read alone with that wire, bit for bit
+/// (before 2027-01-01, their lengths were cut between spans of the model's
+/// version), and so are their loads.
+#[test]
+fn a_jumper_hangs_between_spans_of_its_routes_wire() {
+    use ohl_line::jumper::JumperShape;
+    use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+    const WIRE: &str = "acsr-drake-26-7";
+    const OWN: &str = "acsr-drake-26-7__v2";
+    let shipped = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../libraries/cables")
+        .join("acsr-examples.ohlw");
+    let text = std::fs::read_to_string(shipped).unwrap();
+    let mut library = library();
+    for (weight, moved) in [("1.3675 lbm/ft", "heavier"), ("0.8205 lbm/ft", "lighter")] {
+        let own = format!("{OWN}{moved}");
+        // (The other wires of the file are in the library already.)
+        let start = text.find(&format!("id = \"{WIRE}\"")).unwrap();
+        let end = text[start..].find("\n[[").map_or(text.len(), |n| start + n);
+        let head = &text[..text.find("[[").unwrap()];
+        let entry = text[start..end]
+            .replace(WIRE, &own)
+            .replace("\"1.094 lbm/ft\"", &format!("{weight:?}"));
+        let table = text[..start].rfind("[[").unwrap();
+        let file = format!("{head}{}{entry}", &text[table..start]);
+        library.add_toml(Path::new(moved), &file).unwrap();
+        let mut line = held(|_| {});
+        line.routes[1].parameters = None;
+        on_routes(&mut line, |_| vec!["branch"]);
+        assert!(line.jumpers.iter().any(|j| j.sag.is_some()));
+        let mut alone = line.clone();
+        for wire in (alone.sections.iter_mut().map(|s| &mut s.cable))
+            .chain(alone.jumpers.iter_mut().map(|j| &mut j.cable))
+        {
+            assert_eq!(wire, WIRE);
+            wire.clone_from(&own);
+        }
+        let mut pinned = line.clone();
+        pinned.route_libraries = std::sync::Arc::new(RouteLibraries {
+            sets: vec![RouteLibrary {
+                routes: line.routes.iter().map(|r| r.id.clone()).collect(),
+                entries: [("cables".into(), [(WIRE.into(), own.clone())].into())].into(),
+                words: String::new(),
+            }],
+            ..RouteLibraries::default()
+        });
+        for case in &weather() {
+            let shapes = |l: &Line| -> Vec<_> {
+                (ohl_line::solve::solve_line(l, &library, case).into_iter())
+                    .map(Result::unwrap)
+                    .collect()
+            };
+            let spans = shapes(&alone);
+            assert_eq!(spans, shapes(&pinned));
+            let hang = |l: &Line| -> Vec<JumperShape> {
+                (jumper_sets::solve_jumpers(l, &library, case, &spans).into_iter())
+                    .map(Result::unwrap)
+                    .collect()
+            };
+            let (own, right, before) = (hang(&pinned), hang(&alone), hang(&line));
+            let off = |a: &[JumperShape], b: &[JumperShape]| {
+                (a.iter().zip(b))
+                    .flat_map(|(a, b)| a.points.iter().zip(&b.points))
+                    .map(|(p, q)| (0..3).map(|k| (p[k] - q[k]).powi(2)).sum::<f64>().sqrt())
+                    .fold(0.0, f64::max)
+            };
+            println!(
+                "{moved}, {}: {:.4} m from the line read alone; the model's wire {:.4} m",
+                case.name,
+                off(&own, &right),
+                off(&before, &right)
+            );
+            assert_eq!(own, right);
+        }
+        let budget = ohl_wirefe::default_fe_budget();
+        let of = |l: &Line| structure_loads(l, &library, &weather(), &cases(), &budget).unwrap();
+        for (a, b) in of(&pinned).iter().zip(&of(&alone)) {
+            assert_eq!(a.loads.len(), b.loads.len());
+            for (x, y) in a.loads.iter().zip(&b.loads) {
+                assert_eq!(x.factored, y.factored, "{} {}", x.structure, x.point);
+            }
+        }
+    }
+}

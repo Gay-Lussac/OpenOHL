@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (a jumper given by its sag: cut between spans of its route's wire)
+
+Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). **Results change** for lines whose routes hold a wire version of their own, for jumpers given by
+their sag; no others.
+
+- **What was wrong:** such a jumper's length is cut so that it has its sag between the spans as they hang at its design temperature. The checks and drawings beside the line's own solve
+  took these spans with the **model's** version of the wire, not the route's. NOT ON THE SAFE SIDE where the length came out too great or too small for a clearance.
+- **How much:** on the invented line, a wire 25 % heavier moves the jumper by 6 mm in still air; in a check between two lines of the invented country the distance changed by up to 19 mm.
+- **Now** the spans and the other jumpers are taken in the versions they are solved with: a line on one release everywhere gives the jumpers and loads of the line read alone with that
+  wire, bit for bit.
+
 ## 2026-12-31 (windows under the menus, the operation log inside the screen)
 
 Built, in active development (not approved yet). [Tool pages](tool-pages.md). Found by walking through the tutorial. No calculation and no file format changes.

@@ -33,7 +33,9 @@ use crate::each_set::{join, root};
 
 /// Per jumper of `line`, the sets (their numbers in `sets`, ascending; never
 /// empty) its own load may be under.
-pub(crate) fn of(line: &Line, sets: &ParameterSets) -> Vec<Vec<usize>> {
+///
+/// Expected cost: a pass over the line.
+pub fn of(line: &Line, sets: &ParameterSets) -> Vec<Vec<usize>> {
     if sets.is_trivial() {
         return vec![vec![0]; line.jumpers.len()];
     }
@@ -433,7 +435,13 @@ fn under<'l>(
 }
 
 /// `line` with set `i` of `sets` preferred ([`Line::preferring`]), the wires of
-/// its jumpers `on` in the versions of that set.
+/// its jumpers `on` in the versions of that set, those of its sections and
+/// other jumpers in the versions they are solved with: the length of a jumper
+/// given by its sag is cut between the spans at its ends (2027-01-01; before,
+/// between spans of the model's version of their wires).
+///
+/// Expected cost: none without routes' own wires; else the sets of the line
+/// once more.
 pub(crate) fn under_set<'l>(
     line: &'l Line,
     sets: &ParameterSets,
@@ -444,10 +452,23 @@ pub(crate) fn under_set<'l>(
         0 => Cow::Borrowed(line),
         i => Cow::Owned(line.preferring(sets, i)),
     };
-    let library = sets.sets[i].0.library;
+    let libs = &line.route_libraries;
+    if !libs.has_wires() {
+        return under;
+    }
+    let sections = under.route_wires().sections;
+    let mut set_of = drawn_under(line, sets);
     for &k in on {
+        set_of[k] = i;
+    }
+    for (k, read) in sections.into_iter().enumerate() {
+        if read != under.sections[k].cable {
+            under.to_mut().sections[k].cable = read;
+        }
+    }
+    for (k, set) in set_of.into_iter().enumerate() {
         let cable = &line.jumpers[k].cable;
-        let read = line.route_libraries.wire_in(library, cable);
+        let read = libs.wire_in(sets.sets[set].0.library, cable);
         if read != cable {
             under.to_mut().jumpers[k].cable = read.to_owned();
         }
