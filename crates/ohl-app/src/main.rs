@@ -134,6 +134,7 @@ mod off_thread;
 mod offline_copy;
 mod offline_neighbours;
 mod own_case;
+mod own_types;
 mod parts_bill;
 mod perf;
 mod phase_distance;

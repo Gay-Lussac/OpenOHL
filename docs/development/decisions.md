@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (a branch beside: its own poles, members and equipment)
+
+Built, in active development (not approved yet). [Guide](../user-guide/project-lines.md). No calculation and no file format changes.
+
+- **What was wrong:** a branch shown beside the line worked on was solved with its own libraries, but its structures were drawn with the poles, members and equipment of the line worked
+  on; a structure of which only the pole or the structure model differed was neither said to differ nor drawn. Seen with a pole 34 m high on the branch, drawn 30 m high.
+- **Now** the types of a branch that are not the line's are drawn from the branch's own files, and its structures of them count as different; so do those whose route holds another
+  version of their type. A type that differs in its name or description only is the same. The types the two share are drawn as before.
+
 ## 2027-01-01 (offline: a neighbour's own wire versions go out with it)
 
 Built, in active development (not approved yet). [Guide](../user-guide/offline-working-set.md#checks-with-the-exports-neighbours),

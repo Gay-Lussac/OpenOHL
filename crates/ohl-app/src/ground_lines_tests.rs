@@ -1589,6 +1589,7 @@ fn a_displayed_project_line_adds_its_envelope_a_hidden_one_does_not() {
         solving: Vec::new(),
         library: None,
         cables_changed: Default::default(),
+        own_types: None,
         line: variant,
         cases: cases.into_iter().map(Into::into).collect(),
         color: [200, 100, 200],

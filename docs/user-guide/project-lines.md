@@ -34,7 +34,10 @@ changes *stage 1* only.
   solved at once, which held the window for a long time). Each line has its own library files (wires, structure types,
   insulators, rules…), tracked with it like its objects; a line shown is
   read and solved with its own where they differ from yours — the status
-  bar says which. The lines on the ground and the sheets take it whole. When
+  bar says which. Its structures are drawn with its own poles, members and
+  equipment, and count as different where only their type's pole, structure
+  model, cross-sections or equipment are (since 2027-01-01: before, they were
+  drawn as yours and not said to differ). The lines on the ground and the sheets take it whole. When
   someone else edits a line you show, it is redrawn.
 - **A new line is a copy.** It starts as the line it is made from is at that
   moment, including changes not yet committed. From then on the two are

@@ -254,6 +254,7 @@ fn another_lines_solids_are_drawn_near_as_the_lines_own() {
         solving: Vec::new(),
         library: None,
         cables_changed: Default::default(),
+        own_types: None,
         line: same,
         cases: cases.into_iter().map(Into::into).collect(),
         color: [200, 100, 200],

@@ -8,6 +8,7 @@ use ohl_loads::route_types::TypeVersions;
 use ohl_render::Scene;
 
 use crate::model::Model;
+use crate::own_types::DrawnWith;
 use crate::selection::Selection;
 use crate::worked_part::Why;
 
@@ -912,6 +913,18 @@ impl Structures {
         case: usize,
         tint: Option<[u8; 3]>,
     ) -> Self {
+        Self::with(DrawnWith { model, own: None }, line, cases, case, tint)
+    }
+
+    /// [`Self::new`], its bodies and equipment those of `with`.
+    fn with(
+        with: DrawnWith<'_>,
+        line: &ohl_line::Line,
+        cases: &[crate::off_thread::Shared<crate::model::Solved>],
+        case: usize,
+        tint: Option<[u8; 3]>,
+    ) -> Self {
+        let model = with.model;
         let scope = model.scope_kept();
         let place: std::collections::HashMap<&str, u32> = line
             .structures
@@ -1025,6 +1038,7 @@ impl Structures {
             foundations: Default::default(),
         };
         let maker = StructureMaker {
+            with,
             model,
             line,
             cases,
@@ -1059,6 +1073,8 @@ impl Structures {
         } else {
             Default::default()
         };
+        // (Of a branch's own types: not kept.)
+        let mut own_reach = BodyReach::default();
         // What each reaches but its strings as solved: kept for the
         // model's line.
         let _given = crate::perf::span("structures: reach given");
@@ -1076,7 +1092,7 @@ impl Structures {
         });
         drop(_given);
         let _items = crate::perf::span("structures: items");
-        let equipped = model.type_index.has_equipment();
+        let equipped = with.has_equipment();
         let mut items = Vec::with_capacity(line.structures.len());
         let mut first = 0;
         for (k, st) in line.structures.iter().enumerate() {
@@ -1095,7 +1111,8 @@ impl Structures {
             {
                 continue;
             }
-            let body = drawn_body(&model.bodies, &maker.versions, st);
+            let (bodies, own) = with.bodies(&maker.versions, st);
+            let body = drawn_body(bodies, &maker.versions, st);
             let mut bounds = match &given {
                 Some(given) => Some(given[k as usize]),
                 None => {
@@ -1106,13 +1123,14 @@ impl Structures {
             };
             maker.reach_solved(&strings, &mut bounds);
             let mut near = None;
-            if equipped && let Some(e) = model.type_index.placed(&maker.versions, st) {
+            if equipped && let Some(e) = with.equipment(&maker.versions, st) {
                 let [all, solid] = e.reach();
                 all.for_each(|p| grow(&mut bounds, p));
                 solid.for_each(|p| grow(&mut near, p));
             }
             if let Some(body) = body {
-                let of = body_box(st, body, &mut reach);
+                let known = if own { &mut own_reach } else { &mut *reach };
+                let of = body_box(st, body, known);
                 for p in [of.min, of.max] {
                     grow(&mut bounds, p);
                     if body.triangles() > 0 {
@@ -1261,6 +1279,8 @@ pub fn structure_and_equipment(model: &Model, st: &ohl_line::Structure) -> Vec<V
 
 /// Makes what structures are drawn with ([`Structures`]).
 pub struct StructureMaker<'a> {
+    /// What their bodies and equipment are taken from.
+    with: DrawnWith<'a>,
     model: &'a Model,
     line: &'a ohl_line::Line,
     cases: &'a [crate::off_thread::Shared<crate::model::Solved>],
@@ -1285,6 +1305,7 @@ impl<'a> StructureMaker<'a> {
         of: &'a Structures,
     ) -> Self {
         Self {
+            with: DrawnWith { model, own: None },
             model,
             line,
             cases,
@@ -1412,7 +1433,8 @@ impl<'a> StructureMaker<'a> {
             pick(by_usage.unwrap_or_else(|| tint.map_or([215, 215, 220, 255], |c| rgba(c, 230))));
         let blue = pick(tint.map_or([120, 180, 255, 255], |c| rgba(c, 230)));
         let at = st.position;
-        let body = drawn_body(&model.bodies, &self.versions, st);
+        let (bodies, _) = self.with.bodies(&self.versions, st);
+        let body = drawn_body(bodies, &self.versions, st);
         let lattice = !st.members.is_empty() || body.is_some_and(|b| b.members() > 0);
         // Members with a profile (level 3) and poles at levels 2 and 3:
         // their solids within the solids distance (`near`), over the lines
@@ -1446,7 +1468,7 @@ impl<'a> StructureMaker<'a> {
         if detail.at(0, if lattice { 0 } else { 2 }) {
             let lines = match outline.filter(|b| b.members() > 0) {
                 Some(b) => vec![(Part::Member, Self::outline_placed(st, b.members_outline()))],
-                None => structure_lines(&model.bodies, &self.versions, st),
+                None => structure_lines(bodies, &self.versions, st),
             };
             for (part, pts) in lines {
                 let prim = match part {
@@ -1475,7 +1497,7 @@ impl<'a> StructureMaker<'a> {
             }
         }
         if (detail.at(0, 1) || detail.near())
-            && let Some(e) = model.type_index.placed(&self.versions, st)
+            && let Some(e) = self.with.equipment(&self.versions, st)
         {
             let own = ohl_structure_edit::geometry::EquipmentDrawn::COLOUR;
             equipment_drawn(out, e, at, pick(tint.map_or(own, |c| rgba(c, 230))), detail);
@@ -1534,14 +1556,15 @@ impl<'a> StructureMaker<'a> {
 /// Their levels of detail: [`StructureMaker::make`].
 pub fn structures(
     out: &mut Vec<Prim>,
-    model: &Model,
+    with: DrawnWith<'_>,
     line: &ohl_line::Line,
     cases: &[crate::off_thread::Shared<crate::model::Solved>],
     case: usize,
     tint: Option<[u8; 3]>,
 ) {
-    let all = Structures::new(model, line, cases, case, tint);
-    let maker = StructureMaker::new(model, line, cases, tint, &all);
+    let all = Structures::with(with, line, cases, case, tint);
+    let mut maker = StructureMaker::new(with.model, line, cases, tint, &all);
+    maker.with = with;
     for item in &all.items {
         maker.make(out, item, Detail::All);
     }
@@ -2841,7 +2864,10 @@ pub fn prims(model: &Model, layer: Layer, case: usize) -> Vec<Prim> {
     let mut out = Vec::new();
     let line = &model.line;
     match layer {
-        Layer::Structures => structures(&mut out, model, line, &model.cases, case, None),
+        Layer::Structures => {
+            let with = DrawnWith { model, own: None };
+            structures(&mut out, with, line, &model.cases, case, None);
+        }
         Layer::Wires | Layer::OtherCases => {
             wires(
                 &mut out,
@@ -2868,7 +2894,9 @@ pub fn prims(model: &Model, layer: Layer, case: usize) -> Vec<Prim> {
                     part = other.differs.of_line(&other.line);
                     &part
                 };
-                structures(&mut out, model, line, &other.cases, case, tint);
+                let own = other.own_types.as_ref();
+                let with = DrawnWith { model, own };
+                structures(&mut out, with, line, &other.cases, case, tint);
                 wires(&mut out, model, line, &other.cases, case, true, tint);
             }
         }

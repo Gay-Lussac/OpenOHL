@@ -830,6 +830,9 @@ pub struct OtherLine {
     /// The wire types whose data differ from the line worked on's (its
     /// sections on them differ).
     pub cables_changed: std::collections::BTreeSet<String>,
+    /// Its structure types that are not the line worked on's: what its
+    /// structures of them are drawn from.
+    pub own_types: Option<crate::own_types::OwnTypes>,
     /// Display colour.
     pub color: [u8; 3],
     /// When it was shown (counted up over the session, [`next_serial`]):
@@ -906,6 +909,9 @@ pub struct LineLibraries {
         ohl_structures::StructureLibrary,
         ohl_structures::InsulatorLibrary,
     )>,
+    /// What its structures are drawn from, where a type, a pole, a structure
+    /// model or a cross-section differs.
+    pub drawn: Option<crate::own_types::DrawnFrom>,
     /// Which differ, in words.
     pub kinds: Vec<&'static str>,
 }
@@ -1560,7 +1566,12 @@ impl Model {
         let Some((types, _)) = &self.types else {
             return;
         };
-        let wanted = leg_keys(&self.line);
+        let mut wanted = leg_keys(&self.line);
+        // (Of the lines shown beside, those of the types it shares.)
+        for o in &self.other_lines {
+            let own = |id: &str| o.own_types.as_ref().is_some_and(|t| t.has(id));
+            wanted.extend(leg_keys(&o.line).into_iter().filter(|k| !own(&k.0)));
+        }
         if self.bodies.has_legs_of(&wanted) {
             return;
         }
@@ -3989,7 +4000,13 @@ impl Model {
         let by_view = self.by_view();
         for o in &mut self.other_lines {
             if o.differs_for != self.line_version {
-                o.differs = Differences::between_with(&self.line, &o.line, &o.cables_changed);
+                o.differs = crate::own_types::differences(
+                    &self.line,
+                    &o.line,
+                    &o.cables_changed,
+                    o.own_types.as_ref(),
+                    self.types.as_ref().map(|t| &t.0),
+                );
                 o.differs_for = self.line_version;
             }
             let part = if by_view {
@@ -4676,10 +4693,19 @@ impl Model {
             out.kinds.push("wires");
         }
         let (structures, insulators) = (differ("structures")?, differ("insulators")?);
-        if structures.is_some() || insulators.is_some() {
-            let sdir = match &structures {
-                Some(f) => write("structures", f)?,
-                None => structures_dir(&self.sources),
+        let (poles, models, sections) =
+            (differ("poles")?, differ("femodels")?, differ("sections")?);
+        let beside = poles.is_some() || models.is_some() || sections.is_some();
+        let of =
+            |kind: &str| (session.line_engine_library_files(name, kind)).map_err(|e| e.to_string());
+        if structures.is_some() || insulators.is_some() || beside {
+            // (The poles and models beside the types that name them. Types
+            // the project does not hold: read where the line's are.)
+            let all = of("structures")?;
+            let sdir = if structures.is_none() && (!beside || all.is_empty()) {
+                structures_dir(&self.sources)
+            } else {
+                write("structures", &[all, of("poles")?, of("femodels")?].concat())?
             };
             let idir = match &insulators {
                 Some(f) => write("insulators", f)?,
@@ -4689,12 +4715,38 @@ impl Model {
                 .map_err(|e| format!("{name}, structure types: {e}"))?;
             let i = ohl_structures::InsulatorLibrary::load_dir(&idir)
                 .map_err(|e| format!("{name}, insulators: {e}"))?;
-            out.types = Some((s, i));
-            if structures.is_some() {
-                out.kinds.push("structure types");
+            if structures.is_some() || beside {
+                let ours =
+                    (session.engine_library_files("structures")).map_err(|e| e.to_string())?;
+                let ours: std::collections::BTreeSet<_> = ours.into_iter().collect();
+                out.drawn = Some(crate::own_types::DrawnFrom {
+                    types: s.clone(),
+                    insulators: i.clone(),
+                    sections: match &sections {
+                        Some(f) if f.is_empty() => sections_dir(&self.sources),
+                        Some(f) => write("sections", f)?,
+                        None => self.sections_folder(),
+                    },
+                    changed: (structures.iter().flatten())
+                        .filter(|f| !ours.contains(*f))
+                        .map(|(n, _)| n.clone())
+                        .collect(),
+                    beside,
+                });
             }
-            if insulators.is_some() {
-                out.kinds.push("insulators");
+            for (differs, kind) in [
+                (structures.is_some(), "structure types"),
+                (insulators.is_some(), "insulators"),
+                (poles.is_some(), "poles"),
+                (models.is_some(), "structure models"),
+                (sections.is_some(), "cross-sections"),
+            ] {
+                if differs {
+                    out.kinds.push(kind);
+                }
+            }
+            if structures.is_some() || insulators.is_some() {
+                out.types = Some((s, i));
             }
         }
         Ok(out)
@@ -4743,7 +4795,15 @@ impl Model {
                 .collect(),
             None => Default::default(),
         };
-        let differs = Differences::between_with(&self.line, &line, &cables_changed);
+        let own_types =
+            (own.drawn.as_ref()).and_then(|d| crate::own_types::OwnTypes::of(self, &line, d));
+        let differs = crate::own_types::differences(
+            &self.line,
+            &line,
+            &cables_changed,
+            own_types.as_ref(),
+            self.types.as_ref().map(|t| &t.0),
+        );
         // A colour no line shown has yet.
         let color = OTHER_COLORS
             .iter()
@@ -4783,9 +4843,11 @@ impl Model {
             solving: Vec::new(),
             library: own.cables,
             cables_changed,
+            own_types,
             part: None,
             solved_from: Default::default(),
         });
+        self.bodies_with_legs();
         Ok(text)
     }
 

@@ -1803,3 +1803,121 @@ fn the_plan_view_is_chosen_in_the_window() {
     back.apply(&mut again);
     assert_eq!(again.plan_view, None);
 }
+
+/// **A branch beside is drawn with its own poles, structure models and
+/// equipment** (2027-01-01; before, with those of the line worked on), and its
+/// structures of them are said to differ.
+#[test]
+fn a_branch_beside_is_drawn_with_its_own_poles_and_models() {
+    let ex = root().join("examples/synthetic-line/Structures");
+    let read = |f: &str| std::fs::read_to_string(ex.join(f)).unwrap();
+    let (pole, model) = (read("steel-pole-30m.ohlp"), read("type-02-model.ohlfe"));
+    let taller = pole
+        .replace("length = \"30 m\"", "length = \"34 m\"")
+        .replace(
+            "ground_diameter = \"700 mm\"",
+            "ground_diameter = \"1100 mm\"",
+        );
+    assert_ne!(taller, pole);
+    let kind = read("type-05.ohls");
+    let version = kind.lines().find(|l| l.starts_with("version = ")).unwrap();
+    let equipped = format!(
+        "{}\n[[equipment]]\nlabel = \"Antenna\"\nat = [\"3 m\", \"0 m\", \"12 m\"]\n\
+         weight = \"1.5 kN\"\nsize = [\"1 m\", \"2 m\", \"4 m\"]\n",
+        kind.replacen(version, "version = 44", 1)
+    );
+    // (what the branch holds of its own, its kind, its file, its text, the
+    // type whose structures differ for it)
+    let cases = [
+        ("pole", "poles", "steel-pole-30m.ohlp", taller, "type-05"),
+        (
+            "equipment",
+            "structures",
+            "type-05.ohls",
+            equipped,
+            "type-05",
+        ),
+        // Another text, the same type.
+        (
+            "words",
+            "structures",
+            "type-05.ohls",
+            kind.replace("e.g. T6", "e.g. another"),
+            "",
+        ),
+    ];
+    for (name, library, file, text, differ) in cases {
+        let m = typed_project(&format!("own-{name}"));
+        let sources = m.sources.clone();
+        drop(m);
+        let mut s = ohl_session::Session::open(&sources.file).unwrap();
+        let mut put = |kind: &str, file: &str, text: &str| {
+            s.put_library_file("tester", kind, file, text).unwrap();
+        };
+        put("poles", "steel-pole-30m.ohlp", &pole);
+        put("femodels", "type-02-model.ohlfe", &model);
+        for e in std::fs::read_dir(&ex).unwrap() {
+            let n = e.unwrap().file_name().into_string().unwrap();
+            if n.ends_with(".ohls") {
+                put("structures", &n, &read(&n));
+            }
+        }
+        drop(s);
+        let mut m = model::load(sources, &|_| {}).unwrap();
+        let op = ohl_server::Op::CreateLine {
+            name: "phase 1".into(),
+            from: "main".into(),
+        };
+        m.project_op("phase", op).unwrap();
+        // The same libraries: nothing of its own.
+        m.show_line("phase 1").unwrap();
+        assert!(m.other_lines[0].own_types.is_none());
+        m.other_lines.clear();
+        switch(&mut m, "phase 1");
+        (m.editing.as_mut().unwrap().session)
+            .put_library_file("tester", library, file, &text)
+            .unwrap();
+        switch(&mut m, "main");
+        m.show_line("phase 1").unwrap();
+        let of_type = |line: &ohl_line::Line| -> std::collections::BTreeSet<String> {
+            (line.structures.iter())
+                .filter(|s| s.structure_type.as_deref() == Some(differ))
+                .map(|s| s.id.clone())
+                .collect()
+        };
+        let others = std::mem::take(&mut m.other_lines);
+        let o = &others[0];
+        assert_eq!(o.differs.structures, of_type(&o.line), "{name}");
+        assert_eq!(o.differs.structures.is_empty(), differ.is_empty(), "{name}");
+        assert!(o.differs.sections.is_empty(), "{name}");
+        // Compared again after an edit of the line worked on: as before.
+        let again = crate::own_types::differences(
+            &m.line,
+            &o.line,
+            &o.cables_changed,
+            o.own_types.as_ref(),
+            m.types.as_ref().map(|t| &t.0),
+        );
+        assert_eq!(again, o.differs, "{name}");
+        // Drawn beside as when it is the line worked on.
+        let drawn =
+            |m: &model::Model, own: Option<&crate::own_types::OwnTypes>, line: &ohl_line::Line| {
+                let mut out = Vec::new();
+                let with = crate::own_types::DrawnWith { model: m, own };
+                crate::scene::structures(&mut out, with, line, &[], 0, Some([1, 2, 3]));
+                out.iter()
+                    .map(|p| format!("{:?} {:?}", p.anchor, p.points))
+                    .collect::<Vec<_>>()
+            };
+        let beside = drawn(&m, o.own_types.as_ref(), &o.line);
+        let main = drawn(&m, None, &m.line);
+        assert_eq!(beside != main, !differ.is_empty(), "{name}");
+        // The layer draws what differs, no more.
+        m.other_lines = others;
+        let layer = crate::scene::prims(&m, crate::scene::Layer::OtherLines, 0);
+        assert_eq!(layer.is_empty(), differ.is_empty(), "{name}");
+        m.other_lines.clear();
+        switch(&mut m, "phase 1");
+        assert_eq!(beside, drawn(&m, None, &m.line), "{name}");
+    }
+}
