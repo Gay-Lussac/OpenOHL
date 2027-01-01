@@ -1545,6 +1545,75 @@ fn title_block(s: &Sheet) -> [f64; 4] {
     [10.0, h - 10.0 - 32.0, w - 20.0, 32.0]
 }
 
+/// The ground cut under a deep valley: its lowest height rounded down to 0.1 m,
+/// the text whole inside the profile's panel wherever the valley is.
+#[test]
+fn the_height_of_ground_cut_is_whole_at_either_edge() {
+    use crate::model::Item;
+    let o = Options {
+        vertical_scale: 200.0,
+        ..Options::default()
+    };
+    let d = main_route(&o);
+    let a4 = page_format("A4").unwrap();
+    let first = &sheets(&d, &o, &a4)[0];
+    let (from, to) = (first.from, first.to);
+    let low = 120.0412100743213;
+    for at in [from, from + 5.0, (from + to) / 2.0, to - 5.0, to] {
+        let mut d = d.clone();
+        let mut k = 0;
+        for q in d.ground.iter_mut().flatten() {
+            if (q[0] - at).abs() < 15.0 {
+                q[1] = low + (q[0] - at).abs();
+                k += 1;
+            }
+        }
+        d.ground.push(vec![[at, low], [at + 1e-3, low + 1e-3]]);
+        assert!(k > 0, "ground at {at}");
+        let sheet = &sheets(&d, &o, &a4)[0];
+        let said: Vec<(crate::model::Text, [f64; 4])> = (sheet.drawing.flat().iter())
+            .filter_map(|(i, clip)| match i {
+                Item::Text(t) if t.text.starts_with("ground cut") => {
+                    Some((t.clone(), clip.unwrap()))
+                }
+                _ => None,
+            })
+            .collect();
+        let [(t, clip)] = &said[..] else {
+            panic!("{at}: {said:?}");
+        };
+        assert_eq!(t.text, "ground cut, lowest 120.0 m");
+        let half = pdf::text_width(&t.text, t.size, t.bold) / 2.0;
+        let panel = (sheet.drawing.flat().iter())
+            .filter_map(|(i, _)| match i {
+                Item::Path(p) if p.layer == crate::model::Layer::Panels && p.closed => {
+                    let x = |f: fn(f64, f64) -> f64, s| p.points.iter().map(|q| q[0]).fold(s, f);
+                    Some([x(f64::min, f64::MAX), x(f64::max, f64::MIN)])
+                }
+                _ => None,
+            })
+            .next_back()
+            .unwrap();
+        for [a, b] in [panel, [clip[0], clip[0] + clip[2]]] {
+            assert!(t.at[0] - half >= a && t.at[0] + half <= b, "{at}: {t:?}");
+        }
+    }
+}
+
+/// A number without a format: at most three decimals, none for a whole one;
+/// one too small for them as it is.
+#[test]
+fn numbers_worked_out_are_written_rounded() {
+    let n = |v| template::format_number(v, "");
+    assert_eq!(n(0.1 + 0.2), "0.3");
+    assert_eq!(n(2000.0 / 300.0), "6.667");
+    assert_eq!(
+        (n(2500.0), n(7.25), n(0.0)),
+        ("2500".into(), "7.25".into(), "0".into())
+    );
+    assert_eq!(n(0.0004), "0.0004");
+}
+
 /// Regression (D1, D2, D3, D4, D11): the ground is seen on every sheet
 /// at the default scales (A3, 1:2000 / 1:200, where the profile does
 /// not fit in one height range) and at 1:50 (the datum stepped); the

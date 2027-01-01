@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (sheets: the height of ground cut, and numbers worked out)
+
+Built, in active development (not approved yet). [Guide](../user-guide/sheet-templates.md#the-templates-words). Display only.
+
+- **Before:** where the ground is cut at the bottom of the profile (a deep valley), its lowest height was written as computed, with up to 13 decimals, and cut off where the valley is at the edge of the panel.
+- **Rounded down to 0.1 m**: a height written is never above the lowest ground. The text moves inward to be whole; the break mark stays where the valley is.
+- **A number without a format of its own** (scales, distances, widths, heights of isoclearance lines, sums in a table) has at most three decimals on every sheet. A format in the template (`{hscale:.0}`) goes first, as before.
+
 ## 2027-01-01 (the usage report: every mark of a structure's usage)
 
 Built, in active development (not approved yet). [Guide](../user-guide/reports.md#usage).

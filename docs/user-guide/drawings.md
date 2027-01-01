@@ -274,7 +274,7 @@ anyway and reported as a warning: change the scales or the format.
   height labels, warned: `datum stepped at T4 (+5 m)`). Under a span
   over a deep valley that still does not fit, the wires are kept and the
   ground is cut at the bottom (a break mark, its lowest height written,
-  warned). The vertical scale is never changed ([how the height range is
+  rounded down to 0.1 m, warned). The vertical scale is never changed ([how the height range is
   chosen](../theory/drawings.md)). In mountains, a larger vertical
   scale (1:500 rather than 1:200) and **different sizes allowed** give
   the valleys a larger sheet with few datum steps.

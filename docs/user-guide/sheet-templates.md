@@ -387,6 +387,7 @@ Texts take placeholders, `{name}` or `{name:format}`, filled in on each sheet.
 | Written | Gives | For |
 |---|---|---|
 | `{sheet:03}` | `002` | Zero padded |
+| `{exaggeration}` | `6.667` | A number without a format: three decimals at most |
 | `{hscale:.0}` | `2500` | Decimals |
 | `{date:%d.%m.%Y}` | `07.11.2026` | Dates: `%d`, `%m`, `%Y` |
 | `{from:km}` | `0+640.0` | Stations, the default |
@@ -974,7 +975,7 @@ Templates carry their own texts. Every entry the export puts in the legend has a
 | `structure`, `structure_role` | structure, structure ({role}) | `{role}` |
 | `clearance_violation` | clearance violation | |
 | `datum_step` | datum step (heights read on each side) | |
-| `ground_cut` | ground cut, lowest {height} m | `height`; written in the profile where the ground is cut under a span over a deep valley |
+| `ground_cut` | ground cut, lowest {height} m | `height`, rounded down to 0.1 m; written in the profile where the ground is cut under a span over a deep valley |
 | `ground` | ground on the axis | |
 | `ground_side` | ground beside the axis | `{offset}` |
 | `clearance_line` | ground + {distance} m (required clearance) | `{distance}` |

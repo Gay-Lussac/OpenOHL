@@ -2075,7 +2075,10 @@ fn profile_part(
                 Layer::Clearance,
                 run.iter().map(|q| [f.x(q[0]), y(q[1] + c)]).collect(),
                 line.clone(),
-                Some(format!("ground + {c} m")),
+                Some(format!(
+                    "ground + {} m",
+                    crate::template::format_number(c, "")
+                )),
             ));
             legend.add(
                 Sample::Line(line),
@@ -2111,16 +2114,21 @@ fn profile_part(
             ground.clone(),
             Some("ground cut".into()),
         ));
-        prof.push(text(
-            Layer::Labels,
-            [x, yb - 5.0],
-            2.0,
-            Anchor::Middle,
-            labels.label(
-                "ground_cut",
-                &[("height", &crate::template::format_number(q[1], ""))],
-            ),
-        ));
+        // (Rounded down: no height written is above the lowest ground.)
+        let height = format!("{:.1}", (q[1] * 10.0 + 1e-6).floor() / 10.0);
+        let words = labels.label("ground_cut", &[("height", &height)]);
+        // Whole where the cut is at an edge: inside the part where it has the
+        // room, else inside the panel (as the structures at its ends, outside
+        // the part's clip).
+        const SIZE: f64 = 2.0;
+        let half = crate::pdf::text_width(&words, SIZE, false) / 2.0 + 1.0;
+        let [a, b] = [(p.s0, p.s1), (f.s0, f.s1)]
+            .map(|(a, b)| [f.x(a) + half, f.x(b) - half])
+            .into_iter()
+            .find(|[a, b]| a <= b)
+            .unwrap_or([f.x(f.s0) + half; 2]);
+        let at = [x.clamp(a, b), yb - 5.0];
+        ends.push(text(Layer::Labels, at, SIZE, Anchor::Middle, words));
     }
     let cp = curve_pen(o);
     for c in curves {
@@ -2851,14 +2859,15 @@ fn draw_elevations(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Fra
 /// The scales as written on the drawings.
 pub(crate) fn scales_text(o: &Options) -> String {
     let across = o.plan_offset_scale.unwrap_or(o.horizontal_scale);
+    let scale = |k: f64| crate::template::format_number(k, "");
     let mut t = format!(
         "horizontal 1:{} · vertical 1:{} (×{:.0})",
-        o.horizontal_scale,
-        o.vertical_scale,
+        scale(o.horizontal_scale),
+        scale(o.vertical_scale),
         o.horizontal_scale / o.vertical_scale
     );
     if o.plan && (across - o.horizontal_scale).abs() > 1e-9 {
-        t.push_str(&format!(" · plan across 1:{across}"));
+        t.push_str(&format!(" · plan across 1:{}", scale(across)));
     }
     t
 }

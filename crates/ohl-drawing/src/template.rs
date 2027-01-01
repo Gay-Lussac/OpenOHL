@@ -2161,7 +2161,9 @@ pub fn fill(text: &str, value: &dyn Fn(&str, &str) -> Option<String>) -> String 
 }
 
 /// A number written with format `fmt`: `03` zero-padded to 3 digits, `.2`
-/// two decimals; else as it is.
+/// two decimals; else as it is, to three decimals at most (a number worked out,
+/// as a ratio or a sum, has more that say nothing on paper; one that would read
+/// 0 keeps them).
 pub fn format_number(v: f64, fmt: &str) -> String {
     if let Some(d) = fmt.strip_prefix('.').and_then(|d| d.parse::<usize>().ok()) {
         return format!("{v:.d$}");
@@ -2169,10 +2171,10 @@ pub fn format_number(v: f64, fmt: &str) -> String {
     if let Some(w) = fmt.strip_prefix('0').and_then(|w| w.parse::<usize>().ok()) {
         return format!("{:0w$}", v.round() as i64);
     }
-    if v.fract() == 0.0 {
-        format!("{v:.0}")
-    } else {
-        format!("{v}")
+    let rounded = (v * 1000.0).round() / 1000.0;
+    match rounded == 0.0 || !rounded.is_finite() {
+        true => format!("{v}"),
+        false => format!("{rounded}"),
     }
 }
 

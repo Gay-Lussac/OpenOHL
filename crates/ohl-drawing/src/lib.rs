@@ -727,13 +727,13 @@ pub fn isoclearance_model(lines: &[(f64, Vec<Point>)], top: f64, scale: f64) -> 
             points: points.iter().map(|p| [p[0], p[1]]).collect(),
             closed: false,
             pen: Pen::new(color, 0.18),
-            title: Some(format!("{level} m")),
+            title: Some(format!("{} m", template::format_number(*level, ""))),
         }));
         if let Some(m) = points.get(points.len() / 2) {
             items.push(Item::Text(Text {
                 layer: Layer::Isoclearance,
                 at: [m[0], m[1]],
-                text: format!("{level}"),
+                text: template::format_number(*level, ""),
                 size: 2.5 * k,
                 anchor: Anchor::Middle,
                 bold: false,
@@ -1709,7 +1709,7 @@ impl RouteDrawing {
             .map(|(level, points)| {
                 let (mut along, mut xy) = along(&centre, std::slice::from_ref(points));
                 Trace {
-                    label: format!("isoclearance {level} m"),
+                    label: format!("isoclearance {} m", template::format_number(*level, "")),
                     color: isoclearance_color(*level, top),
                     points: along.pop().unwrap_or_default(),
                     xy: xy.pop().unwrap_or_default(),
