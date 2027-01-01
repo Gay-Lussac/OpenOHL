@@ -634,9 +634,10 @@ impl TensionReport {
         for r in &self.rows {
             let rule = &rules[r.rule];
             let [from, to] = line.span_structures(&r.section, r.span);
+            let [tension, allowed] = ohl_document::limit::pair(r.tension, r.allowed, 1);
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{},{},{},{:.1},{:.1},{},{:.1},{:.2},{},{:.3},{:.3},{:.3},{},{}",
+                "{},{},{},{},{},{},{},{},{tension},{:.1},{},{allowed},{},{},{:.3},{:.3},{:.3},{},{}",
                 ohl_core::text::csv_field(&rule.name),
                 ohl_core::text::csv_field(&crate::calculation::label(&r.case, r.calculation)),
                 ohl_core::text::csv_field(&r.section),
@@ -645,11 +646,9 @@ impl TensionReport {
                 ohl_core::text::csv_field(&to),
                 ohl_core::text::csv_field(&r.wire_type),
                 rule.measured().as_str(),
-                r.tension,
                 r.rts,
                 rule.factor,
-                r.allowed,
-                100.0 * r.usage,
+                ohl_document::limit::percent(r.usage, 2),
                 if r.passes() { "pass" } else { "fail" },
                 r.at[0],
                 r.at[1],
@@ -1711,6 +1710,18 @@ mod tests {
             "{csv}"
         );
         assert_eq!(csv.lines().count(), 1 + 2 * spans);
+        // 0.02 N over what is allowed shows it; at it the row is as it was.
+        for (over, want, usage) in [
+            (0.02, ",10000.02,", ",10000.00,100.0002,fail,"),
+            (0.0, ",10000.0,", ",10000.0,100.00,pass,"),
+        ] {
+            let mut one = report.clone();
+            one.rows.truncate(1);
+            (one.rows[0].tension, one.rows[0].allowed) = (10_000.0 + over, 10_000.0);
+            one.rows[0].usage = one.rows[0].tension / one.rows[0].allowed;
+            let csv = one.csv(&rules, &line);
+            assert!(csv.contains(want) && csv.contains(usage), "{csv}");
+        }
         // Every span within 0.2 RTS at 15 °C: the worst marked.
         assert_eq!(report.failures().count(), 0);
         assert_eq!(report.marks(), vec![report.rows[0].at]);

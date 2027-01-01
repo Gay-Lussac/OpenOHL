@@ -53,6 +53,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use ohl_document::limit::{pair, pair_by, pair_least, percent};
 use ohl_line::Line;
 use ohl_structures::{Interaction, StructureLibrary};
 use ohl_weather::WeatherCase;
@@ -1156,18 +1157,20 @@ fn usage_pass(
                 None => Check {
                     method: Method::Spans,
                     usage: f64::INFINITY,
-                    governs: format!(
-                        "line angle {line_angle_deg:.1}° beyond the type's {:.1}°",
-                        c.max_angle().unwrap_or(0.0)
-                    ),
+                    governs: {
+                        let most = c.max_angle().unwrap_or(0.0);
+                        let [angle, most] = pair(line_angle_deg, most, 1);
+                        format!("line angle {angle}° beyond the type's {most}°")
+                    },
                     incomplete: false,
                     approximate: false,
                     not_safe: 0,
                 },
                 Some(allowed) => {
+                    let [wind, most] = pair(wind_span, allowed.wind_span, 0);
                     let mut worst = (
                         wind_span / allowed.wind_span,
-                        format!("wind span {wind_span:.0} m of {:.0} m", allowed.wind_span),
+                        format!("wind span {wind} m of {most} m"),
                     );
                     if let Some([(lo, lo_in), (hi, hi_in)]) = weight {
                         let of = |words: &str| match words {
@@ -1176,25 +1179,20 @@ fn usage_pass(
                         };
                         let r = hi / allowed.weight_span;
                         if r > worst.0 {
-                            worst = (
-                                r,
-                                format!(
-                                    "weight span {hi:.0} m of {:.0} m{}",
-                                    allowed.weight_span,
-                                    of(hi_in)
-                                ),
-                            );
+                            let [hi, most] = pair(hi, allowed.weight_span, 0);
+                            worst = (r, format!("weight span {hi} m of {most} m{}", of(hi_in)));
                         }
                         if let Some(min) = allowed.min_weight_span
                             && lo < min
                         {
                             let r = 1.0 + (min - lo) / allowed.weight_span;
                             if r > worst.0 {
+                                let [lo, min] = pair_least(lo, min, 0);
                                 worst = (
                                     r,
                                     format!(
-                                        "weight span {lo:.0} m below the minimum \
-                                         {min:.0} m (uplift){}",
+                                        "weight span {lo} m below the minimum \
+                                         {min} m (uplift){}",
                                         of(lo_in)
                                     ),
                                 );
@@ -1294,14 +1292,11 @@ fn usage_pass(
                     Interaction::None => ratios.iter().max_by(|a, b| a.0.total_cmp(&b.0)).map_or(
                         (0.0, String::new()),
                         |r| {
+                            let (load, most) = (r.2.abs() / 1000.0, r.3 / 1000.0);
+                            let [load, most] = pair_by(load, most, phi, 1);
                             (
                                 r.0,
-                                format!(
-                                    "{label} {} {:.1} kN of {:.1} kN × {phi}",
-                                    r.1,
-                                    r.2.abs() / 1000.0,
-                                    r.3 / 1000.0
-                                ),
+                                format!("{label} {} {load} kN of {most} kN × {phi}", r.1),
                             )
                         },
                     ),
@@ -1617,7 +1612,8 @@ pub fn incomplete_cases<'a>(
 /// `case,structure,type,line_angle_deg,wind_span,weight_span_min,
 /// weight_span_max,spans_usage,loads_usage,fe_usage,pole_usage,usage,
 /// governs,notes,incomplete`
-/// (usages in %, empty when not checked; `incomplete`: the wires missing
+/// (usages in %, one over 100 with as many digits as show it, empty when not
+/// checked; `incomplete`: the wires missing
 /// from the structure's loads in that case, `incomplete: section S12 not
 /// solved (reason); …`, empty when its loads are complete — the usages
 /// are then those of the loads there are; an approximate check adds
@@ -1629,10 +1625,7 @@ pub fn usage_csv(cases: &[CaseUsage]) -> String {
         "case,structure,type,line_angle_deg,wind_span,weight_span_min,weight_span_max,\
          spans_usage,loads_usage,fe_usage,pole_usage,usage,governs,notes,incomplete\n",
     );
-    let pct = |c: &Option<Check>| {
-        c.as_ref()
-            .map_or(String::new(), |c| format!("{:.1}", c.usage * 100.0))
-    };
+    let pct = |c: &Option<Check>| c.as_ref().map_or(String::new(), |c| percent(c.usage, 1));
     for c in cases {
         for s in &c.structures {
             let g = s.governing();
@@ -1653,7 +1646,7 @@ pub fn usage_csv(cases: &[CaseUsage]) -> String {
                 pct(&s.loads),
                 pct(&s.fe),
                 pct(&s.pole),
-                g.map_or(String::new(), |g| format!("{:.1}", g.usage * 100.0)),
+                g.map_or(String::new(), |g| percent(g.usage, 1)),
                 csv_field(g.map_or("", |g| g.governs.as_str())),
                 csv_field(&s.notes.join("; ")),
                 csv_field(

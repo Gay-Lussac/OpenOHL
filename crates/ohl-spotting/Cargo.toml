@@ -18,6 +18,7 @@ ohl-sagtension.workspace = true
 ohl-bom.workspace = true
 ohl-weather.workspace = true
 ohl-clearance.workspace = true
+ohl-document.workspace = true
 ohl-lidar.workspace = true
 
 [lints]

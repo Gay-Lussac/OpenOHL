@@ -9,11 +9,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_clearance::departure_limits::{Angle, DepartureLimit};
-use ohl_document::{Column, Table};
+use ohl_document::{Column, Table, limit};
 use ohl_line::Line;
 
 use super::{Departure, circuit_phase, side_words};
-use crate::fmt;
 
 /// The limits the angles are compared with.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -273,6 +272,7 @@ pub fn limits_table(line: &Line, limits: &Limits, a: &Against) -> Table {
         let [circuit, phase] = circuit_phase(line, &r.at.0);
         let (file, l) = &limits.given[r.limit];
         let u = r.usage();
+        let [value, allowed] = limit::pair(r.value, r.allowed, 2);
         t.row_flagged(
             vec![
                 r.structure.clone(),
@@ -281,10 +281,10 @@ pub fn limits_table(line: &Line, limits: &Limits, a: &Against) -> Table {
                 r.at.0.clone(),
                 r.side.to_owned(),
                 r.angle.words().to_owned(),
-                fmt(r.value, 2),
-                fmt(r.allowed, 2),
+                value,
+                allowed,
                 if u.is_finite() {
-                    fmt(100.0 * u, 1)
+                    limit::percent(u, 1)
                 } else {
                     "not allowed".into()
                 },

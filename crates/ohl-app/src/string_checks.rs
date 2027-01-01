@@ -22,6 +22,7 @@ use ohl_clearance::calculation::Calc;
 use ohl_clearance::parameter_sets::{SolvedAgain, solves_again_of_strings};
 use ohl_clearance::rules::{PresetCheck, RuleSet};
 use ohl_clearance::strings::{self, Measure, Source, StringKind, StringReport, StringRule};
+use ohl_document::limit;
 use ohl_line::solve::SectionShape;
 
 use crate::check_help as help;
@@ -792,22 +793,29 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
         .iter()
         .map(|r| {
             let rule = &report.rules[r.rule];
+            let share = || Cell::sorted(limit::percent(r.usage, 1), 100.0 * r.usage);
             let (value, limit, usage) = match r.measure {
-                Measure::Load | Measure::Cantilever | Measure::Compression => (
-                    Cell::sorted(format!("{:.2} kN", r.value / 1000.0), r.value),
-                    Cell::sorted(format!("{:.2} kN", r.limit / 1000.0), r.limit),
-                    Cell::num(Some(100.0 * r.usage), 1),
-                ),
+                Measure::Load | Measure::Cantilever | Measure::Compression => {
+                    let [n, most] = limit::pair(r.value / 1000.0, r.limit / 1000.0, 2);
+                    (
+                        Cell::sorted(format!("{n} kN"), r.value),
+                        Cell::sorted(format!("{most} kN"), r.limit),
+                        share(),
+                    )
+                }
                 Measure::Uplift => (
                     Cell::sorted(format!("{:.2} kN", r.value / 1000.0), r.value),
                     Cell::text(r.uplift_words()),
                     Cell::num(None, 1),
                 ),
-                _ => (
-                    Cell::sorted(format!("{:.1}°", r.value), r.value),
-                    Cell::sorted(format!("{:.1}°", r.limit), r.limit),
-                    Cell::num(Some(100.0 * r.usage), 1),
-                ),
+                _ => {
+                    let [angle, most] = limit::pair(r.value, r.limit, 1);
+                    (
+                        Cell::sorted(format!("{angle}°"), r.value),
+                        Cell::sorted(format!("{most}°"), r.limit),
+                        share(),
+                    )
+                }
             };
             let under = r.under.as_deref().unwrap_or_default();
             check_ui::Row::new(
@@ -853,14 +861,15 @@ fn limit_from(r: &strings::StringRow, rule: &StringRule) -> String {
 /// "62.0° of 45.0°", "slack".
 fn against(r: &strings::StringRow) -> String {
     match r.measure {
-        Measure::Load | Measure::Cantilever | Measure::Compression => format!(
-            "{:.1} kN of {:.1} kN ({:.0} %)",
-            r.value / 1000.0,
-            r.limit / 1000.0,
-            100.0 * r.usage
-        ),
+        Measure::Load | Measure::Cantilever | Measure::Compression => {
+            let [n, most] = limit::pair(r.value / 1000.0, r.limit / 1000.0, 1);
+            format!("{n} kN of {most} kN ({} %)", limit::percent(r.usage, 0))
+        }
         Measure::Uplift => r.uplift_words().to_owned(),
-        _ => format!("{:.1}° of {:.1}°", r.value, r.limit),
+        _ => {
+            let [angle, most] = limit::pair(r.value, r.limit, 1);
+            format!("{angle}° of {most}°")
+        }
     }
 }
 

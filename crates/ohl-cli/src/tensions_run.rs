@@ -24,6 +24,7 @@ use std::path::PathBuf;
 use clap::Args;
 use ohl_clearance::rules::RuleSet;
 use ohl_clearance::tension;
+use ohl_document::limit;
 
 use crate::analysis_run::{
     CaseArgs, Loaded, ModelArgs, cases, check_level, check_level_on, load_with_structures,
@@ -313,15 +314,14 @@ pub fn run(a: &TensionsArgs) -> Result<Verdict, String> {
                 b / 1000.0
             )
         });
+        let [n, most] = limit::pair(r.tension / 1000.0, r.allowed / 1000.0, 2);
         println!(
-            "{:<24} {:<16} {:<12} {:>4} {:>11.2} {:>11.2} {:>8.1} {}{both}{}",
+            "{:<24} {:<16} {:<12} {:>4} {n:>11} {most:>11} {:>8} {}{both}{}",
             set.tension_rules[r.rule].name,
             ohl_clearance::calculation::label(&r.case, r.calculation),
             r.section,
             r.span + 1,
-            r.tension / 1000.0,
-            r.allowed / 1000.0,
-            100.0 * r.usage,
+            limit::percent(r.usage, 1),
             if r.passes() { "pass" } else { "FAIL" },
             r.under_words()
         );

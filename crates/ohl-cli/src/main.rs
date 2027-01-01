@@ -4010,7 +4010,7 @@ fn structure_usage_report(usage: &[ohl_loads::capacity::CaseUsage]) {
                 "  {:<12} {:>12}  {:<20} {}{}",
                 s.structure,
                 if g.usage.is_finite() {
-                    format!("{:.1} %", g.usage * 100.0)
+                    format!("{} %", ohl_document::limit::percent(g.usage, 1))
                 } else {
                     "not allowed".into()
                 },

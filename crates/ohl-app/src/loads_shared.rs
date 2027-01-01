@@ -128,8 +128,8 @@ impl Computed {
                 None => without.push(s),
                 Some((g, line, case)) => out.push((
                     format!(
-                        "structure {s}: usage on every line's loads {:.0} % — {} ({}: {})",
-                        g.usage * 100.0,
+                        "structure {s}: usage on every line's loads {} % — {} ({}: {})",
+                        ohl_document::limit::percent(g.usage, 0),
                         case_words(line, case),
                         g.method.as_str(),
                         g.governs

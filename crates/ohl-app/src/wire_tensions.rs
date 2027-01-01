@@ -20,6 +20,7 @@ use crate::check_ui::ticks;
 use eframe::egui;
 use ohl_clearance::rules::{PresetCheck, RuleSet};
 use ohl_clearance::tension::{self, TensionMeasure, TensionReport, TensionRule};
+use ohl_document::limit;
 
 use crate::check_help as help;
 use crate::check_ui;
@@ -692,18 +693,19 @@ impl WireTensionsWindow {
             .iter()
             .max_by(|a, b| a.usage.total_cmp(&b.usage));
         let text = match worst {
-            Some(r) if failed > 0 => format!(
-                "✖ {failed} span{} × case above the allowed tension — worst {}: {:.1} kN of \
-                 {:.1} kN ({:.0} %), rule {}, case {}{}",
-                if failed == 1 { "" } else { "s" },
-                Cell::span(&r.section, r.span).text,
-                r.tension / 1000.0,
-                r.allowed / 1000.0,
-                100.0 * r.usage,
-                report.rules[r.rule].name,
-                r.case,
-                r.under_words()
-            ),
+            Some(r) if failed > 0 => {
+                let [n, most] = limit::pair(r.tension / 1000.0, r.allowed / 1000.0, 1);
+                format!(
+                    "✖ {failed} span{} × case above the allowed tension — worst {}: {n} kN of \
+                     {most} kN ({} %), rule {}, case {}{}",
+                    if failed == 1 { "" } else { "s" },
+                    Cell::span(&r.section, r.span).text,
+                    limit::percent(r.usage, 0),
+                    report.rules[r.rule].name,
+                    r.case,
+                    r.under_words()
+                )
+            }
             Some(r) => format!(
                 "✔ Every span within its allowed tension ({} spans × cases × rules; highest usage \
                  {:.0} %)",
@@ -787,14 +789,15 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
         .map(|r| {
             let rule = &report.rules[r.rule];
             let under = r.under.as_deref().unwrap_or_default();
+            let [n, most] = limit::pair(r.tension / 1000.0, r.allowed / 1000.0, 2);
             check_ui::Row::new(
                 [
                     Cell::span(&r.section, r.span),
                     Cell::text(&rule.name),
                     Cell::text(ohl_clearance::calculation::label(&r.case, r.calculation)),
-                    Cell::num(Some(r.tension / 1000.0), 2).bad(!r.passes()),
-                    Cell::num(Some(r.allowed / 1000.0), 2),
-                    Cell::num(Some(100.0 * r.usage), 1).bad(!r.passes()),
+                    Cell::sorted(n, r.tension / 1000.0).bad(!r.passes()),
+                    Cell::sorted(most, r.allowed / 1000.0),
+                    Cell::sorted(limit::percent(r.usage, 1), 100.0 * r.usage).bad(!r.passes()),
                     Cell::text(if r.passes() { "pass" } else { "fail" }).bad(!r.passes()),
                 ]
                 .into_iter()

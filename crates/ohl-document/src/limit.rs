@@ -21,6 +21,57 @@ pub fn shown(value: f64, limit: Option<f64>, digits: usize) -> String {
     enough(value, digits, |v| limit.is_none_or(|l| value <= l || v > l))
 }
 
+/// A usage (1: the limit) in per cent, without the sign, with `digits` after
+/// the point; one over the limit with as many more as keep it from reading
+/// 100.
+pub fn percent(usage: f64, digits: usize) -> String {
+    shown(100.0 * usage, Some(100.0), digits)
+}
+
+/// `value` and its `limit` beside each other in words ("600.3 m of 600.0
+/// m"), each with `digits` after the point; where `value` is over the limit
+/// both with as many more as show it.
+pub fn pair(value: f64, limit: f64, digits: usize) -> [String; 2] {
+    pair_by(value, limit, 1.0, digits)
+}
+
+/// [`pair`] of a value that may be `factor` times `limit` at most, the
+/// factor standing beside them.
+pub fn pair_by(value: f64, limit: f64, factor: f64, digits: usize) -> [String; 2] {
+    let write = |d: usize| [value, limit].map(|v| format!("{v:.d$}"));
+    let fails = value > factor * limit;
+    if !fails {
+        return write(digits);
+    }
+    let says = |t: &[String; 2]| {
+        let [v, l] = t.each_ref().map(|t| t.parse::<f64>().unwrap_or(f64::NAN));
+        v > factor * l
+    };
+    (digits..MOST)
+        .map(write)
+        .find(says)
+        .unwrap_or_else(|| write(MOST))
+}
+
+/// [`pair`] of a value that has to be `least` at least: more digits where it
+/// is below it.
+pub fn pair_least(value: f64, least: f64, digits: usize) -> [String; 2] {
+    let write = |d: usize| [value, least].map(|v| format!("{v:.d$}"));
+    let fails = value < least;
+    if !fails {
+        return write(digits);
+    }
+    // (As numbers: "-0.0" is no less than "0.0".)
+    let says = |t: &[String; 2]| {
+        let [v, l] = t.each_ref().map(|t| t.parse::<f64>().unwrap_or(f64::NAN));
+        v < l
+    };
+    (digits..MOST)
+        .map(write)
+        .find(says)
+        .unwrap_or_else(|| write(MOST))
+}
+
 /// The margin to `limit` (below zero: over it), with `digits` after the
 /// point; one over its limit with as many more as keep it from reading 0.
 pub fn margin(value: f64, limit: f64, digits: usize) -> String {
@@ -114,6 +165,35 @@ mod tests {
         // Apart by the last bit only: still written.
         let next = f64::from_bits(5.0_f64.to_bits() + 1);
         assert_eq!(cells(next, Some(5.0), [3; 3])[1], "5.000000000000000");
+    }
+
+    /// A usage and a value beside its limit: at the limit as before, just
+    /// over it with the digits that say so, infinite and no number as they
+    /// were.
+    #[test]
+    fn a_usage_over_the_limit_never_reads_100() {
+        for (usage, digits, want) in [
+            (1.0, 1, "100.0"),
+            (0.9996, 1, "100.0"),
+            (1.0004, 1, "100.04"),
+            (1.0004, 0, "100.04"),
+            (1.3, 0, "130"),
+            (f64::INFINITY, 1, "inf"),
+            (f64::NAN, 1, "NaN"),
+        ] {
+            assert_eq!(percent(usage, digits), want, "{usage}");
+        }
+        assert_eq!(pair(600.0, 600.0, 0), ["600", "600"]);
+        assert_eq!(pair(600.3, 600.0, 0), ["600.3", "600.0"]);
+        assert_eq!(pair(640.2, 600.0, 0), ["640", "600"]);
+        // A limit that rounds up past the value.
+        assert_eq!(pair(600.61, 600.6, 0), ["600.61", "600.60"]);
+        // 0.9 of 10.0 are 9.0.
+        assert_eq!(pair_by(9.0, 10.0, 0.9, 1), ["9.0", "10.0"]);
+        assert_eq!(pair_by(9.02, 10.0, 0.9, 1), ["9.02", "10.00"]);
+        assert_eq!(pair_least(99.8, 100.0, 0), ["99.8", "100.0"]);
+        assert_eq!(pair_least(100.0, 100.0, 0), ["100", "100"]);
+        assert_eq!(pair_least(-0.02, 0.0, 1), ["-0.02", "0.00"]);
     }
 
     #[test]

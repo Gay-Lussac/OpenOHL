@@ -942,9 +942,18 @@ impl StringReport {
         );
         for r in &self.rows {
             let unit = if r.measure.is_force() { "N" } else { "deg" };
+            // (A string lifted is no value over a largest one: its limit 0
+            // and its usage 1 as they are.)
+            let [value, limit, usage] = match r.measure {
+                Measure::Uplift => [r.value, r.limit, 100.0 * r.usage].map(|v| format!("{v:.2}")),
+                _ => {
+                    let [value, limit] = ohl_document::limit::pair(r.value, r.limit, 2);
+                    [value, limit, ohl_document::limit::percent(r.usage, 2)]
+                }
+            };
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{},{},{},{},{},{:.2},{:.2},{unit},{:.2},{},{:.3},{:.3},{:.3},{},{}",
+                "{},{},{},{},{},{},{},{},{},{},{value},{limit},{unit},{usage},{},{:.3},{:.3},{:.3},{},{}",
                 q(&rules[r.rule].name),
                 q(&crate::calculation::label(&r.case, r.calculation)),
                 q(&r.structure),
@@ -964,9 +973,6 @@ impl StringReport {
                 } else {
                     String::new()
                 },
-                r.value,
-                r.limit,
-                100.0 * r.usage,
                 if r.pass { "pass" } else { "fail" },
                 r.at[0],
                 r.at[1],
@@ -2308,6 +2314,20 @@ mod tests {
             "{:?}",
             r.notes
         );
+        // 0.004 N over its limit shows it; at it the row is as it was.
+        for (over, want) in [
+            (0.004, ",10000.004,10000.000,N,100.00004,fail,"),
+            (0.0, ",10000.00,10000.00,N,100.00,pass,"),
+        ] {
+            let mut one = r.clone();
+            one.rows.retain(|x| x.measure == Measure::Load);
+            one.rows.truncate(1);
+            let x = &mut one.rows[0];
+            (x.value, x.limit, x.pass) = (10_000.0 + over, 10_000.0, over == 0.0);
+            x.usage = x.value / x.limit;
+            let csv = one.csv(&rules);
+            assert!(csv.contains(want), "{csv}");
+        }
         // The CSV gives the factor of each force row.
         let csv = r.csv(&rules);
         assert!(

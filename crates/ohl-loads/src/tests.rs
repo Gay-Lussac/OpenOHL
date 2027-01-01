@@ -248,6 +248,54 @@ fn allowable_spans() {
     assert!(turning > 0);
 }
 
+/// A usage over the capacity by less than its digits show says so, in the
+/// words of what governs and in the CSV; at the capacity as it always was.
+#[test]
+fn a_usage_just_over_never_reads_100() {
+    let (line, library, weather, cases) = setup();
+    let budget = ohl_wirefe::default_fe_budget();
+    let loads = structure_loads(&line, &library, &weather, &cases.cases, &budget).unwrap();
+    let governs = |wind: f64| {
+        let (line, types) = typed(capacity(&format!(
+            "[[capacity.spans]]\nangle = \"60 deg\"\nwind_span = \"{wind} m\"\n\
+             weight_span = \"6000 m\"\n"
+        )));
+        let usage = capacity::usage(&line, &types, &library, &weather, &loads);
+        let s = &usage[0].structures;
+        s.iter().find(|s| s.structure == "T1").unwrap().clone()
+    };
+    let wind = governs(1000.0).wind_span;
+    let over = governs(wind - 0.0004).spans.unwrap();
+    let words: Vec<f64> = (over.governs.split(' '))
+        .filter_map(|w| w.parse().ok())
+        .collect();
+    assert!(over.usage > 1.0 && words[0] > words[1], "{over:?}");
+    let held = governs(wind).spans.unwrap();
+    assert_eq!(held.usage, 1.0);
+    assert_eq!(
+        held.governs,
+        format!("wind span {wind:.0} m of {wind:.0} m")
+    );
+
+    let (line, types) = typed(capacity(
+        "[[capacity.spans]]\nwind_span = \"400 m\"\n\
+         weight_span = \"600 m\"\n",
+    ));
+    let mut usage = capacity::usage(&line, &types, &library, &weather, &loads);
+    usage.truncate(1);
+    usage[0].structures.truncate(1);
+    for (share, want) in [(1.0004, ",100.04,,,,100.04,"), (1.0, ",100.0,,,,100.0,")] {
+        let s = &mut usage[0].structures[0];
+        s.spans = Some(capacity::Check {
+            usage: share,
+            ..held.clone()
+        });
+        (s.loads, s.fe, s.pole) = (None, None, None);
+        let csv = capacity::usage_csv(&usage);
+        assert!(csv.contains(want), "{csv}");
+    }
+}
+
 /// Method 2: the factored loads over the allowable loads times the
 /// strength factor; the worst attachment governs; linear interaction adds
 /// the ratios.

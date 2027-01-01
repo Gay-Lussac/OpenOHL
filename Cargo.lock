@@ -5010,6 +5010,7 @@ dependencies = [
  "ohl-cables",
  "ohl-clearance",
  "ohl-core",
+ "ohl-document",
  "ohl-lidar",
  "ohl-line",
  "ohl-sagtension",

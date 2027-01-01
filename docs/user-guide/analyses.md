@@ -118,6 +118,14 @@ trees' work sites). So a file of one check may hold numbers
 of different length. A KML file of a report writes a number with at most
 four digits and does the same for what fails; a shapefile always has six.
 
+<a id="usage-digits"></a>**A usage just over 100 %** is written the same way
+(since 2027-01-01; built, in active development, not approved yet): `100.04`,
+never `100.0`, and what governs with it, `wind span 600.3 m of 600.0 m`,
+never `600 m of 600 m`. So it is in the structures' usage (the window, its
+CSV, `ohl line`, a check over a network), the wires' tensions, the strings,
+the usage report and that of the angles around the structures. At 100 %
+or below nothing changes.
+
 The output starts with the *NOT CHECKED* notes of the case
 (2026-11-15): the pairs beyond the requirement's table, and those with a
 wire without a diameter under a method that uses it, are not checked

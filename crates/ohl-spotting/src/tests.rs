@@ -881,6 +881,34 @@ fn uplift_keeps_suspension_structures_out_of_hollows() {
     assert!(r.structures[2].weight_smallest.0 < 0.0);
 }
 
+/// What a placement breaks is named with the digits that show it: a wind
+/// span and a clearance less than a millimetre beyond theirs.
+#[test]
+fn a_limit_broken_by_little_never_reads_as_kept() {
+    let of = |wind: f64, clearance: f64| {
+        let mut p = flat(
+            800.0,
+            vec![
+                candidate("DE", None, 20.0, 50.0, None),
+                candidate("TAN", None, 20.0, 10.0, Some(limits(wind, 2000.0, None))),
+            ],
+        );
+        p.clearance = clearance;
+        p.evaluate(&[(0.0, 0), (400.0, 1), (800.0, 0)])
+    };
+    let found = of(400.0, 5.0).unwrap().spans[0].clearance;
+    let e = of(399.9996, 5.0).unwrap_err();
+    assert!(
+        e.contains("wind span 400.0000 m over the 399.9996 m of TAN"),
+        "{e}"
+    );
+    let e = of(400.0, found + 0.0004).unwrap_err();
+    let said: Vec<f64> = (e.split("clearance ").nth(1).unwrap().split(' '))
+        .filter_map(|w| w.parse().ok())
+        .collect();
+    assert!(said[0] < said[1], "{e}");
+}
+
 /// A suspension string of limit 45° (600 N, 0.15 m²) on a candidate.
 fn swung(mut c: Candidate) -> Candidate {
     c.swings = vec![StringSwing::new(45.0, 600.0, 0.15)];

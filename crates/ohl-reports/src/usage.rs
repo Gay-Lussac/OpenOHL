@@ -13,13 +13,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use ohl_clearance::calculation::label;
 use ohl_clearance::strings::{Measure, StringReport, StringRow, StringRule};
 use ohl_clearance::tension::{TensionReport, TensionRow, TensionRule};
-use ohl_document::{Column, Document, Flag, Judgement, Table};
+use ohl_document::{Column, Document, Flag, Judgement, Table, limit};
 use ohl_line::Line;
 use ohl_loads::capacity::{self, CaseUsage, UsageStatus};
 use ohl_structures_fe::check::usage_order;
 
+use crate::Report;
 use crate::warns;
-use crate::{Report, fmt};
 
 /// The last run of a check.
 pub enum Last<T> {
@@ -303,13 +303,14 @@ fn wires(line: &Line, report: &TensionReport, rules: &[TensionRule], out: &mut U
                 },
                 status: if r.passes() { "pass" } else { "over" }.into(),
                 usage: Some(r.usage),
-                governs: format!(
-                    "tension {:.2} kN of {:.2} kN, span {} ({from} – {to}){}",
-                    r.tension / 1000.0,
-                    r.allowed / 1000.0,
-                    r.span + 1,
-                    r.under_words()
-                ),
+                governs: {
+                    let [n, most] = limit::pair(r.tension / 1000.0, r.allowed / 1000.0, 2);
+                    format!(
+                        "tension {n} kN of {most} kN, span {} ({from} – {to}){}",
+                        r.span + 1,
+                        r.under_words()
+                    )
+                },
                 case: label(&r.case, r.calculation),
                 rule: rules.get(r.rule).map_or(String::new(), |r| r.name.clone()),
                 note: match over {
@@ -353,13 +354,14 @@ fn section_words(line: &Line, id: &str) -> String {
 fn string_words(r: &StringRow) -> String {
     let words = match r.measure {
         Measure::Uplift => format!("{}: {:.2} kN", r.uplift_words(), r.value / 1000.0),
-        m if m.is_force() => format!(
-            "{} {:.2} kN of {:.2} kN",
-            m.describe(),
-            r.value / 1000.0,
-            r.limit / 1000.0
-        ),
-        m => format!("{} {:.1}° of {:.1}°", m.describe(), r.value, r.limit),
+        m if m.is_force() => {
+            let [n, most] = limit::pair(r.value / 1000.0, r.limit / 1000.0, 2);
+            format!("{} {n} kN of {most} kN", m.describe())
+        }
+        m => {
+            let [angle, most] = limit::pair(r.value, r.limit, 1);
+            format!("{} {angle}° of {most}°", m.describe())
+        }
     };
     words + &r.under_words()
 }
@@ -634,7 +636,7 @@ pub fn judged(u: &Usage) -> Judgement {
 fn percent(u: Option<f64>) -> String {
     match u {
         None => String::new(),
-        Some(u) if u.is_finite() => fmt(100.0 * u, 1),
+        Some(u) if u.is_finite() => limit::percent(u, 1),
         Some(u) if u.is_nan() => "failed".into(),
         Some(_) => "not allowed".into(),
     }
@@ -870,6 +872,13 @@ mod tests {
                 assert!(r.note.contains("no maximum load"));
             }
         }
+        // A swing just over its limit says so in words, one at it does not.
+        let mut swing = strings.rows[0].clone();
+        swing.measure = Measure::Swing;
+        for (value, want) in [(20.0004, "20.0004° of 20.0000°"), (20.0, "20.0° of 20.0°")] {
+            (swing.value, swing.limit) = (value, 20.0);
+            assert!(string_words(&swing).contains(want));
+        }
         let made = report(&inp, &u, "Example", "2026-12-25");
         assert_eq!(made.table.rows.len(), u.rows.len());
         assert_eq!(made.others[2].1.len(), 0);
@@ -918,7 +927,7 @@ mod tests {
             give(c, "T2", 0.5);
             give(c, "T3", 0.5);
         }
-        give(&mut found[1], "T1", 1.2);
+        give(&mut found[1], "T1", 1.0004);
         give(&mut found[2], "T2", 0.8);
         let failed = [(
             "broken".to_owned(),
@@ -945,8 +954,11 @@ mod tests {
         assert_eq!(row("T1").standing, Standing::Over);
         assert_eq!(
             (row("T1").usage, &row("T1").case),
-            (Some(1.2), &found[1].case)
+            (Some(1.0004), &found[1].case)
         );
+        // (Over: it never reads 100.0.)
+        let t = table(&u, Some("structure"));
+        assert_eq!(t.rows[0].0[3], "100.04");
         assert_eq!(row("T2").standing, Standing::NotChecked);
         assert_eq!(row("T2").usage, Some(0.8));
         assert!(row("T2").note.contains("not computed in broken"));

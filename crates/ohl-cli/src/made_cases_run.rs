@@ -444,7 +444,7 @@ fn print_answer(a: &Answer) {
         );
         let [case, clause, governs] = &r.governing;
         let usage = match r.usage {
-            Some(u) => format!(" {:.1} %", 100.0 * u),
+            Some(u) => format!(" {} %", ohl_document::limit::percent(u, 1)),
             None if r.no_limit => " no limit (over)".into(),
             None => String::new(),
         };

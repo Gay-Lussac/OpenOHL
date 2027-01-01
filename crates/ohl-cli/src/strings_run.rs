@@ -14,6 +14,7 @@ use clap::Args;
 use ohl_clearance::calculation::Calc;
 use ohl_clearance::rules::RuleSet;
 use ohl_clearance::strings::{self, Measure};
+use ohl_document::limit;
 use ohl_line::solve::SectionShape;
 
 use crate::analysis_run::{
@@ -256,12 +257,12 @@ pub fn run(a: &StringsArgs) -> Result<Verdict, String> {
     );
     for r in &report.rows {
         let (value, limit) = match r.measure {
-            Measure::Load | Measure::Cantilever | Measure::Compression => (
-                format!("{:.2} kN", r.value / 1000.0),
-                format!("{:.2} kN", r.limit / 1000.0),
-            ),
+            Measure::Load | Measure::Cantilever | Measure::Compression => {
+                let of = limit::pair(r.value / 1000.0, r.limit / 1000.0, 2);
+                of.map(|t| t + " kN").into()
+            }
             Measure::Uplift => (format!("{:.2} kN", r.value / 1000.0), "hangs".into()),
-            _ => (format!("{:.1}°", r.value), format!("{:.1}°", r.limit)),
+            _ => limit::pair(r.value, r.limit, 1).map(|t| t + "°").into(),
         };
         // At level 3 or 4: both solves' values, the worse checked.
         let both = r.levels.map_or(String::new(), |[a, b]| {
@@ -276,14 +277,14 @@ pub fn run(a: &StringsArgs) -> Result<Verdict, String> {
             }
         });
         println!(
-            "{:<20} {:<16} {:<16} {:<8} {:>12} {:>12} {:>8.1} {}{both}{}",
+            "{:<20} {:<16} {:<16} {:<8} {:>12} {:>12} {:>8} {}{both}{}",
             set.string_rules[r.rule].name,
             ohl_clearance::calculation::label(&r.case, r.calculation),
             format!("{} {}", r.structure, r.string),
             r.measure.short(),
             value,
             limit,
-            100.0 * r.usage,
+            limit::percent(r.usage, 1),
             if r.pass { "pass" } else { "FAIL" },
             r.under_words()
         );

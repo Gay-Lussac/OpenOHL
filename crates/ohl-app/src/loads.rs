@@ -20,6 +20,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
 
 use eframe::egui;
+use ohl_document::limit;
 use ohl_loads::CaseLoads;
 use ohl_loads::capacity::{CaseUsage, StructureUsage, UsageStatus};
 // Usage from `ohl_structures_fe::check::NEAR_FULL` is shown as a warning
@@ -2740,7 +2741,7 @@ impl LoadsPage {
             None => egui::RichText::new("—").weak(),
             Some(c) => {
                 let text = if c.usage.is_finite() {
-                    format!("{:.0} %", c.usage * 100.0)
+                    format!("{} %", limit::percent(c.usage, 0))
                 } else {
                     "not allowed".into()
                 };
@@ -2841,8 +2842,8 @@ impl LoadsPage {
                                 );
                                 if let Some(g) = g {
                                     r.on_hover_text(format!(
-                                        "{:.0} % from the loads there are (a wire is missing)",
-                                        g.usage * 100.0
+                                        "{} % from the loads there are (a wire is missing)",
+                                        limit::percent(g.usage, 0)
                                     ));
                                 }
                                 for c in [&s.spans, &s.loads, &s.fe, &s.pole] {
@@ -2857,9 +2858,12 @@ impl LoadsPage {
                                 let r = ui.label(match (g, mark_of(s)) {
                                     (Some(g), UsageMark::NotSafe) => {
                                         let [r, gr, b] = UsageMark::NotSafe.color();
-                                        egui::RichText::new(format!("{:.0} %", g.usage * 100.0))
-                                            .monospace()
-                                            .color(egui::Color32::from_rgb(r, gr, b))
+                                        egui::RichText::new(format!(
+                                            "{} %",
+                                            limit::percent(g.usage, 0)
+                                        ))
+                                        .monospace()
+                                        .color(egui::Color32::from_rgb(r, gr, b))
                                     }
                                     _ => pct(g),
                                 });

@@ -63,6 +63,7 @@ use std::time::Duration;
 
 use ohl_core::budget::{Budget, Stop};
 use ohl_core::units::{Force, ForcePerLength, Length};
+use ohl_document::limit::{pair, pair_least, shown};
 use ohl_sagtension::{Catenary, SpanGeometry};
 use ohl_structures::{AllowedSpans, Capacity};
 
@@ -727,23 +728,28 @@ impl Problem {
         names: impl Fn(Condition) -> String,
     ) -> String {
         match b {
-            Broken::Wind(w, l) => format!("{s:.1} m: wind span {w:.1} m over the {l:.1} m of {t}"),
-            Broken::Weight(c, w, l) => format!(
-                "{s:.1} m: weight span {w:.1} m in {} over the {l:.1} m of {t}",
-                names(c)
-            ),
-            Broken::MinWeight(c, w, l) => format!(
-                "{s:.1} m: weight span {w:.1} m in {} below the {l:.1} m of {t}",
-                names(c)
-            ),
-            Broken::Uplift(c, w) => format!(
-                "{s:.1} m: weight span {w:.1} m in {}: {t} pulled up",
-                names(c)
-            ),
-            Broken::Swing(c, a, l) => format!(
-                "{s:.1} m: a string of {t} swings {a:.1}° across the line in {}, over its {l:.1}°",
-                names(c)
-            ),
+            Broken::Wind(w, l) => {
+                let [w, l] = pair(w, l, 1);
+                format!("{s:.1} m: wind span {w} m over the {l} m of {t}")
+            }
+            Broken::Weight(c, w, l) => {
+                let ([w, l], c) = (pair(w, l, 1), names(c));
+                format!("{s:.1} m: weight span {w} m in {c} over the {l} m of {t}")
+            }
+            Broken::MinWeight(c, w, l) => {
+                let ([w, l], c) = (pair_least(w, l, 1), names(c));
+                format!("{s:.1} m: weight span {w} m in {c} below the {l} m of {t}")
+            }
+            Broken::Uplift(c, w) => {
+                let ([w, _], c) = (pair_least(w, 0.0, 1), names(c));
+                format!("{s:.1} m: weight span {w} m in {c}: {t} pulled up")
+            }
+            Broken::Swing(c, a, l) => {
+                let ([a, l], c) = (pair(a, l, 1), names(c));
+                format!(
+                    "{s:.1} m: a string of {t} swings {a}° across the line in {c}, over its {l}°"
+                )
+            }
         }
     }
 
@@ -810,17 +816,18 @@ impl Problem {
                 )
                 .ok_or_else(|| format!("span {si:.1}–{sj:.1} m: no catenary"))?;
             if span.clearance < self.clearance - 1e-9 {
+                let [found, least] = pair_least(span.clearance, self.clearance, 2);
                 return Err(format!(
-                    "span {si:.1}–{sj:.1} m: clearance {:.2} m at {:.1} m",
-                    span.clearance, span.clearance_at
+                    "span {si:.1}–{sj:.1} m: clearance {found} m of {least} m at {:.1} m",
+                    span.clearance_at
                 ));
             }
             if let Some(h) = span.obstacle.filter(|h| h.margin < -1e-9) {
                 let t = &self.obstacles.targets[h.target];
                 return Err(format!(
-                    "span {si:.1}–{sj:.1} m: {:.2} m short of rule {}'s {:.2} m to a class {} \
+                    "span {si:.1}–{sj:.1} m: {} m short of rule {}'s {:.2} m to a class {} \
                      target at {:.1} m (wire at {:.1} m)",
-                    -h.margin,
+                    shown(-h.margin, Some(0.0), 2),
                     self.obstacles.rules[t.rule as usize].name,
                     t.distance,
                     t.class,
