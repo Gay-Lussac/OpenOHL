@@ -238,6 +238,12 @@ pub fn span_matrices(
     out
 }
 
+/// What is said where two circuits share spans: their mutual B0 is missing
+/// (a dash), not zero.
+pub const MUTUAL_NOTE: &str = "zero sequence mutual between circuits: its R0 and X0 only; the \
+                               mutual capacitance is not worked out (a dash, not zero), and each \
+                               circuit's own B1 and B0 take the other circuits at earth potential";
+
 /// Why the capacitances over the ground taken straight are not on the safe
 /// side, and how far a terrain has to reach. (The impedances hardly depend on
 /// the height: the current returns hundreds of metres deep.)
@@ -669,6 +675,9 @@ pub fn line_parameters(
     }
     if !out_circuits.is_empty() {
         notes.push(WIRE_LENGTH_NOTE.to_owned());
+    }
+    if !couplings.is_empty() {
+        notes.push(MUTUAL_NOTE.to_owned());
     }
     let mut seen = std::collections::BTreeSet::new();
     notes.retain(|n| seen.insert(n.clone()));

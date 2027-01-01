@@ -8,6 +8,13 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (a missing mutual capacitance is a dash)
+
+Built, in active development (not approved yet). [Theory](../theory/line-parameters.md#sequence-values).
+
+- **`ohl electrical parameters` prints a dash for the zero sequence mutual B0 of two circuits, its CSV has an empty cell.** Both had 0.000, which reads as "no coupling": it is not worked
+  out. A note says so where circuits share spans. The window had a dash already; its hover now says why. A script that read the CSV's `b0_us_per_km` of a `coupling` row finds it empty.
+
 ## 2027-01-01 (the ground of the line parameters)
 
 Built, in active development (not approved yet). [Guide](../user-guide/line-parameters.md#what-is-assumed). **The window's values change on a project that has a terrain**; no file format does.

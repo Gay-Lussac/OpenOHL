@@ -32,9 +32,13 @@ pub struct Row {
     /// Positive sequence R, X Ω/km and B µS/km (ideally transposed);
     /// `None` unless three phases (and for a coupling).
     pub positive: Option<[f64; 3]>,
-    /// Zero sequence R, X Ω/km and B µS/km (ideally transposed; a
-    /// coupling: the zero sequence mutual R, X and 0).
-    pub zero: Option<[f64; 3]>,
+    /// Zero sequence R, X Ω/km (ideally transposed; a coupling: the zero
+    /// sequence mutual R and X).
+    pub zero: Option<[f64; 2]>,
+    /// Zero sequence B µS/km (ideally transposed); none for a coupling: the
+    /// mutual capacitance is not worked out
+    /// ([`crate::parameters::MUTUAL_NOTE`]; until 2027-01-01 a 0).
+    pub zero_b: Option<f64>,
     /// The largest coupling between the sequences as built, relative to
     /// the positive sequence impedance.
     pub unbalance: Option<f64>,
@@ -43,12 +47,9 @@ pub struct Row {
 impl Row {
     /// Totals over its length: (R1, X1, R0, X0) Ω and (B1, B0) µS.
     pub fn totals(&self) -> Option<([f64; 4], [f64; 2])> {
-        let (p, z) = (self.positive?, self.zero?);
+        let (p, z, b0) = (self.positive?, self.zero?, self.zero_b?);
         let l = self.wire_km;
-        Some((
-            [p[0] * l, p[1] * l, z[0] * l, z[1] * l],
-            [p[2] * l, z[2] * l],
-        ))
+        Some(([p[0] * l, p[1] * l, z[0] * l, z[1] * l], [p[2] * l, b0 * l]))
     }
 }
 
@@ -81,13 +82,8 @@ fn sequence_row(
                 per(s.b1_transposed) * 1e6,
             ]
         }),
-        zero: seq.map(|s| {
-            [
-                per(s.z0_transposed.re),
-                per(s.z0_transposed.im),
-                per(s.b0_transposed) * 1e6,
-            ]
-        }),
+        zero: seq.map(|s| [per(s.z0_transposed.re), per(s.z0_transposed.im)]),
+        zero_b: seq.map(|s| per(s.b0_transposed) * 1e6),
         unbalance: seq.map(|s| s.unbalance),
     }
 }
@@ -137,7 +133,8 @@ pub fn rows(p: &LineParameters, sections: &[String]) -> Vec<Row> {
             length_km: k.length / 1000.0,
             wire_km: km,
             positive: None,
-            zero: Some([z0m.re / km, z0m.im / km, 0.0]),
+            zero: Some([z0m.re / km, z0m.im / km]),
+            zero_b: None,
             unbalance: None,
         });
     }
@@ -167,7 +164,7 @@ pub fn csv(p: &LineParameters, sections: &[String]) -> String {
             f(r.positive.map(|x| x[2])),
             f(r.zero.map(|x| x[0])),
             f(r.zero.map(|x| x[1])),
-            f(r.zero.map(|x| x[2])),
+            f(r.zero_b),
             f(t.map(|x| x.0[0])),
             f(t.map(|x| x.0[1])),
             f(t.map(|x| x.1[0])),

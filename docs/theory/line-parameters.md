@@ -288,7 +288,11 @@ program's matrices.
 **Coupling between circuits** sharing spans (the same frequency): the
 mutual block of their matrices summed over the shared length, and its zero
 sequence mutual impedance \\( Z_{0M} = \tfrac13\sum_{ij} Z_{ij} \\) (the
-zero sequence voltage on one per zero sequence current in the other).
+zero sequence voltage on one per zero sequence current in the other). The
+mutual **capacitance** between the circuits is **not worked out**: a dash in
+the results, not a zero, and said in the notes. Each circuit's own \\( B_1 \\)
+and \\( B_0 \\) are its block of \\( \omega P^{-1} \\) of all the wires, that
+is with the other circuits at earth potential.
 Parallel lines elsewhere in the corridor come with other lines' wires in
 the cross-section (later).
 

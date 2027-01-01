@@ -109,11 +109,12 @@ circuits sharing spans.*
 | **Length [km]** | km | horizontal, between the structures | — |
 | **Wire [km]** | km | along the wires as solved, sag and slope in (the mean of the phases'); the totals are over it | [Along the line](../theory/line-parameters.md#along-the-line) |
 | **R1 [Ω/km]**, **X1 [Ω/km]**, **B1 [µS/km]** | per km of wire | positive sequence resistance, reactance, susceptance of the ideally transposed line | [Sequence values](../theory/line-parameters.md#sequence-values) |
-| **R0 [Ω/km]**, **X0 [Ω/km]**, **B0 [µS/km]** | per km of wire | zero sequence values; on a coupling row the mutual R0 and X0 | [Sequence values](../theory/line-parameters.md#sequence-values) |
+| **R0 [Ω/km]**, **X0 [Ω/km]**, **B0 [µS/km]** | per km of wire | zero sequence values; on a coupling row the mutual R0 and X0, B0 a dash: the mutual capacitance is not worked out | [Sequence values](../theory/line-parameters.md#sequence-values) |
 | **Z1 total [Ω]**, **Z0 total [Ω]** | Ω | R + jX over the wire length; sorted by magnitude | [Along the line](../theory/line-parameters.md#along-the-line) |
 
 A missing value is *-* (a circuit without three phases; a coupling's own
-sequences). **Export CSV…** writes the rows shown; **Full report
+sequences and its mutual B0), never a zero: on the command line *—*, in the
+CSV an empty cell (until 2027-01-01 both had 0 for the mutual B0). **Export CSV…** writes the rows shown; **Full report
 (CSV)…** (`line-parameters.csv`) every row with every field, the totals
 besides, as `ohl electrical parameters` does (`length_km` and
 `wire_length_km`). The results are marked *out of date* when the line

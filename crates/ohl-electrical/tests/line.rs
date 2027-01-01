@@ -149,6 +149,23 @@ fn positive_sequence_by_hand() {
     // The two circuits are coupled: a zero sequence mutual impedance.
     assert_eq!(p.couplings.len(), 1);
     assert!(p.couplings[0].z0m().norm() > 0.0);
+    // Its mutual capacitance is not worked out: missing, never a 0, and said
+    // (2027-01-01).
+    let rows = ohl_electrical::report::rows(&p, &[]);
+    let k = rows.iter().find(|r| r.kind == "coupling").unwrap();
+    assert!(k.zero.is_some() && k.zero_b.is_none() && k.totals().is_none());
+    assert!(
+        rows.iter()
+            .all(|r| r.kind == "coupling" || r.zero_b.is_some())
+    );
+    let mutual = ohl_electrical::parameters::MUTUAL_NOTE;
+    assert!(p.notes.iter().any(|n| n == mutual), "{:?}", p.notes);
+    let csv = ohl_electrical::report::csv(&p, &[]);
+    let of = |l: &str| l.split(',').map(str::to_owned).collect::<Vec<_>>();
+    let b0 = of(csv.lines().next().unwrap());
+    let b0 = b0.iter().position(|c| c == "b0_us_per_km").unwrap();
+    let row = csv.lines().find(|l| l.starts_with("coupling,")).unwrap();
+    assert_eq!(of(row)[b0], "", "{row}");
     assert!(
         p.notes.iter().any(|n| n.contains("assumed")),
         "{:?}",
@@ -473,7 +490,8 @@ fn the_ground_counts_for_the_capacitances() {
     let values = |p: &ohl_electrical::LineParameters| {
         let rows = ohl_electrical::report::rows(p, &[]);
         let r = rows.iter().find(|r| r.kind == "circuit").unwrap();
-        (r.positive.unwrap(), r.zero.unwrap())
+        let z = r.zero.unwrap();
+        (r.positive.unwrap(), [z[0], z[1], r.zero_b.unwrap()])
     };
     let straight = ohl_electrical::run(&line, &library, &solved, at, None);
     assert_eq!(said(&straight), 1, "{:?}", straight.notes);

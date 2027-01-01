@@ -844,7 +844,7 @@ fn parameters(a: &ParametersArgs) -> Result<(), String> {
             num(r.positive.map(|x| x[2]), 3),
             num(r.zero.map(|x| x[0]), 4),
             num(r.zero.map(|x| x[1]), 4),
-            num(r.zero.map(|x| x[2]), 3),
+            num(r.zero_b, 3),
         );
         if r.kind == "stretch" {
             println!("{:<9}   sections {}", "", r.sections.join(", "));

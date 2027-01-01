@@ -961,7 +961,9 @@ its structure; never below `Station::span_length`), per span the mean of
 the circuit's phases (`parameters::wires_length`; a `Coupling`: of both
 circuits', its `wire_length` beside `length`); `report::Row::wire_km`
 beside `length_km` (the totals: per km × `wire_km`), the parameters CSV
-ends with a new column `wire_length_km`; every result carries
+ends with a new column `wire_length_km`; `report::Row::zero` R0, X0 and
+`zero_b` B0 (2027-01-01: none for a coupling, an empty cell in the CSV;
+before, 0); every result carries
 `parameters::WIRE_LENGTH_NOTE`; `Sequence` (z1, z2, z0 and c1, c0 as built;
 the ideally transposed z1, z0, c1, c0, b1, b0; `unbalance`); `Coupling`
 between circuits of one frequency sharing spans (`length`, `z`, `c`,
