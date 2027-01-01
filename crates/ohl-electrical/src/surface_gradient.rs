@@ -44,6 +44,11 @@
 //! cylinder — the noise formulas' surface factor stands for it); the
 //! ground level and perfectly conducting under the cut; DC systems (a
 //! static field with space charge: another calculation).
+//!
+//! **The ground**: without a terrain straight between the structures' feet,
+//! NOT ON THE SAFE SIDE, said as the electric field does; a cross-section
+//! whose wires then lie in the ground has no value, said as NOT CHECKED
+//! ([`GradientCut::no_value`]).
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
@@ -53,9 +58,9 @@ use ohl_core::text::csv_field;
 use ohl_line::Bundle;
 use serde::{Deserialize, Serialize};
 
-use crate::cross_section::{self, Axis, CrossSection, LineSpan, Sources, StationAt};
+use crate::cross_section::{self, Asked, Axis, CrossSection, LineSpan, Sources, StationAt};
 use crate::earth::EPS0;
-use crate::electric::{C, CircuitVoltage, cross_section_charges, phase_voltage};
+use crate::electric::{C, CircuitVoltage, HIGHER_GROUND, cross_section_charges, phase_voltage};
 use crate::magnetic::{self, StationSpec};
 
 /// \\( 1/(2\pi\varepsilon_0) \\), m/F.
@@ -396,8 +401,13 @@ pub struct GradientCut {
     pub at: f64,
     /// Which: `start`, `lowest`, `given` or `end`.
     pub place: String,
-    /// The bundles and earth wires, in the order of the line's sections.
+    /// The bundles and earth wires, in the order of the line's sections;
+    /// none where there is no value ([`Self::no_value`]).
     pub bundles: Vec<BundleGradient>,
+    /// Why nothing could be computed here, in a few words (2027-01-01;
+    /// before, the cross-section was missing from the list).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_value: Option<String>,
     /// The largest potential error between collocation points, as a share
     /// of the largest voltage to earth (the simulation's self-check).
     pub potential_error: f64,
@@ -448,6 +458,31 @@ fn reached(src: &Sources<'_>, span: &LineSpan, axis: &Axis) -> Option<(f64, f64)
 /// per span its lowest point (or the station given) and, with
 /// [`Settings::ends`], both its ends.
 pub fn run(src: &Sources<'_>, settings: &Settings) -> Result<SurfaceGradients, String> {
+    let asked = Asked::new(src.ground);
+    let height = |x: f64, y: f64| asked.height(x, y);
+    let src = Sources {
+        ground: asked.given().then_some(&height as _),
+        ..*src
+    };
+    let mut g = run_on(&src, settings)?;
+    let (higher, width) = HIGHER_GROUND;
+    let note = (asked.straight(higher, width)).or_else(|| asked.note(higher, width));
+    g.notes.extend(note);
+    Ok(g)
+}
+
+/// Why a cross-section has no value.
+enum Without {
+    /// The wires of this section are at the ground or under it.
+    InTheGround(String),
+    /// Nothing there has a gradient.
+    Nothing(&'static str),
+    /// The calculation fails.
+    Failed(&'static str),
+}
+
+/// [`run`] on the ground as it is asked for.
+fn run_on(src: &Sources<'_>, settings: &Settings) -> Result<SurfaceGradients, String> {
     let line = src.line;
     let n = settings.charges.max(1);
     let points = settings.points.max(4);
@@ -509,17 +544,52 @@ pub fn run(src: &Sources<'_>, settings: &Settings) -> Result<SurfaceGradients, S
                 notes.push(nt.clone());
             }
         }
-        match cut_gradients(&cs, &settings.voltages, n, points, &mut defaulted) {
-            Ok(bundles) => cuts.push(GradientCut {
-                from: span.from.clone(),
-                to: span.to.clone(),
-                at: t,
-                place: place.to_owned(),
-                bundles: bundles.0,
-                potential_error: bundles.1,
-            }),
-            Err(e) => notes.push(format!("span {}–{} at {t:.1} m: {e}", span.from, span.to)),
-        }
+        let at = format!("{}–{} {t:.1} m", span.from, span.to);
+        let straight = src.ground.is_none();
+        let (bundles, potential_error, no_value) =
+            match cut_gradients(&cs, &settings.voltages, n, points, &mut defaulted) {
+                Ok((bundles, error)) => (bundles, error, None),
+                Err(Without::Nothing(why)) => {
+                    notes.push(format!("{at}: no surface gradient, {why}"));
+                    continue;
+                }
+                Err(Without::InTheGround(section)) => {
+                    notes.push(if straight {
+                        format!(
+                            "NOT CHECKED: no surface gradient at {at} ({section}), where the \
+                             wires lie under the straight ground: no terrain is known, and the \
+                             line between the structures' feet passes over them. Safe: a \
+                             terrain surface that covers the span"
+                        )
+                    } else {
+                        format!(
+                            "NOT CHECKED: no surface gradient at {at} ({section}), where the \
+                             wires lie at the ground or under it. Safe: the wires clear of the \
+                             ground, or a terrain surface that is right there"
+                        )
+                    });
+                    let ground = if straight {
+                        "straight ground"
+                    } else {
+                        "ground"
+                    };
+                    let why = format!("the wires lie under the {ground}");
+                    (Vec::new(), 0.0, Some(why))
+                }
+                Err(Without::Failed(why)) => {
+                    notes.push(format!("NOT CHECKED: no surface gradient at {at}, {why}"));
+                    (Vec::new(), 0.0, Some(why.to_owned()))
+                }
+            };
+        cuts.push(GradientCut {
+            from: span.from.clone(),
+            to: span.to.clone(),
+            at: t,
+            place: place.to_owned(),
+            bundles,
+            no_value,
+            potential_error,
+        });
     }
     // Which voltage each circuit was computed at, always; the nominal
     // one said as not on the safe side (2026-11-11).
@@ -553,7 +623,7 @@ fn cut_gradients(
     n: usize,
     points: usize,
     defaulted: &mut crate::electric::VoltagesUsed,
-) -> Result<(Vec<BundleGradient>, f64), String> {
+) -> Result<(Vec<BundleGradient>, f64), Without> {
     // Every subconductor a cylinder; per wire its range in the list.
     let mut cyl: Vec<(Cylinder, Option<(f64, C)>)> = Vec::new();
     let mut ranges = Vec::new();
@@ -572,7 +642,7 @@ fn cut_gradients(
         for o in bundle.offsets() {
             let z = w.elevation - cs.ground.elevation + o[1];
             if z <= r {
-                return Err(format!("section {}: at or below the ground", w.section));
+                return Err(Without::InTheGround(w.section.clone()));
             }
             cyl.push((
                 Cylinder {
@@ -587,13 +657,13 @@ fn cut_gradients(
         ranges.push(start..cyl.len());
     }
     if cyl.is_empty() {
-        return Err("no wire".into());
+        return Err(Without::Nothing("no wire there"));
     }
     let mut freqs: Vec<f64> = cyl.iter().filter_map(|c| c.1.map(|v| v.0)).collect();
     freqs.sort_by(f64::total_cmp);
     freqs.dedup();
     if freqs.is_empty() {
-        return Err("no phase at an AC voltage".into());
+        return Err(Without::Nothing("no phase at an AC voltage"));
     }
     let vmax = cyl
         .iter()
@@ -612,8 +682,9 @@ fn cut_gradients(
                 ..*c
             })
             .collect();
-        let s = solve(&list, n, true, PLACEMENT)
-            .ok_or("the charge simulation is singular (wires overlapping?)")?;
+        let s = solve(&list, n, true, PLACEMENT).ok_or(Without::Failed(
+            "the charge simulation is singular (wires overlapping?)",
+        ))?;
         if vmax > 0.0 {
             error = error.max(s.potential_error() / vmax);
         }
@@ -678,12 +749,24 @@ fn cut_gradients(
 }
 
 /// The surface gradients as CSV: one row per subconductor, with its
-/// bundle's average maximum, maximum and Markt–Mengele value.
+/// bundle's average maximum, maximum and Markt–Mengele value; a
+/// cross-section without a value as one row that says NOT CHECKED in the
+/// place of each. Then the notes as comment lines (`# …`).
 pub fn csv(g: &SurfaceGradients) -> String {
     let mut out = String::from(
         "from,to,station_m,place,section,circuit,phase,kv_to_earth,subconductor,offset_m,height_m,max_kv_cm_rms,angle_deg,mean_kv_cm_rms,bundle_average_max_kv_cm_rms,bundle_max_kv_cm_rms,markt_mengele_kv_cm_rms\n",
     );
     for c in &g.cuts {
+        if c.no_value.is_some() {
+            let none = ohl_document::NOT_CHECKED;
+            out.push_str(&format!(
+                "{},{},{:.2},{},,,,,,,,{none},,{none},{none},{none},{none}\n",
+                csv_field(&c.from),
+                csv_field(&c.to),
+                c.at,
+                c.place,
+            ));
+        }
         for b in &c.bundles {
             for (k, s) in b.subconductors.iter().enumerate() {
                 out.push_str(&format!(
@@ -708,6 +791,9 @@ pub fn csv(g: &SurfaceGradients) -> String {
                 ));
             }
         }
+    }
+    for n in &g.notes {
+        out.push_str(&format!("# {n}\n"));
     }
     out
 }

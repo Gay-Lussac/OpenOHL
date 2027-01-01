@@ -978,6 +978,9 @@ fn check_span(
                 notes.push(nt.clone());
             }
         }
+        if src.ground.is_none() && !notes.iter().any(|n| n == cross_section::STRAIGHT) {
+            notes.push(cross_section::STRAIGHT.into());
+        }
         let t = f * axis.length;
         let mut shields = Vec::new();
         let mut phases = Vec::new();

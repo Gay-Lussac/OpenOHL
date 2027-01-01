@@ -127,5 +127,8 @@ pub fn run(
         ohl_clearance::solve_notes::Computed::Parameters,
         &|section, _| solved.contains(section),
     ));
+    if ground.is_none() {
+        notes.push(cross_section::STRAIGHT.into());
+    }
     parameters::line_parameters(spans, settings.earth_return, notes)
 }

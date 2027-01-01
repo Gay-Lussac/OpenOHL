@@ -675,6 +675,17 @@ fn gradient(a: &GradientArgs) -> Result<(), String> {
         println!("  note: {n}");
     }
     for c in &g.cuts {
+        if let Some(why) = &c.no_value {
+            println!(
+                "{}–{} at {:.1} m ({}): {}, no value: {why}",
+                c.from,
+                c.to,
+                c.at,
+                c.place,
+                ohl_document::NOT_CHECKED
+            );
+            continue;
+        }
         println!(
             "{}–{} at {:.1} m ({}); potential error {:.0e}",
             c.from, c.to, c.at, c.place, c.potential_error

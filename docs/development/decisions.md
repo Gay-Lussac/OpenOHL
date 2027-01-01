@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the surface gradient without a terrain)
+
+Built, in active development (not approved yet). [Guide](../user-guide/electric-field.md#what-is-conservative-and-what-is-not). No value changes. A saved run has one new, optional
+field (`no_value`); older ones read as before.
+
+- **The surface gradient without any terrain is marked NOT ON THE SAFE SIDE**, in the electric field's own sentence: a window that shows both says it once. Before, a plain note said only
+  that the ground was straight.
+- **A cross-section whose wires lie under the straight ground is NOT CHECKED.** Across a valley the line between the feet passes over the wires and there is no gradient. Before, the
+  cross-section was missing from the table and a plain note had its span; now the table, the CSV and `ohl` have a row for it that says so, and a saved run's summary their number.
+- **The gradient's notes stand with the field's**, under the same headings. They stood in grey under the gradient's own table, which opens folded: what was not on the safe side was not seen.
+- **The gradient's CSV ends with its notes** as comment lines (`# …`), as the line parameters' does.
+
 ## 2027-01-01 (a distance just short of the required one, in the CSV files)
 
 Built, in active development (not approved yet). [Guide](../user-guide/analyses.md#galloping-ellipses-ohlg). No distance is computed otherwise, and no column is added, moved or renamed.

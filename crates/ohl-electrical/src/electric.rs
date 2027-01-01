@@ -1126,11 +1126,21 @@ pub fn run_keeping(
              floor's tiles, there straight between the structures' feet and level across the line"
         ));
     }
-    let (higher, width) = magnetic::HIGHER_GROUND;
+    let (higher, width) = HIGHER_GROUND;
     let note = (asked.straight(higher, width)).or_else(|| asked.note(higher, width));
     field.notes.extend(note);
     Ok((field, kept))
 }
+
+/// Why the electric field on the ground taken straight is not on the safe
+/// side, and the gradient at the wires over it ([`crate::surface_gradient`]:
+/// the same words, since one window shows both), and how far a terrain has
+/// to reach.
+pub(crate) const HIGHER_GROUND: (&str, &str) = (
+    "Real ground higher than that is nearer to the wires: the electric field on it and the \
+     surface gradient of the wires are higher.",
+    magnetic::HIGHER_GROUND.1,
+);
 
 /// [`run_keeping`] on the ground as it is asked for; the floors' tiles
 /// take theirs from `around`.

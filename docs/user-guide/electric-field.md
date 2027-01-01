@@ -464,7 +464,9 @@ runs: the step, which floor is being solved, a bar, the time left;
   each one's largest surface gradient — what corona noise formulas take),
   *max kV/cm* (the largest of any subconductor), *Markt–Mengele* (the
   average maximum from the bundle's charge, a cross-check); its own
-  **Export CSV…** (per subconductor).
+  **Export CSV…** (per subconductor). A cross-section whose wires lie in the
+  ground has no value: its row says **NOT CHECKED** and why. What is assumed
+  for the gradient stands with the field's notes above the outputs.
 - The results are marked out of date when the line or the ground
   changes. Drawn on the layer **Electric field (isolines, surfaces)**
   while the window is open.
@@ -530,6 +532,9 @@ unsafe and what makes it safe:
   feet, or beside the line, is nearer to the wires, and the field on it higher
   ([example](../theory/electric-field.md#where-the-ground-comes-from)); what makes
   it safe: a terrain surface that covers the spans and the profiles' width.
+  The surface gradient the same, in the same note (since 2027-01-01). Where the
+  straight ground passes over the wires, across a valley, there is no gradient:
+  **NOT CHECKED**, each such cross-section named.
 - **A terrain that ends beside the line** (since 2026-12-24): where the
   terrain has no ground at a place the field is computed at — beyond its
   edge, in a hole — the ground is taken straight between the structures'

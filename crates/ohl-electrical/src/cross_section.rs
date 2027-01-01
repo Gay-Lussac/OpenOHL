@@ -29,7 +29,8 @@
 //!
 //! The ground: a terrain when given, else straight between the two
 //! structures' feet (their positions) and level across the line — a
-//! **simplifying assumption** where no terrain is loaded.
+//! **simplifying assumption** where no terrain is loaded. Whoever takes the
+//! cross-sections says so, with what it means for the result (`Asked`).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -348,6 +349,11 @@ pub(crate) fn without_jumpers(n: usize) -> String {
     )
 }
 
+/// What is said without any terrain where it leaves nothing out of the
+/// result.
+pub(crate) const STRAIGHT: &str =
+    "ground: straight between the structures' feet and level across the line (no terrain)";
+
 /// The ground a computation is given, counting where it is asked for and
 /// has none (outside the terrain, in a hole of it): there the ground is
 /// taken straight between the structures' feet, and that is said
@@ -575,12 +581,6 @@ fn cross_section_of(
     at: StationAt,
     reach: Reach,
 ) -> Result<CrossSection, String> {
-    let asked = Asked::new(src.ground);
-    let height = |x: f64, y: f64| asked.height(x, y);
-    let src = &Sources {
-        ground: asked.given().then_some(&height as _),
-        ..*src
-    };
     let line = src.line;
     let axis = Axis::of(line, span)?;
     let phases = line.section_phases().map_err(|e| e.to_string())?;
@@ -713,18 +713,6 @@ fn cross_section_of(
             },
             phase,
         });
-    }
-    if src.ground.is_none() {
-        notes.push(
-            "ground: straight between the structures' feet and level across the line (no terrain)"
-                .into(),
-        );
-    } else if asked.without().is_some() {
-        notes.push(
-            "ground: the terrain has none at a part of the cross-section, there straight between \
-             the structures' feet and level across the line"
-                .into(),
-        );
     }
     Ok(CrossSection {
         station: Station {

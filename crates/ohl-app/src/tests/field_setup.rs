@@ -792,3 +792,32 @@ fn old_field_inputs_open_on_their_page() {
     h.run();
     h.get_by_label("Volume size");
 }
+
+/// A 2D run without a terrain: the field and the surface gradients on the
+/// straight ground say so once, in the same words, among the notes in sight
+/// (2027-01-01; before, the gradient's stood in grey under its folded table).
+#[test]
+fn the_straight_ground_is_said_once_for_field_and_gradient() {
+    let mut h = electric();
+    {
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        r.model.ground = None;
+        r.model.check_surface = None;
+        r.electric_field.two_d = true;
+        r.electric_field.start(&r.model, &ctx);
+    }
+    wait(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    let Some(Ok(a)) = &r.electric_field.job.result else {
+        panic!("no field");
+    };
+    let g = a.gradient.as_ref().expect("asked");
+    assert!(g.cuts.iter().any(|c| !c.bundles.is_empty()));
+    let mark = "NOT ON THE SAFE SIDE: no terrain is given";
+    let said = |n: &[String]| n.iter().filter(|n| n.starts_with(mark)).count();
+    assert_eq!((said(&a.field.notes), said(&g.notes)), (1, 1));
+    let shown: Vec<String> = a.notes().cloned().collect();
+    assert_eq!(said(&shown), 1, "{shown:?}");
+    assert!(g.notes.iter().all(|n| shown.contains(n)), "{shown:?}");
+}

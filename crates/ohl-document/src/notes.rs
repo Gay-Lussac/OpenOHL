@@ -882,6 +882,16 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("No terrain: the ground is taken straight between the structures' feet"),
     ),
     (
+        "wires lie under the straight ground",
+        Some(About::Ground),
+        Some("No surface gradient: no terrain, and the wires lie under the straight ground"),
+    ),
+    (
+        "wires lie at the ground or under it",
+        Some(About::Ground),
+        Some("No surface gradient: the wires lie at the ground or under it"),
+    ),
+    (
         "how many withheld points are left out could not be read",
         Some(About::Ground),
         Some("How many withheld LiDAR points are left out could not be read"),

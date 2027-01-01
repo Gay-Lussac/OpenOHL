@@ -120,6 +120,9 @@ fn every_field_says_what_the_solve_leaves_out() {
         said.contains("the gradient at the wires can be a little larger than shown"),
         "{said}"
     );
+    // The ground, in the electric field's words (2027-01-01).
+    let straight = "note: NOT ON THE SAFE SIDE: no terrain is given: the ground is taken straight";
+    assert_eq!(said.matches(straight).count(), 1, "{said}");
 }
 
 fn magnetic(extra: &[&str]) -> std::process::Output {

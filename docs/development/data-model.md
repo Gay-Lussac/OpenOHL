@@ -1015,13 +1015,16 @@ each, `POINTS` 360). Results `SurfaceGradients` {`charges`, `points`,
 `diameter` (m), `subconductors` [`SubconductorGradient` {`offset`,
 `height` (m), `max_kv_cm`, `angle_deg`, `mean_kv_cm`}],
 `average_max_kv_cm`, `max_kv_cm`, `markt_mengele_kv_cm`}],
+`no_value` (string; absent: there are values; since 2027-01-01: why there
+are none, the wires in the ground; `bundles` is then empty),
 `potential_error` (share of the largest voltage)}], `notes`}; kV/cm rms.
 The solver alone: `surface_gradient::solve` (cylinders
 [`Cylinder` {`y`, `z`, `radius`, `volts`}], charges per cylinder,
 ground or free space, placement — `PLACEMENT` 0.3 r) → `Solution`
 (`potential`, `field`, `surface_field`, `charge`, `potential_error`),
 `surface_gradient::surface_gradient`, `markt_mengele`;
-`surface_gradient::csv` one row per subconductor. OHL-Design keeps the
+`surface_gradient::csv` one row per subconductor, `NOT CHECKED` in the
+places of the values where there are none, then the notes (`# …`). OHL-Design keeps the
 option in the Electric field window's project setting (`gradient`,
 absent: on) and the results in a saved run's `results.gradient`. CLI
 `ohl electrical gradient`. Validation calculations

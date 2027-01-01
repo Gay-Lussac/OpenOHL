@@ -16,12 +16,19 @@ use ohl_electrical::magnetic::StationSpec;
 use ohl_electrical::surface_gradient::{self, Settings, SurfaceGradients};
 use ohl_line::Line;
 
-fn gradients(settings: &Settings) -> SurfaceGradients {
+type Ground<'a> = &'a (dyn Fn(f64, f64) -> Option<f64> + Sync);
+
+fn example() -> (Line, ohl_cables::Library) {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/electrical");
     let line =
         Line::from_json(&std::fs::read_to_string(dir.join("double-circuit.ohl.json")).unwrap())
             .unwrap();
     let library = ohl_cables::Library::load(&dir.join("wires.ohlw")).unwrap();
+    (line, library)
+}
+
+fn gradients(settings: &Settings) -> SurfaceGradients {
+    let (line, library) = example();
     let case = ohl_weather::WeatherCase::still("still", Temperature::from_celsius(40.0));
     let shapes: Vec<_> = ohl_line::solve::solve_line(&line, &library, &case)
         .into_iter()
@@ -36,6 +43,99 @@ fn gradients(settings: &Settings) -> SurfaceGradients {
         jumpers: &[],
     };
     surface_gradient::run(&src, settings).unwrap()
+}
+
+/// The gradients of `line` at mid-span T1–T2 over `ground`.
+fn at_mid_span(line: &Line, ground: Option<Ground<'_>>) -> SurfaceGradients {
+    let (_, library) = example();
+    let at = Temperature::from_celsius(40.0);
+    let case = ohl_weather::WeatherCase::still("still", at);
+    let shapes: Vec<_> = ohl_line::solve::solve_line(line, &library, &case)
+        .into_iter()
+        .map(Result::unwrap)
+        .collect();
+    let src = Sources {
+        line,
+        library: &library,
+        shapes: &shapes,
+        temperature: at,
+        ground,
+        jumpers: &[],
+    };
+    let settings = Settings {
+        stations: vec![StationSpec {
+            from: "T1".into(),
+            to: "T2".into(),
+            fraction: Some(0.5),
+        }],
+        ends: false,
+        ..Settings::default()
+    };
+    surface_gradient::run(&src, &settings).unwrap()
+}
+
+/// Without a terrain the ground is straight between the feet. Over ground
+/// 5 m higher at mid-span the lowest phases' gradient comes out too low: NOT
+/// ON THE SAFE SIDE, in the electric field's words; with a terrain not said
+/// (2027-01-01).
+#[test]
+fn the_straight_ground_is_said() {
+    let (line, _) = example();
+    let feet = ohl_electrical::electric::feet_ground(&line);
+    let lowest = |g: &SurfaceGradients| {
+        let b = g.cuts[0].bundles.iter().find(|b| b.section == "NL1");
+        b.unwrap().average_max_kv_cm
+    };
+    let said = |g: &SurfaceGradients| {
+        let mark = "NOT ON THE SAFE SIDE: no terrain is given: the ground is taken straight";
+        g.notes.iter().filter(|n| n.starts_with(mark)).count()
+    };
+    let straight = at_mid_span(&line, None);
+    assert_eq!(said(&straight), 1, "{:?}", straight.notes);
+    let plain = |n: &String| n.contains("(no terrain)");
+    assert!(!straight.notes.iter().any(plain), "{:?}", straight.notes);
+    for (h, higher) in [(0.0, false), (5.0, true)] {
+        let ground = |x: f64, y: f64| Some(feet(x, y) + h);
+        let g = at_mid_span(&line, Some(&ground));
+        assert_eq!(said(&g), 0, "{:?}", g.notes);
+        let more = lowest(&g) / lowest(&straight) - 1.0;
+        eprintln!("ground {h} m up: {:.2} %", 100.0 * more);
+        assert_eq!(more > 0.005, higher, "{more}");
+    }
+}
+
+/// Across a valley the straight ground passes over the wires: no value, said
+/// as NOT CHECKED in the notes and in each place of the CSV, the
+/// cross-section kept (2027-01-01; before, it was missing from the list and
+/// a plain note named its span).
+#[test]
+fn wires_under_the_straight_ground_are_not_checked() {
+    let (mut line, _) = example();
+    for s in &mut line.structures {
+        s.position[2] += 18.0;
+    }
+    let g = at_mid_span(&line, None);
+    assert_eq!(g.cuts.len(), 1);
+    assert!(g.cuts[0].bundles.is_empty());
+    let why = g.cuts[0].no_value.as_deref();
+    assert_eq!(why, Some("the wires lie under the straight ground"));
+    let said = |n: &&String| n.starts_with("NOT CHECKED: no surface gradient at T1–T2 150.0 m (");
+    assert_eq!(g.notes.iter().filter(said).count(), 1, "{:?}", g.notes);
+    let csv = surface_gradient::csv(&g);
+    let row = csv.lines().nth(1).unwrap();
+    assert!(row.starts_with("T1,T2,150.00,given,"), "{row}");
+    assert_eq!(row.matches("NOT CHECKED").count(), 5, "{row}");
+    let columns = |l: &str| l.split(',').count();
+    assert_eq!(columns(row), columns(csv.lines().next().unwrap()));
+    assert!(
+        csv.contains("\n# NOT CHECKED: no surface gradient"),
+        "{csv}"
+    );
+    // With the valley known there is one.
+    let real = |x: f64, y: f64| Some(ohl_electrical::electric::feet_ground(&line)(x, y) - 18.0);
+    let g = at_mid_span(&line, Some(&real));
+    assert_eq!(g.cuts[0].no_value, None);
+    assert!(!g.cuts[0].bundles.is_empty());
 }
 
 /// Every span at its lowest point and both ends; the phases at some

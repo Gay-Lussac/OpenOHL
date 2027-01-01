@@ -74,6 +74,17 @@ pub struct Answer {
     pub gradient: Option<ohl_electrical::surface_gradient::SurfaceGradients>,
 }
 
+impl Answer {
+    /// What is said with the results: the field's notes, then those of the
+    /// surface gradients that the field's do not say already (2027-01-01;
+    /// before, those stood in grey under the gradients' own table).
+    pub(crate) fn notes(&self) -> impl Iterator<Item = &String> {
+        let said = &self.field.notes;
+        let more = self.gradient.iter().flat_map(|g| &g.notes);
+        said.iter().chain(more.filter(|n| !said.contains(n)))
+    }
+}
+
 impl field_common::RunAnswer for Answer {
     fn work(&self) -> f64 {
         self.work
@@ -1228,6 +1239,7 @@ impl ElectricFieldWindow {
             field_limit::summary(a.judged.as_ref()),
             crate::field_unsolved::summary(&a.field.notes),
         );
+        let summary = summary + &a.gradient.as_ref().map_or(String::new(), without_gradient);
         crate::field_saved::report(
             model,
             (crate::field_saved::ELECTRIC_CHECK_ID, "Electric field"),
@@ -1625,8 +1637,10 @@ impl ElectricFieldWindow {
             }
             // Then what the limit says, and every note before the list: what
             // is over it, what is not checked.
-            field_limit::verdict(ui, a.judged.as_ref(), &a.field.notes);
-            let notes = (a.field.notes.iter()).filter(|n| !crate::field_unsolved::is(n));
+            // (Both from one list: the verdict counts what the headings show.)
+            let notes: Vec<String> = a.notes().cloned().collect();
+            field_limit::verdict(ui, a.judged.as_ref(), &notes);
+            let notes = (notes.iter()).filter(|n| !crate::field_unsolved::is(n));
             crate::field_common::notes_ui(ui, "electric-field-notes", notes);
             let rows = self.output_rows(model, a);
             match field_results::list(ui, "electric-field", &rows, &mut self.common.hidden) {
@@ -1842,12 +1856,30 @@ impl ElectricFieldWindow {
     }
 }
 
-/// The surface gradients of the 2D cross-sections: one row per bundle.
+/// What a saved run's summary adds of the cross-sections that have no surface
+/// gradient.
+fn without_gradient(g: &ohl_electrical::surface_gradient::SurfaceGradients) -> String {
+    match g.cuts.iter().filter(|c| c.no_value.is_some()).count() {
+        0 => String::new(),
+        n => format!(
+            "; {}: no surface gradient at {n} of {} cross-sections",
+            ohl_document::NOT_CHECKED,
+            g.cuts.len()
+        ),
+    }
+}
+
+/// The surface gradients of the 2D cross-sections: one row per bundle. (Their
+/// notes stand with the field's: [`Answer::notes`].)
 fn gradient_ui(ui: &mut egui::Ui, g: &ohl_electrical::surface_gradient::SurfaceGradients) {
     let rows: usize = g.cuts.iter().map(|c| c.bundles.len()).sum();
     egui::CollapsingHeader::new(format!(
-        "Conductor surface gradient, 2D ({} cross-sections, {rows} rows)",
-        g.cuts.len()
+        "Conductor surface gradient, 2D ({} cross-sections, {rows} rows{})",
+        g.cuts.len(),
+        match g.cuts.iter().filter(|c| c.no_value.is_some()).count() {
+            0 => String::new(),
+            n => format!("; {n} {}", ohl_document::NOT_CHECKED),
+        }
     ))
     .id_salt("electric-field-gradient")
     .show(ui, |ui| {
@@ -1897,6 +1929,14 @@ fn gradient_ui(ui: &mut egui::Ui, g: &ohl_electrical::surface_gradient::SurfaceG
                         }
                         ui.end_row();
                         for c in &g.cuts {
+                            if let Some(why) = &c.no_value {
+                                ui.label(format!("{}–{}", c.from, c.to));
+                                ui.label(format!("{:.1}", c.at));
+                                ui.label(&c.place);
+                                let said = format!("{}: {why}", ohl_document::NOT_CHECKED);
+                                ui.colored_label(help::note_colour(ui, &said), said);
+                                ui.end_row();
+                            }
                             for b in &c.bundles {
                                 ui.label(format!("{}–{}", c.from, c.to));
                                 ui.label(format!("{:.1}", c.at));
@@ -1918,9 +1958,6 @@ fn gradient_ui(ui: &mut egui::Ui, g: &ohl_electrical::surface_gradient::SurfaceG
                     });
             },
         );
-        for n in &g.notes {
-            ui.label(egui::RichText::new(n).small().weak());
-        }
     });
 }
 
