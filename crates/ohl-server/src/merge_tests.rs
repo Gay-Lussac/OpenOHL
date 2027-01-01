@@ -20,16 +20,39 @@ use ohl_session::{Command, Kind, Session};
 use ohl_store_pg::Network;
 
 use crate::client::{Joined, NetJoin, join_network};
-use crate::feed_tests::{Rng, ask};
+use crate::feed_tests::Rng;
 use crate::network::{Probe, Step};
 use crate::network_tests::{add_user, local, moved, net_options, tiles_around};
-use crate::rights_tests::{pump, pump_for};
+use crate::rights_tests::pump_for;
 use crate::routes_tests::{one_model, route_scope};
 use crate::scoped_tests::{RULES, area};
-use crate::server::Server;
+use crate::server::{Job, Server};
 use crate::{ClientMsg, HeldTile, Op, ScopedCheck, ServerMsg, TileKey, TilePackage};
 
 const MAIN: &str = "main";
+
+/// After this long with nothing the server hangs. The tests here wait for its
+/// answer, not for a time: a merge with all that is compared after it takes
+/// seconds, and with the whole test run beside it took more than two minutes
+/// (2027-01-01). One that stops ends the wait at once.
+const HANGS: Duration = Duration::from_secs(3600);
+
+/// [`pump_for`] until the server has said it.
+#[track_caller]
+fn pump(
+    j: &Joined,
+    log: &mut Vec<ServerMsg>,
+    until: impl FnMut(&ServerMsg) -> bool,
+) -> Vec<ServerMsg> {
+    pump_for(j, log, HANGS, until)
+}
+
+/// [`Server::probe`], waiting until the server has done the work before it.
+fn probe(server: &Server, what: Probe) -> Result<String, String> {
+    let (reply, answer) = std::sync::mpsc::channel();
+    (server.jobs.send(Job::Probe { what, reply })).map_err(|_| "server stopped")?;
+    (answer.recv_timeout(HANGS)).map_err(|e| format!("the server: {e}"))?
+}
 
 fn put(kind: Kind, id: &str, value: serde_json::Value) -> Op {
     Op::Do {
@@ -119,7 +142,28 @@ impl Net {
     }
 
     fn ask(&mut self, line: &str, op: Op) -> Result<String, String> {
-        ask(&self.boss, &mut self.n, line, op)
+        self.n += 1;
+        let id = self.n;
+        let said = format!("{op:?}");
+        let asked = ClientMsg::RequestOn {
+            id,
+            model: "CH".into(),
+            op,
+            line: line.into(),
+        };
+        self.boss.link.send(asked).unwrap();
+        let got = pump(
+            &self.boss,
+            &mut Vec::new(),
+            |m| matches!(m, ServerMsg::Response { id: i, .. } if *i == id),
+        );
+        let Some(ServerMsg::Response { result, .. }) = got.last() else {
+            panic!("{said}: the server is gone: {:?}", got.last())
+        };
+        if let Err(e) = result {
+            assert!(!e.contains("internal error"), "{said}: {e}");
+        }
+        result.clone()
     }
 
     /// A branch `name` with `edits`, committed.
@@ -167,12 +211,12 @@ impl Net {
 
     /// All the server keeps of the model is what made again would be.
     fn compare(&self, at: &str) {
-        let same = self.server.probe(Probe::Compare("CH".into()));
+        let same = probe(&self.server, Probe::Compare("CH".into()));
         same.unwrap_or_else(|e| panic!("{at}: {e}"));
     }
 
     fn stats(&self) -> serde_json::Value {
-        serde_json::from_str(&self.server.probe(Probe::Stats).unwrap()).unwrap()
+        serde_json::from_str(&probe(&self.server, Probe::Stats).unwrap()).unwrap()
     }
 
     /// How many changes of the versions were followed at large.
@@ -195,7 +239,7 @@ fn join(server: &Server, who: &str) -> Joined {
 
 /// `tiles` as the server gives them now, each made anew.
 fn packages(j: &Joined, server: &Server, tiles: &[TileKey]) -> BTreeMap<TileKey, TilePackage> {
-    server.probe(Probe::ClearCaches).unwrap();
+    probe(server, Probe::ClearCaches).unwrap();
     let held = |t: &TileKey| HeldTile {
         tile: *t,
         rev: None,
@@ -602,9 +646,9 @@ fn a_merge_stopped_between_its_parts_leaves_nothing() {
                 let mut all = edits(&net.open(), &w, k);
                 let ops: Vec<Op> = all.drain(1..3).flat_map(|e| e.1).collect();
                 net.branch(&name, &ops);
-                net.server.probe(Probe::MergesWhole(Some(whole))).unwrap();
+                probe(&net.server, Probe::MergesWhole(Some(whole))).unwrap();
                 let before = tables(&url);
-                net.server.probe(Probe::FailAt(step, crash)).unwrap();
+                probe(&net.server, Probe::FailAt(step, crash)).unwrap();
                 let merge = ClientMsg::RequestOn {
                     id: 90_000 + k as u64,
                     model: "CH".into(),
@@ -632,7 +676,7 @@ fn a_merge_stopped_between_its_parts_leaves_nothing() {
                     assert!(after[t] == *rows, "{at}: table {t} differs");
                 }
                 // (A server that crashed read all again: asked for anew.)
-                net.server.probe(Probe::MergesWhole(Some(whole))).unwrap();
+                probe(&net.server, Probe::MergesWhole(Some(whole))).unwrap();
                 net.compare(&at);
                 net.merge(&name, How::Merge)
                     .unwrap_or_else(|e| panic!("{at}: {e}"));
@@ -718,10 +762,9 @@ fn no_result_stays_up_to_date_whose_inputs_a_merge_changed() {
                     check: check.clone(),
                 };
                 vera.link.send(asked).unwrap();
-                let got = pump_for(
+                let got = pump(
                     vera,
                     &mut Vec::new(),
-                    Duration::from_secs(120),
                     |m| matches!(m, ServerMsg::CheckResult { id: i, .. } if *i == id),
                 );
                 let mut report = None;
@@ -867,7 +910,7 @@ fn what_a_merge_costs() {
                         },
                     };
                     net.branch(&name, &[batch]);
-                    net.server.probe(Probe::MergesWhole(Some(whole))).unwrap();
+                    probe(&net.server, Probe::MergesWhole(Some(whole))).unwrap();
                     let t = Instant::now();
                     net.merge(&name, How::Merge).unwrap();
                     asked.push(t.elapsed().as_secs_f64() * 1e3);
@@ -886,7 +929,7 @@ fn what_a_merge_costs() {
                 );
             }
             // The way it goes by itself.
-            net.server.probe(Probe::MergesWhole(None)).unwrap();
+            probe(&net.server, Probe::MergesWhole(None)).unwrap();
             let before = net.at_large();
             k += 1;
             let name = format!("b{k}");

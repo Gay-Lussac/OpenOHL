@@ -10,6 +10,11 @@
 //! Without it, the test does nothing.
 
 use super::*;
+use crate::lidar_window_tests::run_settled;
+
+/// After this long without a result a check hangs: its run is waited for, not
+/// a time (many of these tests side by side make it slow).
+const HANGS: std::time::Duration = std::time::Duration::from_secs(3600);
 
 /// A check window: its title, how it is opened (and made ready to run),
 /// whether it runs here, whether its run ended.
@@ -393,7 +398,10 @@ fn check_windows_rendered_for_review() {
             .with_size(egui::vec2(1300.0, 980.0))
             .wgpu()
             .build_eframe(|cc| App::with_model(model_of(shot.name), cc.wgpu_render_state.clone()));
-        harness.run();
+        // (One frame asks for the streamed points, the vegetation's: waited
+        // for, they keep the view repainting, 2027-01-01.)
+        harness.run_steps(1);
+        run_settled(&mut harness);
         // The two distance windows: the public test plugin's checks
         // (`plugins/tests/check-distance`, an invented distance).
         if matches!(shot.name, "distance-between-conductors" | "unequal-wind") {
@@ -403,7 +411,8 @@ fn check_windows_rendered_for_review() {
             );
         }
         (shot.open)(harness.state_mut().ready().unwrap());
-        harness.run();
+        harness.run_steps(1);
+        run_settled(&mut harness);
         harness.run_steps(4);
         let save = |h: &mut Harness<'_, App>, name: &str| {
             save(h, &dir, &format!("screen-{name}"));
@@ -496,8 +505,8 @@ fn check_windows_rendered_for_review() {
                 break;
             }
             assert!(
-                started.elapsed().as_secs() < 180,
-                "{}: no result in 180 s",
+                started.elapsed() < HANGS,
+                "{}: no result, its run hangs",
                 shot.name
             );
             std::thread::sleep(std::time::Duration::from_millis(20));

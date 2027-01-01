@@ -1060,10 +1060,10 @@ fn find_duplicates_opens_the_window_at_clean_without_the_tool() {
 /// `Harness::run` once the 3D view's streamed points have arrived: under
 /// load the readers may still be busy after the few frames `run` allows,
 /// and their pending nodes keep the view repainting.
-fn run_settled(h: &mut Harness<'_, App>) {
+pub(crate) fn run_settled(h: &mut Harness<'_, App>) {
     let t = Instant::now();
     while h.state_mut().ready().unwrap().view3d.pending() > 0 {
-        assert!(t.elapsed() < Duration::from_secs(60), "the points arrive");
+        assert!(t.elapsed() < Duration::from_secs(600), "the points arrive");
         std::thread::sleep(Duration::from_millis(20));
         h.run_steps(1);
     }

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use ohl_session::{Command, Role, Session};
 
 use crate::client::{Incoming, Joined, join, replay};
-use crate::server::{Options, Server};
+use crate::server::{Job, Options, Server};
 use crate::{ClientMsg, Invitation, Op, ServerMsg};
 
 /// How long a test waits for what it waits on (a message, a client gone,
@@ -671,6 +671,21 @@ fn a_cleaned_copy_for_joining_clients_is_made_again() {
     drop(s);
     let server = Server::start(&path, local("code-of-the-test")).unwrap();
     let inv = server.invitation_for("alice");
+    // (Gone once the server has let go of her: until then she "is connected
+    // already", 2027-01-01.)
+    let join_and_leave = || {
+        drop(Client::join(&inv, "alice", &dir).unwrap());
+        let started = Instant::now();
+        loop {
+            let (reply, here) = std::sync::mpsc::channel();
+            server.jobs.send(Job::Peers { reply }).unwrap();
+            if here.recv_timeout(WAIT).expect("who is here").is_empty() {
+                break;
+            }
+            assert!(started.elapsed() < WAIT, "she is still here");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
     // This server's folder of copies: the one whose copy has that branch.
     let copies = || -> Option<PathBuf> {
         let found = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten();
@@ -689,15 +704,15 @@ fn a_cleaned_copy_for_joining_clients_is_made_again() {
             .filter(|d| !d.to_string_lossy().contains("ohl-server-test-"))
             .find(ours)
     };
-    drop(Client::join(&inv, "alice", &dir).unwrap());
+    join_and_leave();
     let first = copies().expect("the copy kept for the next one");
     for f in std::fs::read_dir(&first).unwrap().flatten() {
         std::fs::remove_file(f.path()).unwrap();
     }
-    drop(Client::join(&inv, "alice", &dir).unwrap());
+    join_and_leave();
     assert_eq!(copies().as_ref(), Some(&first), "made again there");
     std::fs::remove_dir_all(&first).unwrap();
-    drop(Client::join(&inv, "alice", &dir).unwrap());
+    join_and_leave();
     let second = copies().expect("a folder of its own again");
     assert_ne!(second, first);
     server.stop();
