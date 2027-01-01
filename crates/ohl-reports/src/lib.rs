@@ -227,7 +227,9 @@ pub(crate) mod tests {
     pub fn typed_with(equipment: &str) -> (ohl_line::Line, ohl_structures::StructureLibrary) {
         static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("ohl-typed-with-{}-{n}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-typed-with-{}-{n}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let ex = root().join("examples/synthetic-line");
         for f in std::fs::read_dir(ex.join("Structures")).unwrap() {
