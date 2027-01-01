@@ -75,6 +75,17 @@ the work runs from here. The order decided 2026-11-19:
    and the connection capacities' validation the same day, in active
    development, not approved yet — the open questions under O19).
 
+**The order since 2027-01-01** — Decision (2027-01-01): "Otherwise on for the
+roadmap", to these three:
+
+1. **Underground cables** ([O53](#o53-underground-cables)), stage 1, by the
+   plan's recommendations. Each change to the calculation core is still decided
+   by itself.
+2. **Swiss foundation checks** as a plugin, the concrete part first; the ground
+   part needs its standard.
+3. **Point clouds of about a terabyte** ([O52](#o52-a-whole-country-on-the-screen-and-its-lidar-points-by-place)):
+   opening, showing and checking, in the application and on the server.
+
 The decisions of 2026-11-19 on the plans' open questions are in
 their items ("decided 2026-11-19") and, briefly, in the
 [decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-decisions-on-the-open-questions).
@@ -100,8 +111,9 @@ dynamic method, the jumpers' swing band margin (awaiting a decision,
 Phase 4) and the items not built in the record below (`[ ]`). Then, in
 the order decided 2026-11-14: the post insulators' remaining phases (O40),
 the tables' copy, columns and paste, and the equivalence list O27–O39.
-Added 2026-12-26, its place in the order to be decided: underground cables
-([O53](#o53-underground-cables)).
+Added 2026-12-26: underground cables ([O53](#o53-underground-cables)), next
+since 2027-01-01 (the order under [Next, in
+order](#next-in-order-decided-2026-11-19)).
 
 ## Where it stands
 
@@ -2730,8 +2742,10 @@ as an element In the roadmap it will be needed for substations and part of
 the lines. Also create a plan a research the necessary calculations
 capabilities to have a fully applicable design"; "We have to be able to build
 it in 3d too so a set of tools is necessary".
+**Decision (2027-01-01):** "Otherwise on for the roadmap": next in the
+[order](#next-in-order-decided-2026-11-19).
 
-**Planned, nothing built.** A line today ends where its wires end: a stretch
+**Planned, nothing built;** the design of stage 1 is being worked out. A line today ends where its wires end: a stretch
 under the ground is a gap in the circuit, in the rating, the line parameters,
 the magnetic field, the bill and the drawings. The aim is a circuit that goes
 from wire to cable and back as one, built in 3D and calculated from what was
