@@ -20,7 +20,8 @@ fn renames(c: &Command) -> Option<(Kind, &str, &str)> {
 /// it is given: one onto another's id after that one has left it (T5 to T4,
 /// then T6 to T5, whatever the order of the rows), ids exchanged through one
 /// set aside. Refused: a jumper written with a tap on an id that is another
-/// jumper's afterwards (which of the two is meant it does not say).
+/// jumper's afterwards (which of the two is meant it does not say); two given
+/// one id.
 fn renames_in_order(commands: Vec<(String, Command)>) -> Result<Vec<(String, Command)>, String> {
     let of: BTreeMap<(Kind, String), usize> = (commands.iter().enumerate())
         .filter_map(|(k, (_, c))| renames(c).map(|(kind, id, _)| ((kind, id.to_owned()), k)))
@@ -32,6 +33,18 @@ fn renames_in_order(commands: Vec<(String, Command)>) -> Result<Vec<(String, Com
     };
     if !(0..commands.len()).any(|k| frees(k).is_some()) {
         return Ok(commands);
+    }
+    // (Each new id once: so what is followed below ends, or comes back to
+    // where it began.)
+    let mut given: BTreeMap<(Kind, &str), &str> = BTreeMap::new();
+    for (kind, id, to) in commands.iter().filter_map(|(_, c)| renames(c)) {
+        if let Some(other) = given.insert((kind, to.trim()), id) {
+            return Err(format!(
+                "{what}s {other} and {id} are both given the id {}: each needs an id of its own",
+                to.trim(),
+                what = kind.as_str().replace('_', " ")
+            ));
+        }
     }
     for (_, c) in &commands {
         let Command::Put {
@@ -1847,4 +1860,50 @@ pub(super) fn system_cells(
         };
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rename(kind: Kind, id: &str, to: &str) -> (String, Command) {
+        let c = Command::Rename {
+            kind,
+            id: id.into(),
+            new_id: to.into(),
+        };
+        (format!("{id}: {to}"), c)
+    }
+
+    /// Two rows given one id, one of them in a ring: said, whatever the order
+    /// of the rows and whatever asked before; a ring and a row led into the
+    /// place it frees: done.
+    #[test]
+    fn two_rows_given_one_id_end_with_words() {
+        for kind in [Kind::Structure, Kind::Surface, Kind::AlignmentPoint] {
+            // 1 to 2 leads into the ring 2, 3 and never back to 1.
+            let pairs = [("1", "2"), ("2", "3"), ("3", "2 ")];
+            for turn in 0..3 {
+                let mut of: Vec<_> = pairs.iter().map(|(a, b)| rename(kind, a, b)).collect();
+                of.rotate_left(turn);
+                let e = renames_in_order(of).unwrap_err();
+                assert!(e.contains("are both given the id 2: each needs"), "{e}");
+            }
+        }
+        // (Of two kinds they are two ids.)
+        let of = vec![
+            rename(Kind::Structure, "2", "3"),
+            rename(Kind::Structure, "3", "2"),
+            rename(Kind::Section, "1", "2"),
+        ];
+        assert_eq!(renames_in_order(of).unwrap().len(), 2);
+        let of = vec![
+            rename(Kind::Structure, "6", "5"),
+            rename(Kind::Structure, "5", "4"),
+        ];
+        let order: Vec<String> = (renames_in_order(of).unwrap().into_iter())
+            .map(|(what, _)| what)
+            .collect();
+        assert_eq!(order, ["5: 4", "6: 5"]);
+    }
 }
