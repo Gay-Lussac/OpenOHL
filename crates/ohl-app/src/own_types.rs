@@ -15,9 +15,10 @@ use ohl_line::Line;
 use ohl_loads::route_types::TypeVersions;
 use ohl_sections::SectionLibrary;
 use ohl_structures::{InsulatorLibrary, StructureLibrary, StructureType};
-use ohl_structures_fe::drawn::Bodies;
+use ohl_structures_fe::drawn::{Bodies, BodyRef};
 
-use crate::model::{Differences, Model};
+use crate::model::{Differences, Model, Solved};
+use crate::off_thread::Shared;
 use crate::type_index::{Placed, TypeIndex};
 
 /// The files a branch's structures are drawn from, where they differ from the
@@ -168,28 +169,68 @@ impl OwnTypes {
 }
 
 /// What the structures of a line are drawn from: a branch's own types
-/// ([`OwnTypes`]), else the model's.
+/// ([`OwnTypes`]) and solutions, else the model's.
 #[derive(Clone, Copy)]
 pub struct DrawnWith<'a> {
     /// The model.
     pub model: &'a Model,
     /// The branch's own.
-    pub own: Option<&'a OwnTypes>,
+    own: Option<&'a OwnTypes>,
+    /// A branch shown beside, not the line worked on.
+    beside: bool,
 }
 
 impl<'a> DrawnWith<'a> {
+    /// For the line worked on.
+    pub fn worked_on(model: &'a Model) -> Self {
+        Self {
+            model,
+            own: None,
+            beside: false,
+        }
+    }
+
+    /// For a branch shown beside, of its own types `own`.
+    pub fn branch(model: &'a Model, own: Option<&'a OwnTypes>) -> Self {
+        Self {
+            model,
+            own,
+            beside: true,
+        }
+    }
+
+    /// Case `k` as solved for the line drawn, its cases `cases`. A branch is
+    /// not solved in "Each section's own case", which is the line worked
+    /// on's (2027-01-01: its strings were drawn to the clamps of that line).
+    pub fn solved(&self, cases: &'a [Shared<Solved>], k: usize) -> Option<&'a Solved> {
+        if self.beside {
+            cases.get(k).map(|c| &**c)
+        } else {
+            self.model.solved(k)
+        }
+    }
+
     fn own(&self, versions: &TypeVersions, st: &ohl_line::Structure) -> Option<&'a OwnTypes> {
         let own = self.own?;
         own.has(versions.type_of(st)?).then_some(own)
     }
 
-    /// The bodies `st` is drawn with one of, and whether they are the
-    /// branch's own.
-    pub fn bodies(&self, versions: &TypeVersions, st: &ohl_line::Structure) -> (&'a Bodies, bool) {
-        match self.own(versions, st) {
-            Some(own) => (&own.bodies, true),
-            None => (&self.model.bodies, false),
-        }
+    /// The body `st` is drawn with, and whether it is the branch's own. A
+    /// branch's never the one of a structure of the same name drawn deflected
+    /// ([`crate::model::OTHER_LINE_AS_DRAWN`]).
+    pub fn body(
+        &self,
+        versions: &TypeVersions,
+        st: &ohl_line::Structure,
+    ) -> (Option<BodyRef<'a>>, bool) {
+        let own = self.own(versions, st);
+        let bodies: &Bodies = own.map_or(&self.model.bodies, |o| &o.bodies);
+        let body = if self.beside {
+            crate::scene::type_body(bodies, versions, st)
+        } else {
+            crate::scene::drawn_body(bodies, versions, st)
+        };
+        (body, own.is_some())
     }
 
     /// Whether some type has equipment.

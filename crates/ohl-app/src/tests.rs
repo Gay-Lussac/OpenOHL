@@ -17,6 +17,7 @@ mod alignments;
 mod analysis_windows;
 mod asked;
 mod backgrounds_lines;
+mod branch_beside;
 mod building_fields;
 mod calculation_level;
 mod check_rows;

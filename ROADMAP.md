@@ -16145,6 +16145,15 @@ Five steps, one after the other:
 5. **On a network's server:** the same window on a joined network, branches
    and rights from the server, only the routes ticked and what they read
    loaded. To be planned again after step 2.
+6. **A branch shown beside read beside the window:** with many structure types
+   of its own it holds the window once while it is read (2.5 to 3.2 s with 3 000
+   types on 8 000 structures; 0.15 s where its types are the line's). Wanted:
+   *reading the branch's types…* in the status bar, the branch drawn when it
+   is there, the one drawn before kept meanwhile. The copy of the model the
+   display takes to its threads holds neither the project nor the structure
+   types, so the library files are to be handed over first, and a branch
+   asked for again, hidden, or read on libraries changed since is to be
+   dropped.
 
 The open questions of step 1, taken as recommended (2026-12-17): 2 000
 sections stays the size of a large project, also for step 3; the still-air

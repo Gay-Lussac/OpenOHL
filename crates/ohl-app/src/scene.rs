@@ -319,6 +319,16 @@ pub fn drawn_body<'a>(
     if let Some(b) = bodies.placed_ref(&st.id) {
         return Some(b);
     }
+    type_body(bodies, versions, st)
+}
+
+/// [`drawn_body`] of the type, whatever structure of that name is drawn
+/// deflected (a branch shown beside).
+pub fn type_body<'a>(
+    bodies: &'a ohl_structures_fe::drawn::Bodies,
+    versions: &TypeVersions,
+    st: &ohl_line::Structure,
+) -> Option<ohl_structures_fe::drawn::BodyRef<'a>> {
     bodies.get_placed_ref(versions.type_of(st)?, st.extension.as_deref(), &st.legs)
 }
 
@@ -339,11 +349,16 @@ pub fn placed_members(
     versions: &TypeVersions,
     st: &ohl_line::Structure,
 ) -> Vec<(Option<String>, Vec<[f64; 3]>)> {
+    members_of(drawn_body(bodies, versions, st), st)
+}
+
+/// [`placed_members`] of `body`.
+fn members_of(
+    body: Option<ohl_structures_fe::drawn::BodyRef<'_>>,
+    st: &ohl_line::Structure,
+) -> Vec<(Option<String>, Vec<[f64; 3]>)> {
     // (A body without members not made for none.)
-    let Some(b) = drawn_body(bodies, versions, st)
-        .filter(|b| b.members() > 0)
-        .map(|b| b.made())
-    else {
+    let Some(b) = body.filter(|b| b.members() > 0).map(|b| b.made()) else {
         return Vec::new();
     };
     b.members
@@ -644,8 +659,16 @@ pub fn structure_lines(
     versions: &TypeVersions,
     st: &ohl_line::Structure,
 ) -> Vec<(Part, Vec<[f64; 3]>)> {
+    lines_of(drawn_body(bodies, versions, st), st)
+}
+
+/// [`structure_lines`] with `body`.
+fn lines_of(
+    body: Option<ohl_structures_fe::drawn::BodyRef<'_>>,
+    st: &ohl_line::Structure,
+) -> Vec<(Part, Vec<[f64; 3]>)> {
     let mut out = Vec::new();
-    let members = placed_members(bodies, versions, st);
+    let members = members_of(body, st);
     if !members.is_empty() {
         for (_, m) in members {
             out.push((Part::Member, m));
@@ -913,10 +936,10 @@ impl Structures {
         case: usize,
         tint: Option<[u8; 3]>,
     ) -> Self {
-        Self::with(DrawnWith { model, own: None }, line, cases, case, tint)
+        Self::with(DrawnWith::worked_on(model), line, cases, case, tint)
     }
 
-    /// [`Self::new`], its bodies and equipment those of `with`.
+    /// [`Self::new`], its bodies, equipment and solutions those of `with`.
     fn with(
         with: DrawnWith<'_>,
         line: &ohl_line::Line,
@@ -963,7 +986,7 @@ impl Structures {
         for sec in &line.sections {
             // The strings to their clamps in each case drawn.
             for k in model.section_cases(&sec.id, case) {
-                let Some(c) = model.solved(k) else {
+                let Some(c) = with.solved(cases, k) else {
                     continue;
                 };
                 let index = by_case.entry(k).or_insert_with(|| {
@@ -1111,8 +1134,7 @@ impl Structures {
             {
                 continue;
             }
-            let (bodies, own) = with.bodies(&maker.versions, st);
-            let body = drawn_body(bodies, &maker.versions, st);
+            let (body, own) = with.body(&maker.versions, st);
             let mut bounds = match &given {
                 Some(given) => Some(given[k as usize]),
                 None => {
@@ -1279,7 +1301,7 @@ pub fn structure_and_equipment(model: &Model, st: &ohl_line::Structure) -> Vec<V
 
 /// Makes what structures are drawn with ([`Structures`]).
 pub struct StructureMaker<'a> {
-    /// What their bodies and equipment are taken from.
+    /// What their bodies, equipment and solutions are taken from.
     with: DrawnWith<'a>,
     model: &'a Model,
     line: &'a ohl_line::Line,
@@ -1305,7 +1327,7 @@ impl<'a> StructureMaker<'a> {
         of: &'a Structures,
     ) -> Self {
         Self {
-            with: DrawnWith { model, own: None },
+            with: DrawnWith::worked_on(model),
             model,
             line,
             cases,
@@ -1367,8 +1389,8 @@ impl<'a> StructureMaker<'a> {
                 }
             } else {
                 let strings = self
-                    .model
-                    .solved(x.case)
+                    .with
+                    .solved(self.cases, x.case)
                     .and_then(|c| c.shapes.get(x.of as usize))
                     .and_then(|s| s.strings.get(x.at as usize));
                 for l in strings.into_iter().flatten() {
@@ -1433,8 +1455,7 @@ impl<'a> StructureMaker<'a> {
             pick(by_usage.unwrap_or_else(|| tint.map_or([215, 215, 220, 255], |c| rgba(c, 230))));
         let blue = pick(tint.map_or([120, 180, 255, 255], |c| rgba(c, 230)));
         let at = st.position;
-        let (bodies, _) = self.with.bodies(&self.versions, st);
-        let body = drawn_body(bodies, &self.versions, st);
+        let (body, _) = self.with.body(&self.versions, st);
         let lattice = !st.members.is_empty() || body.is_some_and(|b| b.members() > 0);
         // Members with a profile (level 3) and poles at levels 2 and 3:
         // their solids within the solids distance (`near`), over the lines
@@ -1468,7 +1489,7 @@ impl<'a> StructureMaker<'a> {
         if detail.at(0, if lattice { 0 } else { 2 }) {
             let lines = match outline.filter(|b| b.members() > 0) {
                 Some(b) => vec![(Part::Member, Self::outline_placed(st, b.members_outline()))],
-                None => structure_lines(bodies, &self.versions, st),
+                None => lines_of(body, st),
             };
             for (part, pts) in lines {
                 let prim = match part {
@@ -2865,7 +2886,7 @@ pub fn prims(model: &Model, layer: Layer, case: usize) -> Vec<Prim> {
     let line = &model.line;
     match layer {
         Layer::Structures => {
-            let with = DrawnWith { model, own: None };
+            let with = DrawnWith::worked_on(model);
             structures(&mut out, with, line, &model.cases, case, None);
         }
         Layer::Wires | Layer::OtherCases => {
@@ -2894,8 +2915,7 @@ pub fn prims(model: &Model, layer: Layer, case: usize) -> Vec<Prim> {
                     part = other.differs.of_line(&other.line);
                     &part
                 };
-                let own = other.own_types.as_ref();
-                let with = DrawnWith { model, own };
+                let with = DrawnWith::branch(model, other.own_types.as_ref());
                 structures(&mut out, with, line, &other.cases, case, tint);
                 wires(&mut out, model, line, &other.cases, case, true, tint);
             }

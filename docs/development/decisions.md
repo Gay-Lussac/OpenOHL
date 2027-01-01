@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (a branch beside: its strings to its own clamps, never drawn deflected)
+
+Built, in active development (not approved yet). [Guide](../user-guide/project-lines.md). The 3D view only: no calculation and no file format changes.
+
+- **What was wrong:** the strings of a branch shown beside were drawn to the clamps of the line worked on (since 2026-12-06), its wires to its own. With a structure moved 3 m on the
+  branch its strings ended 3 m beside its wires, and nothing said so. And while the line worked on is drawn deflected (its reference state in use), a branch's structures of the same names
+  took these bodies, though a branch is said to be drawn with its structures as drawn.
+- **Now** a branch's strings are drawn from the branch's own solution; not solved in the case shown, as they are given. Its structures are drawn as drawn.
+
 ## 2027-01-01 (missing library entries: said by the fields and the line parameters too)
 
 Built, in active development (not approved yet). [Guide](../user-guide/ohl-server.md#a-route-whose-entries-are-missing). No calculation changes.

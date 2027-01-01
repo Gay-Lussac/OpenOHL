@@ -37,7 +37,11 @@ changes *stage 1* only.
   bar says which. Its structures are drawn with its own poles, members and
   equipment, and count as different where only their type's pole, structure
   model, cross-sections or equipment are (since 2027-01-01: before, they were
-  drawn as yours and not said to differ). The lines on the ground and the sheets take it whole. When
+  drawn as yours and not said to differ). Its strings hang to its own clamps
+  (since 2027-01-01: before, to those of the line you work on, wrong where a
+  structure stands elsewhere or a wire hangs otherwise); until it is solved in
+  the case shown, as they are given. Its structures are never drawn deflected,
+  also when yours are. The lines on the ground and the sheets take it whole. When
   someone else edits a line you show, it is redrawn.
 - **A new line is a copy.** It starts as the line it is made from is at that
   moment, including changes not yet committed. From then on the two are
