@@ -829,7 +829,7 @@ impl MemberChange {
         if !usage.is_finite() {
             return "not allowed".into();
         }
-        format!("{:.1} %", 100.0 * usage)
+        format!("{} %", ohl_document::limit::percent(usage, 1))
     }
 }
 

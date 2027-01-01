@@ -39,7 +39,7 @@
 use std::path::{Path, PathBuf};
 
 use ohl_core::units::{Angle, Density, Stress};
-use ohl_foundation_calc::report::HARDLY;
+use ohl_foundation_calc::report::{HARDLY, beside_one};
 use ohl_foundation_calc::result::{CaseResult, EQUILIBRIUM, Kind, MethodResult, Results};
 use ohl_foundation_calc::slope::{self, Slope};
 use ohl_foundation_calc::{Input, RotationLimit, calculate_with, framed, pairs, within};
@@ -883,7 +883,7 @@ fn above(
             format!(" with the factor {by} on the resistance")
         };
         (
-            format!("demand / {limit} {ratio:.2}{factor}{little}"),
+            format!("demand / {limit} {}{factor}{little}", beside_one(ratio)),
             format!("the load is above the {limit}{factor}{little}"),
             Some(ratio),
         )

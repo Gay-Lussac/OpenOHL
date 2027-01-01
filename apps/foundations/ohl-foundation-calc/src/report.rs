@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_core::units::Length;
+use ohl_document::limit::{pair, pair_least, shown_least};
 use ohl_document::{Block, Column, Document, Table};
 use ohl_foundation_model::boreholes::Borehole;
 use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, PitFill, TiedFeet};
@@ -28,6 +29,7 @@ use crate::result::{
     BeamForces, CaseResult, FootResult, Kind, MethodResult, NOT_COMPLETE, OverPlan, Results, Side,
     Value,
 };
+use crate::slope::FACTORS;
 use crate::{hold, movement, sections, slab, slope};
 
 /// Said at the top of every report and result.
@@ -43,33 +45,74 @@ const BEAM: &str = "Beam";
 /// How a note begins that says what is not on the safe side.
 pub(crate) const UNSAFE: &str = "NOT ON THE SAFE SIDE";
 
+/// A value in the unit it is read in, and by how much its own unit is
+/// divided for it.
+fn read_in(v: &Value) -> (f64, f64, &'static str) {
+    let (by, unit) = match v.unit {
+        "N" => (1e3, "kN"),
+        "N·m" => (1e3, "kN·m"),
+        "N·m/m" => (1e3, "kN·m/m"),
+        "Pa" if v.value.abs() >= 1e6 => (1e6, "MPa"),
+        "Pa" => (1e3, "kPa"),
+        "N/m" => (1e3, "kN/m"),
+        "N/m²" => (1e3, "kN/m²"),
+        "N·m²" => (1e6, "MN·m²"),
+        "N/m³" if v.value.abs() >= 1e6 => (1e6, "MN/m³"),
+        "N/m³" => (1e3, "kN/m³"),
+        "rad" => return (v.value.to_degrees(), 1.0_f64.to_radians(), "°"),
+        "m" if v.value != 0.0 && v.value.abs() < 0.1 => {
+            return (v.value * 1e3, 1e-3, "mm");
+        }
+        u => (1.0, u),
+    };
+    (v.value / by, by, unit)
+}
+
+/// How many digits after the point `x` is read with.
+fn digits(x: f64) -> usize {
+    match x.abs() {
+        a if a < 0.1 => 5,
+        a if a < 10.0 => 3,
+        _ => 1,
+    }
+}
+
 /// A value with the unit it is read in.
 pub fn shown(v: &Value) -> String {
-    let (x, unit) = match v.unit {
-        "N" => (v.value / 1e3, "kN"),
-        "N·m" => (v.value / 1e3, "kN·m"),
-        "N·m/m" => (v.value / 1e3, "kN·m/m"),
-        "Pa" if v.value.abs() >= 1e6 => (v.value / 1e6, "MPa"),
-        "Pa" => (v.value / 1e3, "kPa"),
-        "N/m" => (v.value / 1e3, "kN/m"),
-        "N/m²" => (v.value / 1e3, "kN/m²"),
-        "N·m²" => (v.value / 1e6, "MN·m²"),
-        "N/m³" if v.value.abs() >= 1e6 => (v.value / 1e6, "MN/m³"),
-        "N/m³" => (v.value / 1e3, "kN/m³"),
-        "rad" => (v.value.to_degrees(), "°"),
-        "m" if v.value != 0.0 && v.value.abs() < 0.1 => (v.value * 1e3, "mm"),
-        u => (v.value, u),
-    };
-    let text = if x == 0.0 {
-        "0".to_owned()
-    } else if x.abs() < 0.1 {
-        format!("{x:.5}")
-    } else if x.abs() < 10.0 {
-        format!("{x:.3}")
-    } else {
-        format!("{x:.1}")
+    let (x, _, unit) = read_in(v);
+    let factor = v.unit.is_empty() && FACTORS.contains(&v.symbol.as_str());
+    let text = match x == 0.0 {
+        true => "0".to_owned(),
+        false if factor => shown_least(x, 1.0, digits(x)),
+        false => format!("{x:.*}", digits(x)),
     };
     format!("{text} {unit}").trim_end().to_owned()
+}
+
+/// A value and its limit beside each other, each as [`shown`] writes it;
+/// where the limit is not held and that would hide it, both in the value's
+/// unit with as many digits more as show which is larger
+/// ([`ohl_document::limit`]).
+pub fn shown_beside(value: &Value, limit: &Value, held: bool) -> [String; 2] {
+    let plain = [value, limit].map(shown);
+    let (x, by, unit) = read_in(value);
+    let back = |text: &str, v: &Value| {
+        let number = text.split(' ').next().and_then(|t| t.parse::<f64>().ok());
+        number.unwrap_or(f64::NAN) * read_in(v).1
+    };
+    let over = value.value > limit.value;
+    let [v, l] = [back(&plain[0], value), back(&plain[1], limit)];
+    // (1000.0 kPa are 1.000 MPa, however they are rounded when read back.)
+    let apart = 1e-9 * limit.value.abs();
+    let says = if over { v > l + apart } else { v < l - apart };
+    if held || says || value.value.total_cmp(&limit.value).is_eq() {
+        return plain;
+    }
+    let pair = match over {
+        true => pair,
+        false => pair_least,
+    };
+    pair(x, limit.value / by, digits(x)).map(|t| format!("{t} {unit}").trim_end().to_owned())
 }
 
 /// A ratio in words of numbers; never a verdict.
@@ -80,10 +123,15 @@ pub fn ratio(c: &CaseResult) -> String {
         "no answer".into()
     } else {
         let without = (c.ratio_without_beside)
-            .map(|r| format!(" ({r:.2} without the ground beside it)"))
+            .map(|r| format!(" ({} without the ground beside it)", beside_one(r)))
             .unwrap_or_default();
-        c.ratio.map_or("–".into(), |r| format!("{r:.2}{without}"))
+        (c.ratio).map_or("–".into(), |r| format!("{}{without}", beside_one(r)))
     }
+}
+
+/// A demand over what there is for it: one above 1 never reads 1.00.
+pub fn beside_one(ratio: f64) -> String {
+    ohl_document::limit::shown(ratio, Some(1.0), 2)
 }
 
 /// A given value in the unit it is read in: files are kept in SI, and
@@ -1875,5 +1923,50 @@ mod tests {
         assert_eq!(read(&"11 m".parse::<Length>().unwrap()), "11 m");
         assert_eq!(read(&"800 mm2".parse::<Area>().unwrap()), "800 mm²");
         assert_eq!(read(&"60.0 MN/m³"), "60 MN/m³");
+    }
+
+    /// A ratio over 1, an F below it and a demand over what is allowed never
+    /// read as the limit; what holds is written as alone.
+    #[test]
+    fn what_is_not_held_never_reads_as_the_limit() {
+        assert_eq!(
+            [0.996, 1.0, 1.004, 1.42].map(beside_one),
+            ["1.00", "1.00", "1.004", "1.42"]
+        );
+        let of = |value: f64, unit: &'static str| Value {
+            name: String::new(),
+            symbol: String::new(),
+            value,
+            unit,
+        };
+        let f = |value| Value {
+            symbol: "F".into(),
+            ..of(value, "")
+        };
+        assert_eq!([1.0, 0.9996].map(|x| shown(&f(x))), ["1.000", "0.9996"]);
+        for (value, limit, unit, want) in [
+            // Said already: each with its own digits.
+            (12_340.0, 9_500.0, "N", ["12.3 kN", "9.500 kN"]),
+            (100_020.0, 100_000.0, "N", ["100.02 kN", "100.00 kN"]),
+            (
+                1_000_040.0,
+                1_000_000.0,
+                "Pa",
+                ["1.00004 MPa", "1.00000 MPa"],
+            ),
+            // In one unit where the two are on either side of a megapascal.
+            (1_000_000.0, 999_990.0, "Pa", ["1.00000 MPa", "0.99999 MPa"]),
+            // To be at least the limit.
+            (0.999_96, 1.0, "", ["0.99996", "1.00000"]),
+        ] {
+            let [v, l] = [value, limit].map(|x| of(x, unit));
+            assert_eq!(shown_beside(&v, &l, false), want);
+            assert_eq!(shown_beside(&v, &l, true), [&v, &l].map(shown));
+        }
+        let same = of(1e5, "Pa");
+        assert_eq!(
+            shown_beside(&same, &same, false),
+            ["100.0 kPa", "100.0 kPa"]
+        );
     }
 }

@@ -344,7 +344,7 @@ impl StructureApp {
                                                 };
                                                 ui.colored_label(
                                                     color,
-                                                    format!("{:.0} %", u * 100.0),
+                                                    ohl_structure_link::percent(Some(u)),
                                                 )
                                                 .on_hover_text(format!(
                                                     "{:.1} kN in case {case} (the last FE run; \

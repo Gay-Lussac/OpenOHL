@@ -462,7 +462,8 @@ fn a_reason_is_said_in_words() {
     use crate::design_state::percent;
     assert_eq!(percent(0.913), "91 %");
     assert_eq!(percent(1.0), "100 %");
-    assert_eq!(percent(1.002), "101 %");
+    assert_eq!(percent(1.002), "100.2 %");
+    assert_eq!(percent(1.0004), "100.04 %");
     assert_eq!(percent(12.0), "over 1000 %");
     // Members with one cause are one line, on the worst of them.
     let over = |m: &str, usage: f64, governs: &str| crate::design_state::Over {

@@ -12,7 +12,8 @@ use ohl_document::{Column, Document, Flag, Table, Typed};
 use ohl_foundation_calc::Input;
 use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::report::{
-    LoadCases, NO_DESIGN_CODE, begin, calculation, places_of, shown, summary, with_places,
+    LoadCases, NO_DESIGN_CODE, begin, calculation, places_of, shown, shown_beside, summary,
+    with_places,
 };
 use ohl_foundation_calc::result::{Results, Value};
 
@@ -64,9 +65,20 @@ pub fn kept(v: &Judged) -> &'static str {
 pub fn usage(v: &Judged) -> String {
     match (v.no_resistance, v.usage) {
         (true, _) => "no resistance".into(),
-        (_, Some(u)) => format!("{:.1} %", 100.0 * u),
+        (_, Some(u)) => format!("{} %", ohl_document::limit::percent(u, 1)),
         (_, None) => "–".into(),
     }
+}
+
+/// A value of a plugin in a unit the reports know; none: another.
+fn known(value: f64, unit: &str) -> Option<Value> {
+    const UNITS: [&str; 8] = ["N", "N·m", "Pa", "N/m", "N/m³", "rad", "m", ""];
+    Some(Value {
+        name: String::new(),
+        symbol: String::new(),
+        value,
+        unit: UNITS.iter().find(|u| **u == unit)?,
+    })
 }
 
 /// A value of a plugin in the unit it is read in.
@@ -74,15 +86,16 @@ pub fn amount(v: Option<f64>, unit: &str) -> String {
     let Some(value) = v else {
         return "–".into();
     };
-    const UNITS: [&str; 8] = ["N", "N·m", "Pa", "N/m", "N/m³", "rad", "m", ""];
-    match UNITS.iter().find(|u| **u == unit) {
-        Some(unit) => shown(&Value {
-            name: String::new(),
-            symbol: String::new(),
-            value,
-            unit,
-        }),
-        None => format!("{value} {unit}"),
+    known(value, unit).map_or_else(|| format!("{value} {unit}"), |v| shown(&v))
+}
+
+/// What a verdict's clause finds and what it allows, each as [`amount`]
+/// writes it; of a clause not kept with the digits that show it.
+pub fn amounts(v: &Judged) -> [String; 2] {
+    let of = |x: Option<f64>| x.and_then(|x| known(x, &v.unit));
+    match (of(v.demand), of(v.limit)) {
+        (Some(d), Some(l)) => shown_beside(&d, &l, v.kept != Some(false)),
+        _ => [v.demand, v.limit].map(|x| amount(x, &v.unit)),
     }
 }
 
@@ -133,7 +146,10 @@ pub fn lines(c: &Checked) -> Vec<String> {
         let of: Vec<&str> = of.into_iter().flatten().map(String::as_str).collect();
         let limit = match (v.demand, v.limit) {
             (None, None) => String::new(),
-            (d, l) => format!(" ({} of {})", amount(d, &v.unit), amount(l, &v.unit)),
+            _ => {
+                let [found, allowed] = amounts(v);
+                format!(" ({found} of {allowed})")
+            }
         };
         out.push(places.said(&format!(
             "  {} {}, {}: {}{}{limit}{}: {}",
@@ -206,6 +222,7 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
         if let Some(n) = &v.not_safe {
             how += &format!(". {n}");
         }
+        let [found, allowed] = amounts(v);
         t.row_flagged(
             vec![
                 v.clause.clone(),
@@ -213,8 +230,8 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
                 v.place.clone(),
                 v.situation.clone().unwrap_or_default(),
                 v.case.clone().unwrap_or_default(),
-                amount(v.demand, &v.unit),
-                amount(v.limit, &v.unit),
+                found,
+                allowed,
                 usage(v),
                 kept(v).into(),
                 how,
@@ -465,5 +482,36 @@ mod tests {
         assert_eq!(of("/home/x"), "~");
         assert_eq!(of("/home/xy/a"), "/home/xy/a");
         assert_eq!(short_of(Path::new("/a"), None), "/a");
+    }
+
+    #[test]
+    fn a_clause_not_kept_never_reads_as_kept() {
+        let of = |demand: f64, kept| Judged {
+            clause: String::new(),
+            title: String::new(),
+            place: String::new(),
+            situation: None,
+            case: None,
+            usage: Some(demand / 1e5),
+            no_resistance: false,
+            kept: Some(kept),
+            demand: Some(demand),
+            limit: Some(1e5),
+            unit: "N".into(),
+            words: String::new(),
+            not_safe: None,
+        };
+        let over = of(100_020.0, false);
+        assert_eq!(usage(&over), "100.02 %");
+        assert_eq!(amounts(&over), ["100.02 kN", "100.00 kN"]);
+        let held = of(99_980.0, true);
+        assert_eq!(usage(&held), "100.0 %");
+        assert_eq!(amounts(&held), ["100.0 kN", "100.0 kN"]);
+        assert_eq!(MemberChange::percent(1.0002), "100.02 %");
+        let none = Judged {
+            limit: None,
+            ..over
+        };
+        assert_eq!(amounts(&none), ["100.0 kN", "–"]);
     }
 }

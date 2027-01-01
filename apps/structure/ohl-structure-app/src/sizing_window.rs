@@ -574,9 +574,9 @@ fn proposal(ui: &mut egui::Ui, s: &Sizing, accepted: &mut BTreeSet<String>) {
                 for o in &s.over_target {
                     ui.label(
                         egui::RichText::new(format!(
-                            "{} {:.0} % in {} ({})",
+                            "{} {} in {} ({})",
                             o.member,
-                            o.usage * 100.0,
+                            ohl_structure_link::percent_beside(Some(o.usage), s.target),
                             o.case,
                             o.governs
                         ))
@@ -685,7 +685,7 @@ fn proposal(ui: &mut egui::Ui, s: &Sizing, accepted: &mut BTreeSet<String>) {
                         let usage = egui::RichText::new(format!(
                             "{} to {}",
                             ohl_structure_link::percent(g.usage[0]),
-                            ohl_structure_link::percent(g.usage[1])
+                            ohl_structure_link::percent_beside(g.usage[1], s.target)
                         ));
                         ui.label(if g.over_target {
                             usage.color(warn)

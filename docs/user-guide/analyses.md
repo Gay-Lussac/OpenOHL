@@ -125,8 +125,10 @@ never `600 m of 600 m`. So it is in the structures' usage (the window, its
 CSV, `ohl line`, a check over a network), the wires' tensions, the strings,
 the usage report and that of the angles around the structures, the members
 and the poles that `ohl structures fe` and `pole` check (the climbing load too), and in the
-heights of the structures and wires that are above the aviation limit. At
-100 % or below, and at the limit, nothing changes.
+heights of the structures and wires that are above the aviation limit. The
+results of OHL-Structure and of OHL-Foundations are written so too, in their
+windows, reports and files. At 100 % or below, and at the limit, nothing
+changes.
 
 The output starts with the *NOT CHECKED* notes of the case
 (2026-11-15): the pairs beyond the requirement's table, and those with a

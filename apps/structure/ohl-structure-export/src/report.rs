@@ -67,10 +67,16 @@ fn esc(s: &str) -> String {
 
 fn pct(u: Option<f64>) -> String {
     match u {
-        Some(u) if u.is_finite() => format!("{:.1} %", u * 100.0),
+        Some(u) if u.is_finite() => format!("{} %", ohl_document::limit::percent(u, 1)),
         Some(_) => "∞".into(),
         None => "—".into(),
     }
+}
+
+/// A usage as a share of the capacity in a CSV: one over it never reads
+/// 1.0000.
+fn share(u: f64) -> String {
+    ohl_document::limit::shown(u, Some(1.0), 4)
 }
 
 /// The class of usage `u` of what `governs` says: a usage that is not a
@@ -1036,7 +1042,7 @@ pub fn members_csv(run: &StructureRun) -> String {
                 q(&c.name),
                 q(&m.id),
                 m.axial,
-                m.usage.map_or(String::new(), |u| format!("{u:.4}")),
+                m.usage.map_or(String::new(), share),
                 q(&m.governs),
                 m.slack
             );
@@ -1207,4 +1213,22 @@ pub fn from_text(input: &FromText) -> Result<Report, String> {
         summary,
         run,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_usage_just_over_its_capacity_never_reads_as_it() {
+        for (u, percent, csv) in [
+            (0.99996, "100.0 %", "1.0000"),
+            (1.0, "100.0 %", "1.0000"),
+            (1.00004, "100.004 %", "1.00004"),
+            (1.3, "130.0 %", "1.3000"),
+        ] {
+            assert_eq!([pct(Some(u)), share(u)], [percent, csv]);
+        }
+        assert_eq!(pct(Some(f64::INFINITY)), "∞");
+    }
 }

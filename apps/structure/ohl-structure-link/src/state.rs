@@ -545,6 +545,31 @@ mod tests {
         );
     }
 
+    /// Just over its capacity it fails, and the usage beside it says so: of
+    /// 100 %, and of the sizer's target below it.
+    #[test]
+    fn what_fails_never_reads_as_the_limit() {
+        use crate::{percent, percent_beside};
+        for (u, want, passes) in [
+            (0.9996, "100 %", true),
+            (1.0, "100 %", true),
+            (1.0004, "100.04 %", false),
+            (1.3, "130 %", false),
+        ] {
+            assert_eq!(part_state(Some(u), "x", "member a").passes(), passes);
+            assert_eq!(percent(Some(u)), want);
+        }
+        for (u, want) in [
+            (0.9, "90 %"),
+            (0.9004, "90.04 %"),
+            (0.96, "96 %"),
+            (1.0004, "100.04 %"),
+        ] {
+            assert_eq!(percent_beside(Some(u), 0.9), want);
+        }
+        assert_eq!(percent_beside(None, 0.9), "–");
+    }
+
     /// The case is named in the note, and in the finding by its part: one of
     /// several cases, not one each.
     #[test]

@@ -271,12 +271,24 @@ mod whole_roll_tests;
 pub mod wire_ends;
 
 /// A usage in percent; without limit (a member beyond a limit of the code,
-/// a pole that buckles): `∞`; none: `–`.
+/// a pole that buckles): `∞`; none: `–`. One over 100 % never reads 100 %.
 pub fn percent(u: Option<f64>) -> String {
     match u {
-        Some(u) if u.is_finite() => format!("{:.0} %", u * 100.0),
+        Some(u) if u.is_finite() => format!("{} %", ohl_document::limit::percent(u, 0)),
         Some(_) => "∞".into(),
         None => "–".into(),
+    }
+}
+
+/// [`percent`] of a usage beside the sizer's `target`: one above it never reads
+/// as the target either.
+pub fn percent_beside(u: Option<f64>, target: f64) -> String {
+    match u {
+        Some(x) if x <= 1.0 && x > target * (1.0 + 1e-12) => {
+            let t = Some(100.0 * target);
+            format!("{} %", ohl_document::limit::shown(100.0 * x, t, 0))
+        }
+        _ => percent(u),
     }
 }
 

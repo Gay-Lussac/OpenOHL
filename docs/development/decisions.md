@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (OHL-Structure and OHL-Foundations: a result over its limit never reads as the limit)
+
+Built, in active development (not approved yet). Guide: [usages](../user-guide/analyses.md#usage-digits), [foundations](../user-guide/foundations.md). No usage is computed otherwise, and what holds is written as before.
+
+- **OHL-Structure:** the usages in the Results tab, the member, joint and plate panels, the line's table and report, the structure's report and its members' CSV, in what the joint layout says of plates and bolts, and in the
+  windows that create and choose the members. There a usage above the target never reads as the target either (*90.04 %* with a target of 90 %).
+- **The design's header and steps** write a usage as the results do: *100.2 %*, where they said *101 %*.
+- **OHL-Foundations:** the usage of a design code's clause and the demand beside its limit, the ratios of the calculator's methods, and the members' usage on giving feet.
+- **The slope's F has to be at least 1:** one below it never reads *1.00*.
+- **What passes, fails, is counted or coloured** was and is decided by the value, never by the number shown.
+
 ## 2027-01-01 (a wire that does not solve: named in the written clearances)
 
 Built, in active development (not approved yet). [Guide](../user-guide/terrain.md). No calculation changes; the files have rows more, their columns stay.

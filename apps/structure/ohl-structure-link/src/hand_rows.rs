@@ -201,8 +201,8 @@ impl HandCount {
                 format!(" in case {case}")
             };
             s.push_str(&format!(
-                "; largest usage {:.0} %{case} (joint {joint}, {what})",
-                u * 100.0
+                "; largest usage {}{case} (joint {joint}, {what})",
+                crate::percent(Some(*u))
             ));
         }
         s

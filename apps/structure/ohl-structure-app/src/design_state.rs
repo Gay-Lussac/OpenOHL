@@ -33,15 +33,13 @@ pub struct Over {
     pub governs: String,
 }
 
-/// A usage in per cent as the results' tables round it, but one over the
-/// limit never reads 100 %, and one far beyond it is no number to compare.
+/// A usage in per cent as the results' tables write it (one over the limit
+/// never reads 100 %); one far beyond it is no number to compare.
 pub fn percent(usage: f64) -> String {
-    let p = usage * 100.0;
-    if p > 1000.0 {
+    if usage * 100.0 > 1000.0 {
         return "over 1000 %".into();
     }
-    let p = if p > 100.0 && p < 100.5 { 101.0 } else { p };
-    format!("{p:.0} %")
+    ohl_structure_link::percent(Some(usage))
 }
 
 impl Over {

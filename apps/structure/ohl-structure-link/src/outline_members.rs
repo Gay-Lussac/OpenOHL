@@ -2937,7 +2937,7 @@ pub fn summary(c: &Creation) -> Vec<String> {
             x.mass[0],
             x.mass[1],
             pct(x.usage[0]),
-            pct(x.usage[1]),
+            crate::percent_beside(x.usage[1], c.sizing.target),
             if x.case[1].is_empty() {
                 "-"
             } else {
@@ -2982,7 +2982,7 @@ pub fn summary(c: &Creation) -> Vec<String> {
         out.push(format!(
             "ABOVE THE TARGET: member {} {} in {} ({})",
             o.member,
-            crate::percent(Some(o.usage)),
+            crate::percent_beside(Some(o.usage), s.target),
             o.case,
             o.governs
         ));

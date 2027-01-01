@@ -421,6 +421,8 @@ pub struct Sizing {
     pub notes: Vec<String>,
     /// Members above the target in the final run.
     pub over_target: Vec<OverTarget>,
+    /// The largest usage asked for (1: 100 %).
+    pub target: f64,
     /// The sized members' mass before and after, kg.
     pub mass: [f64; 2],
     /// The largest member usage before and after.
@@ -1722,9 +1724,9 @@ fn pick(
                     continue;
                 };
                 let governs = format!(
-                    "the bolts govern (bolt shear, {:.0} % of their capacity): a heavier section \
+                    "the bolts govern (bolt shear, {} of their capacity): a heavier section \
                      does not raise it",
-                    r * s.target * 100.0
+                    crate::percent_beside(Some(r * s.target), s.target)
                 );
                 let base = match &set.base {
                     Ok(b) => b,
@@ -1858,9 +1860,9 @@ fn pick(
                 out[g] = list[i].id.clone();
                 basis[g] = Basis::LeastUsage;
                 why[g] = format!(
-                    "no section of its family passes at the target: the one using least ({:.0} %) \
+                    "no section of its family passes at the target: the one using least ({}) \
                      of those meeting the code's limits",
-                    u * 100.0
+                    crate::percent_beside(Some(u), s.target)
                 );
             }
             (None, None, None) => {
@@ -2760,9 +2762,9 @@ pub(crate) fn size_from(
                 frozen.insert(
                     *k,
                     format!(
-                        "with {} bolts its check fails ({:.0} %)",
+                        "with {} bolts its check fails ({})",
                         sizing_bolts::size_words(&b.key()),
-                        u * 100.0
+                        crate::percent_beside(Some(*u), s.target)
                     ),
                 );
                 more = true;
@@ -3334,6 +3336,7 @@ pub(crate) fn size_from(
         rounds,
         settled,
         notes,
+        target: s.target,
         over_target: over,
         fit_effect,
         target_effect,
@@ -3461,7 +3464,7 @@ pub fn summary(sizing: &Sizing) -> Vec<String> {
             c.mass[0],
             c.mass[1],
             pct(c.usage[0]),
-            pct(c.usage[1]),
+            crate::percent_beside(c.usage[1], sizing.target),
             if c.case[1].is_empty() {
                 "-"
             } else {
@@ -3501,7 +3504,7 @@ pub fn summary(sizing: &Sizing) -> Vec<String> {
         out.push(format!(
             "ABOVE THE TARGET: member {} {} in {} ({})",
             o.member,
-            crate::percent(Some(o.usage)),
+            crate::percent_beside(Some(o.usage), sizing.target),
             o.case,
             o.governs
         ));

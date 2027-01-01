@@ -52,6 +52,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use ohl_document::limit::percent;
 use ohl_structures::{LibraryItem as _, StructureType};
 use toml_edit::{DocumentMut, Item};
 
@@ -262,10 +263,10 @@ impl Stand {
     fn words(&self) -> String {
         let mut w = Vec::new();
         if self.buckling > 1.0 + 1e-9 {
-            w.push(format!("plate buckling {:.0} %", self.buckling * 100.0));
+            w.push(format!("plate buckling {} %", percent(self.buckling, 0)));
         }
         if self.bend > 1.0 + 1e-9 {
-            w.push(format!("the bend {:.0} %", self.bend * 100.0));
+            w.push(format!("the bend {} %", percent(self.bend, 0)));
         } else if self.at_yield {
             w.push("the bend at yield".to_owned());
         }
@@ -530,7 +531,7 @@ fn still_tail(f: &Found, stock: &[f64]) -> String {
         // another check governs its rows: which, and its usage — the
         // plate is not weighed there.
         (_, Some((tk, what, u))) if *tk > f.last_t + 1e-9 => format!(
-            "{}; at {} plate buckling no longer governs its rows — {what} does, {:.0} %{} (a \
+            "{}; at {} plate buckling no longer governs its rows — {what} does, {} %{} (a \
              thickness is weighed by its plate buckling row only; question 39)",
             if f.last_t > f.now + 1e-9 && f.last.fails() {
                 format!("; {} at {}", f.last.words(), crate::mm_text(f.last_t))
@@ -538,7 +539,7 @@ fn still_tail(f: &Found, stock: &[f64]) -> String {
                 String::new()
             },
             crate::mm_text(*tk),
-            u * 100.0,
+            percent(if *u <= 1.0 + 1e-9 { u.min(1.0) } else { *u }, 0),
             if *u <= 1.0 + 1e-9 {
                 ", passing"
             } else {
@@ -639,11 +640,11 @@ pub fn after_run(
                 // the thickest: its members' ends left for a hand detail.
                 None if flat_by_hand(f, &stock) => {
                     let why = format!(
-                        "{FLAT_BY_CHECKS}: {:.0} % at {}, {:.0} % at the thickest listed, {} \
+                        "{FLAT_BY_CHECKS}: {} % at {}, {} % at the thickest listed, {} \
                          (decision 23, question 39; lay it out by hand)",
-                        f.stand.buckling * 100.0,
+                        percent(f.stand.buckling, 0),
                         crate::mm_text(f.now),
-                        f.last.buckling * 100.0,
+                        percent(f.last.buckling, 0),
                         stock.last().map_or(String::new(), |x| crate::mm_text(*x))
                     );
                     for m in &f.members {
@@ -656,12 +657,12 @@ pub fn after_run(
                 }
                 None if f.last.bend > 1.0 + 1e-9 => {
                     let why = format!(
-                        "{}: the bend {:.0} % at {}, {:.0} % at the thickest listed, {} \
+                        "{}: the bend {} % at {}, {} % at the thickest listed, {} \
                          (decision 23; lay it out by hand)",
                         crate::joint_layout::BEND_BY_CHECKS,
-                        f.stand.bend * 100.0,
+                        percent(f.stand.bend, 0),
                         crate::mm_text(f.now),
-                        f.last.bend * 100.0,
+                        percent(f.last.bend, 0),
                         stock.last().map_or(String::new(), |x| crate::mm_text(*x))
                     );
                     for m in &f.members {
@@ -829,6 +830,17 @@ mod tests {
                 && w.contains("80 %, passing"),
             "{w}"
         );
+        // Just over and just within: the number beside the words says so.
+        f.last = buckling(1.0004);
+        f.other = Some((0.020, "net section of the plate".into(), 1.0004));
+        let w = still_tail(&f, &STOCK);
+        assert!(
+            w.contains("buckling 100.04 % at 10 mm") && w.contains("100.04 %, failing"),
+            "{w}"
+        );
+        f.other = Some((0.020, "net section of the plate".into(), 1.0 + 1e-10));
+        let w = still_tail(&f, &STOCK);
+        assert!(w.contains("100 %, passing"), "{w}");
         // Rows that really do not change.
         let f = found(buckling(1.4));
         assert_eq!(

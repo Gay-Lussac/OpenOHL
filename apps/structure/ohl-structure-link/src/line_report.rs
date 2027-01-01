@@ -9,7 +9,7 @@
 //! table that is out of date gives no usage.
 
 use ohl_clearance::not_checked::is_warning;
-use ohl_document::{Column, Document, Flag, Judgement, Table};
+use ohl_document::{Column, Document, Flag, Judgement, Table, limit};
 
 use crate::line_cases::{LineRow, LineSummary, Ran};
 use crate::made_cases::{Offer, kind_name};
@@ -80,7 +80,7 @@ impl LineReport<'_> {
     /// The usage of `r` in % (empty: none).
     fn usage(&self, r: &LineRow) -> String {
         match r.result().and_then(|x| x.usage) {
-            Some(u) if self.outdated.is_none() && u.is_finite() => format!("{:.1}", 100.0 * u),
+            Some(u) if self.outdated.is_none() && u.is_finite() => limit::percent(u, 1),
             Some(_) if self.outdated.is_none() => "no limit (over)".into(),
             _ => String::new(),
         }

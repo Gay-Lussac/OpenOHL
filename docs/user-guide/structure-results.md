@@ -285,7 +285,8 @@ pole's is kept.
 cases of the file and table as they are have run) writes the results
 as a printable HTML page — one file, no external resources, it prints
 from any browser — and the members' results beside it as
-`<name>.members.csv` (`case,member,axial_n,usage,governs,slack`). The
+`<name>.members.csv` (`case,member,axial_n,usage,governs,slack`; a usage
+just over the capacity [with the digits that show it](analyses.md#usage-digits)). The
 page holds the structure's id, name, kind, file, level, the extension
 solved on and the cross-section library; **what the run does not cover**
 (the list above, before any result) and the **design basis** (how the

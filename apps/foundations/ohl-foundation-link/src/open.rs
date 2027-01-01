@@ -22,6 +22,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use ohl_foundation_calc::hold::FACE;
+use ohl_foundation_calc::report::beside_one;
 use ohl_foundation_calc::result::{MethodResult, NOT_COMPLETE, Results, Side};
 use ohl_foundation_calc::{ON_FIRM_FEET, SAME_FOOTINGS, slope};
 use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
@@ -292,7 +293,7 @@ impl Open {
         if let Some(r) = p.ratio {
             if r.is_finite() {
                 let most = if p.others { "at most " } else { "" };
-                out += &format!("; demand over what it holds: {most}{r:.2}");
+                out += &format!("; demand over what it holds: {most}{}", beside_one(r));
             }
         } else if p.others {
             out += " (elsewhere with other numbers)";

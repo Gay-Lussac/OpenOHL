@@ -709,15 +709,17 @@ impl Strips<'_> {
         if !answers {
             out.open = Some(format!(
                 "none of the {} bodies looked at has an answer ({}); by Bishop's formula, which \
-                 asks for less, the lowest of the round ones comes to F = {factor:.2}, and lower \
+                 asks for less, the lowest of the round ones comes to F = {}, and lower \
                  ones can be missed",
                 out.tally.bodies,
-                why_not(&out.tally)
+                why_not(&out.tally),
+                f_of(factor)
             ));
         } else if !body.by_bishop && body.beside[0] == 0 {
             out.open = Some(format!(
-                "the body with the lowest F, {factor:.2}, has none beside it with an answer: it \
-                 can be one of the method's own making, and what lies lower is not known"
+                "the body with the lowest F, {}, has none beside it with an answer: it \
+                 can be one of the method's own making, and what lies lower is not known",
+                f_of(factor)
             ));
         }
         out.body = Some(body);
@@ -901,6 +903,14 @@ impl Found {
         }
     }
 }
+
+/// F, as it is written beside 1: one below it never reads 1.00.
+pub fn f_of(factor: f64) -> String {
+    ohl_document::limit::shown_least(factor, 1.0, 2)
+}
+
+/// The symbols of the values that are an F ([`f_of`]).
+pub(crate) const FACTORS: [&str; 3] = ["F", "F₀", "F_B"];
 
 /// Why bodies have no answer, with how many each.
 fn why_not(t: &Tally) -> String {
@@ -1117,16 +1127,16 @@ impl Slope {
         }
         let on = (self.lowest_on()).map(|(k, u, b)| {
             format!(
-                "{:.2} with foot {} on it, {}",
-                b.factor,
+                "{} with foot {} on it, {}",
+                f_of(b.factor),
                 self.feet[k].foot,
                 u.words(loads)
             )
         });
         let mut said = match (self.lowest(), on) {
             (Some((_, Under::Nothing, b)), on) => format!(
-                "F = {:.2} at its lowest, {}; {}",
-                b.factor,
+                "F = {} at its lowest, {}; {}",
+                f_of(b.factor),
                 b.place(),
                 on.unwrap_or_else(|| "with a foot on it nothing slides".to_owned())
             ),
@@ -1135,7 +1145,7 @@ impl Slope {
                     .filter_map(|f| f.beside.factor())
                     .reduce(f64::min);
                 let beside = beside.map_or("without one nothing slides".into(), |f| {
-                    format!("{f:.2} without a foundation")
+                    format!("{} without a foundation", f_of(f))
                 });
                 format!("F = {on}, at its lowest; {beside}")
             }
@@ -1143,7 +1153,7 @@ impl Slope {
             _ => "nothing pushes a body to slide that a foot stands on or needs".to_owned(),
         };
         if let Some(b) = self.farther() {
-            said += &format!("; {:.2} farther away than counts", b.factor);
+            said += &format!("; {} farther away than counts", f_of(b.factor));
         }
         let bodies = [self.lowest().map(|l| l.2), self.farther()];
         for b in bodies
@@ -1151,7 +1161,10 @@ impl Slope {
             .flatten()
             .filter(|b| b.too_steep.is_some())
         {
-            said += &format!("; F = {:.2} can be a false alarm, see the notes", b.factor);
+            said += &format!(
+                "; F = {} can be a false alarm, see the notes",
+                f_of(b.factor)
+            );
         }
         out.push(format!(
             "The slope as a whole: {said}. F is how many times stronger the ground is than the \
@@ -1172,7 +1185,7 @@ impl Slope {
         }
         if let Some(why) = &self.stopped {
             let so_far = self.lowest().map_or(String::new(), |(_, _, b)| {
-                format!("; the lowest F found so far is {:.2}", b.factor)
+                format!("; the lowest F found so far is {}", f_of(b.factor))
             });
             return Some(format!(
                 "NOT ON THE SAFE SIDE: the search for the worst body of the slope is not finished \
@@ -1182,9 +1195,9 @@ impl Slope {
         let mut out = Vec::new();
         let slides = |b: &Body, place: String| {
             format!(
-                "THE SLOPE SLIDES {place}: F = {:.2}, below 1, the ground is weaker than the body \
+                "THE SLOPE SLIDES {place}: F = {}, below 1, the ground is weaker than the body \
                  needs",
-                b.factor
+                f_of(b.factor)
             )
         };
         if let Some((_, _, b)) = self.lowest().filter(|l| l.2.factor < 1.0) {
@@ -1196,8 +1209,9 @@ impl Slope {
             && b.factor < f * (1.0 - FOUND_TO)
         {
             out.push(format!(
-                "the foundation makes the slope worse: F = {:.2} with it, {f:.2} by itself",
-                b.factor
+                "the foundation makes the slope worse: F = {} with it, {} by itself",
+                f_of(b.factor),
+                f_of(f)
             ));
         }
         let mut open = self.open();
@@ -1456,12 +1470,12 @@ impl Body {
     fn false_alarm(&self) -> Option<String> {
         let falls = self.too_steep?;
         Some(format!(
-            "F = {:.2} {} can be a false alarm: the forces between the slices of this body stand at \
+            "F = {} {} can be a false alarm: the forces between the slices of this body stand at \
              {:.0}°, where the ground there falls by {:.0}° and no upright cut through it can carry \
              them; Spencer's method has them so for long bodies that end in a steep bank, and F is \
              then too low as a rule (safe side); it counts all the same; look at the body, and have \
              the bank shown by a method that lets these forces change along it",
-            self.factor,
+            f_of(self.factor),
             self.place(),
             self.inclination.to_degrees(),
             falls.to_degrees()

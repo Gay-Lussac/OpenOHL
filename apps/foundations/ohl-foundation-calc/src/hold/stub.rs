@@ -269,11 +269,10 @@ impl<'a> Held<'a> {
             .map(|b| b.takes(way, mean, self.flange))
             .collect();
         if self.bears.is_empty() && left > 0.0 {
+            let [bond, all] = ohl_document::limit::pair_least(self.bond / 1e3, n / 1e3, 0);
             r.open = Some(format!(
-                "the bond counted on holds {:.0} kN of {:.0} kN, and there is neither cleat nor \
-                 end plate for the rest",
-                self.bond / 1e3,
-                n / 1e3
+                "the bond counted on holds {bond} kN of {all} kN, and there is neither cleat nor \
+                 end plate for the rest"
             ));
             return;
         }

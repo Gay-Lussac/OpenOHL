@@ -188,7 +188,7 @@ fn cases(feet: &[(&str, &MethodResult)], which: LoadCases) -> Option<Table> {
         let of = |h: &&Value| c.values.iter().find(|v| v.symbol == h.symbol);
         row.extend(heads.iter().map(|h| of(h).map_or("\u{2013}".into(), shown)));
         if compared {
-            row.push(c.ratio.map_or("\u{2013}".into(), |r| format!("{r:.2}")));
+            row.push(c.ratio.map_or("\u{2013}".into(), crate::report::beside_one));
         }
         t.row(row);
     }

@@ -93,7 +93,10 @@ fn sentence(b: &Body, under: Under, loads: &SupportLoads) -> String {
         _ => format!("{}, {}", b.place(), under.words(loads)),
     };
     let shape = b.shape();
-    format!("F = {:.2} for the worst body {which}: {shape}.", b.factor)
+    format!(
+        "F = {} for the worst body {which}: {shape}.",
+        ohl_foundation_calc::slope::f_of(b.factor)
+    )
 }
 
 /// Draws `b` to scale, sliding to the right.

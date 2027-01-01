@@ -2858,7 +2858,9 @@ pub(crate) fn layout_usage(
                         ui.strong("After");
                         ui.end_row();
                         let pct = |x: Option<f64>| {
-                            x.map_or("—".to_owned(), |v| format!("{:.1} %", v * 100.0))
+                            x.map_or("—".to_owned(), |v| {
+                                format!("{} %", ohl_document::limit::percent(v, 1))
+                            })
                         };
                         for r in u.rows.iter().take(40) {
                             ui.label(&r.0);

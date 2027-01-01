@@ -14,7 +14,7 @@ use ohl_foundation_calc::result::{CaseResult, MethodResult};
 use ohl_foundation_calc::sections::BEAM;
 use ohl_foundation_calc::slab;
 use ohl_foundation_link::check::{Calculated, Judged, Outcome};
-use ohl_foundation_link::check_report::{amount, kept, outcome, today, usage};
+use ohl_foundation_link::check_report::{amounts, kept, outcome, today, usage};
 use ohl_foundation_link::open::{Open, Point, open};
 use ohl_foundation_link::steel;
 use ohl_foundation_model::inside::{Profiles, What};
@@ -364,8 +364,8 @@ fn rows(a: &Answer) -> Vec<Row> {
         .map(|v| {
             let mut words = vec![v.words.clone()];
             if v.demand.is_some() || v.limit.is_some() {
-                let [d, l] = [v.demand, v.limit].map(|x| amount(x, &v.unit));
-                words.push(format!("{d} of {l}"));
+                let [found, allowed] = amounts(v);
+                words.push(format!("{found} of {allowed}"));
             }
             words.extend(v.situation.iter().map(|s| format!("situation: {s}")));
             words.extend(v.not_safe.clone());

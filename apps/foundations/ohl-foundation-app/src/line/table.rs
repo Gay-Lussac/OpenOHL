@@ -250,9 +250,17 @@ fn came_to(k: &Kept) -> &'static str {
 pub(super) fn used(k: &Kept) -> String {
     match (k.no_resistance, k.ratio) {
         (true, _) => "no resistance".into(),
-        (_, Some(r)) if k.norm.is_some() => format!("{:.1} %", 100.0 * r),
-        (_, Some(r)) => format!("{r:.2}"),
+        (_, Some(r)) => share(r, k.norm.is_some()),
         (_, None) => String::new(),
+    }
+}
+
+/// What a result uses of what is allowed, 1: all of it; `of_code`: of a design
+/// code, in per cent, else as the calculator's ratios.
+fn share(r: f64, of_code: bool) -> String {
+    match of_code {
+        true => format!("{} %", ohl_document::limit::percent(r, 1)),
+        false => ohl_document::limit::shown(r, Some(1.0), 2),
     }
 }
 
@@ -534,8 +542,7 @@ impl LineTable {
         if let Some((r, id, part)) = &c.largest {
             let r = match r.is_infinite() {
                 true => "no resistance".to_owned(),
-                false if self.asked.norm.is_some() => format!("{:.1} %", 100.0 * r),
-                false => format!("{r:.2}"),
+                false => share(*r, self.asked.norm.is_some()),
             };
             ui.label(format!("The most used: {id}, {r}, {part}"));
         }
@@ -1116,5 +1123,13 @@ mod tests {
         let first = ["a".to_owned(), "b".to_owned()];
         assert_eq!(few(&first, 2), "a\n\nb");
         assert!(few(&first, 5).ends_with("b\n\nand 3 more: open the structure and run it"));
+    }
+
+    #[test]
+    fn a_result_just_over_never_reads_as_all_of_it() {
+        let of = |r| [true, false].map(|code| share(r, code));
+        assert_eq!(of(0.9999), ["100.0 %", "1.00"]);
+        assert_eq!(of(1.0), ["100.0 %", "1.00"]);
+        assert_eq!(of(1.0002), ["100.02 %", "1.0002"]);
     }
 }

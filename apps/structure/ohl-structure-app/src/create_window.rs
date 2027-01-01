@@ -1130,9 +1130,9 @@ fn proposal(ui: &mut egui::Ui, c: &Creation, accepted: &mut BTreeSet<String>) {
                 for o in &s.over_target {
                     ui.label(
                         egui::RichText::new(format!(
-                            "{} {:.0} % in {} ({})",
+                            "{} {} in {} ({})",
                             o.member,
-                            o.usage * 100.0,
+                            ohl_structure_link::percent_beside(Some(o.usage), s.target),
                             o.case,
                             o.governs
                         ))
@@ -1221,7 +1221,9 @@ fn proposal(ui: &mut egui::Ui, c: &Creation, accepted: &mut BTreeSet<String>) {
                             why.push_str(&format!("; without the joint-fit limits: {w}"));
                         }
                         ui.label(last).on_hover_text(why);
-                        let usage = egui::RichText::new(ohl_structure_link::percent(x.usage[1]));
+                        let usage = egui::RichText::new(ohl_structure_link::percent_beside(
+                            x.usage[1], s.target,
+                        ));
                         ui.label(if x.over_target {
                             usage.color(warn)
                         } else {

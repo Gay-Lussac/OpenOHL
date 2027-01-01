@@ -6,6 +6,7 @@
 //! body and beside it, and the worst body drawn, so that a reader sees what
 //! slides.
 
+use ohl_document::limit::shown_least;
 use ohl_document::{Column, Document, Table};
 use ohl_foundation_model::loads::SupportLoads;
 
@@ -31,7 +32,7 @@ pub(crate) fn section(doc: &mut Document, s: &Slope, loads: &SupportLoads) {
     ]);
     let mut row = |of: String, body: &Body, under: String| {
         t.row_flagged(
-            vec![of, format!("{:.3}", body.factor), under, body.shape()],
+            vec![of, shown_least(body.factor, 1.0, 3), under, body.shape()],
             body.factor < 1.0,
         );
     };
@@ -122,8 +123,8 @@ fn picture(b: &Body) -> String {
         );
     }
     out + &format!(
-        "<text x=\"4\" y=\"12\">F = {:.2}, {}</text></svg>",
-        b.factor,
+        "<text x=\"4\" y=\"12\">F = {}, {}</text></svg>",
+        super::f_of(b.factor),
         escaped(&b.place())
     )
 }

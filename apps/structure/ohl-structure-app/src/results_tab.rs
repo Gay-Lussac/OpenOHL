@@ -211,9 +211,8 @@ fn kn(v: [f64; 3]) -> String {
 
 fn pct(u: Option<f64>) -> String {
     match u {
-        Some(u) if u.is_finite() => format!("{:.0} %", u * 100.0),
-        Some(_) => "∞".into(),
         None => "—".into(),
+        u => ohl_structure_link::percent(u),
     }
 }
 
@@ -1499,7 +1498,7 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
                     ui.horizontal(|ui| {
                         ui.colored_label(
                             class,
-                            format!("member {} — {:.0} %", g.id, 100.0 * g.usage.unwrap_or(0.0)),
+                            format!("member {} — {}", g.id, pct(g.usage.or(Some(0.0)))),
                         );
                         reason_ui(ui, "governing", &g.governs, class);
                     });
@@ -1657,7 +1656,8 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
                     crate::style::num(ui, |ui| {
                         ui.colored_label(
                             rgb(usage_colour(m.usage, &m.governs)),
-                            m.usage.map_or("—".into(), |u| format!("{:.0}", u * 100.0)),
+                            m.usage
+                                .map_or("—".into(), |u| ohl_document::limit::percent(u, 0)),
                         )
                     })
                 });
@@ -1690,7 +1690,8 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
                     crate::style::num(ui, |ui| {
                         ui.colored_label(
                             rgb(usage_colour(m.usage, &m.words)),
-                            m.usage.map_or("—".into(), |u| format!("{:.0}", u * 100.0)),
+                            m.usage
+                                .map_or("—".into(), |u| ohl_document::limit::percent(u, 0)),
                         )
                     })
                 });

@@ -72,6 +72,14 @@ pub fn pair_least(value: f64, least: f64, digits: usize) -> [String; 2] {
         .unwrap_or_else(|| write(MOST))
 }
 
+/// `value` that has to be `least` at least, alone, with `digits` after the
+/// point; one below it with as many more as show it (a safety factor of
+/// 0.9996 never reads 1.00).
+pub fn shown_least(value: f64, least: f64, digits: usize) -> String {
+    let [value, _] = pair_least(value, least, digits);
+    value
+}
+
 /// The margin to `limit` (below zero: over it), with `digits` after the
 /// point; one over its limit with as many more as keep it from reading 0.
 pub fn margin(value: f64, limit: f64, digits: usize) -> String {
@@ -194,6 +202,11 @@ mod tests {
         assert_eq!(pair_least(99.8, 100.0, 0), ["99.8", "100.0"]);
         assert_eq!(pair_least(100.0, 100.0, 0), ["100", "100"]);
         assert_eq!(pair_least(-0.02, 0.0, 1), ["-0.02", "0.00"]);
+        // A safety factor of at least 1.
+        for (factor, want) in [(1.0, "1.00"), (1.004, "1.00"), (0.9996, "0.9996")] {
+            assert_eq!(shown_least(factor, 1.0, 2), want);
+        }
+        assert_eq!(shown_least(0.87, 1.0, 2), "0.87");
     }
 
     #[test]

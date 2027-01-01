@@ -271,7 +271,9 @@ your plugin folder. A file `Plugins/<plugin>.toml` holds its settings, if it has
 **How to read it.** The check comes to one of three:
 
 - **KEPT**: every clause judged is kept and nothing is open;
-- **NOT KEPT**: at least one clause is not, with how far (*usage*, 100 % is the limit);
+- **NOT KEPT**: at least one clause is not, with how far (*usage*, 100 % is the limit; just over it with the digits that show it,
+  *100.02 %*, and so the demand beside its limit, a ratio above 1, *1.004*, and
+  an F of the slope below 1, *0.9996*);
 - **NOT JUDGED**: nothing is broken, but something could not be judged. **This is no
   pass.** The lines under *Not checked* say what, each different thing once with its feet and load cases, and what to do: a load case without a result or with loads
   missing, a load case the norm asks for and does not find, a value of the ground nobody

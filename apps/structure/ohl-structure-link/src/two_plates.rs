@@ -48,6 +48,7 @@
 
 use std::collections::BTreeSet;
 
+use ohl_document::limit::percent;
 use ohl_structure_loads::{LoadCaseRecipe, LoadTable};
 use ohl_structures::bolts::BoltLibrary;
 use ohl_structures::{LibraryItem as _, StructureType};
@@ -693,10 +694,10 @@ fn pairs(
                     .entry((p.member.clone(), p.joint.clone()))
                     .or_default()
                     .push(format!(
-                        "{}: {:.0} % (before {:.0} %), clashes {} (before {}){}",
+                        "{}: {} % (before {} %), clashes {} (before {}){}",
                         p.room.words(),
-                        p.usage[1] * 100.0,
-                        p.usage[0] * 100.0,
+                        percent(p.usage[1], 0),
+                        percent(p.usage[0], 0),
                         clashes(&d1, &p.joint),
                         clashes(&d0, &p.joint),
                         if new.is_empty() {
@@ -742,15 +743,15 @@ fn pairs(
         keep.len(),
         keep.iter()
             .map(|p| format!(
-                "{} at {} between {} and {} ({}, {} bolt(s)), {:.0} % to {:.0} %",
+                "{} at {} between {} and {} ({}, {} bolt(s)), {} % to {} %",
                 p.member,
                 p.joint,
                 p.first,
                 p.second,
                 p.room.words(),
                 p.bolts,
-                p.usage[0] * 100.0,
-                p.usage[1] * 100.0
+                percent(p.usage[0], 0),
+                percent(p.usage[1], 0)
             ))
             .collect::<Vec<_>>()
             .join("; "),

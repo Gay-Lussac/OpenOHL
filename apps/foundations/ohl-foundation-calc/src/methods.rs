@@ -658,9 +658,10 @@ fn hays_clay(site: &Site, input: &Input) -> MethodResult {
     let slender = site.depth / site.width;
     if slender > 6.0 {
         assumptions.push(not_safe_here(&format!(
-            "the source limits a rigid pier to a depth of about 6 widths, here it is {slender:.1}; \
+            "the source limits a rigid pier to a depth of about 6 widths, here it is {}; \
              a more slender one bends and the ground gives way from the top down; safe for a \
-             pier shown to be rigid"
+             pier shown to be rigid",
+            ohl_document::limit::shown(slender, Some(6.0), 1)
         )));
     }
     if slender < TESTED_FROM {
@@ -1044,9 +1045,10 @@ pub(crate) fn against_ground(
                 };
                 r.notes.push(format!(
                     "NOT ON THE SAFE SIDE: {where_it_is} the pressure on the side is \
-                     above the passive pressure (at most {share:.2} times, {z:.2} m deep); the \
+                     above the passive pressure (at most {} times, {z:.2} m deep); the \
                      springs do not know that the ground gives way there, and the rotation is \
-                     larger than given; safe with a larger foundation, or by the failure methods"
+                     larger than given; safe with a larger foundation, or by the failure methods",
+                    crate::report::beside_one(share)
                 ));
             }
         }
