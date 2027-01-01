@@ -100,6 +100,8 @@ pub struct Row {
     pub rule: String,
     /// What else is to be said of it.
     pub note: String,
+    /// Over, and not all of it checked besides: its usage can be higher.
+    pub more: bool,
 }
 
 /// The usage.
@@ -272,6 +274,7 @@ fn without(
         case: String::new(),
         rule: String::new(),
         note: String::new(),
+        more: false,
     }));
 }
 
@@ -317,6 +320,7 @@ fn wires(line: &Line, report: &TensionReport, rules: &[TensionRule], out: &mut U
                     0 | 1 => String::new(),
                     n => format!("{n} rows above what is allowed"),
                 },
+                more: false,
             }
         })
         .collect();
@@ -406,7 +410,8 @@ fn strings(line: &Line, report: &StringReport, rules: &[StringRule], out: &mut U
                     (true, false) => Standing::Pass,
                 },
                 status: match (r.pass, unloaded) {
-                    (false, _) => "over",
+                    (false, true) => "over, not all checked",
+                    (false, false) => "over",
                     (true, true) => "not all checked",
                     (true, false) => "pass",
                 }
@@ -427,6 +432,7 @@ fn strings(line: &Line, report: &StringReport, rules: &[StringRule], out: &mut U
                     }
                     note.join("; ")
                 },
+                more: !r.pass && unloaded,
             }
         })
         .collect();
@@ -460,12 +466,106 @@ fn standing(s: UsageStatus) -> Standing {
     }
 }
 
+/// What marks the usage of a structure, over every load case it is in: a case
+/// marked that uses less, or is no worse than the one over, still says that the
+/// usage can be higher (2027-01-01; before, the first of its worst cases alone).
+#[derive(Default)]
+struct Marked<'a> {
+    /// The cases it is in.
+    cases: Vec<&'a str>,
+    /// Each thing said, with the cases it is said in.
+    said: Vec<(String, Vec<&'a str>)>,
+    /// A wire not solved.
+    incomplete: bool,
+    /// A case of its set not in the library.
+    unknown: bool,
+    /// Something not on the safe side.
+    not_safe: bool,
+    /// Part of a member's check not done, said at the member alone.
+    members: bool,
+    /// A check approximate.
+    approximate: bool,
+}
+
+impl<'a> Marked<'a> {
+    fn say(&mut self, text: String, case: &'a str) {
+        match self.said.iter_mut().find(|s| s.0 == text) {
+            Some(s) => s.1.push(case),
+            None if text.is_empty() => {}
+            None => self.said.push((text, vec![case])),
+        }
+    }
+
+    fn add(&mut self, u: &capacity::StructureUsage, case: &'a str) {
+        self.cases.push(case);
+        self.incomplete |= u.is_incomplete();
+        self.unknown |= !u.unknown_cases.is_empty();
+        self.approximate |= u.is_approximate();
+        self.members |= u.not_safe() > 0;
+        self.not_safe |= u.not_safe() > 0 || u.left_out().next().is_some();
+        self.say(u.not_checked_text(), case);
+        self.say(
+            match (u.approximate_text(), u.is_approximate()) {
+                (t, true) if t.is_empty() => "approximate".into(),
+                (t, _) => t,
+            },
+            case,
+        );
+        if u.not_safe() > 0 {
+            let n = u.not_safe();
+            let text = format!("{n} check(s) not on the safe side (part of them not done)");
+            self.say(text, case);
+        }
+        for n in u.left_out() {
+            self.say(n.to_owned(), case);
+        }
+    }
+
+    /// Whether its usage can be higher than found.
+    fn any(&self) -> bool {
+        self.incomplete || self.unknown || self.not_safe || self.approximate
+    }
+
+    /// What is said, each with its cases where these are not all of them.
+    fn words(&self) -> impl Iterator<Item = String> {
+        self.said.iter().map(|(text, cases)| {
+            if cases.len() == self.cases.len() {
+                return text.clone();
+            }
+            let cases: Vec<String> = cases.iter().map(|c| (*c).to_owned()).collect();
+            format!("{text} (in {})", named(&cases))
+        })
+    }
+
+    /// The marks in words beside `status`, which says one of them.
+    fn beside(&self, status: UsageStatus) -> String {
+        use UsageStatus::{Approximate, Incomplete, NotChecked, NotSafe};
+        [
+            (self.incomplete, Incomplete, "incomplete"),
+            (self.unknown, NotChecked, "not checked in every case"),
+            (self.not_safe, NotSafe, "not all checked"),
+            (self.approximate, Approximate, "approximate"),
+        ]
+        .into_iter()
+        .filter(|(is, of, _)| *is && *of != status)
+        .map(|(.., words)| format!(", {words}"))
+        .collect()
+    }
+}
+
 fn structures(line: &Line, s: &Structures<'_>, out: &mut Usage) {
     let governing: BTreeMap<&str, (&str, &capacity::StructureUsage)> = capacity::governing(s.usage)
         .into_iter()
         .map(|(case, u)| (u.structure.as_str(), (case, u)))
         .collect();
     let overall = capacity::over_the_cases(s.usage);
+    let mut marked: BTreeMap<&str, Marked> = BTreeMap::new();
+    for c in s.usage {
+        for u in &c.structures {
+            let of = marked.entry(&u.structure).or_default();
+            of.add(u, &c.case);
+        }
+    }
     // The load cases not computed, by structure.
     let mut failed: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for (case, why, ids) in s.failed {
@@ -490,12 +590,17 @@ fn structures(line: &Line, s: &Structures<'_>, out: &mut Usage) {
         };
         let gone = failed.get(id);
         let (mut stands, mut status) = (standing(o.status), o.status.as_str().to_owned());
+        let of_it = &marked[id];
+        status.push_str(&of_it.beside(o.status));
         if gone.is_some() && stands > Standing::NotChecked {
-            (stands, status) = (Standing::NotChecked, "not checked in every case".into());
+            (stands, status) = (
+                Standing::NotChecked,
+                "not checked in every case".to_owned() + &of_it.beside(UsageStatus::NotChecked),
+            );
         }
         let g = governing.get(id);
-        let mut notes = Vec::new();
-        if stands != Standing::Pass
+        let mut notes: Vec<String> = of_it.words().collect();
+        if g.is_none()
             && let Some(u) = s
                 .usage
                 .iter()
@@ -503,18 +608,7 @@ fn structures(line: &Line, s: &Structures<'_>, out: &mut Usage) {
                 .flat_map(|c| &c.structures)
                 .find(|u| u.structure == id)
         {
-            notes.extend(
-                [
-                    u.not_checked_text(),
-                    u.approximate_text(),
-                    u.not_safe_text(),
-                ]
-                .into_iter()
-                .filter(|t| !t.is_empty()),
-            );
-            if g.is_none() {
-                notes.extend(u.notes.iter().cloned());
-            }
+            notes.extend(u.notes.iter().filter(|n| !capacity::marks(n)).cloned());
         }
         if let Some(c) = gone {
             notes.push(format!("not computed in {}", c.join(", ")));
@@ -531,6 +625,7 @@ fn structures(line: &Line, s: &Structures<'_>, out: &mut Usage) {
             case: g.map_or(String::new(), |(c, _)| (*c).to_owned()),
             rule: String::new(),
             note: notes.join("; "),
+            more: stands == Standing::Over && (of_it.any() || gone.is_some()),
         });
     }
     without(
@@ -541,14 +636,16 @@ fn structures(line: &Line, s: &Structures<'_>, out: &mut Usage) {
         &mut rows,
         out,
     );
-    let not: Vec<String> = rows
-        .iter()
-        .filter(|r| r.standing == Standing::NotChecked && r.status != "not checked in every case")
-        .map(|r| r.id.clone())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .filter(|id| overall.contains_key(id.as_str()))
-        .collect();
+    let of_them = |is: &dyn Fn(&str, &Marked) -> bool| -> Vec<String> {
+        (marked.iter().filter(|(id, m)| is(id, m)))
+            .filter(|(id, _)| line.structure(id).is_some())
+            .map(|(id, _)| (*id).to_owned())
+            .collect()
+    };
+    // (Also of one that is over.)
+    let not = of_them(&|id, m| {
+        m.incomplete || m.unknown || overall[id].status == UsageStatus::NotChecked
+    });
     if !not.is_empty() {
         out.not_checked.push(format!(
             "NOT CHECKED — {} structure(s) not checked, or with incomplete loads: {}. Their rows \
@@ -556,6 +653,18 @@ fn structures(line: &Line, s: &Structures<'_>, out: &mut Usage) {
              solved.",
             not.len(),
             named(&not)
+        ));
+    }
+    // (What else is left out is said of its structures: [`of_structures`].)
+    let parts = of_them(&|_, m| m.members || m.approximate);
+    if !parts.is_empty() {
+        out.not_safe.push(format!(
+            "NOT ON THE SAFE SIDE: the usage of {} structure(s) can be higher than shown: {}. \
+             Left out: part of a member's check, or a tension-only member kept although it did \
+             not settle (approximate), as their rows say. To make it safe: what the members' \
+             notes ask for (Checks › Structure loads).",
+            parts.len(),
+            named(&parts)
         ));
     }
     worst_first(&mut rows);
@@ -585,7 +694,10 @@ pub fn definitions(inp: &Inputs<'_>) -> Vec<String> {
          its force."
             .into(),
         "Status of a structure: the worst over all its load cases (over, incomplete, not all \
-         checked, approximate, pass); its usage is the largest."
+         checked, approximate, pass), then what else marks it in any of them; its usage is the \
+         largest found. With one of these marks it can be higher: incomplete, a wire not solved \
+         is not in its loads; not all checked, something is left out; approximate, a tension-only \
+         member was kept although it did not settle."
             .into(),
     ]
 }
@@ -606,6 +718,10 @@ pub fn verdict(u: &Usage) -> String {
             continue;
         }
         let mut words = format!("{} of {all} {kind}s over", of(&[Standing::Over]));
+        let more = (u.rows.iter()).filter(|r| r.kind == kind && r.more).count();
+        if more > 0 {
+            words.push_str(&format!(" ({more} of them not all checked)"));
+        }
         let left = of(&[Standing::NotChecked, Standing::NotAll]);
         if left > 0 {
             words.push_str(&format!(", {left} not or not all checked"));
@@ -963,8 +1079,94 @@ mod tests {
         assert_eq!(row("T2").usage, Some(0.8));
         assert!(row("T2").note.contains("not computed in broken"));
         assert_eq!(row("T3").standing, Standing::Pass);
+        assert_eq!((&*row("T3").status, &*row("T3").note), ("pass", ""));
         // No type, no capacity.
         assert_eq!(row("T4").standing, Standing::NotChecked);
         assert_eq!(u.rows[0].id, "T1");
+    }
+
+    /// What marks a usage in a case that uses less is said too, also of a
+    /// structure that is over: beside its status, with the cases, and in red
+    /// on top.
+    #[test]
+    fn a_usage_marked_in_any_case_says_so() {
+        let (line, ..) = example();
+        let check = |usage: f64, not_safe: usize| capacity::Check {
+            method: capacity::Method::Fe,
+            usage,
+            governs: format!("member {usage}"),
+            incomplete: false,
+            approximate: false,
+            not_safe,
+        };
+        let of = |id: &str, usage: f64, not_safe: usize| capacity::StructureUsage {
+            structure: id.into(),
+            structure_type: None,
+            line_angle_deg: 0.0,
+            wind_span: 0.0,
+            weight_span: None,
+            spans: None,
+            loads: None,
+            fe: Some(check(usage, not_safe)),
+            pole: None,
+            notes: Vec::new(),
+            noted: 0,
+            missing: Vec::new(),
+            under: None,
+            unknown_cases: Vec::new(),
+        };
+        let gone = |id: &str| ohl_loads::MissingWire {
+            structure: id.into(),
+            kind: ohl_loads::WireKind::Section,
+            id: "S9".into(),
+            reason: "too slack".into(),
+        };
+        // T1 over in wind; in ice a wire is missing and a member's check not
+        // whole. T2 within, approximate in wind alone; T3 plainly passes.
+        let mut ice = [of("T1", 0.4, 2), of("T2", 0.9, 0), of("T3", 0.5, 0)];
+        ice[0].missing.push(gone("T1"));
+        let mut wind = [of("T1", 1.2, 0), of("T2", 0.3, 0), of("T3", 0.6, 0)];
+        wind[1].fe.as_mut().unwrap().approximate = true;
+        let found = [("ice", ice), ("wind", wind)].map(|(case, s)| CaseUsage {
+            case: case.into(),
+            structures: s.into(),
+        });
+        let inp = Inputs {
+            line: &line,
+            wires: Last::None,
+            strings: Last::None,
+            structures: Last::Run {
+                result: Structures {
+                    usage: &found,
+                    failed: &[],
+                    notes: &[],
+                },
+                stale: None,
+            },
+            sources: ["a", "b", "c"],
+            run_here: false,
+        };
+        let u = usage(&inp);
+        let row = |id: &str| u.rows.iter().find(|r| r.id == id).unwrap();
+        let t1 = row("T1");
+        assert_eq!((t1.standing, t1.usage), (Standing::Over, Some(1.2)));
+        assert_eq!(t1.status, "over, incomplete, not all checked");
+        assert!(t1.note.contains("not checked: S9 not solved (in ice)"));
+        assert!(t1.note.contains("2 check(s) not on the safe side"));
+        let t2 = row("T2");
+        assert_eq!((t2.standing, t2.usage), (Standing::NotAll, Some(0.9)));
+        assert_eq!(t2.status, "approximate");
+        assert!(t2.note.ends_with("(in wind)"), "{}", t2.note);
+        assert_eq!((&*row("T3").status, &*row("T3").note), ("pass", ""));
+        // On top: T1's loads are not all there; T1 and T2 can use more.
+        let top = |words: &str| {
+            let n = u.not_checked.iter().chain(&u.not_safe);
+            n.filter(|n| n.contains(words)).cloned().collect::<String>()
+        };
+        assert!(top("with incomplete loads").contains(": T1."));
+        assert!(top("can be higher than shown").contains("2 structure(s)"));
+        assert!(top("can be higher than shown").contains(": T1, T2."));
+        assert!(verdict(&u).contains("1 of"), "{}", verdict(&u));
+        assert!(verdict(&u).contains("(1 of them not all checked)"));
     }
 }

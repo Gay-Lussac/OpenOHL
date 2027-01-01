@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the usage report: every mark of a structure's usage)
+
+Built, in active development (not approved yet). [Guide](../user-guide/reports.md#usage).
+
+- **Before:** a structure's row said what marked the first of its worst load cases only. One that was over in one case and had a wire missing in another said *over* alone, and a load case using less kept its marks to itself. A part of a member's
+  check not done was not in the red notes on top.
+- **Every mark of every load case** stands beside the status (*over, incomplete*) and, with its cases, in the note; the structures whose usage can be higher than shown are named in red on top. The number stays the largest found: it is not
+  raised by a guess.
+
 ## 2027-01-01 (LiDAR files gone on without: said beside an exported file and in the comparison of versions)
 
 Built, in active development (not approved yet). [Guide](../user-guide/lidar-points.md). This takes back what the decision on files gone on without left out.

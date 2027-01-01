@@ -927,7 +927,13 @@ components.
    load is **not all checked**, never a pass, when a rule asks for its load;
    its usage stays empty where no load or swing was compared.
 4. **Structures** (Checks › Structure loads): per structure the governing
-   load case and what governs in it.
+   load case and what governs in it. What marks the usage in **any** of its
+   load cases stands beside the status and, with these cases, in the note
+   (since 2027-01-01), also of a structure that is over: *over, incomplete*.
+   **Incomplete**: a wire not solved is not in its loads. **Not all checked**:
+   something is left out. **Approximate**: a tension-only member was kept
+   although it did not settle. With any of them the usage can be higher than
+   shown.
 
 Directly above the tables, what is not on the safe side: with the
 structures, also what their load cases say of the loads (since 2026-12-28),
