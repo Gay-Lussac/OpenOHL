@@ -18,17 +18,28 @@
 //! At most [`MAX_STATES`] of them per weather case, those with every section
 //! that can be under one set under it first; [`JumperWays::more`] names the
 //! jumpers with more.
+//!
+//! Two ways to solve them: [`JumperWays::solve`] in weather cases whose
+//! sections the caller has under every set, and [`JumperWays::each`], one state
+//! after the other as a small line to solve by oneself ([`Way`]): what a check
+//! of many wind positions, or along the wind, needs.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::{Arc, Mutex};
 
-use ohl_line::jumper::JumperShape;
+use ohl_core::budget::Budget;
+use ohl_line::index::LineIndex;
+use ohl_line::jumper::{JumperShape, WindPath};
 use ohl_line::parameters::{ParameterSets, SetPart};
 use ohl_line::solve::SectionShape;
-use ohl_line::{Jumper, Line};
+use ohl_line::{Jumper, Line, LineError};
 use ohl_weather::WeatherCase;
 
 use crate::each_set::{MAX_STATES, combinations, root};
-use crate::jumper_sets::{at_ends, drawn_under, of, side_by_side, solve_these, under_set};
+use crate::jumper_sets::{
+    at_ends, drawn_under, of, side_by_side, solve_these, solve_these_on, under_set,
+};
 
 /// Jumpers solved together and the states they are taken in.
 #[derive(Debug, Clone)]
@@ -40,14 +51,14 @@ struct Group {
     /// The sections at their ends (their places).
     sections: Vec<usize>,
     /// The states taken, but the one drawn.
-    ways: Vec<Way>,
+    ways: Vec<State>,
     /// How many states there are, the one drawn among them.
     count: usize,
 }
 
 /// One state of a [`Group`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Way {
+struct State {
     /// The set the jumpers' own values are of.
     own: usize,
     /// The set each of the group's sections is under.
@@ -82,7 +93,7 @@ pub struct JumperWay {
 /// The states of sections that may each be under the sets `own`, the jumpers
 /// between them under each set of a state: at most [`MAX_STATES`], and how many
 /// there are.
-fn ways(own: &[&[usize]]) -> (Vec<Way>, usize) {
+fn ways(own: &[&[usize]]) -> (Vec<State>, usize) {
     let union: BTreeSet<usize> = own.iter().copied().flatten().copied().collect();
     let product =
         |of: &dyn Fn(&&[usize]) -> usize| own.iter().fold(1_usize, |n, o| n.saturating_mul(of(o)));
@@ -92,7 +103,7 @@ fn ways(own: &[&[usize]]) -> (Vec<Way>, usize) {
         let without = product(&|o| o.iter().filter(|x| *x != i).count());
         n.saturating_add(all.saturating_sub(without))
     });
-    let one = union.iter().map(|i| Way {
+    let one = union.iter().map(|i| State {
         own: *i,
         of: (own.iter())
             .map(|o| if o.contains(i) { *i } else { o[0] })
@@ -103,13 +114,13 @@ fn ways(own: &[&[usize]]) -> (Vec<Way>, usize) {
         let of: Vec<usize> = c.iter().zip(own).map(|(&i, o)| o[i]).collect();
         let sets: BTreeSet<usize> = of.iter().copied().collect();
         (sets.into_iter())
-            .map(|own| Way {
+            .map(|own| State {
                 own,
                 of: of.clone(),
             })
             .collect::<Vec<_>>()
     });
-    let mut out: Vec<Way> = Vec::new();
+    let mut out: Vec<State> = Vec::new();
     for w in one.chain(each) {
         if out.len() == MAX_STATES {
             break;
@@ -174,7 +185,7 @@ impl JumperWays {
                 let at: Vec<usize> = at.into_iter().collect();
                 let (mut ways, count) = if at.is_empty() {
                     let own = &own[jumpers[0]];
-                    let way = |&own: &usize| Way { own, of: vec![] };
+                    let way = |&own: &usize| State { own, of: vec![] };
                     (own.iter().map(way).collect(), own.len())
                 } else {
                     let own: Vec<&[usize]> = at.iter().map(|&k| &*sets.own[k]).collect();
@@ -246,7 +257,7 @@ impl JumperWays {
         if self.groups.is_empty() || cases.is_empty() {
             return out;
         }
-        let index = ohl_line::index::LineIndex::of(line);
+        let index = LineIndex::of(line);
         let each: Vec<usize> = (0..self.groups.len()).collect();
         let solved = side_by_side(&each, ohl_core::parallel::count(), |g| match stopped() {
             true => Vec::new(),
@@ -265,11 +276,93 @@ impl JumperWays {
         &self,
         group: &Group,
         line: &Line,
-        index: &ohl_line::index::LineIndex,
+        index: &LineIndex,
         library: &ohl_cables::Library,
         cases: &[&WeatherCase],
         shape: &(dyn Fn(usize, &str, usize) -> Option<&'s SectionShape> + Sync),
     ) -> Vec<(usize, JumperWay)> {
+        let mut out = Vec::new();
+        let each = self.each_of_group(group, line, index, &mut |way| {
+            let sections = way.sections();
+            for (c, case) in cases.iter().enumerate() {
+                let shapes: Vec<SectionShape> = (way.part.drawn.iter())
+                    .filter_map(|(id, set)| shape(c, id, way.set_of(id).unwrap_or(*set)).cloned())
+                    .collect();
+                let missing = (sections.iter())
+                    .map(|(id, _)| id)
+                    .find(|id| !shapes.iter().any(|s| s.section == **id));
+                let on = &way.part.jumpers;
+                let mut solved = match missing {
+                    None => solve_these(way.line(), library, case, &shapes, on),
+                    Some(_) => Vec::new(),
+                };
+                for (&k, &n) in group.jumpers.iter().zip(on) {
+                    let result = match missing {
+                        Some(id) => Err(format!("section {id} at its end is not solved")),
+                        None => match solved.get_mut(n).and_then(Option::take) {
+                            Some(r) => r.map_err(|e| e.to_string()),
+                            None => Err("not solved".to_owned()),
+                        },
+                    };
+                    out.push((
+                        c,
+                        JumperWay {
+                            jumper: line.jumpers[k].id.clone(),
+                            own: way.own(),
+                            sections: sections.clone(),
+                            solved: result,
+                        },
+                    ));
+                }
+            }
+            Ok::<(), std::convert::Infallible>(())
+        });
+        match each {
+            Ok(()) => out,
+            Err(never) => match never {},
+        }
+    }
+
+    /// How many groups of jumpers solved together there are
+    /// ([`JumperWays::each`]).
+    pub fn groups(&self) -> usize {
+        self.groups.len()
+    }
+
+    /// How many states the groups have together, those drawn left out.
+    pub fn states(&self) -> usize {
+        self.groups.iter().map(|g| g.ways.len()).sum()
+    }
+
+    /// The sets of the line ([`ParameterSets::words`] names one).
+    pub fn sets(&self) -> &ParameterSets {
+        &self.sets
+    }
+
+    /// Group `g` ([`JumperWays::groups`]) of `line` (the one of
+    /// [`JumperWays::of`], indexed by `index`) in each of its states but the one
+    /// drawn, one after the other, until `f` gives an error.
+    ///
+    /// Expected cost: a copy of the group's part of the line and one per set
+    /// its jumpers take.
+    pub fn each<E>(
+        &self,
+        g: usize,
+        line: &Line,
+        index: &LineIndex,
+        f: &mut dyn FnMut(&Way<'_>) -> Result<(), E>,
+    ) -> Result<(), E> {
+        self.each_of_group(&self.groups[g], line, index, f)
+    }
+
+    /// [`JumperWays::each`] of `group`.
+    fn each_of_group<E>(
+        &self,
+        group: &Group,
+        line: &Line,
+        index: &LineIndex,
+        f: &mut dyn FnMut(&Way<'_>) -> Result<(), E>,
+    ) -> Result<(), E> {
         // The jumpers and the sets as the part numbers them (none: not all of
         // them are in it).
         let in_part = |part: &Line| {
@@ -297,62 +390,162 @@ impl JumperWays {
             (line, (self.sets.clone(), group.jumpers.clone(), same))
         };
         let (part, (sets, jumpers, number)) = found.unwrap_or_else(whole);
-        // The set each section of the part is drawn with.
-        let drawn: Vec<(&str, usize)> = (part.sections.iter())
-            .filter_map(|s| {
-                let k = index.position(ohl_line::index::Of::Section, &s.id)?;
-                Some((s.id.as_str(), self.sets.governing(k)))
-            })
-            .collect();
-        let ids: Vec<&str> = (group.sections.iter())
-            .map(|&k| line.sections[k].id.as_str())
-            .collect();
-        let mut out = Vec::new();
+        let part = GroupPart {
+            line: part,
+            all: &self.sets,
+            jumpers,
+            drawn: (part.sections.iter())
+                .filter_map(|s| {
+                    let k = index.position(ohl_line::index::Of::Section, &s.id)?;
+                    Some((s.id.as_str(), self.sets.governing(k)))
+                })
+                .collect(),
+            sections: (group.sections.iter())
+                .map(|&k| line.sections[k].id.as_str())
+                .collect(),
+            solved: Mutex::default(),
+        };
         let owns: BTreeSet<usize> = group.ways.iter().map(|w| w.own).collect();
+        let mut place = 0;
         for own in owns {
-            let under = under_set(part, &sets, number[&own], &jumpers);
-            for way in group.ways.iter().filter(|w| w.own == own) {
-                let of: BTreeMap<&str, usize> =
-                    ids.iter().copied().zip(way.of.iter().copied()).collect();
-                let sections: Under = of
-                    .iter()
-                    .map(|(id, set)| ((*id).to_owned(), *set))
-                    .collect();
-                for (c, case) in cases.iter().enumerate() {
-                    let shapes: Vec<SectionShape> = (drawn.iter())
-                        .filter_map(|(id, set)| {
-                            shape(c, id, of.get(id).copied().unwrap_or(*set)).cloned()
-                        })
-                        .collect();
-                    let missing = ids
-                        .iter()
-                        .find(|id| !shapes.iter().any(|s| s.section == **id));
-                    let mut solved = match missing {
-                        None => solve_these(&under, library, case, &shapes, &jumpers),
-                        Some(_) => Vec::new(),
-                    };
-                    for (&k, &n) in group.jumpers.iter().zip(&jumpers) {
-                        let result = match missing {
-                            Some(id) => Err(format!("section {id} at its end is not solved")),
-                            None => match solved.get_mut(n).and_then(Option::take) {
-                                Some(r) => r.map_err(|e| e.to_string()),
-                                None => Err("not solved".to_owned()),
-                            },
-                        };
-                        out.push((
-                            c,
-                            JumperWay {
-                                jumper: line.jumpers[k].id.clone(),
-                                own,
-                                sections: sections.clone(),
-                                solved: result,
-                            },
-                        ));
-                    }
-                }
+            let under = under_set(part.line, &sets, number[&own], &part.jumpers);
+            for state in group.ways.iter().filter(|w| w.own == own) {
+                f(&Way {
+                    part: &part,
+                    line: &under,
+                    state,
+                    place,
+                })?;
+                place += 1;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// What the states of a [`Group`] are solved on.
+struct GroupPart<'a> {
+    /// The part of the line (each route's own parameters still).
+    line: &'a Line,
+    /// The whole line's sets.
+    all: &'a ParameterSets,
+    /// The group's jumpers by their numbers in the part.
+    jumpers: Vec<usize>,
+    /// The sections of the part, each with the set it is drawn with.
+    drawn: Vec<(&'a str, usize)>,
+    /// The sections at the jumpers' ends.
+    sections: Vec<&'a str>,
+    /// The part solved ([`Way::solve_sections`]), by the weather case and the
+    /// set (None: each section under the one it is drawn with).
+    solved: Mutex<HashMap<(String, Option<usize>), Solved>>,
+}
+
+/// The sections of a part, solved.
+type Solved = Arc<Vec<Result<SectionShape, LineError>>>;
+
+/// One state of jumpers solved together, each section at their ends under one
+/// of its sets, as a small line to solve ([`JumperWays::each`]).
+pub struct Way<'a> {
+    part: &'a GroupPart<'a>,
+    line: &'a Cow<'a, Line>,
+    state: &'a State,
+    place: usize,
+}
+
+impl Way<'_> {
+    /// The line it is solved on: the part that what joins the jumpers reads,
+    /// under the set of their own values.
+    pub fn line(&self) -> &Line {
+        self.line
+    }
+
+    /// The jumpers (their numbers in [`Way::line`]).
+    pub fn jumpers(&self) -> &[usize] {
+        &self.part.jumpers
+    }
+
+    /// Its place among the states of its jumpers.
+    pub fn place(&self) -> usize {
+        self.place
+    }
+
+    /// The set of the jumpers' own values.
+    pub fn own(&self) -> usize {
+        self.state.own
+    }
+
+    /// The set section `id` is under; none: as it is drawn.
+    fn set_of(&self, id: &str) -> Option<usize> {
+        let k = self.part.sections.iter().position(|x| *x == id)?;
+        Some(self.state.of[k])
+    }
+
+    /// The sections at the jumpers' ends, each with its set.
+    pub fn sections(&self) -> Under {
+        let of: BTreeMap<&str, usize> = (self.part.sections.iter().copied())
+            .zip(self.state.of.iter().copied())
+            .collect();
+        (of.iter())
+            .map(|(id, set)| ((*id).to_owned(), *set))
+            .collect()
+    }
+
+    /// The sections of [`Way::line`] solved in `case`, in its order, each under
+    /// its set in this state; what the other states of the jumpers have solved
+    /// is taken from them.
+    ///
+    /// Expected cost: one solve of the part per set, once per weather case.
+    pub fn solve_sections(
+        &self,
+        library: &ohl_cables::Library,
+        case: &WeatherCase,
+        budget: &Budget,
+    ) -> Vec<Result<SectionShape, LineError>> {
+        let key = format!("{case:?}");
+        let under = |set: Option<usize>| -> Solved {
+            let kept = || self.part.solved.lock().unwrap_or_else(|e| e.into_inner());
+            let key = (key.clone(), set);
+            if let Some(s) = kept().get(&key) {
+                return Arc::clone(s);
+            }
+            let line = match set {
+                None => Cow::Borrowed(self.part.line),
+                Some(i) => Cow::Owned(self.part.line.with_parameters(&self.part.all.sets[i].0)),
+            };
+            let s = ohl_line::solve::solve_line_with(&line, library, case, budget);
+            let s = Arc::new(s);
+            kept().insert(key, Arc::clone(&s));
+            s
+        };
+        let mut out = (*under(None)).clone();
+        for (k, s) in self.part.line.sections.iter().enumerate() {
+            let drawn = |set: &usize| self.part.drawn.contains(&(s.id.as_str(), *set));
+            if let Some(set) = self.set_of(&s.id).filter(|set| !drawn(set)) {
+                out[k] = under(Some(set))[k].clone();
             }
         }
         out
+    }
+
+    /// The jumpers in `case` on the sections' `shapes`
+    /// ([`Way::solve_sections`]) along `path`, in the order of
+    /// [`Way::jumpers`], on at most `threads` threads.
+    ///
+    /// Expected cost: one solve of each of the jumpers and those they hang on.
+    pub fn solve(
+        &self,
+        library: &ohl_cables::Library,
+        case: &WeatherCase,
+        shapes: &[SectionShape],
+        path: WindPath,
+        threads: usize,
+    ) -> Vec<Result<JumperShape, LineError>> {
+        let on = self.jumpers();
+        let mut solved = solve_these_on(self.line, library, case, shapes, on, path, threads);
+        let none = || LineError::Invalid("not solved".into());
+        (on.iter())
+            .map(|&n| solved[n].take().unwrap_or_else(|| Err(none())))
+            .collect()
     }
 }
 
@@ -368,7 +561,7 @@ mod tests {
     fn the_states_of_sections_under_several_sets() {
         let (two, n) = ways(&[&[0, 1], &[0, 1]]);
         assert_eq!((two.len(), n), (6, 6));
-        let way = |own, of: &[usize]| Way {
+        let way = |own, of: &[usize]| State {
             own,
             of: of.to_vec(),
         };

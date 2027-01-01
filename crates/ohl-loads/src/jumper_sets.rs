@@ -312,13 +312,24 @@ pub(crate) fn solve_these(
     shapes: &[SectionShape],
     on: &[usize],
 ) -> Vec<Option<Result<JumperShape, LineError>>> {
+    let (path, threads) = (WindPath::default(), ohl_core::parallel::count());
+    solve_these_on(line, library, case, shapes, on, path, threads)
+}
+
+/// [`solve_these`] along `path`, on at most `threads` threads.
+pub(crate) fn solve_these_on(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    shapes: &[SectionShape],
+    on: &[usize],
+    path: WindPath,
+    threads: usize,
+) -> Vec<Option<Result<JumperShape, LineError>>> {
     let levels = line.jumper_order().ok();
     match levels.and_then(|l| one_by_one(line, &l, on)) {
-        Some(order) => {
-            let (path, threads) = (WindPath::default(), ohl_core::parallel::count());
-            solve_in_order(line, library, case, shapes, path, &order, threads)
-        }
-        None => (ohl_line::jumper::solve_jumpers(line, library, case, shapes).into_iter())
+        Some(order) => solve_in_order(line, library, case, shapes, path, &order, threads),
+        None => (ohl_line::jumper::solve_jumpers_on(line, library, case, shapes, path).into_iter())
             .map(Some)
             .collect(),
     }
