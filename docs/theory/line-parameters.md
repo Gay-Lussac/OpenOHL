@@ -166,6 +166,30 @@ P_{ij} = \frac{1}{2\pi\varepsilon_0}\ln\frac{D'_{ij}}{d_{ij}} \\]
 the earth wires reduced out (zero voltage) the same way, then
 \\( C = P^{-1} \\) (Maxwell's coefficients) and \\( B = \omega C \\).
 
+**The ground counts here**, through the height \\( h_i \\) and the images'
+distances \\( D'_{ij} \\). Ground straight between the structures' feet
+instead of the real one changed the capacitances so (measured on 2027-01-01 on
+the two made-up 420 kV lines of [the surface
+gradient](surface-gradient.md#what-the-ground-changes), span 320 m; the
+height the lowest wires' at mid-span above the real ground):
+
+| Real ground at mid-span | flat 8 m: B1, B0 | flat 13 m: B1, B0 | double 8 m: B1, B0 | double 13 m: B1, B0 |
+|---|---|---|---|---|
+| a hill 5 m up | −0.7 %, −5.8 % | −0.3 %, −3.8 % | −0.4 %, −2.8 % | −0.2 %, −1.8 % |
+| a hill 10 m up | −0.9 %, −8.6 % | −0.4 %, −6.1 % | −0.5 %, −4.1 % | −0.2 %, −2.9 % |
+| a valley 5 m down | +4.0 %, +14 % | +1.1 %, +7.3 % | +1.5 %, +6.9 % | +0.5 %, +3.4 % |
+| a valley 10 m down | +68 %, +103 % | +5.7 %, +24 % | +22 %, +50 % | +2.1 %, +11 % |
+
+A minus: the capacitance shown is too low, and with it the charging current
+and the earth-fault current of an isolated or compensated network. Too high, over a
+valley, is not safe either where a calculation counts on the capacitance. X1 did not change, X0 by at most
+0.15 %, R0 and the mutual impedance by at most 0.5 %: the earth's current
+returns hundreds of metres deep, and some metres of ground are little beside
+that. So without a terrain the result says **NOT ON THE SAFE SIDE** for the
+capacitances only. Safe: a terrain surface as wide as the wires. The ground is
+taken level across the line also with a terrain (**Simplification**; its
+effect on the capacitances has not been measured).
+
 ## Along the line
 
 Each span's matrices are reduced to its phases, keyed by **circuit,

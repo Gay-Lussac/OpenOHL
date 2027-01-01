@@ -541,7 +541,7 @@ unsafe and what makes it safe:
   an outer phase, the result says **NOT ON THE SAFE SIDE** with how many
   cross-sections, the steepest place and its slope. What is left out: that this
   phase is nearer to the ground; why it can be unsafe: its gradient comes out
-  too low ([how much](../theory/surface-gradient.md#assumptions-and-what-is-left-out));
+  too low ([how much](../theory/surface-gradient.md#what-the-ground-changes));
   what makes it safe: a margin for it. No value is changed. Where the ground
   falls away on both sides the wires are farther from it than taken, and
   nothing is said.

@@ -59,8 +59,9 @@ surface; a charge on its axis gives only its own uniform
 \\( Q/(2\pi\varepsilon_0 r) \\), and its neighbours' field there is only
 \\( E\cos\theta \\). On a two-conductor 380 kV bundle (case A below) the
 mean gradient \\( Q/(2\pi\varepsilon_0 r) \\) is 7.1 % below the average
-maximum. In a noise formula with a term \\( 120\log_{10} g \\), 4 % in
-\\( g \\) is 2 dB: hence a calculation of its own.
+maximum. Corona and its noise rise steeply with the gradient, so that a few
+per cent matter: hence a calculation of its own. (The program computes no
+noise.)
 
 ## The method: a charge simulation
 
@@ -268,6 +269,50 @@ own default of 12 charges reads 3e-5 (A) to 1.3e-4 (C) below its 360.
 **Not validated yet** against a published worked example: none was found
 in a source that could be read (to add).
 
+## What the ground changes
+
+Measured on 2027-01-01 on two made-up 420 kV lines, span 320 m, wires at
+40 °C, two 32 mm subconductors 0.4 m apart in each bundle, ground as a half
+sine between the feet: **flat**, one circuit, its phases side by side 10 m
+apart; **double**, two circuits one above the other on either side. The
+height is the lowest wires' at mid-span above the real ground there; the
+change is that of the average maximum computed over the ground **straight
+between the feet** instead of the real one. A minus: the value shown is too
+low, **NOT ON THE SAFE SIDE**.
+
+| Real ground at mid-span | flat 8 m, outer | flat 8 m, middle | flat 13 m, outer | double 8 m, lowest | double 13 m, lowest |
+|---|---|---|---|---|---|
+| a hill 5 m up | −2.9 to −3.4 % | −1.3 % | −1.1 to −1.3 % | −5.3 to −5.6 % | −2.8 to −2.9 % |
+| a hill 10 m up | −4.0 to −4.7 % | −1.5 % | −1.7 to −2.0 % | −7.9 to −8.3 % | −4.4 to −4.5 % |
+| a valley 5 m down | +14 to +15 % | +11 % | +3.0 to +3.5 % | +16 to +17 % | +5.6 to +5.9 % |
+| a valley 10 m down | no value | no value | +18 to +19 % | no value | +23 to +24 % |
+
+Over a hill the straight ground lies too deep, over a valley too high, the
+second on the safe side for the lowest phases. The upper phases of the double
+circuit go the other way by up to 1.8 %: too low over the valley. Where the
+straight ground reaches the wires there is **no value**, and the result says
+**NOT CHECKED** with the place. Without a terrain the program says **NOT ON
+THE SAFE SIDE**; what makes it safe is a terrain surface.
+
+With a terrain, each cross-section takes the ground level at its height under
+the line. On ground that **rises across the line** the outer phase on the
+higher side is nearer to it than taken, and its gradient comes out too low:
+
+| Slope across | flat 8 m | flat 13 m | double 8 m | double 13 m |
+|---|---|---|---|---|
+| 5° | 1.6 % | 0.7 % | 0.8 % | 0.3 % |
+| 10° | 3.7 % | 1.6 % | 1.9 % | 0.8 % |
+| 20° | 10 % | 4.0 % | 5.0 % | 2.0 % |
+
+(The ground a plane through the point under the line, the height there as
+before.) From 5° on, measured from under the line to under the outermost phase
+on each side, the result says **NOT ON THE SAFE SIDE** with the steepest
+place. The figures are examples, not corrections: no value is changed. Below
+5° nothing is said, and the error is the smaller the flatter the ground.
+
+These figures come from the program itself and were computed again with a
+separate charge simulation, which agrees within 0.01 %.
+
 ## Assumptions and what is left out
 
 - **A smooth cylinder.** The stranding raises the gradient locally on
@@ -279,9 +324,11 @@ in a source that could be read (to add).
 - **Level, perfectly conducting ground at the cross-section.** The
   gradient depends on the height only through \\( \ln(2h/r) \\): 10 %
   lower wires raise it some 1.4 % (a wire of 31.8 mm at 20 m). The
-  cut's own wire heights are taken, so the sag is seen; the terrain
-  across the line is not (a bank closer to the wires raises it a
-  little): not conservative there, negligible elsewhere.
+  cut's own wire heights above the ground under the line are taken, so the
+  sag is seen, and the ground along the line where a terrain is given. Two
+  cases are not on the safe side, each [with its size below](#what-the-ground-changes):
+  without a terrain, ground that rises between the feet; and with one, ground
+  that rises **across** the line.
 - **The jumpers' loads estimated** (the default): at a clamp on strings the
   jumper's tension and stiffness are left out, so a wire can hang lower or
   nearer to another than computed. **NOT ON THE SAFE SIDE**, the clamps named
