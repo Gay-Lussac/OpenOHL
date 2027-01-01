@@ -11,6 +11,9 @@
 //! back and has none any more, though it held some then (of an older
 //! revision: once), is NOT CHECKED: it is read with the model's own
 //! libraries.
+//!
+//! What is said names routes, library entries and releases: whoever tells it
+//! to somebody who may not see them all tells [`Told::for_who`].
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -46,18 +49,68 @@ impl Brought {
     }
 }
 
+/// In place of a route not told.
+const A_ROUTE: &str = "(not shown to you)";
+/// In place of a library kind not told.
+const A_KIND: &str = "a library not shown to you";
+
+/// What whoever is told of it may see.
+pub struct Sees<'a> {
+    /// A route, by its id (also one that is not there any more).
+    pub route: &'a dyn Fn(&str) -> bool,
+    /// Something of a library kind.
+    pub kind: &'a dyn Fn(&str) -> bool,
+    /// A library entry: its kind, file and id.
+    pub entry: &'a dyn Fn(&str, &str, &str) -> bool,
+}
+
+/// What the last state brought back had to say ([`Applied::notice`]), to be
+/// told by what who asked may see.
+#[derive(Debug, Clone)]
+pub struct Told {
+    said: Said,
+    /// Not of the library releases.
+    rest: Option<String>,
+}
+
+impl Told {
+    /// What is said of the library releases, without the routes and library
+    /// entries not seen: these are counted.
+    pub fn for_who(&self, sees: &Sees<'_>) -> Option<String> {
+        let (said, more) = self.said.seen(sees);
+        let mut all: Vec<String> = said.notes().collect();
+        if more > 0 {
+            all.push(format!(
+                "{more} more, not shown to you: of routes or library entries you may not see. \
+                 What is said of them is in the log"
+            ));
+        }
+        (!all.is_empty()).then(|| all.join("\n"))
+    }
+
+    /// What else was said, of the other routes.
+    pub fn rest(&self) -> Option<&str> {
+        self.rest.as_deref()
+    }
+
+    /// All of it, as [`Applied::notice`] has it.
+    pub fn whole(&self) -> Option<String> {
+        let all: Vec<String> = (self.said.notes()).chain(self.rest.clone()).collect();
+        (!all.is_empty()).then(|| all.join("\n"))
+    }
+}
+
 /// What is said of the routes' library releases when a state is brought back.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Said {
     /// What the state held otherwise, from it to the line's, as it keeps
     /// them; `None`: it does not.
     other: Option<Vec<ReleaseChange>>,
     /// Routes of the state that hold releases of their own: they stay.
     stay: Vec<String>,
-    /// Routes that come back without those they held once.
-    back: Vec<String>,
-    /// The kinds of library they held.
-    kinds: BTreeSet<String>,
+    /// Routes that come back without those they held once, with the kinds
+    /// of library.
+    back: BTreeMap<String, BTreeSet<String>>,
     /// Routes that come as new ones under the id of one deleted, whose
     /// releases they do not take, with the kinds of library.
     new: BTreeMap<String, BTreeSet<String>>,
@@ -106,6 +159,71 @@ pub(crate) fn kind_words(kind: &str) -> &str {
 }
 
 impl Said {
+    /// What is said as `sees` may know it, and how much more there is.
+    fn seen(&self, sees: &Sees<'_>) -> (Self, usize) {
+        let mut more = 0;
+        let mut route = |r: &str| {
+            let seen = (sees.route)(r);
+            more += usize::from(!seen);
+            seen
+        };
+        let kinds = |of: &BTreeSet<String>| -> BTreeSet<String> {
+            (of.iter())
+                .map(|k| match (sees.kind)(k) {
+                    true => k.clone(),
+                    false => A_KIND.to_owned(),
+                })
+                .collect()
+        };
+        let by_route = |of: &BTreeMap<String, BTreeSet<String>>,
+                        route: &mut dyn FnMut(&str) -> bool|
+         -> BTreeMap<String, BTreeSet<String>> {
+            (of.iter())
+                .filter(|(r, _)| route(r))
+                .map(|(r, k)| (r.clone(), kinds(k)))
+                .collect()
+        };
+        let stay = match &self.other {
+            // (Not told then.)
+            Some(_) => Vec::new(),
+            None => (self.stay.iter()).filter(|r| route(r)).cloned().collect(),
+        };
+        let back = by_route(&self.back, &mut route);
+        let new = by_route(&self.new, &mut route);
+        let unsure = (self.unsure.iter())
+            .filter(|(to, _)| route(to))
+            .map(|(to, (ids, of))| {
+                let ids = (ids.iter())
+                    .map(|r| match (sees.route)(r) {
+                        true => r.clone(),
+                        false => A_ROUTE.to_owned(),
+                    })
+                    .collect();
+                (to.clone(), (ids, kinds(of)))
+            })
+            .collect();
+        let other = self.other.as_ref().map(|all| {
+            let seen: Vec<ReleaseChange> = (all.iter())
+                .filter(|c| {
+                    (sees.route)(&c.route)
+                        && (sees.kind)(&c.kind)
+                        && (sees.entry)(&c.kind, &c.file, &c.entry)
+                })
+                .cloned()
+                .collect();
+            more += all.len() - seen.len();
+            seen
+        });
+        let said = Self {
+            other,
+            stay,
+            back,
+            new,
+            unsure,
+        };
+        (said, more)
+    }
+
     /// For a merge that leaves the libraries alone: what is not checked, and
     /// what is known to differ.
     pub(crate) fn of_objects_only(mut self) -> Self {
@@ -150,8 +268,15 @@ impl Said {
 
     /// The routes back without theirs: a short line, the rest under it.
     fn back_note(&self) -> Option<String> {
-        let kinds: Vec<&str> = self.kinds.iter().map(|k| kind_words(k)).collect();
+        let kinds: BTreeSet<&str> = self
+            .back
+            .values()
+            .flatten()
+            .map(|k| kind_words(k))
+            .collect();
+        let kinds: Vec<&str> = kinds.into_iter().collect();
         let kinds = kinds.join(", ");
+        let routes: Vec<String> = self.back.keys().cloned().collect();
         let long = |which: &str| {
             format!(
                 "The releases of {which} were taken off it, or dropped while it was not there, \
@@ -161,7 +286,7 @@ impl Said {
                  Library pins of a route), then check it again."
             )
         };
-        Some(match &self.back[..] {
+        Some(match &routes[..] {
             [] => return None,
             [one] => format!(
                 "NOT CHECKED: route {one} is back without the library releases it once held \
@@ -294,7 +419,7 @@ impl Session {
                 Some(theirs) => self.releases_of(theirs)?,
                 None => None,
             };
-            let once = match then {
+            said.back = match then {
                 None => self.releases_once_held(&back)?,
                 Some(held) => {
                     let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -310,8 +435,6 @@ impl Session {
                     out
                 }
             };
-            said.kinds = once.values().flatten().cloned().collect();
-            said.back = once.into_keys().collect();
         }
         Ok(said)
     }
@@ -385,11 +508,11 @@ impl Session {
     /// unit): in its note after `note`, in its notice, and the routes not
     /// checked out of date (on the main branch).
     pub(crate) fn say_releases(
-        &self,
+        &mut self,
         user: &str,
         applied: &mut Applied,
         note: &str,
-        said: &Said,
+        said: Said,
     ) -> Result<(), SessionError> {
         self.conn
             .set_entry_note(applied.seq, &said.log_note(note))?;
@@ -397,21 +520,108 @@ impl Session {
         if any && self.current == MAIN {
             let back = "back without the library releases it once held";
             let new = "a new route, without the library releases of a deleted one";
-            let marks = (said.back.iter().map(|r| (r, back)))
+            let marks = (said.back.keys().map(|r| (r, back)))
                 .chain(said.new.keys().map(|r| (r, new)))
                 .chain(said.unsure.keys().map(|r| (r, UNSURE)))
                 .map(|(r, why)| (r.clone(), why.to_owned()))
                 .collect();
             Self::write_stale(&*self.conn, applied.seq, user, &marks)?;
         }
-        let all: Vec<String> = (said.notes()).chain(applied.notice.take()).collect();
-        applied.notice = (!all.is_empty()).then(|| all.join("\n"));
+        let rest = applied.notice.take();
+        let told = Told { said, rest };
+        applied.notice = told.whole();
+        self.told = Some(told);
         Ok(())
+    }
+
+    /// What the state brought back since [`Session::nothing_told`] had to
+    /// say, of whichever branch.
+    pub fn told(&self) -> Option<&Told> {
+        self.told.as_ref()
+    }
+
+    /// Before a command of which [`Session::told`] is asked.
+    pub fn nothing_told(&mut self) {
+        self.told = None;
     }
 
     /// What the last [`Session::roll_back_line`] had to say, of whichever
     /// branch ([`Applied::notice`] of the branch rolled back).
     pub fn said_of_roll_back(&self) -> Option<&str> {
         self.roll_back_said.as_deref()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Who may not see a route, a library kind or an entry is told of it as
+    /// a number; what is not checked on a route seen stays said.
+    #[test]
+    fn what_is_said_names_only_what_is_seen() {
+        let set = |of: &[&str]| of.iter().map(|x| (*x).to_owned()).collect::<BTreeSet<_>>();
+        let change = |route: &str, kind: &str, entry: &str| ReleaseChange {
+            route: route.into(),
+            kind: kind.into(),
+            file: "wires.ohlw".into(),
+            entry: entry.into(),
+            versions: [Some("aaaaaaaa1".into()), Some("bbbbbbbb2".into())],
+            releases: [Some("P1".into()), Some("P2".into())],
+        };
+        let mut said = Said {
+            other: Some(vec![
+                change("A", "cables", "drake"),
+                change("A", "cables", "secret"),
+                change("A", "insulators", "string"),
+                change("HID", "cables", "drake"),
+            ]),
+            stay: vec!["A".into(), "HID".into()],
+            back: [("B".into(), set(&["cables", "insulators"]))].into(),
+            new: [("HID".into(), set(&["cables"]))].into(),
+            unsure: [("C".into(), (set(&["A", "HID"]), set(&["cables"])))].into(),
+        };
+        let sees = Sees {
+            route: &|r| r != "HID",
+            kind: &|k| k != "insulators",
+            entry: &|_, _, e| e != "secret",
+        };
+        let told = |said: &Said| {
+            let said = said.clone();
+            Told { said, rest: None }.for_who(&sees).unwrap()
+        };
+        let text = told(&said);
+        for hidden in ["HID", "secret", "string", "insulators"] {
+            assert!(!text.contains(hidden), "{hidden}: {text}");
+        }
+        for seen in [
+            "NOT CHECKED: route B is back without the library releases it once held (a library \
+             not shown to you, wires)",
+            "NOT CHECKED: route C may be one of routes (not shown to you), A under another id",
+            "Route A: wire drake of file wires.ohlw, from version aaaaaaaa (release P1)",
+            // Three changes and the new route.
+            "4 more, not shown to you",
+        ] {
+            assert!(text.contains(seen), "{seen}: {text}");
+        }
+        // Of an older revision: the routes that keep theirs.
+        said.other = None;
+        let text = told(&said);
+        assert!(
+            text.contains("that route A holds stay as they are now"),
+            "{text}"
+        );
+        assert!(
+            text.contains("2 more, not shown to you") && !text.contains("HID"),
+            "{text}"
+        );
+        // Nothing hidden: as the notice has it.
+        let all = Sees {
+            route: &|_| true,
+            kind: &|_| true,
+            entry: &|_, _, _| true,
+        };
+        let told = Told { said, rest: None };
+        assert_eq!(told.for_who(&all), told.whole());
     }
 }

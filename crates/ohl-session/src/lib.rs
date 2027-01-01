@@ -1342,6 +1342,8 @@ pub struct Session {
     offered: Option<Box<lines::PreparedLine>>,
     /// What the last roll-back had to say ([`Session::said_of_roll_back`]).
     roll_back_said: Option<String>,
+    /// What the last state brought back had to say ([`Session::told`]).
+    told: Option<held_releases::Told>,
     /// The extents worked out by the whole scan (every object looked at,
     /// no place index): for the tests comparing both ways.
     whole_scan: bool,
@@ -2438,6 +2440,7 @@ impl Session {
             places: None,
             offered: None,
             roll_back_said: None,
+            told: None,
             whole_scan: false,
             whole_only: false,
             sides: None,
@@ -5537,7 +5540,7 @@ pub mod branch_rights;
 mod branch_rights_tests;
 pub mod collab;
 pub mod country;
-mod held_releases;
+pub mod held_releases;
 #[cfg(test)]
 mod held_releases_tests;
 pub mod json;

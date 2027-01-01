@@ -814,6 +814,8 @@ impl NetHost {
             .expect("checked")
             .session
             .replica_of(&combined);
+        let places = &self.models[&code].places;
+        nr::keep_seen_rows(rights, &code, places, &mut replica.rows);
         replica.users = self.filter_users(rights, &code, std::mem::take(&mut replica.users));
         let time = self.models[&code].session.now().map_err(s)?;
         let offline = OfflineMeta {

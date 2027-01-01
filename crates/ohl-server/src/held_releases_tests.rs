@@ -14,7 +14,7 @@ use ohl_store_pg::library::LibraryCommand as L;
 use crate::client::{Incoming, Joined, NetJoin, join_network};
 use crate::library_tests::{DRAKE, wires};
 use crate::network::Probe;
-use crate::network_tests::{local, moved, net_options, test_network, test_network_of};
+use crate::network_tests::{add_user, local, moved, net_options, test_network, test_network_of};
 use crate::server::Server;
 use crate::{ClientMsg, Op, ServerMsg};
 
@@ -519,6 +519,260 @@ fn a_routes_pins_and_the_working_sets_follow_it() {
     assert_eq!(on_routes().1, std::slice::from_ref(&y));
     server.probe(Probe::Compare(a.clone())).unwrap();
     drop((boss, part));
+    server.stop();
+    drop(t);
+}
+
+/// What a state brought in says of the releases, the rows of a working set
+/// and an offline file name the routes and library entries their user may
+/// see; the others are counted, or not there.
+#[test]
+fn the_releases_are_told_to_who_may_see_them() {
+    use ohl_session::revision_releases::HeldAt;
+    use ohl_session::rights::{Scope, Subject};
+    use ohl_session::working_set::{Pick, WorkingSetSpec};
+    use ohl_store_pg::rights::RightsCommand;
+    let Some(t) = test_network_of("releases-seen", 240, true) else {
+        return;
+    };
+    let net = Network::connect(&t.url).unwrap();
+    let a = t.codes[0].clone();
+    let open = || Session::open_on(Box::new(net.store(&a).unwrap()), &a).unwrap();
+    let routes: Vec<String> = open().line().routes.iter().map(|r| r.id.clone()).collect();
+    let (x, y) = (routes[0].clone(), routes[1].clone());
+    let release = |tag: &str, text: String| {
+        let kind = "cables".to_owned();
+        let put = L::PutFile {
+            kind: kind.clone(),
+            file: "acsr.ohlw".into(),
+            text,
+            emergency: true,
+        };
+        net.library_command("admin", &put).unwrap();
+        let (tag, notes) = (tag.to_owned(), String::new());
+        let out = L::Release { kind, tag, notes };
+        net.library_command("admin", &out).unwrap();
+    };
+    release("P0", wires("1.108 in", "1.108 in", 0));
+    // Rita sees one route; Dora all of them, but not the wires.
+    let of_x = Scope {
+        route: Some(x.clone()),
+        ..Scope::line(&a)
+    };
+    add_user(&net, "rita", "designer", of_x);
+    add_user(&net, "dora", "designer", Scope::line(&a));
+    let deny = RightsCommand::Assign {
+        subject: Subject::User("dora".into()),
+        role: None,
+        deny: true,
+        scope: Scope {
+            library_kind: Some("cables".into()),
+            ..Scope::line(&a)
+        },
+        note: String::new(),
+    };
+    net.rights_command("admin", &deny).unwrap();
+    let server = Server::start_network(local("abcd2359"), net_options(&t.url)).unwrap();
+    let how = NetJoin::default();
+    let [boss, dora] = ["admin", "dora"]
+        .map(|u| join_network(&server.invitation_for(u), u, &how, &mut |_| {}).unwrap());
+    let mut id = 0;
+    let mut on = |j: &Joined, line: &str, op: Op| ask(j, &mut id, &a, line, op);
+    let pins = |route: Option<&str>| Op::UpdateLibraryPins {
+        kinds: vec!["cables".into()],
+        release: None,
+        route: route.map(str::to_owned),
+    };
+    let commit = |m: &str| Op::Commit { message: m.into() };
+    on(&boss, MAIN, pins(None));
+    release("P1", wires("1.120 in", "1.108 in", 0));
+    on(&boss, MAIN, pins(Some(&x)));
+    on(&boss, MAIN, pins(Some(&y)));
+    on(&boss, MAIN, commit("pinned"));
+    let shared = open().route_library_entries();
+    assert_eq!(shared.len(), 1);
+    assert_eq!(shared[0].routes.len(), 2, "{:?}", shared[0].routes);
+
+    // A replica, and what follows: the entry names her route alone.
+    let dir = crate::tests::temp("releases-seen");
+    let spec = WorkingSetSpec {
+        name: String::new(),
+        model: a.clone(),
+        picks: vec![Pick::Route { route: x.clone() }],
+    };
+    let with = |file: &str| NetJoin {
+        working_set: Some(spec.clone()),
+        file: Some(dir.join(file)),
+        ..NetJoin::default()
+    };
+    let part = dir.join("part.ohl");
+    let rita = join_network(
+        &server.invitation_for("rita"),
+        "rita",
+        &with("part.ohl"),
+        &mut |_| {},
+    )
+    .unwrap();
+    let of = |s: &Session| -> Vec<Vec<String>> {
+        (s.route_entries_kept().into_iter())
+            .map(|e| e.routes)
+            .collect()
+    };
+    let only_x = vec![vec![x.clone()]];
+    let mut copy = Session::open(&part).unwrap();
+    assert_eq!(of(&copy), only_x);
+    // Dora's is refused, in words that name nothing.
+    drop(dora);
+    let refused = join_network(
+        &server.invitation_for("dora"),
+        "dora",
+        &with("dora.ohl"),
+        &mut |_| {},
+    )
+    .err()
+    .expect("refused");
+    let named = |text: &str| {
+        ["acsr", DRAKE, "P1", "P2", "cables"]
+            .iter()
+            .any(|w| text.contains(w))
+    };
+    assert!(!named(&refused), "{refused}");
+    let dora = join_network(&server.invitation_for("dora"), "dora", &how, &mut |_| {}).unwrap();
+
+    // Exported (a part of her route that hangs on no other): the file and
+    // the list of its revision.
+    let parts: Vec<Pick> = {
+        let mut s = open();
+        let ends: Vec<(String, String, String)> = (s.line().sections.iter())
+            .filter_map(|w| {
+                let (from, to) = (w.points.first()?, w.points.last()?);
+                Some((w.id.clone(), from.structure.clone(), to.structure.clone()))
+            })
+            .collect();
+        let keys: Vec<_> = (ends.iter())
+            .map(|w| (ohl_session::Kind::Section, w.0.clone()))
+            .collect();
+        let of = s.object_routes(&keys);
+        (ends.into_iter().zip(of))
+            .filter(|(_, r)| r.len() == 1 && r.contains(&x))
+            .map(|((_, from, to), _)| Pick::Structures {
+                route: x.clone(),
+                from,
+                to,
+            })
+            .collect()
+    };
+    let out = dir.join("offline.ohl");
+    let mut whys = Vec::new();
+    for (n, pick) in parts.into_iter().enumerate().take(20) {
+        let spec = WorkingSetSpec {
+            picks: vec![pick],
+            ..spec.clone()
+        };
+        let id = 7000 + n as u64;
+        match crate::offline_tests::export_via(&rita, &mut Vec::new(), id, &spec, &out) {
+            Ok(_) => break,
+            Err(why) => whys.push(why),
+        }
+    }
+    assert!(out.exists(), "{whys:?}");
+    let file = Session::open_read_only(&out).unwrap();
+    let head = file.head_revision().unwrap().unwrap();
+    let held = file.releases_held(HeldAt::Revision(&head)).unwrap();
+    assert!(!held.now && of(&file) == only_x);
+    assert_eq!(held.entries[0].routes, only_x[0]);
+
+    // Branches of both, then other releases and a pylon moved on main.
+    for (who, name) in [(&rita, "of-rita"), (&boss, "of-boss")] {
+        let make = Op::CreateRouteBranch {
+            name: name.into(),
+            routes: vec![x.clone()],
+            from: MAIN.into(),
+            description: String::new(),
+        };
+        on(who, MAIN, make);
+    }
+    // (Who is denied a library kind works on no branch over routes, but on
+    // one over a working set.)
+    let make = Op::CreateWorkingSetBranch {
+        name: "of-dora".into(),
+        from: MAIN.into(),
+        routes: vec![x.clone()],
+        team: Vec::new(),
+    };
+    on(&dora, MAIN, make);
+    release("P2", wires("1.130 in", "1.108 in", 0));
+    // The other route's alone: nothing of it comes to Rita.
+    on(&boss, MAIN, pins(Some(&y)));
+    let mut follow = |until: &dyn Fn(&Session) -> bool| {
+        let started = Instant::now();
+        let mut names = String::new();
+        while !until(&copy) {
+            assert!(
+                started.elapsed() < crate::tests::WAIT,
+                "not there: {:?}",
+                of(&copy)
+            );
+            if let Some(Incoming::Msg(ServerMsg::Rows(r))) =
+                rita.link.recv_timeout(Duration::from_millis(20))
+            {
+                names += &serde_json::to_string(&r).unwrap();
+                crate::client::take_rows(&mut copy, "rita", &r).unwrap();
+            }
+        }
+        names
+    };
+    on(&boss, MAIN, pins(Some(&x)));
+    let version = |s: &Session| {
+        (s.route_entries_kept().first()).map(|e| (e.version.clone(), e.routes.clone()))
+    };
+    let new = open().route_library_entries()[0].version.clone();
+    let came = follow(&|s| version(s) == Some((new.clone(), only_x[0].clone())));
+    assert!(!came.contains(&format!("\"{y}\"")), "{came}");
+    let moved_on_x = {
+        let mut s = open();
+        let of_x = s.route_detail(&x).unwrap().structures;
+        let p = s.line().structure(&of_x[1].id).unwrap().position;
+        moved(&of_x[1].id, [p[0] + 0.5, p[1], p[2]])
+    };
+    on(&boss, MAIN, moved_on_x);
+    on(&boss, MAIN, commit("other releases"));
+
+    let mut bring = |who: &Joined, name: &str| {
+        let op = Op::BringInRouteBranch {
+            name: name.into(),
+            choices: Default::default(),
+        };
+        on(who, name, op).1.join("\n")
+    };
+    // Who sees all is told all.
+    let all = bring(&boss, "of-boss");
+    for w in [&x[..], &y, DRAKE, "acsr.ohlw", "release P2"] {
+        assert!(all.contains(w), "{w}: {all}");
+    }
+    assert!(!all.contains("not shown to you"), "{all}");
+    // Rita of her route, the other counted.
+    let hers = bring(&rita, "of-rita");
+    for w in [
+        &x[..],
+        DRAKE,
+        "acsr.ohlw",
+        "release P2",
+        "1 more, not shown to you",
+    ] {
+        assert!(hers.contains(w), "{w}: {hers}");
+    }
+    assert!(!hers.contains(&format!("oute {y}")), "{hers}");
+    // Dora: both counted, no file, entry, version or release.
+    let from = Op::BringIn {
+        from: MAIN.into(),
+        choices: Default::default(),
+    };
+    let none = on(&dora, "of-dora", from).1.join("\n");
+    assert!(none.contains("2 more, not shown to you"), "{none}");
+    assert!(!named(&none), "{none}");
+    server.probe(Probe::Compare(a.clone())).unwrap();
+    drop((boss, rita, dora));
     server.stop();
     drop(t);
 }

@@ -36,6 +36,7 @@ use ohl_session::rights::{
     BranchRef, HIDDEN_REFUSAL, Permission, Placement, RouteSettings, Target, UserRights,
     is_one_word, may_approve, names_id, words,
 };
+use ohl_session::working_set::Extent;
 use ohl_session::{Kind, Role, RoleSource, Session};
 use ohl_store_pg::library::LibraryState;
 
@@ -2020,6 +2021,128 @@ pub(crate) fn sanitise<'a>(
         format!("refused: {HIDDEN_REFUSAL}")
     } else {
         text.to_owned()
+    }
+}
+
+/// An object of a model as `rights` may hold it: a library entry of the
+/// routes' own names only the routes they may see. `false`: it is of none.
+fn seen_row(
+    rights: &UserRights,
+    line: &str,
+    places: &Places,
+    row: &mut ohl_session::working_set::Row,
+) -> bool {
+    if row.kind != Kind::Library || !ohl_session::country::is_route_entry_id(&row.id) {
+        return true;
+    }
+    let routes = row.value.get_mut("routes").and_then(|r| r.as_array_mut());
+    let Some(routes) = routes else {
+        return false;
+    };
+    routes.retain(|r| {
+        (r.as_str()).is_some_and(|r| sees(rights, line, Kind::Route, r, places.get(Kind::Route, r)))
+    });
+    !routes.is_empty()
+}
+
+/// `rows` (a replica's) as `rights` may hold them ([`seen_row`]).
+pub(crate) fn keep_seen_rows(
+    rights: &UserRights,
+    line: &str,
+    places: &Places,
+    rows: &mut Vec<ohl_session::working_set::Row>,
+) {
+    if !rights.sees_whole_line(line) {
+        rows.retain_mut(|r| seen_row(rights, line, places, r));
+    }
+}
+
+/// The routes' own library entries among the keys of `extent`.
+fn entries_in(extent: &Extent) -> impl Iterator<Item = &(Kind, String)> {
+    let from = (
+        Kind::Library,
+        ohl_session::country::ROUTE_ENTRY_PREFIX.to_owned(),
+    );
+    (extent.keep.range(from..))
+        .take_while(|(k, id)| *k == Kind::Library && ohl_session::country::is_route_entry_id(id))
+}
+
+/// What a replica made now holds (`sent`, of the objects as the model has
+/// them), as `rights` may hold them ([`seen_row`]).
+pub(crate) fn sent_seen(
+    rights: &UserRights,
+    line: &str,
+    (look, places): (&ohl_session::working_set::Look<'_>, &Places),
+    extent: &Extent,
+    sent: &mut BTreeMap<(Kind, String), u64>,
+) {
+    if rights.sees_whole_line(line) {
+        return;
+    }
+    for mut r in look.rows_of(entries_in(extent)) {
+        let key = (r.kind, r.id.clone());
+        if seen_row(rights, line, places, &mut r) {
+            sent.insert(key, ohl_session::working_set::object_hash(&r.value));
+        } else {
+            sent.remove(&key);
+        }
+    }
+}
+
+/// The rows of a replica holding `sent`, as `rights` may hold them
+/// ([`seen_row`]): the entries that change nothing of what it holds left
+/// out, one of no route seen any more taken back, and where a route came
+/// or went for it, the entries that name it given again.
+pub(crate) fn rows_seen(
+    rights: &UserRights,
+    line: &str,
+    (look, places): (&ohl_session::working_set::Look<'_>, &Places),
+    extent: &Extent,
+    sent: &BTreeMap<(Kind, String), u64>,
+    rows: &mut ohl_session::working_set::Rows,
+) {
+    if rights.sees_whole_line(line) {
+        return;
+    }
+    let is_entry =
+        |k: Kind, id: &str| k == Kind::Library && ohl_session::country::is_route_entry_id(id);
+    let route = |k: &(Kind, String)| k.0 == Kind::Route;
+    let came_or_went = rows.deletes.iter().any(route)
+        || (rows.puts.iter())
+            .any(|p| p.kind == Kind::Route && !sent.contains_key(&(Kind::Route, p.id.clone())));
+    let mut changed = came_or_went;
+    if came_or_went {
+        let named: BTreeSet<&str> = (rows.puts.iter())
+            .filter(|p| is_entry(p.kind, &p.id))
+            .map(|p| p.id.as_str())
+            .collect();
+        let more: Vec<&(Kind, String)> = entries_in(extent)
+            .filter(|(k, id)| !named.contains(id.as_str()) && sees(rights, line, *k, id, None))
+            .collect();
+        rows.puts.extend(look.rows_of(more));
+    }
+    let mut gone = Vec::new();
+    rows.puts.retain_mut(|r| {
+        if !is_entry(r.kind, &r.id) {
+            return true;
+        }
+        changed = true;
+        let key = (r.kind, r.id.clone());
+        let had = sent.get(&key);
+        if seen_row(rights, line, places, r) {
+            return had != Some(&ohl_session::working_set::object_hash(&r.value));
+        }
+        if had.is_some() {
+            gone.push(key);
+        }
+        false
+    });
+    if changed {
+        rows.deletes.extend(gone);
+        rows.deletes.sort();
+        rows.deletes.dedup();
+        rows.puts
+            .sort_by(|a, b| (a.kind, &a.id).cmp(&(b.kind, &b.id)));
     }
 }
 

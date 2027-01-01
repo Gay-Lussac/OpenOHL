@@ -429,6 +429,11 @@ A notice in `out_of_date` tells the same to who works on the route. Test:
 - **Who is told** sees the route and the library kind: the page, the window and
   the notice are filtered by the same two questions as the pins themselves. No
   entry is named.
+- **What a merge, a revert or a roll-back says of the releases** (2027-01-01, `Told::for_who`) names routes, library files, entries, versions and
+  releases: each is told only if the asker may see the route, the library kind and the entry. The others are counted (*2 more, not shown to
+  you*), and a route of theirs that is *NOT CHECKED* stays said. A merge's plan gives these notes only to who sees the whole line, and the lists
+  kept with the revisions leave the server only in a copy or an export of the whole line. Test: `the_releases_are_told_to_who_may_see_them`, with a designer of one route and one denied the
+  wires.
 - **Putting them back** is `update_route_pins` with the pins the route has:
   the same rule, audited, planned again at the act. It brings the entries of
   the line's other routes back too, each decided by the right to make that
@@ -609,6 +614,9 @@ No new message. After a change a working set is worked out again only as far as 
 - **Who sees an object sees all that it refers to** (a section's structures, the routes a structure names, …, all the way down): nothing in a copy
   names what the copy may not hold.
 - **An edit of an object taken away** is refused like that of any object out of sight, naming nothing; the member's own program, which held it, names it.
+- **A route's own library entry names only routes seen** (2027-01-01, `rows_seen`): the routes that hold it are in its row, and who does not see the
+  whole line gets those they may see; an entry of none of them is not in the copy. The same for an offline working set, and so for the
+  [list of releases](data-model.md#the-library-releases-routes-held-at-a-revision) in its file. Test: `the_releases_are_told_to_who_may_see_them`.
 - **The notice says how many** objects went, never which nor where to.
 - **Checked against the whole**: debug builds and tests work out every set of the model again after every change, whole and by looking at every object, and
   compare what it holds, the users told, the rows sent and the places kept; a difference refuses the change. Every object of the set is asked about for it,

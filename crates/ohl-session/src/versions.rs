@@ -2655,7 +2655,7 @@ impl Session {
                     false,
                     false,
                 )?;
-                s.say_releases(user, &mut a, note, &said)?;
+                s.say_releases(user, &mut a, note, said)?;
                 Ok(a)
             })?)
         };
@@ -2721,7 +2721,7 @@ impl Session {
                 false,
                 false,
             )?;
-            s.say_releases(user, &mut a, note, &said)?;
+            s.say_releases(user, &mut a, note, said)?;
             Ok(a)
         })?;
         Ok((Some(applied), false))

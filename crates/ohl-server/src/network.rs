@@ -2091,6 +2091,7 @@ impl NetHost {
             rows.deletes.extend(taken.into_iter().cloned());
             rows.deletes.sort();
         }
+        nr::rows_seen(rights, code, (&look, places), extent, sent, rows);
         // The working set: what the replica holds of it with these rows.
         if own && rows.wanted.is_none() {
             rows.wanted = Some(extent.wanted.iter().cloned().collect());
@@ -2335,7 +2336,9 @@ impl NetHost {
                 };
                 let m = self.models.get_mut(&spec.model).expect("checked");
                 let users = m.session.extent_users(&extent);
-                let sent = m.session.hashes_of(&extent.keep);
+                let mut sent = m.session.hashes_of(&extent.keep);
+                let look = m.session.look();
+                nr::sent_seen(&rights, &spec.model, (&look, &m.places), &extent, &mut sent);
                 let users = self.filter_users(&rights, &spec.model, users);
                 keep(
                     &mut self.stats.replica_ms,
@@ -2610,6 +2613,7 @@ impl NetHost {
             .get_mut(&code)
             .ok_or_else(|| format!("the network has no line {code}"))?;
         let mut replica = m.session.replica_of(&ws.extent);
+        nr::keep_seen_rows(rights, &code, &m.places, &mut replica.rows);
         replica.users = self.filter_users(rights, &code, std::mem::take(&mut replica.users));
         keep(
             &mut self.stats.replica_ms,
@@ -3134,10 +3138,14 @@ impl NetHost {
                 Some(r) => self.filter_users(r, code, users),
                 None => users,
             };
-            let rows = ohl_session::working_set::Rows {
+            let mut rows = ohl_session::working_set::Rows {
                 users: (users != ws.users).then(|| users.clone()),
                 ..rows
             };
+            if let (Some(r), Some(m)) = (&rights, self.models.get_mut(code)) {
+                let look = m.session.look();
+                nr::rows_seen(r, code, (&look, &m.places), &extent, &ws.sent, &mut rows);
+            }
             out.insert(
                 id,
                 FedWhole {
@@ -4098,6 +4106,7 @@ impl NetHost {
             }
             other => other,
         };
+        session.nothing_told();
         // A revision keeps the names of the releases its routes are pinned to.
         if !matches!(op, Op::Do { .. } | Op::Undo | Op::Redo) {
             match self.net.route_pins(code) {
@@ -4426,27 +4435,41 @@ impl NetHost {
         if let Some(text) = self.aside_words(code, rights) {
             self.push(client, None, None, Some(ServerMsg::Notice { text }));
         }
-        let said = match op {
-            // (Of whichever branch.)
-            Op::RollBackLine { .. } => {
-                (self.models.get(code)).and_then(|m| m.session.said_of_roll_back())
-            }
-            Op::Merge { .. }
-            | Op::MergeReview { .. }
-            | Op::MergeRouteBranch { .. }
-            | Op::Revert { .. }
-            | Op::BringIn { .. } => applied.and_then(|a| a.notice.as_deref()),
-            _ => None,
-        };
-        let Some(said) = said.map(str::to_owned) else {
+        // (Of whichever branch.)
+        let Some(m) = self.models.get(code) else {
             return;
         };
-        let text = if self.sanitise(rights, &said) == said {
-            said
-        } else {
-            "it reaches routes you may not see: what it says of them is in the log".to_owned()
+        let Some(told) = m.session.told() else {
+            return;
         };
-        self.push(client, None, None, Some(ServerMsg::Notice { text }));
+        let text = if rights.sees_whole_line(code) {
+            told.whole()
+        } else {
+            let sees = ohl_session::held_releases::Sees {
+                route: &|r| nr::sees(rights, code, Kind::Route, r, m.places.get(Kind::Route, r)),
+                kind: &|k| admin_pins::sees_kind(rights, code, k),
+                entry: &|kind, file, entry| {
+                    let entry = Target::Library {
+                        line: code,
+                        kind,
+                        file,
+                        entry: Some(entry),
+                    };
+                    rights.allows(Permission::See, &entry)
+                },
+            };
+            let rest = told.rest().map(|r| match self.sanitise(rights, r) == r {
+                true => r,
+                false => "it reaches routes you may not see: what it says of them is in the log",
+            });
+            let all: Vec<String> = (told.for_who(&sees).into_iter())
+                .chain(rest.map(str::to_owned))
+                .collect();
+            (!all.is_empty()).then(|| all.join("\n"))
+        };
+        if let Some(text) = text {
+            self.push(client, None, None, Some(ServerMsg::Notice { text }));
+        }
     }
 
     /// Tells the owners of the routes log entry `seq` of model `code` made

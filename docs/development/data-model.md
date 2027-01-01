@@ -5409,7 +5409,7 @@ version — as a `model_object` row of kind `library`:
 | id | `route:KIND/FILE#ENTRY@VERSION16` (`country::route_entry_id`) |
 | `kind`, `file`, `entry`, `version` | the library kind, the release's file it is in, its id and its version (`country::version_of`, SHA-256 of its values written canonically) |
 | `text` | a file holding that entry alone (`country::only_entry` of the release's file: its header kept) |
-| `routes` | the routes whose set holds it, sorted |
+| `routes` | the routes whose set holds it, sorted; in a working set from a network, those its user may see |
 
 An entry a route's release holds at the model's version is not stored
 (the model's file holds it). The rows carry no `name`: they are never

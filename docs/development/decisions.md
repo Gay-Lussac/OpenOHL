@@ -68,6 +68,8 @@ No step of a file format, the database schema or the protocol.
 - **A merge, a revert and a roll-back** still leave the releases to the pins. What the state held otherwise is named; where it held the same, nothing is said.
 - **A release changed and nothing else** is something to commit, and shown as not committed: else a tag set then would name the release before. A program from before, joined to a
   hosted project, cannot repeat such a commit: it stops, says so and joins again.
+- **On a network** (2027-01-01) the notice after a merge, a revert or a roll-back names the routes, entries and releases its reader may see and counts the
+  others; a route's own library entry in a working set or an offline file names the routes its user may see.
 - **Not in it:** a branch's page (*What it changes*) and the comparison of two branches list no release changed.
 
 ## 2026-12-31 (a field over its limit: red, counted and said)

@@ -174,7 +174,8 @@ bundle imported — therefore leaves the routes on the
 releases they hold **now**. Where it held others, that is said before (in the merge's or revert's
 window), with the result and in the log (*The library releases of their own that route R holds stay as
 they are now, not as what is brought in had them*), with each entry that
-differs. Of a revision made by a version before 2026-12-31, which does not keep
+differs. On a network the routes and library entries you may not see are counted, not named
+(*2 more, not shown to you*). Of a revision made by a version before 2026-12-31, which does not keep
 them, only that they stay is said. A branch made from a tag or an older revision starts with those
 the branch worked on holds. To go back to an earlier release, choose it for the
 route again.
