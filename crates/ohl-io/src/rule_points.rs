@@ -144,6 +144,11 @@ impl Beside {
         let k = (self.of.get(id)).ok_or_else(|| format!("{id}: no spans to read points along"))?;
         Ok((*k, &self.groups[*k]))
     }
+
+    /// The chords of each group.
+    pub fn groups(&self) -> &[Vec<Vec<[f64; 2]>>] {
+        &self.groups
+    }
 }
 
 /// The points of a run: every position is checked against them. The point

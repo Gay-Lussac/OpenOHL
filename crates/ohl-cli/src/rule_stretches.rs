@@ -34,6 +34,7 @@ use ohl_io::rule_points::{self, Beside, ReadLimit, RunPoints, Unfinished};
 use ohl_line::Line;
 use ohl_line::jumper::JumperShape;
 use ohl_line::solve::SectionShape;
+use ohl_thermal::limit::AtHand;
 use ohl_weather::WeatherCase;
 
 use crate::clearance_run::{
@@ -376,10 +377,12 @@ fn read(p: &mut Prepared, line: &Line, reading: &Reading) -> Result<Option<Strin
     }
 }
 
-/// The points of the rules for a search that goes from section to section
-/// (`ohl thermal`): those held, or, where they are more, those along the
-/// section searched, read as it comes up; as OHL-Design's temperature window
-/// takes them. The results are those of every point held.
+/// The points of the rules and the ground for a search that goes from section
+/// to section (`ohl thermal`): the points held, or, where they are more, those
+/// along the section searched, read as it comes up; as OHL-Design's
+/// temperature window takes them. A ground in pieces likewise, the sections
+/// in the order of a walk along them ([`EachSection::place`]). The results are
+/// those of every point held and the ground made at once.
 ///
 /// Expected cost: a reading of the points along each pair of ends, about a
 /// second per 10⁷; the phases between the same two structures share one.
@@ -388,17 +391,63 @@ fn read(p: &mut Prepared, line: &Line, reading: &Reading) -> Result<Option<Strin
 /// the search ends with it.
 pub struct EachSection<'p> {
     prepared: &'p Prepared,
+    beside: Beside,
     /// None: they are held.
-    read: Option<(RefCell<RunPoints<'p>>, Beside)>,
+    read: Option<RefCell<RunPoints<'p>>>,
+    /// None: the ground is made at once.
+    ground: Option<OnGround>,
+}
+
+/// The ground along the section searched.
+struct OnGround {
+    walk: RefCell<Walk>,
+    /// The place of each group of sections ([`Beside`]) in the walk, and the
+    /// piece under its middle.
+    places: Vec<(usize, ohl_terrain::pieces::Key)>,
+    /// How often a piece was asked for and could not be made before.
+    failures: usize,
+}
+
+impl OnGround {
+    /// That of `prepared` (none: made at once) along `beside`.
+    fn of(prepared: &Prepared, beside: &Beside) -> Option<Self> {
+        let (terrain, counts) = (prepared.ground.as_ref()?, prepared.counts.clone()?);
+        let most = (prepared.cloud.as_ref())
+            .and_then(|c| c.held_ground)
+            .unwrap_or(ground_walk::HELD);
+        let middles: Vec<_> = (beside.groups().iter())
+            .map(|chords| {
+                let chord = chords.iter().find(|c| !c.is_empty());
+                let middle = chord.map_or([0.0; 2], |c| {
+                    let (a, b) = (c[(c.len() - 1) / 2], c[c.len() / 2]);
+                    [0, 1].map(|i| (a[i] + b[i]) / 2.0)
+                });
+                ohl_terrain::pieces::key_of(middle[0], middle[1])
+            })
+            .collect();
+        let order = ground_walk::order(&middles.iter().copied().collect());
+        let places = (middles.into_iter())
+            .map(|key| (order.iter().position(|k| *k == key).unwrap_or(0), key))
+            .collect();
+        Some(Self {
+            walk: RefCell::new(Walk::new(terrain, counts, most)),
+            places,
+            failures: ohl_terrain::pieces::failures().0,
+        })
+    }
 }
 
 impl<'p> EachSection<'p> {
     /// Those of `prepared` for the sections of `line`.
     pub fn of(prepared: &'p Prepared, line: &Line) -> Result<Self, String> {
+        let beside = Beside::of(line);
+        let ground = OnGround::of(prepared, &beside);
         if !prepared.in_stretches() {
             return Ok(Self {
                 prepared,
+                beside,
                 read: None,
+                ground,
             });
         }
         let cloud = (prepared.cloud.as_ref()).ok_or("more points than are held, and no cloud")?;
@@ -415,16 +464,48 @@ impl<'p> EachSection<'p> {
         .along_each(cloud.read);
         Ok(Self {
             prepared,
-            read: Some((RefCell::new(points), Beside::of(line))),
+            beside,
+            read: Some(RefCell::new(points)),
+            ground,
         })
     }
 
-    /// Section `id` is searched next.
-    pub fn next(&self, id: &str) -> Result<(), String> {
-        let Some((points, beside)) = &self.read else {
+    /// The place of section `id` in the order they are searched in.
+    pub fn place(&self, id: &str) -> usize {
+        match (&self.ground, self.beside.along(id)) {
+            (Some(ground), Ok((k, _))) => ground.places[k].0,
+            _ => 0,
+        }
+    }
+
+    /// Section `id` is searched next: what is at hand for it.
+    pub fn next(&self, id: &str) -> Result<AtHand, String> {
+        self.points_along(id)?;
+        let Some(on) = &self.ground else {
+            return Ok(AtHand::default());
+        };
+        let Some(cloud) = &self.prepared.cloud else {
+            return Err("a ground in pieces, and no point cloud".into());
+        };
+        let (k, chords) = self.beside.along(id)?;
+        // (The ground is read no farther than so beside the chords; and the
+        // look for where it ends goes by squares.)
+        let boxes = ground_walk::beside(chords, cloud.read + 100.0);
+        let mut walk = on.walk.borrow_mut();
+        if walk.at(on.places[k].1, &boxes, &[]) {
+            cloud.as_it_was.still()?;
+        }
+        Ok(AtHand {
+            ground: Some(walk.ground().clone()),
+            not_had: walk.why_not(&boxes).map(str::to_owned),
+        })
+    }
+
+    fn points_along(&self, id: &str) -> Result<(), String> {
+        let Some(points) = &self.read else {
             return Ok(());
         };
-        let (key, chords) = beside.along(id)?;
+        let (key, chords) = self.beside.along(id)?;
         points.borrow_mut().beside(
             key,
             chords,
@@ -445,15 +526,22 @@ impl<'p> EachSection<'p> {
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<(), String> {
         match &self.read {
-            Some((points, _)) => points.borrow().feed(classes, visit),
+            Some(points) => points.borrow().feed(classes, visit),
             None => self.prepared.feed_points(classes, visit),
         }
     }
 
-    /// Refused where points were imported or changed since the first reading.
+    /// Refused where points were imported or changed since the first reading,
+    /// or where a piece of the ground beyond those at hand could not be made.
     pub fn whole(&self) -> Result<(), String> {
-        match (&self.read, &self.prepared.cloud) {
-            (Some(_), Some(cloud)) => cloud.as_it_was.still(),
+        if let Some(on) = &self.ground {
+            let (failed, why) = ohl_terrain::pieces::failures();
+            if failed > on.failures {
+                return Err(format!("a part of the ground could not be made: {why}"));
+            }
+        }
+        match &self.prepared.cloud {
+            Some(cloud) if self.read.is_some() || self.ground.is_some() => cloud.as_it_was.still(),
             _ => Ok(()),
         }
     }

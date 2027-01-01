@@ -185,6 +185,25 @@ pub fn order(places: &BTreeSet<Key>) -> Vec<Key> {
     out
 }
 
+/// Boxes in plan around `chords`, `far` m beside them.
+pub fn beside(chords: &[Vec<[f64; 2]>], far: f64) -> Vec<Box2> {
+    let mut out = Vec::new();
+    for (a, b) in chords.iter().flat_map(|c| c.iter().zip(c.iter().skip(1))) {
+        // (In parts: the box of a long span across the map holds much that is
+        // far from it.)
+        let n = ((b[0] - a[0]).hypot(b[1] - a[1]) / 100.0).ceil().max(1.0);
+        let at = |k: f64| [0, 1].map(|i| a[i] + (b[i] - a[i]) * k / n);
+        out.extend((0..n as usize).map(|k| {
+            let (p, q) = (at(k as f64), at(k as f64 + 1.0));
+            (
+                [0, 1].map(|i| p[i].min(q[i]) - far),
+                [0, 1].map(|i| p[i].max(q[i]) + far),
+            )
+        }));
+    }
+    out
+}
+
 /// The piece under the middle of a span or jumper, by its wire in plan.
 pub fn middle(points: &[[f64; 3]]) -> Key {
     match (points.first(), points.last()) {

@@ -1019,7 +1019,7 @@ cargo run --release -p ohl-cli -- line LINE.ohl.json --lidar TILES_DIR \
 #### A long line, every ground point
 
 Since 2027-01-01, in active development (not approved yet). With a point cloud
-stored in a project, the ground of `ohl line` is made in
+stored in a project, the ground of `ohl line` and of `ohl thermal` is made in
 [pieces of 1 km](../theory/terrain.md#the-ground-in-pieces), each when the
 spans near it are checked, and let go when it is far behind. Every clearance,
 every span without ground and every row are the same to the last digit as with
@@ -1035,7 +1035,8 @@ has:
   some 330 bytes a point, 9.6 GB and about 70 GB.
 - **Time:** the pieces are made on every core: 44 s with 24 million points
   (at once 32 s), 12 minutes with 224 million. `--thin 1` takes as long as
-  before, and 2 GB.
+  before, and 2 GB. `ohl thermal clearance-limit` goes from section
+  to section: 24 million points in 3.7 GB (at once 8.7), a tenth slower.
 - **A piece that cannot be made** (the file cannot be read there): every span
   near it is said as *NOT CHECKED, NOT ON THE SAFE SIDE* with the reason, in
   the list and in the CSV, and the exit status is 3 where nothing else is

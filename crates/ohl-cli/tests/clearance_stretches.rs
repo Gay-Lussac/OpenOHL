@@ -483,3 +483,38 @@ fn the_ground_in_pieces_gives_what_the_ground_made_at_once_does() {
         }
     }
 }
+
+/// `ohl thermal` likewise: each section against the ground along it, the
+/// sections searched in the order of a walk and given in the line's; with the
+/// trees governing, and the ground alone.
+#[test]
+fn the_temperature_limits_are_those_of_the_ground_made_at_once() {
+    let dir = folder("thermal-pieces");
+    let scan = format!("{}#scan", dir.join("scan.ohl").display());
+    let cloud = ["--pointcloud", &scan];
+    let limit = ["clearance-limit", "--max-temp", "120", "--case"];
+    let check = ["clearance-check", "--current", "900", "--case"];
+    let at_once = usize::MAX.to_string();
+    for (until, governs) in [("Trees by FE", ",Trees,"), ("Trees", ",Ground,")] {
+        let rules = RULES.split(&format!("[[rule]]\nname = \"{until}\"")).next();
+        std::fs::write(dir.join("r.ohlr"), rules.unwrap()).unwrap();
+        for (of, case) in [(limit, "hot"), (limit, "wind"), (check, "hot")] {
+            for choice in [&[][..], &["--thin", "1"], &["--corridor", "12"]] {
+                let with = |held: &str, points: usize| {
+                    let more = [&of[..], &[case], choice, &["--held-ground", held]].concat();
+                    thermal(&dir, cloud, points, &more)
+                };
+                let want = with(&at_once, usize::MAX);
+                assert!(want.1.contains(" triangles"), "{}", want.1);
+                assert!(want.2.contains(governs), "{}", want.2);
+                let want = but_the_ground(want);
+                for (held, points) in [("0", usize::MAX), ("1500000000", 100)] {
+                    let got = with(held, points);
+                    assert!(got.1.contains(" pieces of 1 km"), "{}", got.1);
+                    let got = but_the_ground(got);
+                    assert!(got == want, "{case}, {choice:?}, {held}: {}", got.1);
+                }
+            }
+        }
+    }
+}

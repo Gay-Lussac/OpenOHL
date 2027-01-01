@@ -18,6 +18,8 @@ Built, in active development (not approved yet). [Guide](../user-guide/terrain.m
   piece is then made 1.03 times; with less, more often). Made side by side: from 5 million points at most (8 million: a tenth faster, 1.4 GB more).
 - **Measured:** 24 million ground points: 44 s and 7.6 GB, at once 32 s and 9.6 GB; 224 million: 12 minutes and 8.0 GB. What is printed and every row are the same to the byte, with every point and with
   `--thin 1`, in one case and in three, and with pieces let go and made again; but for the line that says how the ground was made, which gives its points and pieces, no triangles.
+- **`ohl thermal`** likewise (`clearance-limit`, `clearance-check`): it searches section by section, now in the order of the ground, and gives them in the line's. 24 million ground points: 3.7 GB instead of
+  8.7, a tenth slower; the same to the byte.
 - **A piece that cannot be made** names every span near it as not checked, with the reason. Points changed meanwhile end the run, as before.
 - **At once as before:** files, `--terrain`, longest sides above 256 m, and runs that draw the ground; above 30 million points they say the memory first and go on.
 - **Found beside it:** three ground points or more on one straight line were an error that ended the run; where the pieces are made along the line, the spans there are said to have no ground under them.

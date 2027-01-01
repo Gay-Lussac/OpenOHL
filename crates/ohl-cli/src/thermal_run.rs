@@ -169,6 +169,11 @@ pub struct TargetArgs {
     /// read again along each section, with the same results.
     #[arg(long, hide = true, default_value_t = ohl_io::rule_points::STRETCH)]
     pub(crate) held_points: usize,
+    /// How much memory, in bytes, the pieces of the LiDAR ground made along
+    /// the sections may take before those farthest away are let go, with the
+    /// same results (the largest number: the ground made at once).
+    #[arg(long, hide = true, default_value_t = ohl_io::ground_walk::HELD)]
+    pub(crate) held_ground: usize,
     /// Only the sections on this route, by id (repeatable; with
     /// `--alignment`: on either): only they are solved, and the points and
     /// the ground read along them. An id the line does not have is refused.
@@ -504,7 +509,7 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             project: crate::project::is_project(&a.file).then_some(a.file.as_path()),
             scope: scope.clone(),
             whole_ground: false,
-            held_ground: None,
+            held_ground: crate::clearance_run::in_pieces(a.held_ground),
             held: a.held_points,
             time_limit: None,
         },
@@ -627,12 +632,14 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
     let mut feed =
         |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| points.feed(classes, visit);
     let mut at_section = |id: &str| points.next(id);
+    let order = |id: &str| points.place(id);
     let mut targets = Targets {
         ground: prepared.ground.as_ref(),
         surfaces: &surfaces,
         point_classes: prepared.point_classes(),
         points: prepared.has_points.then_some(&mut feed as _),
         at_section: Some(&mut at_section),
+        order: Some(&order),
         gaps: prepared.gaps.as_ref(),
     };
     let started = std::time::Instant::now();
@@ -907,12 +914,14 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
     let mut feed =
         |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| points.feed(classes, visit);
     let mut at_section = |id: &str| points.next(id);
+    let order = |id: &str| points.place(id);
     let mut targets = Targets {
         ground: prepared.ground.as_ref(),
         surfaces: &surfaces,
         point_classes: prepared.point_classes(),
         points: prepared.has_points.then_some(&mut feed as _),
         at_section: Some(&mut at_section),
+        order: Some(&order),
         gaps: prepared.gaps.as_ref(),
     };
     let started = std::time::Instant::now();
@@ -1123,6 +1132,7 @@ mod tests {
             max_edge: 50.0,
             thin: None,
             held_points: ohl_io::rule_points::STRETCH,
+            held_ground: ohl_io::ground_walk::HELD,
             routes: Vec::new(),
             alignments: Vec::new(),
             csv,

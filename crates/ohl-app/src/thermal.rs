@@ -39,7 +39,9 @@ use ohl_clearance::{CheckScope, Rule, Target};
 use ohl_core::budget::CancelToken;
 use ohl_line::local::Purpose;
 use ohl_reports::thermal_limit::Drawn;
-use ohl_thermal::limit::{Governing, Limit, LimitOptions, SectionCheck, SectionLimit, Targets};
+use ohl_thermal::limit::{
+    AtHand, Governing, Limit, LimitOptions, SectionCheck, SectionLimit, Targets,
+};
 use ohl_thermal::sections::{Conductors, Current, RatedAs, SectionHeat};
 use ohl_thermal::{AmbientCases, Method};
 use ohl_weather::WeatherCase;
@@ -993,7 +995,8 @@ impl ThermalWindow {
                             cancel: &token,
                             progress: None,
                         },
-                    )
+                    )?;
+                    Ok(AtHand::default())
                 };
                 let named = named.read();
                 let surfaces: Vec<(String, &ohl_terrain::Terrain)> =
@@ -1004,6 +1007,7 @@ impl ThermalWindow {
                     point_classes: &classes,
                     points: any.then_some(&mut feed as _),
                     at_section: Some(&mut at_section),
+                    order: None,
                     gaps: gaps.as_ref(),
                 };
                 let mut answer = run(&mut targets);

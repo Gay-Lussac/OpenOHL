@@ -47,6 +47,7 @@ fn run_on(line: Line, required: f64) -> Run {
         point_classes: &[],
         points: None,
         at_section: None,
+        order: None,
         gaps: None,
     };
     let limits = clearance_limits(
@@ -171,6 +172,7 @@ fn the_report_holds_the_searchs_limits_as_they_are() {
             point_classes: &[],
             points: None,
             at_section: None,
+            order: None,
             gaps: None,
         };
         let at = [(section.clone(), t)];

@@ -261,24 +261,58 @@ pub struct Targets<'a> {
     #[allow(clippy::type_complexity)]
     pub points:
         Option<&'a mut dyn FnMut(&[u8], &mut dyn FnMut(f64, f64, f64, u8)) -> Result<(), String>>,
-    /// Hears the section searched next before its points are asked for:
-    /// who does not hold every point can have those along it at hand (none:
-    /// not told). An error ends the search.
+    /// Hears the section searched next before its points and its ground are
+    /// asked for: who does not hold all of them can have those along it at
+    /// hand (none: not told). An error ends the search.
     #[allow(clippy::type_complexity)]
-    pub at_section: Option<&'a mut dyn FnMut(&str) -> Result<(), String>>,
+    pub at_section: Option<&'a mut dyn FnMut(&str) -> Result<AtHand, String>>,
+    /// The place of each section in the order they are searched in, for who
+    /// has only a part of the ground at hand (none: the line's). What is found
+    /// is given in the line's order all the same.
+    #[allow(clippy::type_complexity)]
+    pub order: Option<&'a dyn Fn(&str) -> usize>,
     /// Where the point cloud has no points along the line (none: not
     /// known, nothing said).
     pub gaps: Option<&'a Gaps>,
 }
 
+/// What is at hand for the section searched next ([`Targets::at_section`]).
+#[derive(Debug, Clone, Default)]
+pub struct AtHand {
+    /// The ground with all its parts near the section (none:
+    /// [`Targets::ground`]).
+    pub ground: Option<Terrain>,
+    /// Why not all the ground near it could be had: no limit is given for the
+    /// section, nor a clearance.
+    pub not_had: Option<String>,
+}
+
 impl Targets<'_> {
-    /// Section `id` is searched next.
-    fn searched(&mut self, id: &str) -> Result<(), String> {
+    /// What is at hand for section `id`, searched next.
+    fn searched(&mut self, id: &str) -> Result<AtHand, String> {
         match &mut self.at_section {
             Some(hear) => hear(id),
-            None => Ok(()),
+            None => Ok(AtHand::default()),
         }
     }
+
+    /// `of`, each with its section's id, in the order they are searched in.
+    fn in_order<T>(&self, mut of: Vec<(&str, T)>) -> Vec<T> {
+        if let Some(place) = self.order {
+            of.sort_by_key(|(id, _)| place(id));
+        }
+        of.into_iter().map(|(_, t)| t).collect()
+    }
+}
+
+/// What a section says for which not all the ground could be had.
+fn not_had(why: &str) -> String {
+    format!(
+        "{}: the ground near it could not all be made from the LiDAR points ({why}); its wires \
+         can be nearer to the ground than required at any temperature: run the search again with \
+         the point cloud at hand; if it says so again, give a survey or a terrain surface",
+        ohl_clearance::not_checked::MARK
+    )
 }
 
 /// The rules checked (ground and points, applying to `case`), with their
@@ -304,6 +338,8 @@ struct Search<'s, 'a> {
     classes: Vec<Vec<u8>>,
     voltages: Vec<Option<ohl_line::electrical::Potential>>,
     targets: &'s mut Targets<'a>,
+    /// What is at hand for the section searched.
+    at_hand: AtHand,
     checked_any: bool,
     /// The notes of every section ([`SectionLimit::notes`]).
     notes: Vec<String>,
@@ -378,6 +414,9 @@ impl Search<'_, '_> {
         run: &mut Run,
         solves: &mut u32,
     ) -> Result<Option<Governing>, String> {
+        if let Some(why) = &self.at_hand.not_had {
+            return Err(not_had(why));
+        }
         run.step().map_err(|e| e.to_string())?;
         *solves += 1;
         let mut case = self.base.clone();
@@ -387,6 +426,7 @@ impl Search<'_, '_> {
             ohl_clearance::implausible::real_alone(self.line, section, self.library, &case, shape)?;
         let wires = ohl_clearance::wires_of(self.line, &[shape], &[]);
         let points = self.targets.points.as_mut().map(|f| &mut **f as _);
+        let ground = self.at_hand.ground.as_ref().or(self.targets.ground);
         let checks = ohl_clearance::check_case(
             &self.rules,
             &case.name,
@@ -394,7 +434,7 @@ impl Search<'_, '_> {
             CaseTargets {
                 voltages: &self.voltages,
                 other_voltages: &[],
-                ground: self.targets.ground,
+                ground,
                 surfaces: self.targets.surfaces,
                 point_classes: &self.classes,
                 points,
@@ -409,7 +449,7 @@ impl Search<'_, '_> {
                 &self.rules,
                 &checks,
                 &|_| true,
-                self.targets.ground,
+                ground,
                 self.targets.surfaces,
                 self.targets.gaps,
                 &Budget::new(),
@@ -451,6 +491,14 @@ impl Search<'_, '_> {
             }
         }
         Ok(worst)
+    }
+
+    /// Has what is needed of section `id`, searched next, at hand.
+    fn turn_to(&mut self, id: &str) -> Result<(), String> {
+        // (What was at hand let go before more is made.)
+        self.at_hand = AtHand::default();
+        self.at_hand = self.targets.searched(id)?;
+        Ok(())
     }
 
     fn section(
@@ -573,11 +621,12 @@ pub fn clearance_limits_of(
     let mut run = budget.start();
     let n = crate::sections::ratings(line, only);
     let mut done = 0;
-    let mut out: Vec<SectionLimit> = Vec::with_capacity(n);
+    // (With its place: the reading and the section's there.)
+    let mut out: Vec<([usize; 2], SectionLimit)> = Vec::with_capacity(n);
     let ways = ways_of(line);
     let mut place: HashMap<String, usize> = HashMap::new();
     // Each section in each way it is rated, the lowest limit kept.
-    for reading in &readings(line, only) {
+    for (r, reading) in readings(line, only).iter().enumerate() {
         let read = &*reading.line;
         let mut search = Search::new(read, library, base, rules, targets)?;
         // (The line's lookups made once, not once per solve.)
@@ -585,22 +634,26 @@ pub fn clearance_limits_of(
             let of = |s: &&ohl_line::Section| {
                 only.is_none_or(|o| o.contains(&s.id)) && reading.takes(&s.id)
             };
-            for section in read.sections.iter().filter(of) {
+            let those = (read.sections.iter().enumerate())
+                .filter(|(_, s)| of(s))
+                .map(|(k, s)| (s.id.as_str(), (k, s)))
+                .collect();
+            for (k, section) in search.targets.in_order(those) {
                 let Some(way) = ways.get(&section.id).and_then(|w| reading.way(w)) else {
                     continue;
                 };
                 progress(done, n);
                 done += 1;
-                search.targets.searched(&section.id)?;
+                search.turn_to(&section.id)?;
                 let limit = search.section(section, way, options, &mut run);
                 if !search.checked_any && limit.result.is_ok() {
                     return Err(NOTHING_CHECKED.to_owned());
                 }
                 match place.get(&limit.section) {
-                    Some(&k) if reading.set.is_some() => out[k].or_lower(limit),
+                    Some(&n) if reading.set.is_some() => out[n].1.or_lower(limit),
                     _ => {
                         place.insert(limit.section.clone(), out.len());
-                        out.push(limit);
+                        out.push(([r, k], limit));
                     }
                 }
             }
@@ -608,7 +661,8 @@ pub fn clearance_limits_of(
         })?;
     }
     progress(n, n);
-    Ok(out)
+    out.sort_by_key(|(at, _)| *at);
+    Ok(out.into_iter().map(|(_, limit)| limit).collect())
 }
 
 /// The ways each section of `line` is rated ([`rated_as`]), by its id.
@@ -804,16 +858,18 @@ pub fn clearance_at(
         .map(|r| temperatures.iter().filter(|(id, _)| r.takes(id)).count())
         .sum();
     let mut done = 0;
-    let mut out: Vec<SectionCheck> = Vec::with_capacity(temperatures.len());
+    let mut out: Vec<(usize, SectionCheck)> = Vec::with_capacity(temperatures.len());
+    let mut place: HashMap<usize, usize> = HashMap::new();
     // As [`clearance_limits_of`]: in each way, the least margin kept.
     for reading in &readings {
         let read = &*reading.line;
         let mut search = Search::new(read, library, base, rules, targets)?;
         ohl_line::lookups::indexed(read, Some(library), || {
-            for (k, (id, t)) in temperatures.iter().enumerate() {
-                if !reading.takes(id) {
-                    continue;
-                }
+            let those = (temperatures.iter().enumerate())
+                .filter(|(_, (id, _))| reading.takes(id))
+                .map(|(k, (id, t))| (id.as_str(), (k, id, t)))
+                .collect();
+            for (k, id, t) in search.targets.in_order(those) {
                 progress(done, n);
                 done += 1;
                 let section = read.sections.iter().find(|s| &s.id == id);
@@ -821,7 +877,7 @@ pub fn clearance_at(
                 let (Some(section), Some(way)) = (section, way) else {
                     return Err(format!("no section {id}"));
                 };
-                search.targets.searched(id)?;
+                search.turn_to(id)?;
                 let mut solves = 0;
                 search.looked = None;
                 let result = if t.is_finite() {
@@ -841,17 +897,20 @@ pub fn clearance_at(
                     not_checked: search.left_out(),
                     notes: Vec::new(),
                 };
-                if reading.set.is_none() {
-                    out.push(check);
-                } else {
-                    out[k].or_nearer(check);
+                match place.get(&k) {
+                    Some(&n) if reading.set.is_some() => out[n].1.or_nearer(check),
+                    _ => {
+                        place.insert(k, out.len());
+                        out.push((k, check));
+                    }
                 }
             }
             Ok(())
         })?;
     }
     progress(n, n);
-    Ok(out)
+    out.sort_by_key(|(k, _)| *k);
+    Ok(out.into_iter().map(|(_, check)| check).collect())
 }
 
 impl SectionCheck {
@@ -943,6 +1002,7 @@ impl<'s, 'a> Search<'s, 'a> {
             classes,
             voltages,
             targets,
+            at_hand: AtHand::default(),
             checked_any: false,
             notes,
             other_cases,
@@ -976,6 +1036,7 @@ mod tests {
         let rules = RuleSet::ground(required).rules;
         let mut targets = Targets {
             at_section: None,
+            order: None,
             gaps: None,
             ground: Some(&terrain),
             surfaces: &[],
@@ -1050,6 +1111,7 @@ mod tests {
         rules.push(phases);
         let mut targets = Targets {
             at_section: None,
+            order: None,
             gaps: None,
             ground: Some(&terrain),
             surfaces: &[],
@@ -1176,6 +1238,7 @@ mod tests {
         let run = |l: &Line| {
             let mut targets = Targets {
                 at_section: None,
+                order: None,
                 gaps: None,
                 ground: Some(&terrain),
                 surfaces: &[],
@@ -1289,6 +1352,7 @@ mod tests {
         let run = |l: &Line| {
             let mut targets = Targets {
                 at_section: None,
+                order: None,
                 gaps: None,
                 ground: Some(&terrain),
                 surfaces: &[],
@@ -1510,6 +1574,7 @@ mod tests {
         let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
         let mut targets = Targets {
             at_section: None,
+            order: None,
             gaps: None,
             ground: Some(&terrain),
             surfaces: &[],
@@ -1642,6 +1707,7 @@ mod tests {
         let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
         let mut targets = Targets {
             at_section: None,
+            order: None,
             gaps: None,
             ground: None,
             surfaces: &[],
@@ -1710,6 +1776,7 @@ mod tests {
         let run = |ground: &Terrain| {
             let mut targets = Targets {
                 at_section: None,
+                order: None,
                 gaps: None,
                 ground: Some(ground),
                 surfaces: &[],
@@ -1782,6 +1849,7 @@ mod tests {
         let rules = RuleSet::ground(5.0).rules;
         let mut targets = Targets {
             at_section: None,
+            order: None,
             gaps: None,
             ground: Some(&terrain),
             surfaces: &[],
@@ -1853,6 +1921,7 @@ mod tests {
             rules[0].surface = surface.map(str::to_owned);
             let mut targets = Targets {
                 at_section: None,
+                order: None,
                 gaps: None,
                 ground: Some(&terrain),
                 surfaces: &named,
