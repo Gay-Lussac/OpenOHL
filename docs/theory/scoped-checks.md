@@ -427,6 +427,29 @@ wire rules, the structure loads, a plugin's check without a reach of 0 —
 its result starts with **NOT ALL CHECKED** and says what was not pulled
 in.
 
+## One model of many routes
+
+*Built 2026-12-31, in active development (not approved yet).*
+
+A network can hold its routes as lines of their own or as one model. In one
+model the same rule holds: a check of a route reads every wire within its reach,
+whichever route it is on, and says so.
+
+- **Shared towers.** A tower on several routes is one structure there, not
+  twins. A section that ends on it is on both routes, so a route's working set
+  holds every section of its towers, and their loads are complete. A check of
+  loads that names no tower takes every tower on several routes and every one
+  with a twin.
+- **What the server checks on.** The part of the line in the area the check may read
+  (its reach and the spans' largest margins around the working set, at most
+  10 km), with everything that solving a section there reads: the same as the
+  parts taken from the whole line.
+- **Proof.** On the synthetic country as one model, clearances, loads and the
+  magnetic field of a route are the same, to the bit, from that part and from
+  the whole line; a user who may see that route alone gets the results, the
+  violations and the lowest distance of who sees everything
+  (`a_route_of_one_model_is_checked_with_the_routes_near`).
+
 ## Working on chosen routes on the desktop
 
 *O17, Versions per route, phase W; decided 2026-12-10 (questions 17 and

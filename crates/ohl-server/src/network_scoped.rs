@@ -427,14 +427,16 @@ impl NetHost {
         let name = check.name().to_owned();
         check_parameters(&check)?;
         let (mut ws, extent) = self.check_working_set(client, rights, spec)?;
+        let several = self.on_several_routes(&ws, &check);
         let raw = {
             let mut net = HostNet::new(self);
             let margin = net.max_margin();
             net.limit = extent.summary.bounds.map(|b| {
                 Bounds::new([b[0], b[1]], [b[2], b[3]]).grown(MAX_CHECK_REACH + 2.0 * margin)
             });
-            let raw =
-                crate::scoped_report::run(&mut net, &mut ws, &check, |n, m, s| n.has_twin(m, s))?;
+            let shared =
+                |n: &mut HostNet<'_>, m: &str, s: &str| several.contains(s) || n.has_twin(m, s);
+            let raw = crate::scoped_report::run(&mut net, &mut ws, &check, shared)?;
             if net.clipped {
                 return Err(format!(
                     "{name}: its reach is more than {MAX_CHECK_REACH} m around the working set \
@@ -505,6 +507,17 @@ impl NetHost {
             structures: of(Kind::Structure),
         };
         Ok((ws, extent))
+    }
+
+    /// The structures of `ws` on several routes, for a check of loads.
+    pub(super) fn on_several_routes(
+        &mut self,
+        ws: &WorkingSet,
+        check: &ScopedCheck,
+    ) -> BTreeSet<String> {
+        (self.models.get_mut(&ws.model))
+            .map(|m| crate::scoped_report::on_several_routes(&mut m.session, ws, check))
+            .unwrap_or_default()
     }
 
     /// Phase 13: a check runs on the worker (`on`), or came back: the
@@ -764,7 +777,7 @@ impl crate::scoped_report::Viewer for HostViewer<'_> {
         self.host.see(self.rights, n)
     }
 
-    fn routes(&mut self, n: &Neighbour) -> Option<BTreeSet<String>> {
+    fn routes(&mut self, n: &Neighbour) -> Option<(BTreeSet<String>, usize)> {
         let rs = self
             .host
             .models
@@ -773,11 +786,12 @@ impl crate::scoped_report::Viewer for HostViewer<'_> {
             .object_routes(&[(kind_of(n.kind), n.id.clone())])
             .pop()
             .unwrap_or_default();
-        Some(
-            rs.into_iter()
-                .filter(|r| self.host.visible(self.rights, &n.model, Kind::Route, r))
-                .collect(),
-        )
+        let all = rs.len();
+        let seen: BTreeSet<String> = (rs.into_iter())
+            .filter(|r| self.host.visible(self.rights, &n.model, Kind::Route, r))
+            .collect();
+        let more = all - seen.len();
+        Some((seen, more))
     }
 
     fn names_hidden(&self, text: &str) -> bool {

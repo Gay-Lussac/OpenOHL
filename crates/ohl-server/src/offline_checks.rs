@@ -120,6 +120,11 @@ impl FileNet<'_> {
         v
     }
 
+    /// The structures of `ws` on several routes, for a check of loads.
+    fn on_several_routes(&mut self, ws: &WorkingSet, check: &ScopedCheck) -> BTreeSet<String> {
+        crate::scoped_report::on_several_routes(self.session, ws, check)
+    }
+
     /// Whether structure `id` of `model` has a twin in another line.
     fn has_twin(&mut self, model: &str, id: &str) -> bool {
         let Some((p, kind)) = self.structure(model, id) else {
@@ -376,7 +381,7 @@ impl Viewer for FileViewer<'_> {
         true
     }
 
-    fn routes(&mut self, n: &Neighbour) -> Option<BTreeSet<String>> {
+    fn routes(&mut self, n: &Neighbour) -> Option<(BTreeSet<String>, usize)> {
         if n.model != self.own {
             return None;
         }
@@ -385,7 +390,8 @@ impl Viewer for FileViewer<'_> {
             ohl_scope::NeighbourKind::Jumper => Kind::Jumper,
             ohl_scope::NeighbourKind::Structure => Kind::Structure,
         };
-        self.session.object_routes(&[(kind, n.id.clone())]).pop()
+        let routes = self.session.object_routes(&[(kind, n.id.clone())]).pop()?;
+        Some((routes, 0))
     }
 
     fn names_hidden(&self, _: &str) -> bool {
@@ -591,7 +597,10 @@ pub fn check_offline(path: &Path, check: &ScopedCheck) -> Result<ScopedReport, S
     let started = Instant::now();
     let name = check.name().to_owned();
     let ((raw, wires_left_out), mut session, ws, gaps) = on_file(path, true, |net, ws| {
-        let raw = crate::scoped_report::run(net, ws, check, |n, m, s| n.has_twin(m, s))?;
+        let several = net.on_several_routes(ws, check);
+        let shared =
+            |n: &mut FileNet<'_>, m: &str, s: &str| several.contains(s) || n.has_twin(m, s);
+        let raw = crate::scoped_report::run(net, ws, check, shared)?;
         let libs = net.libs.iter();
         let left_out = libs.map(|(m, (l, _))| (m.clone(), crate::web::wires_left_out(l)));
         Ok((raw, left_out.collect()))

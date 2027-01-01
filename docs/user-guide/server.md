@@ -649,6 +649,10 @@ lies within its own reach** and computes there:
   structure types (the same structure check as on the line's own loads;
   the server runs no member-check plugin — a type naming one is said NOT
   ALL CHECKED and checked in OHL-Design's Structure loads window).
+  Where no structure is named, the towers of the working set shared with
+  another line **or on several routes of this one** are checked (the latter
+  since 2026-12-31, built, in active development, not approved yet), with the
+  sections of every route on them.
 
 Every result says **what it pulled in** (the lines, routes and objects) and
 is **marked stale** when any of them changes, by an edit or by a branch

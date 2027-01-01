@@ -29,6 +29,17 @@ Built, in active development (not approved yet). [Guide](../user-guide/working-s
 - **An ordinary edit** counts nothing. A count takes 5 ms for a route of 1 700 objects and 22 ms for the largest (3 950, 458 of them also on another route), on 12 000 structures with
   one route on a release of its own; nothing where no route has parameters or releases of its own.
 
+## 2026-12-31 (checks of a route in one model of many)
+
+Built, in active development (not approved yet). [Guide](../user-guide/server.md#checks-with-their-neighbours-phase-10-in-active-development),
+[theory](../theory/scoped-checks.md#one-model-of-many-routes). No file format, protocol or schema changes.
+
+- **The loads on shared towers** asked for without naming a tower take those on several routes of the line too. Before, only those with a twin in another line: in one model
+  of many routes, none.
+- **The server's worker** checks on the part of a line within the check's reach with what solving it needs, not on a copy of the whole line; the reports are the same, to the bit, and
+  come up to a third sooner ([measured](performance.md#checks-of-a-route-in-one-model-of-many-2027-01-01)).
+- **Proven on one model** of the synthetic country: a user of one route gets the numbers of who sees everything, and no hidden route is named.
+
 ## 2026-12-31 (rights that name something gone are listed)
 
 Built, in active development (not approved yet). [Guide](../user-guide/ohl-server.md#rights-that-name-something-gone). Admin messages 10, additive; no protocol or schema

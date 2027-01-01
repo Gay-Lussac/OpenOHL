@@ -788,7 +788,7 @@ pub fn shared_tower_loads(
             .filter(|(m, _)| *m != ws.model)
             .map(|(m, t)| Neighbour::new(m, NeighbourKind::Structure, t))
             .collect();
-        let (mut tower, parts) = tower_loads(net, &ws.model, s, &group, budget, &mut out)?;
+        let (mut tower, parts) = tower_loads(net, ws, s, &group, budget, &mut out)?;
         let own = parts.iter().find(|(m, t, ..)| *m == ws.model && t == s);
         for t in &twins {
             out.pulled.read.insert(t.clone());
@@ -963,12 +963,13 @@ pub(crate) fn stands_otherwise(a: &ohl_line::Structure, b: &ohl_line::Structure)
 
 fn tower_loads(
     net: &mut dyn Neighbourhood,
-    own_model: &str,
+    ws: &WorkingSet,
     own_id: &str,
     group: &[(String, String)],
     budget: &ohl_core::budget::Budget,
     out: &mut LoadsResult,
 ) -> Result<(TowerLoads, Vec<TwinPart>), String> {
+    let own_model = ws.model.as_str();
     let mut notes = Vec::new();
     // Each line's part at its twin: its sections there and what solving
     // them reads.
@@ -993,15 +994,12 @@ fn tower_loads(
                  check the tower with that line's own loads, at its own level"
             ));
         }
-        if m != own_model || t != own_id {
-            for sec in &sections {
-                out.pulled
-                    .read
-                    .insert(Neighbour::new(m, NeighbourKind::Section, sec));
-                out.pulled
-                    .used
-                    .insert(Neighbour::new(m, NeighbourKind::Section, sec));
-            }
+        // (Of the tower itself: those of the line's other routes.)
+        let own = m == own_model && t == own_id;
+        for sec in (sections.iter()).filter(|x| !own || !ws.sections.contains(x)) {
+            let n = Neighbour::new(m, NeighbourKind::Section, sec);
+            out.pulled.read.insert(n.clone());
+            out.pulled.used.insert(n);
         }
         let library = net.library(m)?;
         // Under each set of its sections there: the first its own.

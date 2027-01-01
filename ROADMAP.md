@@ -14263,8 +14263,14 @@ or three, L four or more. The phases, in order:
         135 MB, 10.6 s), the area being one bounding box (phase 12).
         **Recommended:** an area per route (each route's bounds grown by
         the reach), measured before it is kept; a later step, not C4's.
-      - [ ] C5 Scoped checks by route (M): `Neighbourhood` by route, the
-        loads of a tower on several routes; phase 10's proof again.
+      - [x] C5 Scoped checks by route (M): `Neighbourhood` by route, the
+        loads of a tower on several routes; phase 10's proof again. Built
+        2026-12-31, in active development (not approved yet): in one model a
+        check of a route reads the other routes' wires near, and gives who may
+        see that route alone the numbers of who sees everything; a check of
+        loads finds the towers on several routes by itself; the server reads
+        the part of the line near, not all of it
+        ([theory](docs/theory/scoped-checks.md#one-model-of-many-routes)).
       - [ ] C6 History and versions in one model (M): the log's routes,
         history filtered, a route's tag and rollback, reviews per built
         route.

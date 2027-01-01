@@ -757,3 +757,172 @@ fn an_older_clearance_result_says_the_shape_it_left_out() {
     let again: ScopedReport = serde_json::from_str(&text).expect("read again");
     assert_eq!(again, r);
 }
+
+/// **One model of the whole country** (2026-12-31): a check on one route reads
+/// the wires of the other routes near and gives a user of that route alone the
+/// numbers of who sees everything, naming no hidden route; the loads on the
+/// towers of several routes are found without being named; on the worker, from
+/// a part of the line, as on the authority, from the whole; stale when a hidden
+/// route's wire near moves.
+#[test]
+fn a_route_of_one_model_is_checked_with_the_routes_near() {
+    let Some(t) = test_network_of("one-model", 240, true) else {
+        return;
+    };
+    let code = t.codes[0].clone();
+    let net = Network::connect(&t.url).unwrap();
+    let line = ohl_session::Session::open_on(Box::new(net.store(&code).unwrap()), &code)
+        .unwrap()
+        .line()
+        .clone();
+    let section_routes: std::collections::BTreeMap<String, _> = {
+        let mut s =
+            ohl_session::Session::open_on(Box::new(net.store(&code).unwrap()), &code).unwrap();
+        let keys: Vec<_> = (line.sections.iter())
+            .map(|s| (ohl_session::Kind::Section, s.id.clone()))
+            .collect();
+        let on = s.object_routes(&keys);
+        keys.into_iter().map(|(_, id)| id).zip(on).collect()
+    };
+    let shared: Vec<Vec<String>> = (line.structure_routes().into_values())
+        .filter(|r| r.len() > 1)
+        .collect();
+    let checks = [
+        ScopedCheck::Clearances {
+            case: "10 °C".into(),
+            rules: "[[rule]]\nname = \"near\"\ntarget = \"same_line\"\nradial = \"60 m\"\n".into(),
+        },
+        ScopedCheck::StructureLoads {
+            structures: Vec::new(),
+        },
+        ScopedCheck::Fields {
+            case: "10 °C".into(),
+            distance: None,
+            amps: Some(500.0),
+            limit_ut: Some(1.0),
+        },
+    ];
+    let spec = |route: &str| WorkingSetSpec {
+        name: String::new(),
+        model: code.clone(),
+        picks: vec![Pick::Route {
+            route: route.to_owned(),
+        }],
+    };
+    let start = |check_worker: bool| {
+        let options = crate::network::NetOptions {
+            check_worker,
+            ..net_options(&t.url)
+        };
+        Server::start_network(local("abcd2345"), options).unwrap()
+    };
+    let join = |server: &Server, user: &str| {
+        let how = NetJoin::default();
+        join_network(&server.invitation_for(user), user, &how, &mut |_| {}).unwrap()
+    };
+    // A route with a tower of several and another route's wire near.
+    let server = start(true);
+    let admin = join(&server, "admin");
+    let mut log = Vec::new();
+    let (mut tried, mut asked) = (std::collections::BTreeSet::new(), 0);
+    let (route, hidden) = (shared.iter().flatten())
+        .filter(|r| tried.insert((*r).clone()))
+        .find_map(|r| {
+            asked += 1;
+            let got = ask(&admin, &mut log, asked, &spec(r), checks[0].clone()).unwrap();
+            let away = got.pulled.objects.iter().find_map(|o| {
+                let s = o.strip_prefix(&format!("line {code}: section "))?;
+                (!section_routes[s].contains(r)).then(|| s.to_owned())
+            })?;
+            Some((r.clone(), away))
+        })
+        .expect("a route with another one near");
+    drop(admin);
+    server.stop();
+    add_user(
+        &Network::connect(&t.url).unwrap(),
+        "pat",
+        "designer",
+        Scope {
+            route: Some(route.clone()),
+            ..Scope::default()
+        },
+    );
+    let before = hidden_for(&t, "pat");
+    let mut pat_log = Vec::new();
+    let mut reports = |worker: bool, user: &str| -> Vec<ScopedReport> {
+        let server = start(worker);
+        let j = join(&server, user);
+        let mut log = Vec::new();
+        let out = (checks.iter().zip(1..))
+            .map(|(c, id)| {
+                let r = ask(&j, &mut log, id, &spec(&route), c.clone()).unwrap();
+                ScopedReport { seconds: 0.0, ..r }
+            })
+            .collect();
+        if user == "pat" {
+            pat_log.append(&mut log);
+        }
+        drop(j);
+        server.stop();
+        out
+    };
+    let full = reports(true, "admin");
+    let text = |r: &[ScopedReport]| serde_json::to_string(r).unwrap();
+    assert_eq!(text(&full), text(&reports(false, "admin")));
+    let mine = reports(true, "pat");
+    assert_eq!(text(&mine), text(&reports(false, "pat")));
+    for (a, b) in full.iter().zip(&mine) {
+        assert_eq!((a.results, a.violations), (b.results, b.violations));
+        assert_eq!(a.status, b.status, "{:?} {:?}", a.notes, b.notes);
+        let lowest = |r: &ScopedReport| r.findings.iter().map(|f| f.value).fold(f64::MAX, f64::min);
+        assert_eq!(lowest(a), lowest(b), "{}", a.check);
+    }
+    // The other route's wires near: named to who may see them, else counted.
+    let near = &full[0].pulled;
+    assert!(near.routes.len() > 1 && near.hidden == 0, "{near:?}");
+    assert!(mine[0].pulled.hidden > 0, "{:?}", mine[0].pulled);
+    assert!(mine[0].findings.iter().any(|f| f.hidden && f.at.is_none()));
+    // The towers of several routes, found without being named.
+    let on = |r: &ScopedReport, words: &str| {
+        (r.notes.iter()).any(|n| n.contains(": on several routes (") && n.contains(words))
+    };
+    assert!(full[1].results > 0 && on(&full[1], &route), "{:?}", full[1]);
+    assert!(!on(&full[1], "you may not see"));
+    assert!(on(&mine[1], "1 you may not see"), "{:?}", mine[1].notes);
+    // A tower of the hidden wire near moves: stale, not named.
+    let server = start(true);
+    let pat = join(&server, "pat");
+    let bob = join(&server, "bob");
+    ask(&pat, &mut pat_log, 7, &spec(&route), checks[0].clone()).unwrap();
+    let away = line.sections.iter().find(|s| s.id == hidden).unwrap();
+    let on = line.structure_routes();
+    let tower = (away.points.iter().map(|p| &p.structure))
+        .find(|s| !on[*s].contains(&route))
+        .and_then(|s| line.structure(s))
+        .expect("a tower of the other route alone");
+    let p = tower.position;
+    let mut bob_log = Vec::new();
+    bob.link
+        .send(ClientMsg::RequestOn {
+            id: 9,
+            model: code.clone(),
+            op: moved(&tower.id, [p[0] + 0.2, p[1], p[2]]),
+            line: "main".into(),
+        })
+        .unwrap();
+    pump(&bob, &mut bob_log, |m| {
+        matches!(m, ServerMsg::Response { id: 9, .. })
+    });
+    let got = pump(&pat, &mut pat_log, |m| {
+        matches!(m, ServerMsg::CheckStale { id: 7, .. })
+    });
+    let Some(ServerMsg::CheckStale { reason, .. }) = got.last() else {
+        panic!()
+    };
+    assert!(reason.contains("you may not see"), "{reason}");
+    let after = hidden_for(&t, "pat");
+    no_leak(&pat_log, &before, &after, "one model");
+    drop((pat, bob));
+    server.stop();
+}

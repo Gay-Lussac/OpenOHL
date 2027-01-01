@@ -16,7 +16,7 @@ use ohl_scope::clearance::{ClearanceResult, Outcome, WireId};
 use ohl_scope::electric::{ElectricResult, ElectricSpec};
 use ohl_scope::fields::{FieldResult, FieldSpec};
 use ohl_scope::loads::LoadsResult;
-use ohl_scope::{Neighbour, Neighbourhood, PulledIn, WorkingSet};
+use ohl_scope::{Neighbour, NeighbourKind, Neighbourhood, PulledIn, WorkingSet};
 
 use crate::{Finding, PulledReport, ScopedCheck, ScopedReport};
 
@@ -52,9 +52,9 @@ impl Raw {
 pub(crate) trait Viewer {
     /// Whether neighbour `n` may be named and placed.
     fn see(&mut self, n: &Neighbour) -> bool;
-    /// The routes of neighbour `n` it may be told (none: its model is not
-    /// known).
-    fn routes(&mut self, n: &Neighbour) -> Option<BTreeSet<String>>;
+    /// The routes of neighbour `n` it may be told, and how many it may not
+    /// (none: its model is not known).
+    fn routes(&mut self, n: &Neighbour) -> Option<(BTreeSet<String>, usize)>;
     /// Whether `text` names something it may not see.
     fn names_hidden(&self, text: &str) -> bool;
     /// The wire types the wire library of line `model` left out when the
@@ -99,13 +99,13 @@ fn of_hidden(note: &str) -> Option<String> {
 }
 
 /// Runs `check` on working set `ws` (its structures may be narrowed: the
-/// loads on its towers with a twin, `has_twin`) with the neighbours `net`
-/// gives.
+/// loads on its towers with a twin or on several routes, `shared`) with the
+/// neighbours `net` gives.
 pub(crate) fn run<N: Neighbourhood>(
     net: &mut N,
     ws: &mut WorkingSet,
     check: &ScopedCheck,
-    mut has_twin: impl FnMut(&mut N, &str, &str) -> bool,
+    mut shared: impl FnMut(&mut N, &str, &str) -> bool,
 ) -> Result<Raw, String> {
     let model = ws.model.clone();
     Ok(match check {
@@ -149,10 +149,7 @@ pub(crate) fn run<N: Neighbourhood>(
         ScopedCheck::StructureLoads { structures } => {
             if structures.is_empty() {
                 let all = std::mem::take(&mut ws.structures);
-                ws.structures = all
-                    .into_iter()
-                    .filter(|s| has_twin(net, &model, s))
-                    .collect();
+                ws.structures = all.into_iter().filter(|s| shared(net, &model, s)).collect();
             } else {
                 for s in structures {
                     if !ws.structures.contains(s) {
@@ -169,6 +166,28 @@ pub(crate) fn run<N: Neighbourhood>(
             )?))
         }
     })
+}
+
+/// The structures of working set `ws`, of the line `session` works on, that
+/// are on several routes: a check of loads takes them as shared where it names
+/// none (none for another check).
+pub(crate) fn on_several_routes(
+    session: &mut ohl_session::Session,
+    ws: &WorkingSet,
+    check: &ScopedCheck,
+) -> BTreeSet<String> {
+    match check {
+        ScopedCheck::StructureLoads { structures } if structures.is_empty() => {}
+        _ => return BTreeSet::new(),
+    }
+    let keys: Vec<(ohl_session::Kind, String)> = (ws.structures.iter())
+        .map(|s| (ohl_session::Kind::Structure, s.clone()))
+        .collect();
+    let routes = session.object_routes(&keys);
+    (keys.into_iter().zip(routes))
+        .filter(|(_, r)| r.len() > 1)
+        .map(|((_, id), _)| id)
+        .collect()
 }
 
 /// Weather case `name` of `model`.
@@ -214,7 +233,7 @@ pub(crate) fn report(
     for n in &pulled.used {
         if v.see(n) {
             lines.insert(n.model.clone());
-            if let Some(rs) = v.routes(n) {
+            if let Some((rs, _)) = v.routes(n) {
                 for r in rs {
                     routes.insert(format!("line {}: route {r}", n.model));
                 }
@@ -347,19 +366,35 @@ pub(crate) fn report(
             not_all.extend(r.not_all_checked.iter().cloned());
             for t in &r.towers {
                 let seen = t.twins.iter().filter(|n| v.see(n)).count();
-                notes.push(format!(
-                    "structure {}: {} twin(s) of other lines on it{}",
-                    t.structure,
-                    t.twins.len(),
-                    if seen < t.twins.len() {
-                        format!(
-                            ", {} you may not see (their sections in the loads, not named)",
-                            t.twins.len() - seen
-                        )
-                    } else {
-                        String::new()
+                let tower = Neighbour::new(&ws.model, NeighbourKind::Structure, &t.structure);
+                let (named, more) = v.routes(&tower).unwrap_or_default();
+                let several = named.len() + more > 1;
+                if several {
+                    let mut on: Vec<String> = named.into_iter().collect();
+                    if more > 0 {
+                        on.push(format!("{more} you may not see"));
                     }
-                ));
+                    notes.push(format!(
+                        "structure {}: on several routes ({}), the sections of each in the loads",
+                        t.structure,
+                        on.join(", ")
+                    ));
+                }
+                if !several || !t.twins.is_empty() {
+                    notes.push(format!(
+                        "structure {}: {} twin(s) of other lines on it{}",
+                        t.structure,
+                        t.twins.len(),
+                        if seen < t.twins.len() {
+                            format!(
+                                ", {} you may not see (their sections in the loads, not named)",
+                                t.twins.len() - seen
+                            )
+                        } else {
+                            String::new()
+                        }
+                    ));
+                }
                 notes.extend(t.notes.iter().cloned());
                 for c in &t.cases {
                     results += c.points.len();
@@ -718,7 +753,7 @@ mod tests {
         fn see(&mut self, _: &Neighbour) -> bool {
             true
         }
-        fn routes(&mut self, _: &Neighbour) -> Option<BTreeSet<String>> {
+        fn routes(&mut self, _: &Neighbour) -> Option<(BTreeSet<String>, usize)> {
             None
         }
         fn names_hidden(&self, text: &str) -> bool {

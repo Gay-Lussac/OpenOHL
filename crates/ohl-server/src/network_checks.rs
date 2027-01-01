@@ -16,8 +16,9 @@
 //!   tile index of everything the check may read (its working set's
 //!   bounds grown by the farthest a check reads, 10 km, and the spans'
 //!   margins — beyond, the check is refused as on the authority), each
-//!   model with something there as a copy of its line, its library
-//!   files, weather and load case files, and the network's largest span
+//!   model with something there as the part of its line that lies there
+//!   (since 2026-12-31; where that is a good part of it, the whole line,
+//!   cut on the worker), its library files, weather and load case files, and the network's largest span
 //!   margin. The worker reads only the snapshot, through the same
 //!   neighbourhood answers the authority gives (`HostNet`): the same
 //!   sections and structures by tile, each part made by
@@ -35,7 +36,7 @@
 //! One check at a time (the queue of phase 13 orders them); the offline
 //! export still runs on the authority (phase 12's question 6: next).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, OnceLock};
@@ -55,9 +56,19 @@ use crate::scoped_report::Raw;
 use crate::server::Job;
 use crate::{ScopedCheck, ServerMsg, TileKey};
 
+/// One in this many of a line's sections in the tiles a check may read: the
+/// whole line is copied on the authority, which is faster there, and the part
+/// taken from the copy on the worker.
+const GOOD_PART: usize = 50;
+
 /// A model as a check's snapshot holds it.
 struct SnapModel {
+    /// What stands or runs in the tiles the check may read, with what solving
+    /// it reads ([`ohl_session::Session::drawing_part`]), or all of it where
+    /// that is a good part of it ([`GOOD_PART`]): cut to these structures and
+    /// sections on the worker.
     line: Line,
+    cut: Option<(Vec<String>, Vec<String>)>,
     index: OnceLock<LineIndex>,
     typed: bool,
     libs_rev: u64,
@@ -92,6 +103,8 @@ pub(super) struct CheckJob {
     ws: WorkingSet,
     extent: Extent,
     snapshot: Snapshot,
+    /// Its structures on several routes, for a check of loads.
+    several: BTreeSet<String>,
     /// The authority's position and the rights' revision when it started.
     position: crate::Position,
     rights_rev: i64,
@@ -146,6 +159,7 @@ fn run(job: CheckJob) -> CheckDone {
         mut ws,
         extent,
         snapshot,
+        several,
         position,
         rights_rev,
     } = job;
@@ -156,7 +170,15 @@ fn run(job: CheckJob) -> CheckDone {
         made: Vec::new(),
     };
     let raw = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        crate::scoped_report::run(&mut net, &mut ws, &check, |n, m, s| n.has_twin(m, s))
+        for m in net.snap.models.values_mut() {
+            if let Some((structures, sections)) = m.cut.take() {
+                let near = ohl_session::interest::SOLVE_NEAR;
+                m.line =
+                    ohl_session::interest::line_part(&m.line, &structures, &sections, &[], near);
+            }
+        }
+        let shared = |n: &mut SnapNet, m: &str, s: &str| several.contains(s) || n.has_twin(m, s);
+        crate::scoped_report::run(&mut net, &mut ws, &check, shared)
     }))
     .unwrap_or_else(|_| {
         Err(format!(
@@ -409,6 +431,7 @@ impl NetHost {
             .ok_or("not joined (let go): join again")?;
         check_parameters(&check)?;
         let (ws, extent) = self.check_working_set(client, &rights, spec)?;
+        let several = self.on_several_routes(&ws, &check);
         let max_margin = self.network_max_margin();
         let limit = extent.summary.bounds.map(|b| {
             Bounds::new([b[0], b[1]], [b[2], b[3]]).grown(MAX_CHECK_REACH + 2.0 * max_margin)
@@ -457,8 +480,21 @@ impl NetHost {
                 }
             }
         }
+        let mut near: HashMap<&str, [HashSet<&str>; 2]> = HashMap::new();
+        let ours = (ws.structures.iter().map(|s| (&*ws.model, 0, &**s)))
+            .chain(ws.sections.iter().map(|s| (&*ws.model, 1, &**s)));
+        let placed = (tiles.values().flatten())
+            .map(|(m, kind, id)| (&**m, usize::from(*kind == Kind::Section), &**id));
+        for (m, k, id) in ours.chain(placed) {
+            near.entry(m).or_default()[k].insert(id);
+        }
         let mut models = HashMap::new();
         for code in codes {
+            let ids = |k: usize| -> Vec<String> {
+                let of = near.get(&*code).map(|n| &n[k]);
+                of.into_iter().flatten().map(|s| (*s).to_owned()).collect()
+            };
+            let (structures, sections) = (ids(0), ids(1));
             let cables = self.scoped_library(&code).map(Clone::clone);
             let Some(m) = self.models.get_mut(&code) else {
                 continue;
@@ -470,10 +506,20 @@ impl NetHost {
             } else {
                 None
             };
+            let whole = sections.len() * GOOD_PART > m.session.line().sections.len();
             models.insert(
                 code,
                 SnapModel {
-                    line: m.session.line().clone(),
+                    line: match whole {
+                        true => m.session.line().clone(),
+                        false => (m.session).drawing_part(
+                            &structures,
+                            &sections,
+                            &[],
+                            ohl_session::interest::SOLVE_NEAR,
+                        ),
+                    },
+                    cut: whole.then_some((structures, sections)),
                     index: OnceLock::new(),
                     typed: m.session.any_typed(),
                     libs_rev: m.libs_rev,
@@ -507,6 +553,7 @@ impl NetHost {
             ws,
             extent,
             snapshot,
+            several,
             position: self.position,
             rights_rev: self.rights.rev,
         };

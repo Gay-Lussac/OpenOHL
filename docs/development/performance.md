@@ -7454,3 +7454,25 @@ ohl synth country --out country --lidar-density 0
 OHL_ROUTES_BENCH_FILE=country/country.ohl \
   cargo test --profile bench-fast -p ohl-session --lib -- --ignored --nocapture bench_what_keeping_them_costs
 ```
+
+## Checks of a route in one model of many (2027-01-01)
+
+The synthetic country as one model (12 000 structures, 147 routes, 50 936 sections), on the server's worker, optimised; each check three
+times, from the question to the answer. Before: the worker checked on a copy of the whole line. Other builds ran beside (load 7 to 24), so
+differences below some 10 % say nothing.
+
+| Check | Before | Now |
+|---|---|---|
+| Clearances, a route of 155 structures, 16 359 results | 3.6 s | 3.3–3.7 s |
+| Magnetic field, the same, 3 234 results | 2.7–3.2 s | 2.2–2.3 s |
+| Clearances, a route of 71 structures, 9 332 results | 2.9 s | 2.8–2.9 s |
+| Magnetic field, the same, 1 554 results | 1.4–1.5 s | 1.3 s |
+| Loads on one tower of four routes, 261 results | 0.8 s | 0.7 s |
+| Loads on four of them, 1 044 results | 2.3 s | 1.5–1.8 s |
+| **The server held up by it** (all clients wait) | 44–66 ms | 39–69 ms |
+
+- **The part is taken from the line on the server** where it holds no more than one in fifty of the line's sections, else on the worker from a copy of
+  the line: near the crossing of four routes (1 558 sections) taking it on the server held it up for 90 ms.
+- **The first check after the start** takes 0.1 s more there: the line's index is made.
+
+Measured by a test made for it and not kept.
