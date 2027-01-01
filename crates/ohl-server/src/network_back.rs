@@ -455,7 +455,7 @@ impl NetHost {
 
     /// The objects `changes` adds under an id model `code` has outside
     /// the export — on branch `name` (the export's base) or on main now.
-    fn clashes(
+    pub(super) fn clashes(
         &self,
         code: &str,
         name: &str,

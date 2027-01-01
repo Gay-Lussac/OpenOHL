@@ -1403,6 +1403,9 @@ pub struct Session {
     /// In a part: the objects of the whole line using its structures that
     /// it does not hold ([`shared::PART_USERS_KEY`]).
     part_users: BTreeMap<String, Vec<shared::User>>,
+    /// In an offline working set: the objects its export held, read when
+    /// first asked for ([`Session::made_here`]; none: not one).
+    exported: std::sync::OnceLock<Option<BTreeSet<(Kind, String)>>>,
     /// The stale marks of the command being applied, written with its log
     /// entry ([`shared`]).
     shared_pending: std::sync::Mutex<Option<BTreeMap<String, String>>>,
@@ -2492,6 +2495,7 @@ impl Session {
             part: None,
             working_sets: BTreeMap::new(),
             part_users: BTreeMap::new(),
+            exported: std::sync::OnceLock::new(),
             shared_pending: std::sync::Mutex::new(None),
             files_following: BTreeSet::new(),
             files_followed: None,

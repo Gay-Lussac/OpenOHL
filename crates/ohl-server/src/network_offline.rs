@@ -1337,8 +1337,25 @@ impl NetHost {
                 .collect::<Vec<_>>()
                 .join("; ")
         );
-        let applied = self
-            .brought_back(&code, &name, &changes.puts, &changes.deletes)
+        // Made in the file under an id the export's base has on an object the
+        // file does not hold: two objects, never the one in the other's place.
+        let taken: Vec<String> = (self.clashes(&code, &name, &changes, &exported).iter())
+            .filter(|(k, id)| {
+                let session = &self.models[&code].session;
+                session.line_object_value(&name, *k, id).is_some()
+            })
+            .map(|(k, id)| format!("{} {id}", k.as_str()))
+            .collect();
+        let free = match taken.is_empty() {
+            true => Ok(()),
+            false => Err(format!(
+                "made in the offline working set under an id the network has: {} — give each \
+                 another id in the file, commit, and bring it back again; nothing applied",
+                taken.join(", ")
+            )),
+        };
+        let applied = free
+            .and_then(|()| self.brought_back(&code, &name, &changes.puts, &changes.deletes))
             .and_then(|command| self.apply(None, user, &code, &name, Op::Do { command }))
             .and_then(|()| self.apply(None, user, &code, &name, Op::Commit { message }));
         if let Err(e) = applied {

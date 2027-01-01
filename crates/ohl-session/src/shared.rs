@@ -277,7 +277,7 @@ struct Ctx<'a> {
     /// The working set's routes (none: a part).
     routes: Option<&'a BTreeSet<String>>,
     /// The working set of a part.
-    part: Option<&'a BTreeSet<(Kind, String)>>,
+    part: Option<crate::part::Held<'a>>,
     /// Users recorded in a part.
     recorded: &'a BTreeMap<String, Vec<User>>,
     geo: RefCell<Option<crate::places::Ways>>,
@@ -490,7 +490,7 @@ impl Ctx<'_> {
     /// Whether line object `kind`/`id` with routes `r` is outside.
     fn is_outside(&self, kind: Kind, id: &str, r: &BTreeSet<String>) -> bool {
         match self.part {
-            Some(wanted) => !wanted.contains(&(kind, id.to_owned())),
+            Some(held) => !held.contains(&(kind, id.to_owned())),
             None => self.outside_routes(r),
         }
     }
@@ -499,7 +499,7 @@ impl Ctx<'_> {
     /// routes' only (none of its routes in the working set).
     fn is_foreign(&self, kind: Kind, id: &str, r: &BTreeSet<String>) -> bool {
         match (self.part, self.routes) {
-            (Some(wanted), _) => !wanted.contains(&(kind, id.to_owned())),
+            (Some(held), _) => !held.contains(&(kind, id.to_owned())),
             (None, Some(w)) => !r.is_empty() && r.iter().all(|x| !w.contains(x)),
             (None, None) => false,
         }
@@ -1428,7 +1428,7 @@ impl Session {
             } else {
                 self.working_routes(user)
             },
-            part: self.part.as_ref(),
+            part: self.part_held(),
             recorded: &self.part_users,
             geo: RefCell::new(None),
             of_structure: RefCell::new(HashMap::new()),

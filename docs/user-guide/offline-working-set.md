@@ -152,7 +152,13 @@ press the button.
   would take along: another route's section on the tower, for example.
   Export again with their routes, or delete it on the network, where
   OHL-Design lists them first. Deleting a route, an alignment or a point
-  of it, and renaming, are for the network.
+  of it, and renaming what was exported, are for the network.
+- **What you made in the file** — a structure, a section, a jumper — you
+  change, rename and delete there as in any project (2027-01-01, built, in
+  active development, not approved yet). Made and deleted again, nothing of
+  it comes back. The checks on the file take it in. If the network has its id
+  already, on an object your file does not hold, a bundle is refused and
+  names it: rename it in the file, commit, and bring it back again.
 - **What you deleted** is deleted on the new branch, with what went with
   it in your file. If that would now take along anything your file did
   not hold — somebody's annotation on the tower —, nothing is brought

@@ -318,7 +318,7 @@ pub struct Shared {
 pub fn twins_of(model: &Model, n: &Neighbours, order: &[String]) -> (Vec<Twin>, Vec<String>) {
     let twins = n.twins(&model.line, order);
     let part: Option<BTreeSet<String>> = model.session().and_then(|s| {
-        s.part().map(|p| {
+        s.part_now().map(|p| {
             p.iter()
                 .filter(|(k, _)| *k == ohl_session::Kind::Structure)
                 .map(|(_, id)| id.clone())

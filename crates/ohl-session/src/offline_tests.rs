@@ -282,6 +282,121 @@ fn an_offline_working_set_deletes_what_it_holds_whole() {
     assert!(whole.line().sections.iter().any(|x| x.id == "S3"));
 }
 
+/// What was made in an offline working set is changed, renamed and deleted
+/// there again, opened anew too, and the line changed between; made and
+/// deleted, nothing of it comes back. What only refers to its objects to be
+/// read stays so.
+#[test]
+fn what_was_made_offline_is_changed_and_deleted_there() {
+    let (path, mut whole, meta, tree) = exported("made-offline");
+    let mut s = Session::open(&path).unwrap();
+    let put = |kind: Kind, id: &str, value: Value| Command::Put {
+        kind,
+        id: id.into(),
+        value,
+        ord: None,
+    };
+    let t4 = s.line().structure("T4").unwrap().clone();
+    let mut new = t4.clone();
+    new.id = "N1".into();
+    new.position[1] += 40.0;
+    new.routes = vec!["main".into()];
+    // A section from the new tower to one of the export's.
+    let like = (s.line().sections.iter())
+        .find(|x| x.points.iter().any(|p| p.structure == "T4"))
+        .unwrap();
+    let mut wire = like.clone();
+    wire.id = "W1".into();
+    wire.stringing = example().sections[0].stringing.clone();
+    wire.points.retain(|p| p.structure == "T4");
+    wire.points.truncate(1);
+    wire.points.push(wire.points[0].clone());
+    wire.points[1].structure = "N1".into();
+    wire.span_points.clear();
+    let made = Command::Batch {
+        commands: vec![
+            put(Kind::Structure, "N1", serde_json::to_value(&new).unwrap()),
+            put(Kind::Section, "W1", serde_json::to_value(&wire).unwrap()),
+        ],
+    };
+    s.apply("ben", made.clone()).unwrap();
+    s.commit("ben", "a tower more").unwrap();
+    drop(s);
+    let mut s = Session::open(&path).unwrap();
+    let now = s.part_now().unwrap();
+    for key in [(Kind::Structure, "N1".into()), (Kind::Section, "W1".into())] {
+        assert!(now.contains(&key) && !s.part().unwrap().contains(&key));
+    }
+    let mut position = new.position;
+    position[0] += 1.0;
+    let moved = |id: &str, position| Command::MoveStructure {
+        id: id.into(),
+        position,
+    };
+    s.apply("ben", moved("N1", position)).unwrap();
+    let rename = |id: &str, new_id: &str| Command::Rename {
+        kind: Kind::Structure,
+        id: id.into(),
+        new_id: new_id.into(),
+    };
+    s.apply("ben", rename("N1", "N2")).unwrap();
+    let w = |s: &Session| -> Vec<String> {
+        let of = s.line().sections.iter().find(|x| x.id == "W1");
+        (of.iter().flat_map(|x| &x.points))
+            .map(|p| p.structure.clone())
+            .collect()
+    };
+    assert_eq!(w(&s), ["T4", "N2"]);
+    // An object of the export stays the network's to rename, and its id too.
+    assert!(s.apply("ben", rename("T4", "N3")).is_err());
+    // The export's tower with the new wire: all of it is known here.
+    let mut aside = s.line().structure("T4").unwrap().position;
+    aside[0] += 0.5;
+    s.apply("ben", moved("T4", aside)).unwrap();
+    s.undo("ben").unwrap();
+    s.check_kept().unwrap();
+    s.commit("ben", "moved and renamed").unwrap();
+    // It comes back as it is now.
+    let back = offline_changes(&s.offline_bundle().unwrap(), &meta.export, &tree).unwrap();
+    let ids: Vec<&str> = back.puts.iter().map(|(_, id, _)| id.as_str()).collect();
+    assert_eq!((ids, back.deletes.len()), (vec!["N2", "W1"], 0));
+    let command = whole.brought_back(&back.puts, &back.deletes).unwrap();
+    whole.apply("ben", command).unwrap();
+    assert_eq!(w(&whole), ["T4", "N2"]);
+    // Deleted again: nothing is left of it.
+    s.apply("ben", delete(Kind::Structure, "N2")).unwrap();
+    assert!(s.line().sections.iter().all(|x| x.id != "W1"));
+    let of = s.part_now().unwrap();
+    assert!(!of.iter().any(|(_, id)| id == "N2" || id == "W1"));
+    s.commit("ben", "without it").unwrap();
+    let back = offline_changes(&s.offline_bundle().unwrap(), &meta.export, &tree).unwrap();
+    assert!(
+        back.puts.is_empty() && back.deletes.is_empty(),
+        "{:?}",
+        back.puts
+    );
+    // A connected working set's replica is as before: nothing of its own.
+    drop(s);
+    let d = dir("made-in-a-part");
+    let extent = whole
+        .pick_extent(&[Pick::Route {
+            route: "main".into(),
+        }])
+        .unwrap();
+    let file = d.join("part.ohl");
+    Session::write_replica(whole.replica_of(&extent), &file, "ben", &[]).unwrap();
+    let mut part = Session::open(&file).unwrap();
+    let mut other = new.clone();
+    other.id = "N9".into();
+    let value = serde_json::to_value(&other).unwrap();
+    part.apply("ben", put(Kind::Structure, "N9", value))
+        .unwrap();
+    let e = part
+        .apply("ben", delete(Kind::Structure, "N9"))
+        .unwrap_err();
+    assert!(e.to_string().contains("on the whole line"), "{e}");
+}
+
 /// What a deletion takes along that the offline work did not hold stops it,
 /// an annotation somebody put on the tower too.
 #[test]

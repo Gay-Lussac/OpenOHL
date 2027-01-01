@@ -541,6 +541,8 @@ fn offline_working_sets_go_out_and_come_back() {
     // Another user's export.
     let pat = join(&server, "pat");
     refused(import_via(&pat, &mut log, 32, &bundle2), "another user");
+    let copy = dir.join("made-more.ohl");
+    std::fs::copy(&path, &copy).unwrap();
     // A read-only neighbour changed: the file's part opened up by hand.
     let read_only = {
         let s = Session::open(&path).unwrap();
@@ -574,7 +576,45 @@ fn offline_working_sets_go_out_and_come_back() {
         s.offline_bundle().unwrap()
     };
     refused(import_via(&dora, &mut log, 33, &read_only), "read-only");
-    assert_eq!(lines_of(&t.url, &code), before, "nothing applied");
+    // A tower made in the file under the id of one it does not hold; renamed
+    // there, it comes.
+    let taken = {
+        let s = Session::open(&copy).unwrap();
+        let model = Session::open_on(Box::new(net.store(&code).unwrap()), &code).unwrap();
+        let structures = &model.line().structures;
+        (structures.iter().map(|x| x.id.clone()))
+            .find(|id| !s.has_object(Kind::Structure, id))
+            .expect("a structure not in the file")
+    };
+    let mut s = Session::open(&copy).unwrap();
+    let mut more = s.line().structure(&s1).unwrap().clone();
+    more.id = taken.clone();
+    more.position[0] += 15.0;
+    more.routes = vec![route.clone()];
+    let put = ohl_session::Command::Put {
+        kind: Kind::Structure,
+        id: taken.clone(),
+        value: serde_json::to_value(&more).unwrap(),
+        ord: None,
+    };
+    s.apply("dora", put).unwrap();
+    s.commit("dora", "a tower more").unwrap();
+    // (The file's own checks take it in.)
+    let ws = crate::offline_checks::working_set_of(&s, &code);
+    assert!(ws.structures.contains(&taken) && ws.structures.contains(&s1));
+    let id = format!("structure {taken} — give each another id");
+    let b = s.offline_bundle().unwrap();
+    refused(import_via(&dora, &mut log, 35, &b), &id);
+    let rename = ohl_session::Command::Rename {
+        kind: Kind::Structure,
+        id: taken.clone(),
+        new_id: format!("{taken}-new"),
+    };
+    s.apply("dora", rename).unwrap();
+    s.commit("dora", "an id of its own").unwrap();
+    assert_eq!(lines_of(&t.url, &code), before);
+    import_via(&dora, &mut log, 36, &s.offline_bundle().unwrap()).unwrap();
+    drop(s);
     assert!(audit_has(&t.url, "refused", "bundle"));
     drop((dora, bob, pat));
     server.stop();

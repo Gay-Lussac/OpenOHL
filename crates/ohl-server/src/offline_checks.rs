@@ -497,11 +497,28 @@ impl FileGaps {
     }
 }
 
+/// The offline working set of `session`, of line `model`, as it is now: what
+/// is left of it and what was made in its file.
+pub(crate) fn working_set_of(session: &Session, model: &str) -> WorkingSet {
+    let wanted = session.part_now().unwrap_or_default();
+    let of = |k: Kind| -> Vec<String> {
+        (wanted.iter().filter(|(x, _)| *x == k))
+            .map(|(_, id)| id.clone())
+            .collect()
+    };
+    WorkingSet {
+        model: model.to_owned(),
+        sections: of(Kind::Section),
+        jumpers: of(Kind::Jumper),
+        structures: of(Kind::Structure),
+    }
+}
+
 /// Runs `f` on the offline working set in project file `path` as the
 /// network's server would run a scoped check on it: the file's own line
 /// and the neighbours its export holds ([`FileNet`]), its working set as
-/// exported (the part). Gives `f`'s answer, the session, the working set
-/// (as `f` left it) and what the file could not give.
+/// it is now ([`working_set_of`]). Gives `f`'s answer, the session, the
+/// working set (as `f` left it) and what the file could not give.
 fn on_file<T>(
     path: &Path,
     usage: bool,
@@ -516,20 +533,7 @@ fn on_file<T>(
     let versions = (neighbours.iter())
         .filter_map(ohl_session::offline::NeighbourLine::versions_left_out)
         .collect();
-    let wanted: BTreeSet<(Kind, String)> = session.part().cloned().unwrap_or_default();
-    let of = |k: Kind| -> Vec<String> {
-        wanted
-            .iter()
-            .filter(|(x, _)| *x == k)
-            .map(|(_, id)| id.clone())
-            .collect()
-    };
-    let mut ws = WorkingSet {
-        model: meta.model.clone(),
-        sections: of(Kind::Section),
-        jumpers: of(Kind::Jumper),
-        structures: of(Kind::Structure),
-    };
+    let mut ws = working_set_of(&session, &meta.model);
     let work = std::env::temp_dir().join(format!(
         "ohl-offline-check-{}-{}",
         std::process::id(),

@@ -20,7 +20,9 @@
 //! - deletions and renames (and the commands made of them: replacing a
 //!   structure or the line, renumbering a wire point, relabelling a
 //!   point, renaming a system) are refused: what they take with them or
-//!   must follow may be outside the part;
+//!   must follow may be outside the part. An offline working set
+//!   ([`crate::offline`]) deletes what it holds whole, and what was made in
+//!   its file is changed, renamed and deleted there as anywhere;
 //! - an object of the working set may be referred to by objects outside
 //!   it (another route's section through a tower of the working set):
 //!   the part's validation cannot see them. They are recorded in the
@@ -43,6 +45,28 @@ use crate::{Command, Kind, Session, SessionError, refused};
 
 /// The `ols_meta` key holding a part's working set.
 pub const PART_KEY: &str = "part";
+
+/// The working set of a part: the objects it was taken with and, in an
+/// offline working set, those made in its file since. The network knows none
+/// of these, so nothing outside the file can use them.
+#[derive(Clone, Copy)]
+pub(crate) struct Held<'a> {
+    wanted: &'a BTreeSet<(Kind, String)>,
+    exported: Option<&'a BTreeSet<(Kind, String)>>,
+}
+
+impl Held<'_> {
+    /// Whether object `key` (on the line) is in the working set.
+    pub(crate) fn contains(&self, key: &(Kind, String)) -> bool {
+        self.wanted.contains(key) || self.made(key)
+    }
+
+    /// Whether `key` was not in the export: made in the file.
+    fn made(&self, key: &(Kind, String)) -> bool {
+        (of_kind(key.0).is_some() || key.0 == Kind::Annotation)
+            && self.exported.is_some_and(|e| !e.contains(key))
+    }
+}
 
 /// What a part written holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -161,6 +185,32 @@ impl Session {
         self.part.as_ref()
     }
 
+    /// The working set as the commands ask for it (none: not a part).
+    pub(crate) fn part_held(&self) -> Option<Held<'_>> {
+        let wanted = self.part.as_ref()?;
+        let exported = self.exported.get_or_init(|| {
+            let meta = self.offline_meta().ok()??;
+            let tree = self.read_blob(&self.revision(&meta.export).ok()?.tree);
+            let objects = crate::offline::tree_object_hashes(&tree.ok()?).ok()?;
+            Some(objects.into_keys().collect())
+        });
+        Some(Held {
+            wanted,
+            exported: exported.as_ref(),
+        })
+    }
+
+    /// The objects of the working set that are on the line worked on: those
+    /// it was taken with that are still there, and in an offline working set
+    /// those made in its file. `None`: not a part.
+    ///
+    /// Expected cost: a pass over the objects.
+    pub fn part_now(&self) -> Option<BTreeSet<(Kind, String)>> {
+        let held = self.part_held()?;
+        let keys = self.objects.keys().filter(|k| held.contains(k));
+        Some(keys.cloned().collect())
+    }
+
     /// The objects outside this replica using its structures, by structure
     /// (`part_users`), as last noted.
     pub fn part_users(&self) -> &std::collections::BTreeMap<String, Vec<crate::shared::User>> {
@@ -183,11 +233,11 @@ impl Session {
     /// In a part: refuses a user's command it cannot see the whole of (a
     /// deletion, a rename and what is made of them). An offline working set
     /// takes the deletions it can see the whole of
-    /// ([`Self::check_part_deletion`]).
+    /// ([`Self::check_part_deletion`]), and renames of what was made in it.
     pub(crate) fn check_part_command(&self, command: &Command) -> Result<(), SessionError> {
-        if self.part.is_none() {
+        let Some(held) = self.part_held() else {
             return Ok(());
-        }
+        };
         let whole = |what: &str| {
             Err(refused(format!(
                 "{what} is made on the whole line: in a working set what it takes with it \
@@ -205,10 +255,23 @@ impl Session {
                 kind: kind @ (Kind::Structure | Kind::Section | Kind::Jumper | Kind::Spacer),
                 id,
                 ..
-            } if self.offline_meta()?.is_some() => {
+            } if held.exported.is_some() => {
                 self.check_part_deletion(*kind, id, self.deletion_impact(*kind, id)?)
             }
-            Command::DeleteStructure { id, .. } if self.offline_meta()?.is_some() => {
+            Command::Delete { kind, id, .. }
+                if of_kind(*kind).is_some() && held.made(&(*kind, id.clone())) =>
+            {
+                self.check_part_deletion(*kind, id, self.deletion_impact(*kind, id)?)
+            }
+            // (Not onto the id of an exported object, deleted here: on the
+            // network others may refer to that one.)
+            Command::Rename { kind, id, new_id }
+                if held.made(&(*kind, id.clone()))
+                    && held.made(&(*kind, new_id.trim().to_owned())) =>
+            {
+                Ok(())
+            }
+            Command::DeleteStructure { id, .. } if held.exported.is_some() => {
                 self.check_part_deletion(Kind::Structure, id, self.structure_deletion(id)?)
             }
             Command::DeleteAttachment {
@@ -216,7 +279,7 @@ impl Session {
                 set,
                 phase,
                 ..
-            } if self.offline_meta()?.is_some() => {
+            } if held.exported.is_some() => {
                 let set = phase.map_or(*set, |p| ohl_line::assembly::set_from_v1(*set, p));
                 let impact = self.attachment_deletion(structure, set)?;
                 self.check_part_deletion(Kind::Structure, structure, impact)
@@ -246,15 +309,15 @@ impl Session {
         id: &str,
         impact: crate::Impact,
     ) -> Result<(), SessionError> {
-        let Some(wanted) = &self.part else {
+        let Some(held) = self.part_held() else {
             return Ok(());
         };
-        if !wanted.contains(&(kind, id.to_owned())) {
+        if !held.contains(&(kind, id.to_owned())) {
             // (Said by [`Self::check_part_objects`].)
             return Ok(());
         }
         let read: BTreeSet<(Kind, String)> =
-            (impact.objects()).filter(|k| !wanted.contains(k)).collect();
+            (impact.objects()).filter(|k| !held.contains(k)).collect();
         let outside = match kind {
             Kind::Structure => self.part_users.get(id).map_or(0, Vec::len),
             _ => 0,
@@ -273,7 +336,7 @@ impl Session {
     /// In a part: refuses changing an object of the context (of the line,
     /// there and not in the working set).
     pub(crate) fn check_part_objects(&self, prims: &[Command]) -> Result<(), SessionError> {
-        let Some(wanted) = &self.part else {
+        let Some(held) = self.part_held() else {
             return Ok(());
         };
         for p in prims {
@@ -281,8 +344,7 @@ impl Session {
                 continue;
             };
             let key = (*kind, id.clone());
-            if of_kind(*kind).is_some() && self.objects.contains_key(&key) && !wanted.contains(&key)
-            {
+            if of_kind(*kind).is_some() && self.objects.contains_key(&key) && !held.contains(&key) {
                 return Err(refused(format!(
                     "{} {id} is outside the working set (it is there because the working set \
                      refers to it): it is changed on the whole line",

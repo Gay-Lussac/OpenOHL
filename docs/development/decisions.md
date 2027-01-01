@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (what was made in an offline working set)
+
+Built, in active development (not approved yet). [Guide](../user-guide/offline-working-set.md). No file format, protocol or schema changes: what was made in the file is what its
+export did not hold, so files exported before have it, too.
+
+- **Changed, renamed and deleted there** as in any project, wires and structures alike. Before, a structure made in the file could not be touched again: it counted as outside the
+  working set. Made and deleted, nothing of it comes back.
+- **The file's own checks take it in.** They checked the working set as it was exported: a wire made in the file was checked against by others, but not itself against the
+  neighbours. Objects deleted in the file are no longer asked for.
+- **An id the network has** on an object the file does not hold: bringing back a bundle is refused and names it; it is renamed in the file, and brought back again. Two objects never
+  become one. (A file brought back as branches gives it another id by itself.)
+
 ## 2027-01-01 (what a working set is read without is told again)
 
 Built, in active development (not approved yet). [Guide](../user-guide/working-set.md#the-working-set-window). One more text among the server's notices; no protocol change.
