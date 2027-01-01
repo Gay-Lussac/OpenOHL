@@ -61,6 +61,78 @@ fn project(name: &str) -> model::Model {
     )
 }
 
+/// The heights written on the sheets and in the table placed on them count
+/// the equipment, as the report of the structure heights does, by the types
+/// of each branch: a rod without a size at 60 m on the line worked on, a box
+/// up to 71 m on the branch drawn with it. What is not known is said on the
+/// sheet.
+#[test]
+fn the_heights_on_the_sheets_count_it() {
+    use crate::drawings::{DrawingsWindow, Input};
+    let piece = |z: u32, size: &str| {
+        format!("[[equipment]]\nlabel = \"Rod\"\nat = [\"0 m\", \"0 m\", \"{z} m\"]\n{size}")
+    };
+    let sized = piece(70, "size = [\"1 m\", \"1 m\", \"2 m\"]\n");
+    let mut m = typed_project_edited(
+        "equipment-heights",
+        |structures| with_pieces(&structures.join("type-02.ohls"), &sized),
+        |_| (),
+    );
+    let user = m.editing.as_ref().unwrap().user.clone();
+    let session = &mut m.editing.as_mut().unwrap().session;
+    session.create_line(&user, "before", "main").unwrap();
+    // (The line worked on alone: the branch keeps the box.)
+    let (name, text) = session
+        .library_files("structures")
+        .unwrap()
+        .into_iter()
+        .find(|(n, _)| n.contains("type-02.ohls"))
+        .unwrap();
+    let changed = text.replace(&sized, &piece(60, ""));
+    assert_ne!(changed, text);
+    session
+        .put_library_file(&user, "structures", &name, &changed)
+        .unwrap();
+    // (As the library editor does: the file beside the project too.)
+    std::fs::write(model::structures_dir(&m.sources).join(&name), &changed).unwrap();
+    m.reload_libraries().unwrap();
+    m.ensure_solved(0);
+    let mut w = DrawingsWindow {
+        route: Some(0),
+        out: Some(std::env::temp_dir()),
+        ..Default::default()
+    };
+    let plain = Input::new(&m, 0, &w).unwrap();
+    assert_eq!(plain.options.not_all_checked, None, "no height written");
+    w.elevations.place = ohl_drawing::ElevationPlace::Above;
+    w.sheet.elevation_labels = vec!["height".into()];
+    w.sheet.versions.push(crate::sheet_ui::VersionChoice {
+        line: "before".into(),
+        role: "existing".into(),
+        label: "{name}".into(),
+    });
+    let input = Input::new(&m, 0, &w).unwrap();
+    let said = input.options.not_all_checked.as_ref().unwrap();
+    assert!(said.contains("higher than written"), "{said}");
+    let d = input.drawing(&input.routes[0]).unwrap();
+    let height = |marks: &[ohl_drawing::Mark]| {
+        let t2 = marks.iter().find(|s| s.id == "T2").unwrap();
+        (10.0 * t2.height()).round() / 10.0
+    };
+    assert_eq!(
+        (height(&d.structures), height(&d.versions[0].structures)),
+        (60.0, 71.0)
+    );
+    assert_eq!(d.height_notes.len(), 1, "{:?}", d.height_notes);
+    assert!(d.height_notes[0].contains("T2 (Rod)"));
+    // The table.
+    let t = crate::drawings::sheet_tables(&m, &[], &["heights".into()]);
+    let t = t["heights"].as_ref().unwrap();
+    let row = t.table.rows.iter().find(|r| r.0[0] == "T2").unwrap();
+    assert_eq!(row.0[4], "60.00");
+    assert!(t.notes.is_some());
+}
+
 /// What is drawn of structure `id`, and what its solids lie within.
 fn drawn(m: &model::Model, id: &str, detail: Detail) -> (Vec<Prim>, Option<ohl_render::Bounds>) {
     let all = Structures::new(m, &m.line, &m.cases, 0, None);

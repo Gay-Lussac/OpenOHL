@@ -370,8 +370,19 @@ extension. Where a piece is the highest point, the column **Highest part**
 *structure* there, and without such a piece there is no column. A piece
 without a size counts to its middle, said as **not on the safe side**. One at
 a joint that is not its structure type's own has no known place: **NOT
-CHECKED**, named with its structure. On the plan sheets the table *Heights of
-the sheet's structures* does not count the equipment, and says so.
+CHECKED**, named with its structure.
+
+**A pole** counts to its top since 2027-01-01 (built, in active development, not
+approved yet), also where no arm or wire point is that high: its outline
+(`[pole]`) or its own file (`.ohlp`), raised with the extension. A file that is
+not there or does not read: **NOT CHECKED**, named with its structure.
+
+**On the plan sheets** the same tops count, equipment and poles included: in the
+table *Heights of the sheet's structures*
+([Profile sheets](profile-sheets.md)), in the `structure_height` band row and the
+`{height}` of a `structures` row ([Sheet
+templates](sheet-templates.md)), and in the heights beside the
+elevations.
 
 **Wires** (ticked, with a ground surface): per span the wire at its
 highest above the ground under it — a span over a valley can stand
@@ -1046,6 +1057,7 @@ makes it safe:
   Equipment…**).
 - **Structure heights, equipment without a size** (since 2026-12-28): it
   counts to its middle, what stands above that is left out; give its size.
+  The plan sheets that write a height say it too, in red on top of each.
 - **Structure heights, the ground under the centre only**: on a slope
   the ground beside the structure lies lower; for a structure close to
   the limit take the height from the lowest ground at its feet.

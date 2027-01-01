@@ -965,7 +965,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             };
             let mut h = ohl_reports::heights::heights(line, None, g, limit, &source);
             let reading = ohl_loads::route_types::reading_types(line);
-            ohl_reports::heights::add_equipment(&mut h, &reading, &l.types);
+            ohl_reports::heights::add_types(&mut h, &reading, &l.types);
             if g.is_none() {
                 h.equipment_notes.extend(no_ground(a)?);
             }

@@ -437,6 +437,7 @@ impl<'a> Whole<'a> {
             profile_lines,
             profile_line_notes: Vec::new(),
             not_drawn: Vec::new(),
+            height_notes: Vec::new(),
             lidar: Vec::new(),
             stringing: Vec::new(),
             sags: Vec::new(),

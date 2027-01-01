@@ -169,3 +169,53 @@ fn the_profile_side_lines_are_chosen() {
     }
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// The heights on the sheets count the equipment fixed to a structure (a box
+/// up to 61 m above its feet), and say where a piece is not known in full.
+#[test]
+fn the_heights_on_the_sheets_count_the_equipment() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-sheet-heights-{}", std::process::id())),
+    );
+    std::fs::remove_dir_all(&dir).ok();
+    std::fs::create_dir_all(dir.join("Structures")).unwrap();
+    for f in std::fs::read_dir(examples("synthetic-line/Structures")).unwrap() {
+        let f = f.unwrap().path();
+        std::fs::copy(&f, dir.join("Structures").join(f.file_name().unwrap())).unwrap();
+    }
+    let drawn = |size: &str| {
+        let file = examples("synthetic-line/Structures/type-02.ohls");
+        let text = std::fs::read_to_string(file).unwrap();
+        let text = text.replacen("version = 8", "version = 44", 1);
+        let piece = "[[equipment]]\nlabel = \"Rod\"\nat = [\"0 m\", \"0 m\", \"60 m\"]";
+        std::fs::write(
+            dir.join("Structures/type-02.ohls"),
+            format!("{text}\n{piece}\n{size}"),
+        )
+        .unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .arg("drawing")
+            .arg(examples("synthetic-line/synthetic-line-typed.ohl.json"))
+            .arg("--structures")
+            .arg(dir.join("Structures"))
+            .arg("--weather")
+            .arg(examples("synthetic-line/weather-cases.ohlwc"))
+            .args(["--route", "main", "--format", "svg", "--sheet-template"])
+            .arg(examples("sheet-templates/example-a1.ohlsheet"))
+            .args(["--field", "project_no=EX-9", "--out"])
+            .arg(dir.join("out"))
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout).into_owned()
+            + &String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{said}");
+        let svg = std::fs::read_to_string(dir.join("out/main-sheet-01.svg")).unwrap();
+        (svg, said)
+    };
+    let (svg, said) = drawn("size = [\"1 m\", \"1 m\", \"2 m\"]");
+    assert!(svg.contains(">61.0<"));
+    assert!(!svg.contains("higher than written") && !said.contains("without a size"));
+    let (svg, said) = drawn("");
+    assert!(svg.contains(">60.0<") && svg.contains("higher than written"));
+    assert!(said.contains("equipment without a size"), "{said}");
+}

@@ -3120,6 +3120,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             Some(b.placed_pole_rings(at, st.orientation_deg)).filter(|r| !r.is_empty())
         };
         let equipment = ohl_bom::equipment::OfLine::read(&line, &types, |s| versions.type_of(s));
+        let tops = ohl_reports::heights::Tops::of_line(&line, &types);
         // A plan set's one PDF: the sheets of every drawing, in order.
         let mut set_pages: Vec<ohl_drawing::model::Drawing> = Vec::new();
         for spec in legacy.iter().chain(drawing_specs) {
@@ -3159,6 +3160,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     &library,
                     parts.as_ref().map_err(String::as_str),
                     &equipment,
+                    &tops,
                 ),
             )?;
             let options = ohl_drawing::Options {
@@ -3312,6 +3314,10 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     println!("  warning: {n}");
                 }
             }
+            if options.writes_heights() {
+                let all = std::iter::once(&tops).chain(other_versions.iter().map(|v| &v.5));
+                options.also_not_all_checked(all.filter_map(|t| t.on_sheets()).next());
+            }
             let mut target = ohl_drawing::export::Export {
                 page: page.clone(),
                 optimise: optimise.clone(),
@@ -3429,7 +3435,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 }
                 plan_backgrounds.apply(&mut d, &options);
                 d.not_drawn = not_drawn.iter().map(|n| n.1.clone()).collect();
-                for (name, role, label, vline, solved) in &other_versions {
+                for (name, role, label, vline, solved, tops) in &other_versions {
                     for (k, (case, shapes, jumpers)) in solved.iter().enumerate() {
                         d.add_version(
                             vline,
@@ -3442,7 +3448,9 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                             (case, (k > 0).then(|| ohl_drawing::case_dash(k))),
                         );
                     }
+                    tops.give(&mut d, Some(name));
                 }
+                tops.give(&mut d, None);
                 if let Some((iso, _)) = &spec.isoclearance {
                     d.set_isoclearance(&isolines, iso.max_level);
                 }
@@ -3661,7 +3669,8 @@ type SolvedCase = (
 
 /// Another version of the line drawn on the sheets: its name, role and
 /// label, the line, and its solution in each weather case (the case's
-/// name, the sections' shapes, the jumpers').
+/// name, the sections' shapes, the jumpers'); what its types add to its
+/// structures' tops.
 type OtherVersion = (
     String,
     String,
@@ -3672,6 +3681,7 @@ type OtherVersion = (
         Vec<ohl_line::solve::SectionShape>,
         Vec<ohl_line::jumper::JumperShape>,
     )>,
+    ohl_reports::heights::Tops,
 );
 
 /// An isoclearance line: its clearance, m, and its points.
@@ -4406,7 +4416,8 @@ fn other_versions(
     let mut not_drawn = Vec::new();
     for v in versions {
         let (given, role, label) = sheet_run::parse_version(v)?;
-        let (mut vline, own) = sheet_run::version_line(file, &given, structure_dir, insulator_dir)?;
+        let (mut vline, own, tops) =
+            sheet_run::version_line(file, &given, structure_dir, insulator_dir)?;
         let library = own.as_ref().unwrap_or(library);
         // A line file is called by its line's name.
         let name = if std::path::Path::new(&given).is_file() && !vline.name.is_empty() {
@@ -4432,7 +4443,7 @@ fn other_versions(
             vline.sections.len(),
             solved.len()
         );
-        other_versions.push((name, role, label, vline, solved));
+        other_versions.push((name, role, label, vline, solved, tops));
     }
     Ok((other_versions, not_drawn))
 }

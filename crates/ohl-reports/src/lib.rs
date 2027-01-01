@@ -221,4 +221,27 @@ pub(crate) mod tests {
         ohl_terrain::Terrain::load(&root().join("examples/synthetic-line/synthetic-survey.csv"))
             .unwrap()
     }
+
+    /// The example line with structure types, `equipment` on that of T2 and
+    /// T4, resolved; and its types (T6's with its pole's file beside it).
+    pub fn typed_with(equipment: &str) -> (ohl_line::Line, ohl_structures::StructureLibrary) {
+        static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("ohl-typed-with-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ex = root().join("examples/synthetic-line");
+        for f in std::fs::read_dir(ex.join("Structures")).unwrap() {
+            let f = f.unwrap().path();
+            let mut text = std::fs::read_to_string(&f).unwrap();
+            if f.file_stem().unwrap() == "type-02" {
+                text = text.replacen("version = 8", "version = 44", 1) + "\n" + equipment;
+            }
+            std::fs::write(dir.join(f.file_name().unwrap()), text).unwrap();
+        }
+        let line = ohl_line::Line::load(&ex.join("synthetic-line-typed.ohl.json")).unwrap();
+        let (types, strings) =
+            ohl_session::libraries::read(&line, &dir, &ex.join("Insulators")).unwrap();
+        let line = line.resolve(&types, &strings).unwrap();
+        (line, types)
+    }
 }

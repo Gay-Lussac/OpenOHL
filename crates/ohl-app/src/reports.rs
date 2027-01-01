@@ -1002,9 +1002,9 @@ impl ReportsWindow {
             .flatten()
             .and_then(|k| model.cases.get(k))
             .cloned();
-        // The structure types, for the equipment on them.
+        // The structure types, for the equipment on them and their poles.
         let equipped = (model.types.as_ref())
-            .filter(|_| kind == Kind::Heights && model.type_index.has_equipment())
+            .filter(|_| kind == Kind::Heights && model.type_index.adds_to_heights())
             .map(|(types, _)| types.clone());
         // The case of the points: as solved now, else solved here.
         let case = model.cases.get(self.case).cloned();
@@ -1093,7 +1093,7 @@ impl ReportsWindow {
                     h.limits_not_read = limits_not_read;
                     if let Some(types) = &equipped {
                         let reading = ohl_loads::route_types::reading_types(&line);
-                        ohl_reports::heights::add_equipment(&mut h, &reading, types);
+                        ohl_reports::heights::add_types(&mut h, &reading, types);
                     }
                     if let (Some((c, solved)), Some(g)) = (wire_case, g) {
                         let (shapes, failed) = solved.unwrap_or_else(|| {

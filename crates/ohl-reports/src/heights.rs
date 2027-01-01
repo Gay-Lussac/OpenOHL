@@ -15,7 +15,7 @@ use ohl_document::limit::shown;
 use ohl_document::{Column, Document, Flag, Judgement, Table};
 use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Point, Structure};
-use ohl_structures::StructureLibrary;
+use ohl_structures::{StructureLibrary, StructureType};
 
 use crate::summary::CaseShapes;
 use crate::{Ground, fmt, opt};
@@ -34,8 +34,8 @@ pub struct HeightRow {
     /// The ground under its centre (none: no ground there).
     pub ground: Option<f64>,
     /// Its highest point modelled: its points, members and wire points
-    /// (none modelled: its base), or that of its equipment
-    /// ([`add_equipment`]).
+    /// (none modelled: its base), or that of its pole or its equipment
+    /// ([`add_types`]).
     pub top: f64,
     /// The piece of equipment that is its highest point (none: a part of the
     /// structure itself).
@@ -79,9 +79,9 @@ pub struct Heights {
     /// themselves; empty without the wires.
     pub solve_notes: Vec<String>,
     /// How many of the structures have equipment, counted in their highest
-    /// points ([`add_equipment`]).
+    /// points ([`add_types`]).
     pub equipped: usize,
-    /// What is not known of that equipment.
+    /// What is not known of that equipment, and of the poles.
     pub equipment_notes: Vec<String>,
 }
 
@@ -353,86 +353,244 @@ impl Pieces {
     }
 }
 
-/// Counts the equipment fixed to the structures of `h` (`[[equipment]]` of
-/// their types in `types`) in their highest points: the top of a piece's
-/// box, of a piece without a size its middle (said), a piece at a joint
-/// that is not one of its type's own not at all (NOT CHECKED). `line`: each
-/// structure under the id its type is read by
-/// (`ohl_loads::route_types::reading_types`). Without equipment nothing
-/// changes.
-///
-/// Expected cost: linear in the structures; two look-ups each.
-pub fn add_equipment(h: &mut Heights, line: &Line, types: &StructureLibrary) {
-    if types.iter().all(|t| t.equipment.is_empty()) {
-        return;
+/// The highest points of structures with what their types add to what the line
+/// holds of them: the equipment fixed to them and the outline of a pole. The
+/// one place they are found, for the report ([`add_types`]), the table of
+/// heights on the plan sheets and the heights written on the sheets
+/// ([`Tops::give`]).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Tops {
+    /// By structure, where it is above the structure's own ([`top_of`]): the
+    /// top, and the equipment it is of (none: the pole itself).
+    of: std::collections::HashMap<String, (f64, Option<String>)>,
+    /// The structures with equipment.
+    equipped: Vec<String>,
+    /// The pieces whose place is not known, by structure.
+    no_place: Vec<(String, Vec<String>)>,
+    /// The pieces without a size, by structure.
+    no_size: Vec<(String, Vec<String>)>,
+    /// The structures whose pole's own file is not read, with their type.
+    no_pole: Vec<(String, Vec<String>)>,
+}
+
+/// How high the pole of a type stands.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum PoleTop {
+    /// Its outline's top, local z, m.
+    At(f64),
+    /// It is in a file of its own that is not there or does not read.
+    NotRead,
+}
+
+/// The top of the pole of `t`, whose file is in `dir` (none: no pole, or one
+/// without an outline). Of a pole in a file of its own only the heights are
+/// read, no cross-section.
+fn pole_top(t: &StructureType, dir: Option<&std::path::Path>) -> Option<PoleTop> {
+    use ohl_structures_fe::drawn::PoleOutline;
+    let highest = |z: &mut dyn Iterator<Item = f64>| z.reduce(f64::max).map(PoleTop::At);
+    match t.pole.as_ref()?.inline() {
+        Some(p) => highest(&mut p.outline.iter().map(|r| r.z.si())),
+        None => Some(
+            PoleOutline::of(t, dir, &Default::default())
+                .and_then(|o| highest(&mut o.rings.iter().map(|r| r.0)))
+                .unwrap_or(PoleTop::NotRead),
+        ),
     }
-    let limit = h.limit;
-    let of: std::collections::HashMap<&str, &Structure> =
-        (line.structures.iter().map(|s| (s.id.as_str(), s))).collect();
-    let (mut lost, mut sizeless) = (Pieces::default(), Pieces::default());
-    let mut equipped = 0;
-    for row in &mut h.rows {
-        let Some(s) = of.get(row.id.as_str()) else {
-            continue;
-        };
-        let Some(t) = s.structure_type.as_deref().and_then(|t| types.get(t)) else {
-            continue;
-        };
-        if t.equipment.is_empty() {
-            continue;
-        }
-        equipped += 1;
-        // (An extension its type does not have: said where it is read.)
-        let lift = (t.lift(s.extension.as_deref())).unwrap_or(-t.foot_level());
-        let feet = ohl_line::links::feet(s)[2] + lift;
-        let (mut no_place, mut no_size) = (Vec::new(), Vec::new());
-        for (k, e) in t.equipment.iter().enumerate() {
-            let Some(at) = t.equipment_place(e) else {
-                no_place.push(e.name(k));
+}
+
+impl Tops {
+    /// Those of `structures`, each under the id its type is read by
+    /// (`ohl_loads::route_types::reading_types`), their types in `types`: the
+    /// top of a piece's box, of a piece without a size its middle, a piece at
+    /// a joint that is not one of its type's own not at all, nor a pole whose
+    /// own file does not read (said: [`Self::notes`]). Without equipment or a pole nothing is above what
+    /// the line holds.
+    ///
+    /// Expected cost: linear in the structures; each type used looked at
+    /// once, the file of a pole that has its own read for it.
+    pub fn of<'a>(
+        structures: impl IntoIterator<Item = &'a Structure>,
+        types: &StructureLibrary,
+    ) -> Self {
+        let mut out = Self::default();
+        // Each type used looked at once (none: it adds nothing).
+        type Adds<'t> = Option<(&'t StructureType, Option<PoleTop>)>;
+        let mut adding: std::collections::HashMap<&str, Adds<'_>> = Default::default();
+        for s in structures {
+            let Some(id) = s.structure_type.as_deref() else {
                 continue;
             };
-            let half = match e.box_size() {
-                Some(size) => size[2] / 2.0,
-                None => {
-                    no_size.push(e.name(k));
-                    0.0
-                }
+            let Some((t, pole)) = adding.entry(id).or_insert_with(|| {
+                let t = types.get(id)?;
+                let pole = pole_top(t, types.path(id).and_then(|p| p.parent()));
+                (pole.is_some() || !t.equipment.is_empty()).then_some((t, pole))
+            }) else {
+                continue;
             };
-            let top = feet + at[2] + half;
-            if top > row.top {
-                row.top = top;
-                row.height = top - foot(row.position, row.ground);
-                row.highest = Some(e.called(k));
-                row.above = limit.map(|l| row.height > l);
+            // (An extension its type does not have: said where it is read.)
+            let lift = (t.lift(s.extension.as_deref())).unwrap_or(-t.foot_level());
+            let feet = ohl_line::links::feet(s)[2] + lift;
+            let own = top_of(s);
+            let mut highest = (own, None);
+            match pole {
+                Some(PoleTop::At(z)) => highest.0 = highest.0.max(feet + *z),
+                Some(PoleTop::NotRead) => out.no_pole.push((s.id.clone(), vec![t.id.clone()])),
+                None => {}
+            }
+            let (mut no_place, mut no_size) = (Vec::new(), Vec::new());
+            for (k, e) in t.equipment.iter().enumerate() {
+                let Some(at) = t.equipment_place(e) else {
+                    no_place.push(e.name(k));
+                    continue;
+                };
+                let half = match e.box_size() {
+                    Some(size) => size[2] / 2.0,
+                    None => {
+                        no_size.push(e.name(k));
+                        0.0
+                    }
+                };
+                let top = feet + at[2] + half;
+                if top > highest.0 {
+                    highest = (top, Some(e.called(k)));
+                }
+            }
+            if highest.0 > own {
+                out.of.insert(s.id.clone(), highest);
+            }
+            if !t.equipment.is_empty() {
+                out.equipped.push(s.id.clone());
+            }
+            for (list, names) in [(&mut out.no_place, no_place), (&mut out.no_size, no_size)] {
+                if !names.is_empty() {
+                    list.push((s.id.clone(), names));
+                }
             }
         }
-        lost.add(&s.id, &no_place);
-        sizeless.add(&s.id, &no_size);
+        out
     }
-    h.equipped = equipped;
-    h.equipment_notes = [
-        lost.words().map(|on| {
-            format!(
-                "{}: equipment whose place is not known, on {on}. It is fixed to a joint that is \
-                 not one of its structure type's own, so it is not in the heights. Why it can be \
-                 unsafe: it can stand above the highest point listed, and above the limit. To make \
-                 it safe: type its middle in OHL-Structure (Loads › Equipment…), then make the \
-                 report again",
-                ohl_clearance::not_checked::MARK
-            )
-        }),
-        sizeless.words().map(|on| {
-            format!(
-                "NOT ON THE SAFE SIDE: equipment without a size, on {on}. It counts to its middle \
-                 only. Left out: what of it stands above its middle. Why it can be unsafe: the \
-                 structure can be higher than listed, and above the limit. To make it safe: give \
-                 its size in OHL-Structure (Loads › Equipment…), then make the report again"
-            )
-        }),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
+
+    /// Those of every structure of `line`.
+    pub fn of_line(line: &Line, types: &StructureLibrary) -> Self {
+        Self::of(
+            &ohl_loads::route_types::reading_types(line).structures,
+            types,
+        )
+    }
+
+    /// The highest point of structure `id` where that is above its own
+    /// ([`top_of`]), and the equipment it is of (none: its pole).
+    pub fn above(&self, id: &str) -> Option<(f64, Option<&str>)> {
+        (self.of.get(id)).map(|(top, piece)| (*top, piece.as_deref()))
+    }
+
+    /// What is not known of the structures `on` asks for, and what to do `again` once it is given ("make the report again").
+    pub fn notes(&self, on: impl Fn(&str) -> bool, again: &str) -> Vec<String> {
+        let words = |list: &[(String, Vec<String>)]| {
+            let mut pieces = Pieces::default();
+            for (id, names) in list.iter().filter(|(id, _)| on(id)) {
+                pieces.add(id, names);
+            }
+            pieces.words()
+        };
+        [
+            words(&self.no_place).map(|on| {
+                format!(
+                    "{}: equipment whose place is not known, on {on}. It is fixed to a joint that \
+                     is not one of its structure type's own, so it is not in the heights. Why it \
+                     can be unsafe: it can stand above the highest point listed, and above the \
+                     limit. To make it safe: type its middle in OHL-Structure (Loads › \
+                     Equipment…), then {again}",
+                    ohl_clearance::not_checked::MARK
+                )
+            }),
+            words(&self.no_size).map(|on| {
+                format!(
+                    "NOT ON THE SAFE SIDE: equipment without a size, on {on}. It counts to its \
+                     middle only. Left out: what of it stands above its middle. Why it can be \
+                     unsafe: the structure can be higher than listed, and above the limit. To make \
+                     it safe: give its size in OHL-Structure (Loads › Equipment…), then {again}"
+                )
+            }),
+            words(&self.no_pole).map(|on| {
+                format!(
+                    "{}: poles whose own file is not there or does not read, on {on}. Left out: \
+                     the pole itself, so the height is that of the highest point of the structure \
+                     type. Why it can be unsafe: a pole can stand above that point, and above the \
+                     limit. To make it safe: put the pole's file (.ohlp) beside the structure \
+                     type's, or correct it, then {again}",
+                    ohl_clearance::not_checked::MARK
+                )
+            }),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
+    /// What a sheet with heights on it says of itself, where a structure of
+    /// them can be higher than written (none: every one is known).
+    pub fn on_sheets(&self) -> Option<String> {
+        let unknown = !(self.no_place.is_empty() && self.no_size.is_empty());
+        let what = match (unknown, self.no_pole.is_empty()) {
+            (false, true) => return None,
+            (true, true) => "equipment not known in full",
+            (false, false) => "poles not read",
+            (true, false) => "equipment not known in full, poles not read",
+        };
+        Some(format!(
+            "NOT ON THE SAFE SIDE: structures can be higher than written ({what})"
+        ))
+    }
+
+    /// Gives drawing `d` the tops of its own structures (`version`: of
+    /// those of the other version so named), for the heights written on its
+    /// sheets, and what is not known of their equipment, warned about
+    /// where a height is written.
+    pub fn give(&self, d: &mut ohl_drawing::RouteDrawing, version: Option<&str>) {
+        let drawn = d.set_tops(version, |id| self.above(id).map(|(top, _)| top));
+        let said = self.notes(|id| drawn.contains(id), AGAIN_ON_SHEETS);
+        d.height_notes.extend(match version {
+            None => said,
+            Some(v) => said
+                .into_iter()
+                .map(|n| format!("{n} (version {v})"))
+                .collect(),
+        });
+    }
+}
+
+/// What to do once the equipment of a sheet's structures is given in full.
+pub(crate) const AGAIN_ON_SHEETS: &str = "draw the sheets again";
+
+/// Counts in the heights `h` of structures of `line` what their types in
+/// `types` add to their highest points ([`Tops`]): their equipment, said
+/// where a piece is not known in full, and a pole's outline. `line`: each
+/// structure under the id its type is read by
+/// (`ohl_loads::route_types::reading_types`). Without either nothing changes.
+///
+/// Expected cost: linear in the structures; two look-ups each.
+pub fn add_types(h: &mut Heights, line: &Line, types: &StructureLibrary) {
+    let listed: std::collections::HashSet<&str> = h.rows.iter().map(|r| r.id.as_str()).collect();
+    let tops = Tops::of(
+        (line.structures.iter()).filter(|s| listed.contains(s.id.as_str())),
+        types,
+    );
+    add_tops(h, &tops);
+    h.equipment_notes = tops.notes(|_| true, "make the report again");
+}
+
+/// Counts `tops` in the heights `h`.
+pub(crate) fn add_tops(h: &mut Heights, tops: &Tops) {
+    for row in &mut h.rows {
+        if let Some((top, piece)) = tops.above(&row.id) {
+            row.top = top;
+            row.height = top - foot(row.position, row.ground);
+            row.highest = piece.map(str::to_owned);
+            row.above = h.limit.map(|l| row.height > l);
+        }
+    }
+    h.equipped = tops.equipped.len();
 }
 
 /// The heights of the structures of `line` whose ids are in `ids` (none:
@@ -492,7 +650,7 @@ pub fn definitions(h: &Heights) -> Vec<String> {
     vec![
         format!(
             "Top: the highest point modelled of the structure — its points, the points of its \
-             members and its wire points, as drawn (no deflection).{}",
+             members or its pole and its wire points, as drawn (no deflection).{}",
             match h.equipped {
                 0 => String::new(),
                 n => format!(
@@ -833,7 +991,7 @@ mod tests {
         let made = |pieces: &str, limit: f64| {
             let mut h = heights(&line, None, None, Some(limit), "given");
             let before = h.clone();
-            add_equipment(&mut h, &line, &types(pieces));
+            add_types(&mut h, &line, &types(pieces));
             (before, h)
         };
         let row = |h: &Heights| h.rows.iter().find(|r| r.id == "T2").unwrap().clone();

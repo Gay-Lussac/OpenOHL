@@ -16,7 +16,8 @@
 //!   ([`ohl_bom::structure_parts`]; wire lengths, hardware and spans are
 //!   per section: in the line's bill of materials);
 //! - `heights` — the heights of the sheet's structures
-//!   ([`crate::heights::heights`], above the ground when there is one);
+//!   ([`crate::heights::heights`], above the ground when there is one,
+//!   with what their types add to their tops: [`crate::heights::Tops`]);
 //! - `parts` — the bill of parts of the sheet's structures from the
 //!   parts library ([`ohl_bom::parts::parts_bill`], roadmap O31 part 2).
 //!
@@ -33,6 +34,7 @@ use ohl_session::reports::{CheckReport, changed_since};
 use serde_json::Value;
 
 use crate::Ground;
+use crate::heights::Tops;
 
 /// The most columns a report's table takes when its check is not known
 /// (its results' first fields).
@@ -67,8 +69,9 @@ pub fn offered_appendix(session: Option<&Session>) -> Vec<(String, String)> {
 /// ground `ground` (none: heights above the structures' bases), the
 /// wire library `library` (the bill in full's wire lengths; none: that
 /// bill not made, said), the parts library `parts` (the bill of
-/// parts; else why there is none) and the `equipment` on the structures; a
-/// source that cannot be made says why.
+/// parts; else why there is none), the `equipment` on the structures and
+/// their highest points with it (`tops`); a source that cannot be made says
+/// why.
 ///
 /// Expected cost: the line's state fingerprinted once when a report is
 /// asked for (one hash per object), a report's rows read; the bill and the
@@ -80,7 +83,7 @@ pub fn tables(
     ground: Option<Ground<'_>>,
     library: Option<&ohl_cables::Library>,
     parts: Result<&ohl_bom::parts::PartsLibrary, &str>,
-    equipment: &ohl_bom::equipment::OfLine,
+    (equipment, tops): (&ohl_bom::equipment::OfLine, &Tops),
 ) -> Tables {
     let mut now = None;
     let mut out = Tables::new();
@@ -88,7 +91,7 @@ pub fn tables(
         let made = match Source::parse(key) {
             None => Err(format!("unknown source \"{key}\"")),
             Some(Source::Bom) => Ok(bom(line, equipment)),
-            Some(Source::Heights) => Ok(heights(line, ground, equipment)),
+            Some(Source::Heights) => Ok(heights(line, ground, tops)),
             Some(Source::Parts) => parts
                 .map(|lib| parts_table(line, lib))
                 .map_err(str::to_owned),
@@ -432,45 +435,45 @@ pub fn materials(line: &Line) -> ohl_drawing::materials::Materials {
         .collect()
 }
 
-/// The heights of the structures (above `ground`, else their bases); that the
-/// `equipment` on them is not counted here is said where there is some.
-pub fn heights(
-    line: &Line,
-    ground: Option<Ground<'_>>,
-    equipment: &ohl_bom::equipment::OfLine,
-) -> SheetTable {
-    let h = crate::heights::heights(line, None, ground, None, "");
-    let mut t = Table::new(vec![
+/// The heights of the structures (above `ground`, else their bases), with
+/// what their types add to their highest points (`tops`): as the report of
+/// the structure heights has them. A piece that is the highest is named; what
+/// is not known of the equipment or a pole is said.
+pub fn heights(line: &Line, ground: Option<Ground<'_>>, tops: &Tops) -> SheetTable {
+    let mut h = crate::heights::heights(line, None, ground, None, "");
+    crate::heights::add_tops(&mut h, tops);
+    let named = crate::heights::names_the_highest(&h);
+    let mut columns = vec![
         Column::text("Structure"),
         Column::text("Type"),
         Column::num("Ground (m)"),
         Column::num("Top z (m)"),
         Column::num("Height (m)"),
-    ]);
+    ];
+    if named {
+        columns.push(Column::text("Highest part"));
+    }
+    let mut t = Table::new(columns);
     for r in &h.rows {
         let kind = if r.extension.is_empty() {
             r.structure_type.clone()
         } else {
             format!("{} {}", r.structure_type, r.extension)
         };
-        t.row(vec![
+        let mut cells = vec![
             r.id.clone(),
             kind,
             crate::opt(r.ground, 2),
             crate::fmt(r.top, 2),
             crate::fmt(r.height, 2),
-        ]);
+        ];
+        if named {
+            cells.push(r.highest.clone().unwrap_or_else(|| "structure".into()));
+        }
+        t.row(cells);
     }
     // (On a sheet the short one, in the appendix the caption.)
-    let left_out = !equipment.is_empty();
-    if left_out {
-        t.caption = "NOT ON THE SAFE SIDE: the equipment on the structures is not in these \
-                     heights. Left out: what of it stands above the highest point of the \
-                     structure itself. Why it can be unsafe: a structure can be higher than \
-                     listed. To make it safe: take the heights of Plans & sheets › Reports… › \
-                     Structure heights, which counts it"
-            .into();
-    }
+    t.caption = (tops.notes(|_| true, crate::heights::AGAIN_ON_SHEETS)).join("; ");
     SheetTable {
         title: match &h.ground {
             Some(g) => format!("Heights of the sheet's structures above the ground ({g})"),
@@ -480,11 +483,7 @@ pub fn heights(
         structures: Some(h.rows.iter().map(|r| r.id.clone()).collect()),
         merge: None,
         out_of_date: None,
-        notes: left_out.then(|| {
-            "NOT ON THE SAFE SIDE: the equipment on the structures is not counted: read the \
-             report Structure heights"
-                .to_owned()
-        }),
+        notes: tops.on_sheets(),
     }
 }
 
@@ -1216,7 +1215,7 @@ mod tests {
             None,
             None,
             Err("no parts library"),
-            &Default::default(),
+            (&Default::default(), &Default::default()),
         );
         assert_eq!(t["report:r1"].as_ref().unwrap().out_of_date, None);
         let gone = t["report:gone"].as_ref().unwrap_err();
@@ -1249,7 +1248,7 @@ mod tests {
             None,
             None,
             Err("no parts library"),
-            &Default::default(),
+            (&Default::default(), &Default::default()),
         );
         let stale = t["report:r1"]
             .as_ref()
@@ -1266,7 +1265,7 @@ mod tests {
             None,
             None,
             Err("no parts library"),
-            &Default::default(),
+            (&Default::default(), &Default::default()),
         );
         assert!(t["report:r1"].is_err());
         let offered: Vec<String> = offered(Some(&s)).into_iter().map(|o| o.0).collect();
@@ -1316,6 +1315,52 @@ mod tests {
         assert!(full.table.caption.contains("2 pieces, 4 kN together"));
         let without = bill(&line, &library, &OfLine::default());
         assert!(rows(&without).is_empty() && !without.table.caption.contains("equipment"));
+    }
+
+    /// The heights on the sheets are those of the report of the structure
+    /// heights, equipment and poles included: a box 2 m high about 60 m above
+    /// the feet at T2, a rod without a size at T3, the 27 m of a pole whose
+    /// highest arm is at 26 m.
+    #[test]
+    fn the_heights_on_the_sheets_are_those_of_the_report() {
+        use crate::heights::{add_types, heights as of_report};
+        let (line, types) = crate::tests::typed_with(
+            "[[equipment]]\nlabel = \"Antenna\"\nat = [\"0 m\", \"0 m\", \"60 m\"]\n\
+             size = [\"1 m\", \"1 m\", \"2 m\"]\n",
+        );
+        let mut report = of_report(&line, None, None, Some(30.0), "given");
+        let bare = report.clone();
+        add_types(&mut report, &line, &types);
+        let t = heights(&line, None, &Tops::of_line(&line, &types));
+        assert_eq!(t.table.rows.len(), report.rows.len());
+        for (r, (cells, _)) in report.rows.iter().zip(&t.table.rows) {
+            assert_eq!(cells[4], crate::fmt(r.height, 2), "{}", r.id);
+        }
+        let height = |h: &crate::heights::Heights, id: &str| {
+            h.rows.iter().find(|r| r.id == id).unwrap().height
+        };
+        assert!((height(&report, "T2") - 61.0).abs() < 1e-9);
+        // (Its pole: 30 m long, 3 m in the ground.)
+        assert!((height(&bare, "T6") - 26.0).abs() < 1e-9);
+        assert!((height(&report, "T6") - 27.0).abs() < 1e-9);
+        assert_eq!(t.table.columns.last().unwrap().name, "Highest part");
+        let part = |id: &str| {
+            let row = t.table.rows.iter().find(|r| r.0[0] == id).unwrap();
+            row.0.last().unwrap().clone()
+        };
+        assert_eq!(part("T2"), "equipment Antenna");
+        assert_eq!(part("T6"), "structure");
+        assert!(t.notes.is_none() && t.table.caption.is_empty());
+
+        // A piece without a size: counted to its middle, said in short on
+        // the sheet and in full in the appendix.
+        let (line, types) = crate::tests::typed_with(
+            "[[equipment]]\nlabel = \"Rod\"\nat = [\"0 m\", \"0 m\", \"60 m\"]\n",
+        );
+        let t = heights(&line, None, &Tops::of_line(&line, &types));
+        assert!(t.notes.unwrap().starts_with("NOT ON THE SAFE SIDE: "));
+        assert!(t.table.caption.contains("T2 (Rod)"), "{}", t.table.caption);
+        assert!(t.table.caption.ends_with("then draw the sheets again"));
     }
 
     /// The material lists: one per structure of the line, each assembly
@@ -1443,8 +1488,8 @@ mod tests {
             "{said}"
         );
         let keys = vec!["parts".to_owned()];
-        let none = ohl_bom::equipment::OfLine::default();
-        let made = tables(&keys, &line, None, None, None, Ok(&lib), &none);
+        let none = (&ohl_bom::equipment::OfLine::default(), &Tops::default());
+        let made = tables(&keys, &line, None, None, None, Ok(&lib), none);
         assert!(made["parts"].is_ok());
         let made = tables(
             &keys,
@@ -1453,7 +1498,7 @@ mod tests {
             None,
             None,
             Err("no parts library"),
-            &none,
+            none,
         );
         assert_eq!(made["parts"].as_ref().unwrap_err(), "no parts library");
     }

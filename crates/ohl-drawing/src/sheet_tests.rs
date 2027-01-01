@@ -1656,3 +1656,47 @@ fn a_template_image_is_a_file_beside_it() {
         assert!(e.contains("beside the template"), "{name}: {e}");
     }
 }
+
+/// A structure's height is written with what is fixed to it (equipment is
+/// not drawn) in every place that writes one: the band row, the field
+/// `{height}`, the elevations' label. What is not known of it is warned about
+/// where a height is written only.
+#[test]
+fn a_structures_height_counts_what_is_fixed_to_it() {
+    let text = example_text();
+    let mut o = options(template(&text));
+    let mut d = main_route(&o);
+    let t2 = |d: &crate::RouteDrawing| d.structures.iter().find(|m| m.id == "T2").unwrap().clone();
+    let bare = t2(&d).height();
+    let base = t2(&d).base;
+    let asked = d.set_tops(None, |id| (id == "T2").then_some(base + 61.0));
+    assert_eq!(asked.len(), d.structures.len());
+    d.height_notes = vec!["a height not known".into()];
+    let m = t2(&d);
+    assert!((m.height() - 61.0).abs() < 1e-9 && bare < 40.0);
+    assert!((m.drawn_top() - base - bare).abs() < 1e-9);
+    assert_eq!(
+        furniture::structure_entry("{name} {height}", &m, 1, ""),
+        ["T2 61.0"]
+    );
+    let drawn = |o: &Options, d: &crate::RouteDrawing| {
+        let all = sheets(d, o, &page_format("A1").unwrap());
+        let said = |s: &crate::Sheet| s.warnings.iter().any(|w| w == "a height not known");
+        let svg: String = all.iter().map(crate::Sheet::svg).collect();
+        (svg, all.iter().any(said))
+    };
+    let (svg, said) = drawn(&o, &d);
+    assert!(svg.contains(">61.0<") && said);
+    // Lower than what is drawn: nothing changes.
+    d.set_tops(None, |_| Some(base - 10.0));
+    assert!((t2(&d).height() - bare).abs() < 1e-9);
+    // No height written: no word.
+    o.bands = false;
+    o.elevations.place = ElevationPlace::Off;
+    assert!(!o.writes_heights() && !drawn(&o, &d).1);
+    o.elevations.place = ElevationPlace::Above;
+    o.elevations.labels = crate::ElevationLabels::parse(&["height"]).unwrap();
+    d.set_tops(None, |id| (id == "T2").then_some(base + 61.0));
+    let (svg, said) = drawn(&o, &d);
+    assert!(svg.contains(">61.0 m<") && said);
+}

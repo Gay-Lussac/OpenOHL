@@ -251,7 +251,7 @@ The drawing below uses every kind, each labelled with its own name:
 | `stations` | The stations at the structures |
 | `ground_height` | The ground's height at the structures and every `every` |
 | `span_length` | Each span's length, between its structures |
-| `structure_height` | Each structure's height |
+| `structure_height` | Each structure's height above its base, to its highest point: [equipment](reports.md#structure-heights) fixed to it counts, though it is not drawn (since 2027-01-01) |
 | `line_angle` | The line's angle at the alignment's points, in degrees |
 | `lowest_wire_height` | The height of the lowest wire in each span, in the solid case |
 | `ground_clearance` | Per span, the least distance from the ground up to the ground clearance limit (the [one line for the whole line](#lines-below-the-lowest-conductor)), in red below 0, where the ground reaches above it. Without ground rules, a clearance check's values if given |
@@ -270,7 +270,7 @@ The drawing below uses every kind, each labelled with its own name:
 | `format` | Text | `"{name} {type}"` | `structures`: what each entry says |
 
 A `structures` row's `format` takes `{name}`, `{type}` (its type and extension),
-`{type_id}`, `{extension}`, `{station}` and `{height}` (above its base). A line break
+`{type_id}`, `{extension}`, `{station}` and `{height}` (above its base, as in the `structure_height` row). A line break
 (`"{name}\n{type}"`) makes two lines. What a structure does not have is left out and
 the spaces closed up.
 
@@ -684,7 +684,7 @@ as stick figures](../images/sheet-templates/elevations.svg)
 | `offset` | A length | 10 mm | From the axis to the elevation's base |
 | `rotation` | Degrees | 90 | The angle between the line and its height; 0 lays it along the line |
 | `scale` | A number (1:…) | The horizontal scale | Its own scale |
-| `labels` | A list of `number`, `type`, `height`, `string_length`, `dimensions`, `arm_heights` | None | Number, type and height above the top; a chain of heights on one side; a line per arm on the other |
+| `labels` | A list of `number`, `type`, `height`, `string_length`, `dimensions`, `arm_heights` | None | Number, type and height (with [equipment](reports.md#structure-heights)) above the top; a chain of heights on one side; a line per arm on the other |
 | `size` | A length | | Its labels' size |
 | `stick` | `true`, `false` | `false` | A schematic stick figure, even where members or a pole's outline exist |
 | `pen` | A pen | | Its lines |

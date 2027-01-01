@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the heights on the plan sheets: with the equipment and the poles)
+
+Built, in active development (not approved yet). [Guide](../user-guide/reports.md#structure-heights). A height read too low on a sheet can hide that a structure is above an aviation limit.
+
+- **One place finds the highest points** (`ohl_reports::heights::Tops`): for the report of the structure heights, the table of heights on the sheets, the band row `structure_height`, the field `{height}` and the height beside an
+  elevation, of the line's own structures and of the versions drawn with it, each by its own structure types. This replaces the decision of 2026-12-28 that the table leaves the equipment out. Equipment is still not drawn on a sheet.
+- **A pole counts to its top**, also in the report: before, the top was that of its highest arm or wire point (the invented example's pole T6: 27 m, where 26 m was listed).
+- **What is not known** — equipment without a size or a place, a pole's file that does not read — is said in red on top of each sheet, under the table, and with the sheets' other warnings, naming the structures. Only on sheets that write
+  a height.
+- **Not changed:** the `top` of a structure in the profile's XML file stays its highest attachment point.
+
 ## 2027-01-01 (offline work with a deletion comes back; Delete selected lists everything)
 
 Built, in active development (not approved yet). [Offline working sets](../user-guide/offline-working-set.md), [several objects](../user-guide/desktop-app.md). No file format, protocol or

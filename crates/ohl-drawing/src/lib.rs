@@ -212,7 +212,8 @@ pub struct Options {
     /// `[structure_materials]` shows them (none: not made — said on the
     /// sheets when the template asks for them).
     pub materials: Option<Arc<materials::Materials>>,
-    /// What the ground and the points drawn are without, in one line said on
+    /// What the ground and the points drawn are without, and what the heights
+    /// written do not count ([`Self::also_not_all_checked`]), in one line said on
     /// every plan and profile sheet and on the continuous drawing, on top in
     /// red (none: nothing known).
     pub not_all_checked: Option<String>,
@@ -299,6 +300,27 @@ impl Options {
     pub fn draws_lidar(&self) -> bool {
         let l = &self.template.lidar;
         (l.profile || l.plan) && !self.lidar_class_list().is_empty()
+    }
+
+    /// Adds `said` to what every sheet says in red on top
+    /// ([`Self::not_all_checked`]).
+    pub fn also_not_all_checked(&mut self, said: Option<String>) {
+        let before = self.not_all_checked.take();
+        self.not_all_checked = (before.into_iter().chain(said)).reduce(|a, b| format!("{a} — {b}"));
+    }
+
+    /// Whether a structure's height is written somewhere: a band row, or the
+    /// labels of the elevations.
+    pub fn writes_heights(&self) -> bool {
+        let row = |b: &template::BandSpec| match b.kind {
+            template::BandKind::StructureHeight => true,
+            template::BandKind::Structures => {
+                (b.format.as_deref()).is_some_and(|f| f.contains("{height"))
+            }
+            _ => false,
+        };
+        (self.bands && self.template.bands.iter().any(row))
+            || (self.elevations.place != ElevationPlace::Off && self.elevations.labels.height)
     }
 
     /// Where the profile's two side terrain lines run: the export's
@@ -780,6 +802,10 @@ pub struct Mark {
     pub base: f64,
     /// Highest attachment height.
     pub top: f64,
+    /// Its highest point with what is fixed to it (equipment, which is not
+    /// drawn), where that is above what is drawn of it
+    /// ([`RouteDrawing::set_tops`]).
+    pub fixed_top: Option<f64>,
     /// Attachment points: station, offset, z.
     pub attachments: Vec<[f64; 3]>,
     /// Stick drawing: polylines of (station, offset, z).
@@ -814,6 +840,22 @@ impl Mark {
     /// 2 and 3) instead of the symbol.
     pub fn has_body(&self) -> bool {
         !self.members.is_empty() || !self.pole.is_empty()
+    }
+
+    /// The highest point drawn of it.
+    pub fn drawn_top(&self) -> f64 {
+        (self.members.iter())
+            .chain(&self.pole)
+            .chain(&self.sticks)
+            .flatten()
+            .map(|p| p[2])
+            .fold(self.top, f64::max)
+    }
+
+    /// Its height above its base as the sheets write it, m: to its highest
+    /// point, drawn or fixed to it.
+    pub fn height(&self) -> f64 {
+        (self.fixed_top).map_or(self.drawn_top(), |z| z.max(self.drawn_top())) - self.base
     }
 }
 
@@ -1001,6 +1043,9 @@ pub struct RouteDrawing {
     /// The wires that are not drawn because they did not solve, in words
     /// with why ([`not_drawn`]): warned about with the sheets.
     pub not_drawn: Vec<String>,
+    /// What is not known of the structures' highest points: warned about
+    /// where the sheets write a height of theirs ([`Options::writes_heights`]).
+    pub height_notes: Vec<String>,
     /// LiDAR points within the corridor ([`RouteDrawing::set_lidar`]):
     /// (station, offset, z), class; by station.
     pub lidar: Vec<([f64; 3], u8)>,
@@ -1686,6 +1731,33 @@ impl RouteDrawing {
         for (m, (members, xy)) in self.structures.iter_mut().zip(made) {
             (m.members, m.members_xy) = (members, xy);
         }
+    }
+
+    /// Gives each structure the highest point `of` returns for it where
+    /// something fixed to it, or not drawn of it, is higher than what the line
+    /// holds of it (none: nothing is): counted in the heights the sheets write
+    /// ([`Mark::height`]); nothing more is drawn. `version`: the structures of
+    /// the other version so named, else the route's own. The ids of the
+    /// structures asked for.
+    pub fn set_tops(
+        &mut self,
+        version: Option<&str>,
+        of: impl Fn(&str) -> Option<f64>,
+    ) -> std::collections::BTreeSet<String> {
+        let mut asked = std::collections::BTreeSet::new();
+        let mut set = |marks: &mut Vec<Mark>| {
+            for m in marks {
+                m.fixed_top = of(&m.id);
+                asked.insert(m.id.clone());
+            }
+        };
+        match version {
+            None => set(&mut self.structures),
+            Some(name) => (self.versions.iter_mut())
+                .filter(|v| v.name == name)
+                .for_each(|v| set(&mut v.structures)),
+        }
+        asked
     }
 
     /// Gives each structure the outline of its pole `of` returns (its

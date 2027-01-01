@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use ohl_drawing::template::{EXTENSION, SheetTemplate, TemplateImage};
 use ohl_drawing::{Revision, SheetFields};
+use ohl_reports::heights::Tops;
 
 /// The project library kind of sheet templates (`library` objects of a
 /// project line, each its template with its images embedded).
@@ -300,13 +301,14 @@ pub fn parse_version(text: &str) -> Result<(String, String, String), String> {
 /// its typed structures resolved from `structures` and `insulators`. A branch
 /// whose library files, or whose routes' releases, are others than the line
 /// worked on's takes its own (2026-12-31; before, this line's), said; with its
-/// wires then (none: this line's).
+/// wires then (none: this line's), and what its structure types add to its
+/// structures' tops.
 pub fn version_line(
     project: &Path,
     name: &str,
     structures: &Path,
     insulators: &Path,
-) -> Result<(ohl_line::Line, Option<ohl_cables::Library>), String> {
+) -> Result<(ohl_line::Line, Option<ohl_cables::Library>, Tops), String> {
     if crate::project::is_project(project) {
         let session = crate::project::open_read_only(project)?;
         if let Ok(line) = session.line_named(name) {
@@ -347,7 +349,8 @@ pub fn version_line(
                     .add_toml(Path::new(file), text)
                     .map_err(|e| format!("branch {name}, {file}: {e}"))?;
             }
-            return Ok((line, (!wires.is_empty()).then_some(library)));
+            let tops = Tops::of_line(&line, &types);
+            return Ok((line, (!wires.is_empty()).then_some(library), tops));
         }
     }
     let path = Path::new(name);
@@ -363,7 +366,9 @@ pub fn version_line(
     } else {
         structures.to_path_buf()
     };
-    crate::project::load_resolved(path, &dir, insulators).map(|(l, _)| (l, None))
+    let (line, types) = crate::project::load_resolved(path, &dir, insulators)?;
+    let tops = Tops::of_line(&line, &types);
+    Ok((line, None, tops))
 }
 
 /// `--profile-lines` and `--profile-distance` over `template`'s
@@ -753,16 +758,18 @@ pub fn plan_backgrounds(
 /// set's `appendix` takes (item 3), made from `line` as read, the
 /// project's check reports, `ground` (none: the structures' heights above
 /// their bases), the wire `library`, the parts library `parts` (or why
-/// there is none) and the `equipment` on the structures; a line file has no annotations and no reports.
+/// there is none), the `equipment` on the structures and
+/// their highest points with it (`tops`); a line file has no annotations and no reports.
 pub fn sheet_annotations(
     file: &Path,
     line: &ohl_line::Line,
     ground: Option<&ohl_terrain::Terrain>,
-    (appendix, library, parts, equipment): (
+    (appendix, library, parts, equipment, tops): (
         &[String],
         &ohl_cables::Library,
         Result<&ohl_bom::parts::PartsLibrary, &str>,
         &ohl_bom::equipment::OfLine,
+        &Tops,
     ),
 ) -> Result<
     (
@@ -799,7 +806,7 @@ pub fn sheet_annotations(
             }),
             Some(library),
             parts,
-            equipment,
+            (equipment, tops),
         );
         println!(
             "  tables on the sheets: {} source{} read ({:.0?})",

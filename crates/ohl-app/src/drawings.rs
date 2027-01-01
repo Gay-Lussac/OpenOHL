@@ -24,6 +24,7 @@ use ohl_drawing::export::{Export, Format};
 use ohl_line::jumper::JumperShape;
 use ohl_line::solve::SectionShape;
 use ohl_line::{AlignmentView, Line};
+use ohl_reports::heights::Tops;
 use ohl_terrain::Terrain;
 use serde::{Deserialize, Serialize};
 
@@ -1188,6 +1189,9 @@ pub struct Input {
     /// The wires of the line and its versions that are not drawn because
     /// they did not solve, with why ([`ohl_drawing::not_drawn`]).
     pub not_drawn: Vec<String>,
+    /// What the types add to the structures' tops, where a sheet writes
+    /// their heights.
+    pub tops: Tops,
     /// LiDAR points loaded of the classes drawn: (x, y, z), class (none
     /// unless the template draws them).
     pub lidar: Arc<Vec<([f64; 3], u8)>>,
@@ -1236,6 +1240,28 @@ pub struct Version {
     pub line: Line,
     /// Solved in each case drawn.
     pub solved: Vec<(String, Vec<SectionShape>, Vec<JumperShape>)>,
+    /// What its types add to its structures' tops (none asked for: nothing).
+    pub tops: Tops,
+}
+
+/// What the types of the line worked on add to its structures' highest points:
+/// their equipment, their poles.
+fn tops(model: &Model) -> Tops {
+    (model.types.as_ref())
+        .filter(|_| model.type_index.adds_to_heights())
+        .map_or_else(Tops::default, |(types, _)| {
+            Tops::of_line(&model.line, types)
+        })
+}
+
+/// [`tops`] of the branch `name`, whose line is `line`: by its own structure
+/// types where they differ.
+///
+/// Expected cost: its structure types read when they differ.
+fn tops_of_branch(model: &Model, name: &str, line: &Line) -> Result<Tops, String> {
+    let own = model.line_libraries(name)?.types;
+    Ok((own.as_ref().or(model.types.as_ref()))
+        .map_or_else(Tops::default, |(types, _)| Tops::of_line(line, types)))
 }
 
 /// The tables the annotations `list` place on the sheets (roadmap O26
@@ -1269,7 +1295,13 @@ pub fn sheet_tables(
         }),
         Some(&model.library),
         parts.as_ref().map_err(String::as_str),
-        &model.type_index.on_line(&model.line),
+        (
+            &model.type_index.on_line(&model.line),
+            &match keys.iter().any(|k| k.trim() == "heights") {
+                true => tops(model),
+                false => Tops::default(),
+            },
+        ),
     )
 }
 
@@ -1335,6 +1367,7 @@ pub(crate) fn version_of(
         },
         line,
         solved,
+        tops: Tops::default(),
     })
 }
 
@@ -1766,7 +1799,18 @@ impl Input {
             });
         // On the sheets themselves too: they are what is passed on.
         options.not_all_checked = crate::check_ground::missing_drawn(model, options.draws_lidar());
+        // The heights written: with the equipment on the structures.
+        let mut own_tops = Tops::default();
+        if options.writes_heights() {
+            own_tops = tops(model);
+            for v in &mut versions {
+                v.tops = tops_of_branch(model, &v.name, &v.line)?;
+            }
+            let all = std::iter::once(&own_tops).chain(versions.iter().map(|v| &v.tops));
+            options.also_not_all_checked(all.filter_map(Tops::on_sheets).next());
+        }
         Ok(Self {
+            tops: own_tops,
             line: ohl_line::Line::clone(&model.line),
             bodies: model.bodies.clone(),
             routes,
@@ -1916,7 +1960,9 @@ impl Input {
                     (case, (k > 0).then(|| ohl_drawing::case_dash(k))),
                 );
             }
+            v.tops.give(&mut d, Some(&v.name));
         }
+        self.tops.give(&mut d, None);
         // What the project removes of an existing line, in its own role.
         let own: Vec<_> = self
             .cases

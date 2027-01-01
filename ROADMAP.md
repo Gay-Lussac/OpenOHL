@@ -4405,9 +4405,7 @@ Open:
    and say what that leaves out. It needs a new version of the file.
 4. The equipment's fixing: its brackets and bolts, the local bending of the
    member that holds it.
-5. The equipment in the heights table on the plan sheets: it leaves it out and
-   says so (since 2026-12-28); the report *Structure heights* counts it.
-6. Its boxes as earthed bodies in the electric field with the structures'
+5. Its boxes as earthed bodies in the electric field with the structures'
    steel: left out, which the result says since 2026-12-28.
 
 ### O44. Automatic joint layout

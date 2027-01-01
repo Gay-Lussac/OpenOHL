@@ -520,7 +520,7 @@ pub(crate) fn fit(
                 .iter()
                 .find(|p| m.station <= p.s1 + 1e-6)
                 .unwrap_or(&parts[parts.len() - 1]);
-            structure_top(m) + label > p.z1 + 1e-9
+            m.drawn_top() + label > p.z1 + 1e-9
         })
         .map(|m| m.id.clone())
         .collect();
@@ -548,17 +548,6 @@ fn wire_heights(d: &RouteDrawing, a: f64, b: f64) -> [f64; 2] {
         }
     }
     r
-}
-
-/// The highest point drawn of structure `m`.
-fn structure_top(m: &crate::Mark) -> f64 {
-    m.members
-        .iter()
-        .chain(&m.pole)
-        .chain(&m.sticks)
-        .flatten()
-        .map(|p| p[2])
-        .fold(m.top, f64::max)
 }
 
 /// Grid values from `from` to `to` every `step` (at most 10 000: the
@@ -1539,7 +1528,7 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
         }
         let p = f.part_at(m.station);
         let cx = f.x(m.station);
-        let top_y = f.y_in(p, structure_top(m));
+        let top_y = f.y_in(p, m.drawn_top());
         let ([x, y], anchor, cut) = name_at(f, cx, top_y, room);
         let mut sink = Vec::new();
         let name = text(Layer::Structures, [x, y], NAME_SIZE, anchor, m.id.clone());
@@ -1648,7 +1637,7 @@ fn draw_materials(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Fram
             continue;
         }
         let cx = f.x(m.station);
-        let top_y = f.y_in(f.part_at(m.station), structure_top(m));
+        let top_y = f.y_in(f.part_at(m.station), m.drawn_top());
         let ([x, y], anchor, _) = name_at(f, cx, top_y, room);
         // The name over its station.
         let w = crate::pdf::text_width(&m.id, NAME_SIZE, false).max(crate::pdf::text_width(
@@ -1839,7 +1828,7 @@ fn profile_obstacles(
             continue;
         }
         let hw = half_width_mm(m, f.h);
-        let top = y(m.station, structure_top(m)) - label_room(o);
+        let top = y(m.station, m.drawn_top()) - label_room(o);
         let base = y(m.station, m.base);
         boxes.push([f.x(m.station) - hw, top, 2.0 * hw, base - top]);
     }
@@ -2437,7 +2426,7 @@ fn elevations_of(d: &RouteDrawing, o: &Options) -> Vec<ElevationDrawing> {
             // lattice); with the stick figure asked for, a schematic one
             // (the mast from its base to its top, an arm out to each
             // point, the strings), in (across, height), m.
-            let top = structure_top(m);
+            let top = m.drawn_top();
             let schematic = || -> Vec<Vec<[f64; 2]>> {
                 let mut f = vec![vec![[0.0, m.base], [0.0, top]]];
                 for p in &m.attachments {
@@ -2496,7 +2485,7 @@ fn elevations_of(d: &RouteDrawing, o: &Options) -> Vec<ElevationDrawing> {
                 words.push(t.clone());
             }
             if e.labels.height {
-                words.push(format!("{:.1} m", top - m.base));
+                words.push(format!("{:.1} m", m.height()));
             }
             let head = at(0.0, top);
             let mut labels: Vec<([f64; 2], String, Anchor)> = words
@@ -2996,7 +2985,17 @@ pub(crate) fn continuous(d: &RouteDrawing, o: &Options) -> (Drawing, Frame, Vec<
     warnings.extend(true_plan_warnings(d, o, &f));
     warnings.extend(d.profile_line_notes.iter().cloned());
     warnings.extend(d.not_drawn.iter().cloned());
+    warnings.extend(height_notes(d, o).iter().cloned());
     (drawing, f, warnings)
+}
+
+/// What is not known of the structures' heights, where one is written.
+fn height_notes<'a>(d: &'a RouteDrawing, o: &Options) -> &'a [String] {
+    if o.writes_heights() {
+        &d.height_notes
+    } else {
+        &[]
+    }
 }
 
 /// The plan panel's room above and below the line's axis, mm: the line
@@ -3699,6 +3698,7 @@ pub(crate) fn layout_planned(
             if k == 0 {
                 sl.warnings.extend(d.profile_line_notes.iter().cloned());
                 sl.warnings.extend(d.not_drawn.iter().cloned());
+                sl.warnings.extend(height_notes(d, o).iter().cloned());
                 sl.warnings.extend(curves.iter().cloned());
             }
             sl

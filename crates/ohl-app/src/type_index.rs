@@ -36,6 +36,8 @@ use crate::structure_picker::TypeRow;
 pub struct TypeIndex {
     rows: Vec<TypeRow>,
     equipped: BTreeMap<String, Equipped>,
+    /// Some type has a pole.
+    poles: bool,
 }
 
 /// The equipment of one structure type, as given.
@@ -167,6 +169,7 @@ impl TypeIndex {
         Self {
             rows: ohl_core::parallel::map_by_parts(&all, 16, row),
             equipped,
+            poles: all.iter().any(|t| t.pole.is_some()),
         }
     }
 
@@ -174,6 +177,12 @@ impl TypeIndex {
     /// has).
     pub fn has_equipment(&self) -> bool {
         !self.equipped.is_empty()
+    }
+
+    /// Whether some type can have a higher point than the line holds of its
+    /// structures: equipment, or a pole ([`ohl_reports::heights::Tops`]).
+    pub fn adds_to_heights(&self) -> bool {
+        self.poles || self.has_equipment()
     }
 
     /// The equipment of the type `st` stands as.

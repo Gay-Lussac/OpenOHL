@@ -1424,15 +1424,7 @@ pub(crate) fn bands(
             }
             BandKind::StructureHeight => {
                 for m in &on {
-                    let top = m
-                        .members
-                        .iter()
-                        .chain(&m.pole)
-                        .chain(&m.sticks)
-                        .flatten()
-                        .map(|p| p[2])
-                        .fold(m.top, f64::max);
-                    put(items, m.station, format!("{:.dec$}", top - m.base), true);
+                    put(items, m.station, format!("{:.dec$}", m.height()), true);
                 }
             }
             BandKind::LineAngle => {
@@ -1637,14 +1629,6 @@ pub(crate) fn structure_entry(
     dec: usize,
     station: &str,
 ) -> Vec<String> {
-    let top = m
-        .members
-        .iter()
-        .chain(&m.pole)
-        .chain(&m.sticks)
-        .flatten()
-        .map(|p| p[2])
-        .fold(m.top, f64::max);
     let text = fill(format, &|n, _| {
         Some(match n {
             "name" => m.id.clone(),
@@ -1652,7 +1636,7 @@ pub(crate) fn structure_entry(
             "type_id" => m.type_id.clone().unwrap_or_default(),
             "extension" => m.extension.clone().unwrap_or_default(),
             "station" => station.to_owned(),
-            "height" => format!("{:.dec$}", top - m.base),
+            "height" => format!("{:.dec$}", m.height()),
             _ => return None,
         })
     });
