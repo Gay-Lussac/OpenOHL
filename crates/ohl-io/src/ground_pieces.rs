@@ -3,8 +3,8 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The ground of a stored cloud's points made piece by piece (built
-//! 2026-12-17): the lowest ground point per cell, triangulated in the
-//! pieces of [`ohl_terrain::pieces`]. Any piece can be made alone, and is
+//! 2026-12-17): the lowest ground point per cell, or every one
+//! (2027-01-01), triangulated in the pieces of [`ohl_terrain::pieces`]. Any piece can be made alone, and is
 //! then what it is in the whole ground, to the last bit: which pieces are
 //! made, when and in what order does not show in it.
 //!
@@ -17,7 +17,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 
 use ohl_pointcloud::PointSource;
 use ohl_pointcloud::squares::{BySquare, SquareReader};
@@ -25,26 +25,76 @@ use ohl_terrain::pieces::{self, Circle, Key, Piece, Squares};
 use ohl_terrain::{Terrain, TerrainError};
 use sha2::{Digest, Sha256};
 
+use crate::ground_count::Counts;
 use crate::ground_file;
 
 type Square = (i64, i64);
 type Points = Arc<Vec<[f64; 3]>>;
 
-/// Squares kept in memory for the circles reaching them, at most (a square
-/// of 64 m has at most 4 096 cells of 1 m: 200 MB).
-const HELD: usize = 2_000;
+/// Points kept in memory for the circles reaching their squares, at most:
+/// 200 MB (2 000 squares of 64 m with a point in every cell of 1 m; counted by
+/// squares before every point could count, up to 200 on each m²).
+const HELD: usize = 8_000_000;
+
+/// The points that pieces are made from at the same time, at most (some 330
+/// bytes each while a piece is made: 1.7 GB), unless one alone has more.
+/// (8 million: a tenth faster, 1.4 GB more; 3 million: a quarter slower, no
+/// less, measured 2027-01-01 on 24 million ground points.)
+pub const MAKING: u64 = 5_000_000;
+
+/// The squares read for the circles, and how many points they hold.
+#[derive(Default)]
+struct Circled {
+    squares: HashMap<Square, Points>,
+    points: usize,
+}
+
+/// Lets pieces be made at the same time as long as they are made from no more
+/// than `most` points together; one of more alone.
+struct Room {
+    most: u64,
+    counts: Counts,
+    taken: Mutex<u64>,
+    left: Condvar,
+}
+
+/// The room a piece being made has: given back when it is dropped.
+struct Taken<'r>(&'r Room, u64);
+
+impl Room {
+    /// Room for a piece of `points`: waited for.
+    fn take(&self, points: u64) -> Taken<'_> {
+        let mut taken = self.taken.lock().unwrap_or_else(|e| e.into_inner());
+        while *taken > 0 && *taken + points > self.most {
+            taken = self.left.wait(taken).unwrap_or_else(|e| e.into_inner());
+        }
+        *taken += points;
+        Taken(self, points)
+    }
+}
+
+impl Drop for Taken<'_> {
+    fn drop(&mut self) {
+        *self.0.taken.lock().unwrap_or_else(|e| e.into_inner()) -= self.1;
+        self.0.left.notify_all();
+    }
+}
 
 /// Makes the pieces of one ground.
 pub struct Maker {
     source: Box<dyn BySquare>,
-    cell: f64,
+    /// None: every point.
+    cell: Option<f64>,
     max_edge: f64,
     /// The folder pieces are taken from and kept in.
     folder: Option<std::path::PathBuf>,
     squares: Squares,
     there: HashSet<Square>,
     digests: Mutex<HashMap<Square, [u8; 32]>>,
-    lowest: Mutex<HashMap<Square, Points>>,
+    lowest: Mutex<Circled>,
+    /// How much is made at the same time ([`Maker::within`]; none: as many
+    /// pieces as are asked for).
+    room: Option<Room>,
     /// Pieces made, and taken from the folder.
     made: AtomicUsize,
     taken: AtomicUsize,
@@ -52,21 +102,22 @@ pub struct Maker {
 
 impl Maker {
     /// For the points of `source` inside `area` of `classes`: the lowest of
-    /// each cell of `cell` m, no side above `max_edge` m. None where the
-    /// source has no squares, or they are no whole number of cells.
+    /// each cell of `cell` m (none: every point), no side above `max_edge` m.
+    /// None where the source has no squares, or they are no whole number of
+    /// cells.
     ///
     /// Cost: a look over the index of the blocks stored.
     pub fn new(
         source: &dyn PointSource,
         area: &ohl_lidar::Corridor,
         classes: &[u8],
-        (cell, max_edge): (f64, f64),
+        (cell, max_edge): (Option<f64>, f64),
         folder: Option<&Path>,
     ) -> Result<Option<Self>, String> {
         let Some(source) = source.by_square(area, classes)? else {
             return Ok(None);
         };
-        let cells = source.side() / cell;
+        let cells = cell.map_or(1.0, |c| source.side() / c);
         if cells != cells.round() || cells < 1.0 || max_edge > pieces::SIDE / 4.0 {
             return Ok(None);
         }
@@ -80,9 +131,22 @@ impl Maker {
             source,
             digests: Mutex::default(),
             lowest: Mutex::default(),
+            room: None,
             made: AtomicUsize::new(0),
             taken: AtomicUsize::new(0),
         }))
+    }
+
+    /// Makes pieces at the same time only as long as they are made from no
+    /// more than `most` of the points counted together; a larger one alone.
+    pub fn within(mut self, counts: Counts, most: u64) -> Self {
+        self.room = Some(Room {
+            most,
+            counts,
+            taken: Mutex::default(),
+            left: Condvar::new(),
+        });
+        self
     }
 
     /// The pieces that may hold ground, in order. (A triangle's centre can
@@ -161,13 +225,13 @@ impl Maker {
         out
     }
 
-    /// The lowest point per cell of a square.
+    /// The lowest point per cell of a square, or every one.
     fn lowest(
         &self,
         reader: &mut dyn SquareReader,
         square: Square,
     ) -> Result<Vec<[f64; 3]>, String> {
-        let mut cells = ohl_lidar::LowestPerCell::new(Some(self.cell));
+        let mut cells = ohl_lidar::LowestPerCell::new(self.cell);
         reader.points(square, &mut |x, y, z| cells.add(x, y, z))?;
         Ok(cells.into_points())
     }
@@ -185,7 +249,8 @@ impl Maker {
                 let points = self.digest(reader, &near).map_err(said)?;
                 Some((
                     folder,
-                    ground_file::key(&points, key, self.cell, self.max_edge),
+                    // (A cell of 0 m: every point.)
+                    ground_file::key(&points, key, self.cell.unwrap_or(0.0), self.max_edge),
                 ))
             }
         };
@@ -199,6 +264,8 @@ impl Maker {
             self.taken.fetch_add(1, Ordering::Relaxed);
             return Ok(Arc::new(piece));
         }
+        let room = self.room.as_ref();
+        let _room = room.map(|r| r.take(u64::from(r.counts.near(key))));
         let mut points = Vec::new();
         for k in near {
             points.extend(self.lowest(reader, k).map_err(said)?);
@@ -274,7 +341,7 @@ impl pieces::Make for Maker {
     /// (The squares read for the circles, up to some 200 MB, are let go:
     /// read again where one is reached later.)
     fn made(&self) {
-        self.lowest.lock().expect("squares").clear();
+        *self.lowest.lock().expect("squares") = Circled::default();
         if let Some(folder) = &self.folder {
             ground_file::tidy(folder);
         }
@@ -295,17 +362,22 @@ impl pieces::Elsewhere for Elsewhere<'_, '_> {
     ) -> Result<(), String> {
         let mut failed = None;
         self.of.squares.within(circle, &mut |k| {
-            let held = self.of.lowest.lock().expect("squares").get(&k).cloned();
+            let held = {
+                let circled = self.of.lowest.lock().expect("squares");
+                circled.squares.get(&k).cloned()
+            };
             let points = match held {
                 Some(p) => p,
                 None => match self.of.lowest(self.reader, k) {
                     Ok(p) => {
                         let p = Arc::new(p);
                         let mut held = self.of.lowest.lock().expect("squares");
-                        if held.len() >= HELD {
-                            held.clear();
+                        if held.points + p.len() > HELD {
+                            *held = Circled::default();
                         }
-                        held.insert(k, p.clone());
+                        if held.squares.insert(k, p.clone()).is_none() {
+                            held.points += p.len();
+                        }
                         p
                     }
                     Err(e) => {
@@ -317,5 +389,45 @@ impl pieces::Elsewhere for Elsewhere<'_, '_> {
             points.iter().all(|p| visit(*p))
         });
         failed.map_or(Ok(()), Err)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Pieces are made at the same time up to the points given; a larger one
+    /// alone, and it is not waited for for ever.
+    #[test]
+    fn no_more_is_made_at_once_than_there_is_room_for() {
+        let room = Room {
+            most: 10,
+            counts: Counts::default(),
+            taken: Mutex::default(),
+            left: Condvar::new(),
+        };
+        let (now, most) = (Mutex::new(Vec::<u64>::new()), Mutex::new(0u64));
+        std::thread::scope(|s| {
+            for n in [4u64, 4, 25, 3, 9, 1, 25, 6, 5, 2] {
+                let (room, now, most) = (&room, &now, &most);
+                s.spawn(move || {
+                    let _taken = room.take(n);
+                    {
+                        let mut now = now.lock().unwrap();
+                        now.push(n);
+                        let all: u64 = now.iter().sum();
+                        assert!(all <= 10 || now.len() == 1, "{now:?} at once");
+                        let mut most = most.lock().unwrap();
+                        *most = (*most).max(all);
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    let mut now = now.lock().unwrap();
+                    let k = now.iter().position(|x| *x == n).unwrap();
+                    now.remove(k);
+                });
+            }
+        });
+        assert_eq!(*most.lock().unwrap(), 25);
+        assert_eq!(*room.taken.lock().unwrap(), 0);
     }
 }

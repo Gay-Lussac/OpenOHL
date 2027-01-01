@@ -458,7 +458,7 @@ fn pieces_let_go_are_read_again_to_the_last_bit() {
             source.as_ref(),
             &corridor,
             &[2],
-            (1.0, 50.0),
+            (Some(1.0), 50.0),
             Some(&folder),
         )
         .unwrap()
@@ -560,7 +560,7 @@ fn far_pieces_are_let_go_before_those_near_are_made() {
             source.as_ref(),
             &corridor,
             &[2],
-            (1.0, 50.0),
+            (Some(1.0), 50.0),
             Some(&folder),
         )
         .unwrap()
@@ -672,10 +672,15 @@ fn a_ground_made_before_is_taken_to_the_last_bit() {
     // The ground, its pieces made and its pieces taken.
     let made = |kept: Option<&std::path::Path>| {
         let source = ohl_pointcloud::open_source(&spec).unwrap();
-        let maker =
-            ohl_io::ground_pieces::Maker::new(source.as_ref(), &corridor, &[2], (1.0, 50.0), kept)
-                .unwrap()
-                .unwrap();
+        let maker = ohl_io::ground_pieces::Maker::new(
+            source.as_ref(),
+            &corridor,
+            &[2],
+            (Some(1.0), 50.0),
+            kept,
+        )
+        .unwrap()
+        .unwrap();
         let g = maker.ground(&|| true).unwrap().unwrap();
         (g, maker.counts())
     };

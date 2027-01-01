@@ -1367,7 +1367,7 @@ fn ground_asked(
     let source = ohl_pointcloud::open_source(spec)?;
     let kept = ohl_io::ground_file::in_use();
     let build = crate::surfaces::LidarBuild::default();
-    let by = (build.cell, build.max_edge);
+    let by = (Some(build.cell), build.max_edge);
     let none = |routes| GroundMade {
         tiles: None,
         refused: None,
@@ -1426,7 +1426,7 @@ pub fn ground_of(
     const MOST: std::time::Duration = GROUND_MOST;
     let build = crate::surfaces::LidarBuild::default();
     let t = std::time::Instant::now();
-    let by = (build.cell, build.max_edge);
+    let by = (Some(build.cell), build.max_edge);
     if let Some(maker) = ohl_io::ground_pieces::Maker::new(source, corridor, classes, by, kept)? {
         let ground = maker
             .ground(&|| t.elapsed() < MOST)
