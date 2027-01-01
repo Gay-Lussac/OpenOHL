@@ -132,6 +132,17 @@ pub fn run(
     ));
     let (higher, width) = parameters::HIGHER_GROUND;
     notes.extend((asked.straight(higher, width)).or_else(|| asked.note(higher, width)));
+    if let Some(ground) = ground {
+        let steep: Vec<(f64, String)> = (spans.iter())
+            .filter_map(|(span, cs)| {
+                let axis = cross_section::Axis::of(line, span).ok()?;
+                let slope = cross_section::slope_across(ground, &axis, cs)?;
+                let at = format!("{}–{}", span.from, span.to);
+                (slope >= parameters::SLOPE_DEG).then_some((slope, at))
+            })
+            .collect();
+        notes.extend(parameters::slope_note(&steep, spans.len()));
+    }
     parameters::line_parameters(spans, settings.earth_return, notes)
 }
 

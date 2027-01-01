@@ -374,19 +374,48 @@ pub(crate) fn rise_across(
         let p = axis.plan(t, s);
         ground(p[0], p[1])
     };
+    let under = at(0.0)?;
+    (outer_phases(cs).into_iter().flatten())
+        .filter_map(|s| Some(((at(s)? - under) / s.abs()).atan().to_degrees()))
+        .max_by(f64::total_cmp)
+}
+
+/// How steeply the real ground slopes across the line in the mean along the
+/// span, up or down, from under the axis to under the outermost phase on
+/// either side, the larger of the two, degrees; none where the terrain has no
+/// ground or there is no phase.
+pub(crate) fn slope_across(
+    ground: &(dyn Fn(f64, f64) -> Option<f64> + Sync),
+    axis: &Axis,
+    cs: &CrossSection,
+) -> Option<f64> {
+    const ALONG: [f64; 5] = [0.1, 0.3, 0.5, 0.7, 0.9];
+    let mean = |s: f64| -> Option<f64> {
+        let at = |f: f64| {
+            let p = axis.plan(f * axis.length, s);
+            ground(p[0], p[1])
+        };
+        let sum: Option<f64> = ALONG.iter().map(|f| at(*f)).sum();
+        Some(sum? / ALONG.len() as f64)
+    };
+    let under = mean(0.0)?;
+    (outer_phases(cs).into_iter().flatten())
+        .filter_map(|s| Some(((mean(s)? - under) / s).atan().to_degrees().abs()))
+        .max_by(f64::total_cmp)
+}
+
+/// Where the outermost phases of `cs` stand to the left and to the right of
+/// its axis, m, [`BESIDE`] at least; none on a side without.
+fn outer_phases(cs: &CrossSection) -> [Option<f64>; 2] {
     let (left, right) = (cs.wires.iter().filter(|w| w.phase.is_some()))
         .map(|w| w.offset)
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), s| {
             (a.min(s), b.max(s))
         });
-    let under = at(0.0)?;
-    let sides = [
+    [
         (left <= 0.0).then(|| left.min(-BESIDE)),
         (right >= 0.0).then(|| right.max(BESIDE)),
-    ];
-    (sides.into_iter().flatten())
-        .filter_map(|s| Some(((at(s)? - under) / s.abs()).atan().to_degrees()))
-        .max_by(f64::total_cmp)
+    ]
 }
 
 /// What is said without any terrain where it leaves nothing out of the

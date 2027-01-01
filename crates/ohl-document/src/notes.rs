@@ -1026,6 +1026,13 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("The 2D method leaves out wires that cross or run beside: the field can be too low"),
     ),
     (
+        "line parameters on ground that slopes across the line by",
+        Some(About::Ground),
+        Some(
+            "Ground that slopes across the line is taken level: the line parameters are a little off",
+        ),
+    ),
+    (
         "the ground rises across the line by",
         Some(About::Ground),
         Some(

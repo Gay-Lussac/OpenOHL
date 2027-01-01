@@ -186,9 +186,31 @@ valley, is not safe either where a calculation counts on the capacitance. X1 did
 0.15 %, R0 and the mutual impedance by at most 0.5 %: the earth's current
 returns hundreds of metres deep, and some metres of ground are little beside
 that. So without a terrain the result says **NOT ON THE SAFE SIDE** for the
-capacitances only. Safe: a terrain surface as wide as the wires. The ground is
-taken level across the line also with a terrain (**Simplification**; its
-effect on the capacitances has not been measured).
+capacitances only. Safe: a terrain surface as wide as the wires.
+
+**Ground that slopes across the line** (**Simplification**): with a terrain
+every wire is taken at its height above the ground under it, and the ground as
+level. On an evenly sloping plane the same formulas are exact for the wires
+seen square to it (their distances from the plane and along it); against those
+the values are off by up to (measured on 2027-01-01 on the electrical example's
+double circuit and on one of its circuits with the phases side by side, with
+and without the earth wire, the lowest phases 8 and 13 m above the ground; too
+low or too high):
+
+| Slope across the line | R0 | X0 | B0 | X1 | B1 |
+|---|---|---|---|---|---|
+| 5° | 0.5 % | 0.4 % | 0.3 % | 0.1 % | 0.1 % |
+| 10° | 0.9 % | 0.7 % | 0.8 % | 0.2 % | 0.2 % |
+| 20° | 2.0 % | 1.5 % | 2.2 % | 0.9 % | 1.0 % |
+| 30° | 3.2 % | 2.5 % | 4.5 % | 2.1 % | 2.3 % |
+
+The impedances change too, not by the earth's return but by the wires'
+distances to each other: wires side by side come apart by the difference of
+the ground's height under them. Since 2027-01-01 a result says **NOT ON THE
+SAFE SIDE** where the ground slopes by 10° or more, in the mean along the span,
+from under the line to under an outer phase, with how many spans and the
+steepest; below that the values are off by less than 1 %. No value is
+corrected. Safe: a margin of that size. (Tested: `sloping_parameters`.)
 
 ## Along the line
 

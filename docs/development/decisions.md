@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (line parameters on ground that slopes across the line)
+
+Built, in active development (not approved yet). [Theory](../theory/line-parameters.md#shunt-capacitance), [guide](../user-guide/line-parameters.md#what-is-assumed). No value and no file format changes.
+
+- **Measured, against the exact values on an evenly sloping plane** (a test): R0, X0 and B0 are off by up to 0.5 % at 5°, 1 % at 10°, 2.3 % at 20° and 4.5 % at 30°, X1 and B1 by up to 0.1 %, 0.3 %, 1 % and 2.3 %, too low or
+  too high. The theory said it had not been measured.
+- **A result says NOT ON THE SAFE SIDE from 10° on**, in one note with how many spans and the steepest. The fields say it from 5° on, where they are too low by up to 8 %; the line parameters are off by less than 1 % up to 10°, and a
+  red line there would only hide the others.
+
 ## 2027-01-01 (2D fields near wires that cross or run beside)
 
 Built, in active development (not approved yet). [Theory](../theory/magnetic-field.md#the-2d-model), guide: [electric field](../user-guide/electric-field.md#what-is-conservative-and-what-is-not),

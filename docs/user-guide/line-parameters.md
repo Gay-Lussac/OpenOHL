@@ -140,7 +140,12 @@ result); the earth wires continuously earthed; the subconductors of a
 bundle carrying equal currents; each span's wires parallel at their mean
 height; without a terrain the ground straight between the structures' feet
 (**NOT ON THE SAFE SIDE** for the capacitances where the ground rises between
-them); the jumpers' loads on clamps that hang on
+them); with a terrain that slopes across the line by 10° or more **NOT ON THE
+SAFE SIDE** too (since 2027-01-01): left out is the slope, as every wire is
+taken at its height above the ground under it over level ground; the values
+come out a little too low or too high, R0, X0 and B0 by up to 1 % at 10° and
+2.3 % at 20° ([how much](../theory/line-parameters.md#shunt-capacitance)); what
+makes it safe is a margin of that size; the jumpers' loads on clamps that hang on
 strings estimated (the default; the notes name the clamps, less than 0.1 %, on a
 slack span 0.3 %; [Calculation
 options](calculation-options.md#jumpers-on-the-clamps)).

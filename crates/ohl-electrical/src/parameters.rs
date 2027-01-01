@@ -261,6 +261,25 @@ pub(crate) const HIGHER_GROUND: (&str, &str) = (
     "as wide as the wires",
 );
 
+/// The ground's slope across the line, degrees, from which the line
+/// parameters, which take it level, are said to be not on the safe side: up to
+/// there they are off by less than 1 % (the test `sloping_parameters`).
+pub const SLOPE_DEG: f64 = 10.0;
+
+/// What is said of the spans on ground that slopes across the line: `steep` of
+/// `all`, each its slope and its two structures.
+pub(crate) fn slope_note(steep: &[(f64, String)], all: usize) -> Option<String> {
+    let (most, at) = steep.iter().max_by(|a, b| a.0.total_cmp(&b.0))?;
+    Some(format!(
+        "NOT ON THE SAFE SIDE: line parameters on ground that slopes across the line by \
+         {SLOPE_DEG}° or more: {} of {all} spans, the most {at}: {most:.0}°. Every wire is taken \
+         at its height above the ground under it, over level ground: on examples R0, X0 and B0 \
+         come out too low or too high by up to 1 % at 10°, 2.3 % at 20° and 4.5 % at 30°, X1 and \
+         B1 by up to 0.3 %, 1 % and 2.3 %. Safe: a margin of that size on the values",
+        steep.len()
+    ))
+}
+
 /// What every result says of its totals (2026-11-11).
 pub const WIRE_LENGTH_NOTE: &str = "totals over the wires' length as solved (their sag and \
      slope in; each row gives it beside the horizontal length), not over the horizontal \
