@@ -18,6 +18,7 @@ use super::Report;
 use crate::check_help as help;
 use crate::check_ui::{self, Cell, Col, Row};
 use crate::model::Model;
+use crate::off_thread::Piece;
 use crate::revision::Asked;
 use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
@@ -56,6 +57,8 @@ impl Told {
 #[derive(Default)]
 pub(super) struct Expected {
     kept: Option<(Key, Option<Planned>)>,
+    /// Being worked out, for this key.
+    making: Option<Piece<Key, Option<Planned>>>,
     /// The last run's time over what was expected of it, before it.
     last: Arc<Mutex<Option<f64>>>,
 }
@@ -76,6 +79,9 @@ impl Pace {
     }
 }
 
+/// Said until the time is known.
+pub(super) const ESTIMATING: &str = "estimating the time of the jumps over time…";
+
 /// The model, what is asked, the routes worked on.
 type Key = (
     crate::revision::Revision,
@@ -89,9 +95,22 @@ type Window = check_ui::RulesWindow<IceSheddingRule, Arc<Report>>;
 impl Expected {
     /// The jumps over time of the window's rules on its scope, and about how
     /// long they take: once a run of them has ended, by its own time (none:
-    /// no such rule).
-    pub(super) fn of(&mut self, model: &Model, w: &Window, asked: Asked) -> Option<String> {
-        let planned = self.known(model, w, asked)?;
+    /// no such rule). Worked out beside the window, after every edit anew:
+    /// until then that it is.
+    pub(super) fn of(
+        &mut self,
+        ctx: &egui::Context,
+        model: &Model,
+        w: &Window,
+        asked: Asked,
+    ) -> Option<String> {
+        if !w.rules.iter().any(|r| r.method == Method::Dynamic) {
+            return None;
+        }
+        let Ok(planned) = self.known(ctx, model, w, asked) else {
+            return Some(ESTIMATING.to_owned());
+        };
+        let planned = planned?;
         let last = self.last.lock().ok().and_then(|l| *l);
         Some(match last {
             Some(pace) => format!("{} (from the last run)", planned.at_pace(pace).words()),
@@ -106,35 +125,51 @@ impl Expected {
         }
     }
 
-    /// As expected before any run.
-    fn known(&mut self, model: &Model, w: &Window, asked: Asked) -> Option<Planned> {
-        let (rules, scope) = (w.rules.as_slice(), &w.scope);
-        if !rules.iter().any(|r| r.method == Method::Dynamic) {
-            return None;
-        }
+    /// As expected before any run (an error: being worked out).
+    ///
+    /// Expected cost: a compare a frame; the work a pass over the sections of
+    /// the scope, on a thread of its own, one at a time.
+    fn known(
+        &mut self,
+        ctx: &egui::Context,
+        model: &Model,
+        w: &Window,
+        asked: Asked,
+    ) -> Result<Option<Planned>, ()> {
         let key = (model.revision(), asked, model.working_on().cloned());
+        if let Some(piece) = &self.making
+            && let Some(planned) = piece.poll()
+        {
+            self.kept = Some((piece.key.clone(), planned.flatten()));
+            self.making = None;
+        }
         if let Some((k, planned)) = &self.kept
             && *k == key
         {
-            return *planned;
+            return Ok(*planned);
         }
-        let on = RunOn::of(model, scope, Reads::Structures);
-        let (cases, checked) = w.extra.cases(model);
-        let targets = on.targets(&model.line);
-        let planned = engine::expected(&Ask {
-            line: on.line(&model.line),
-            library: &model.library,
-            rules,
-            cases: &cases,
-            checked,
-            solved: &[],
-            failed: &[],
-            filter: &Default::default(),
-            keep: on.checked(),
-            targets: targets.as_ref(),
-        });
-        self.kept = Some((key, planned));
-        planned
+        if self.making.is_none() {
+            let copy = model.shared_copy();
+            let (rules, scope) = (w.rules.clone(), w.scope.clone());
+            let (cases, checked) = w.extra.cases(model);
+            self.making = Some(Piece::start(ctx, key, move |_| {
+                let on = RunOn::of(&copy, &scope, Reads::Structures);
+                let targets = on.targets(&copy.line);
+                Some(engine::expected(&Ask {
+                    line: on.line(&copy.line),
+                    library: &copy.library,
+                    rules: &rules,
+                    cases: &cases,
+                    checked,
+                    solved: &[],
+                    failed: &[],
+                    filter: &Default::default(),
+                    keep: on.checked(),
+                    targets: targets.as_ref(),
+                }))
+            }));
+        }
+        Err(())
     }
 }
 

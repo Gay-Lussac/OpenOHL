@@ -565,7 +565,7 @@ impl IceSheddingWindow {
                 let IceSheddingWindow {
                     common, expected, ..
                 } = self;
-                let jumps = expected.of(model, common, asked);
+                let jumps = expected.of(ui.ctx(), model, common, asked);
                 help::footer(ui, WINDOW, |ui| {
                     let mut plan = check_ui::scope_plan(model, &self.scope, work);
                     plan.time = jumps;
@@ -1218,6 +1218,50 @@ mod tests {
         assert_eq!(back.ice_shedding_rules, w.rules);
         assert_eq!(back.checks, [PresetCheck::IceShedding]);
         assert!(back.check.unwrap().local);
+    }
+
+    /// How long the jumps over time take is worked out beside the window: the
+    /// frame after an edit does not wait for it, and says so.
+    #[test]
+    fn the_expected_time_is_worked_out_beside_the_window() {
+        let mut model = crate::tests::synthetic_project("ice-shedding-expected");
+        let mut w: IceSheddingWindow = crate::check_ui::with_rules(vec![IceSheddingRule {
+            method: Method::Dynamic,
+            distance: ohl_clearance::rules::Requirement::Fixed(1.0),
+            ..IceSheddingRule::blank("invented")
+        }]);
+        let ctx = egui::Context::default();
+        let words = |w: &mut IceSheddingWindow, model: &Model| {
+            let asked = w.asked();
+            let IceSheddingWindow {
+                common, expected, ..
+            } = w;
+            expected.of(&ctx, model, common, asked)
+        };
+        let known = |w: &mut IceSheddingWindow, model: &Model| {
+            let first = words(w, model).unwrap();
+            assert_eq!(first, over_time::ESTIMATING);
+            let started = std::time::Instant::now();
+            loop {
+                match words(w, model).unwrap() {
+                    s if s != over_time::ESTIMATING => return s,
+                    _ => assert!(started.elapsed().as_secs() < 60),
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        };
+        let before = known(&mut w, &model);
+        assert_eq!(words(&mut w, &model).as_ref(), Some(&before), "kept");
+        // An edit: anew, of the line as it is now.
+        let id = model.line.structures[1].id.clone();
+        let mut position = model.line.structures[1].position;
+        position[2] += 0.5;
+        let command = ohl_session::Command::MoveStructure { id, position };
+        model.apply("moved", command).unwrap();
+        assert_eq!(known(&mut w, &model), before);
+        // No such rule: nothing.
+        w.rules[0].method = Method::default();
+        assert_eq!(words(&mut w, &model), None);
     }
 
     /// A rule file with every key of `[check]` gives the rows of `ohl

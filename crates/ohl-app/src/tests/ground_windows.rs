@@ -698,6 +698,30 @@ const SHOTS: &[Shot] = &[
         around: &[],
     },
     Shot {
+        name: "point-cloud-menu",
+        title: "scan-2",
+        project: super::clouds_named::two_clouds,
+        open: |h| {
+            line_menu(h, "Terrain");
+            h.get_by_label("Survey data ⏵").hover();
+            still(h);
+            h.get_by_label("Point cloud ⏵").hover();
+            still(h);
+        },
+        around: &["Terrain ⏵", "Survey data ⏵", "Point cloud ⏵"],
+    },
+    Shot {
+        name: "point-cloud-not-chosen",
+        // The whole window: the red words and their list in the status bar.
+        title: "",
+        project: super::clouds_named::two_clouds,
+        open: |h| {
+            h.get_by_label("no point cloud chosen").click();
+            still(h);
+        },
+        around: &[],
+    },
+    Shot {
         name: "class-colours",
         title: "Class colours",
         project: lidar_project,

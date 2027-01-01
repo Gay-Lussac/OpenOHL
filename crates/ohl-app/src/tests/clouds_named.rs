@@ -46,6 +46,11 @@ fn sources(file: &std::path::Path) -> Sources {
     }
 }
 
+/// The synthetic project with two clouds, none chosen.
+pub(super) fn two_clouds(name: &str) -> model::Model {
+    load(&with_clouds(name, &["scan-1", "scan-2"]), None)
+}
+
 /// The model of `file`, with what this user chose of it.
 fn load(file: &std::path::Path, view: Option<model::ViewPrefs>) -> model::Model {
     let mut s = sources(file);
@@ -201,4 +206,23 @@ fn a_second_cloud_leaves_none_chosen() {
         "{said}"
     );
     assert!(h.query_by_label("no point cloud chosen").is_some());
+}
+
+/// A `#` in the names of the project's file and of its clouds.
+#[test]
+fn a_number_sign_in_the_names_is_no_other_file() {
+    let first = with_clouds("clouds-named-sign", &["scan #1"]);
+    let file = first.with_file_name("line #2.ohl");
+    std::fs::copy(&first, &file).unwrap();
+    let one = load(&file, None);
+    assert!(one.cloud.is_some() && !one.points.is_empty());
+    drop(one);
+    import(&file, "scan #2");
+    let view = model::ViewPrefs {
+        cloud: Some("scan #2".into()),
+        ..Default::default()
+    };
+    let m = load(&file, Some(view));
+    assert_eq!(m.cloud, Some(format!("{}#scan #2", file.display())));
+    assert!(!m.points.is_empty() && m.checks_wait().is_none());
 }

@@ -1141,6 +1141,41 @@ impl ThermalWindow {
         self.steps.borrow()
     }
 
+    /// The notes of the page shown that are the line's, the rule file's and
+    /// the ambient cases'.
+    fn general_notes(&self, ctx: &egui::Context, model: &Model) -> Vec<String> {
+        let mut said = match (&self.by_notes, self.page == Page::Clearance) {
+            (_, false) => self.line_notes(ctx, model).to_vec(),
+            (Some(by), true) => [&self.check_notes[..], by].concat(),
+            (None, true) => [&self.check_notes[..], &self.line_notes(ctx, model)].concat(),
+        };
+        let id = egui::Id::new("thermal-elevation");
+        let cases = self.cases().to_vec();
+        let height = crate::object_list::kept_for(ctx, id, model, &cases, || {
+            ohl_thermal::sections::elevation_note(&model.line, &cases)
+        });
+        said.extend(height.as_ref().clone());
+        said
+    }
+
+    /// What the line's results leave out, on the page shown: made once for
+    /// the line, its libraries, the result and the scope (it goes over every
+    /// section and jumper; until 2027-01-01 in every frame).
+    fn line_notes(&self, ctx: &egui::Context, model: &Model) -> Arc<Vec<String>> {
+        let clearance = self.page == Page::Clearance;
+        let result = (self.mode, self.generation, self.running());
+        let of = clearance.then(|| (result, self.scope.clone()));
+        let key = (model.revision().line, of);
+        let id = egui::Id::new("thermal-line-notes");
+        crate::object_list::kept_for(ctx, id, model, &key, || match clearance {
+            true => {
+                let on = self.clearance_on(model);
+                ohl_thermal::limit::line_notes(&model.line, &model.library, on.as_ref())
+            }
+            false => ohl_thermal::sections::not_safe_notes(&model.line, &model.library),
+        })
+    }
+
     /// The sections of the Clearance page's result, else those a run would
     /// take (none: every one): whose jumpers' clamps its notes name.
     fn clearance_on(&self, model: &Model) -> Option<BTreeSet<String>> {
@@ -2092,18 +2127,7 @@ fn results(
     // What every thermal result leaves out (2026-11-08): red only where it
     // is not on the safe side (2026-12-24). On the Clearance page under the
     // head line, which counts it (2026-12-27).
-    let said = if w.page == Page::Clearance {
-        let of_line = w.by_notes.clone().unwrap_or_else(|| {
-            let on = w.clearance_on(model);
-            ohl_thermal::limit::line_notes(&model.line, &model.library, on.as_ref())
-        });
-        let of_file = w.check_notes.iter().cloned();
-        of_file.chain(of_line).collect()
-    } else {
-        ohl_thermal::sections::not_safe_notes(&model.line, &model.library)
-    };
-    let height = ohl_thermal::sections::elevation_note(&model.line, w.cases());
-    let general: Vec<String> = said.into_iter().chain(height).collect();
+    let general: Vec<String> = w.general_notes(ui.ctx(), model);
     if w.page != Page::Clearance {
         check_ui::notes_fold(ui, NOTES, &general);
         // Made as the scope is now (no run of their own).
@@ -2912,6 +2936,42 @@ pub fn rated_for_tests(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The line's notes are made once, not in every frame; anew for an edit,
+    /// another scope and the other page.
+    #[test]
+    fn the_lines_notes_are_kept() {
+        let mut model = crate::tests::synthetic_project("thermal-notes-kept");
+        let mut w = ThermalWindow::default();
+        let ctx = egui::Context::default();
+        w.page = Page::Clearance;
+        let first = w.line_notes(&ctx, &model);
+        assert!(
+            first
+                .iter()
+                .any(|n| n.contains("the jumpers are not checked"))
+        );
+        assert!(Arc::ptr_eq(&first, &w.line_notes(&ctx, &model)));
+        assert_eq!(w.general_notes(&ctx, &model), *first);
+        w.page = Page::Ampacity;
+        let other = w.line_notes(&ctx, &model);
+        assert!(other.len() < first.len());
+        w.page = Page::Clearance;
+        let id = model.line.jumpers[0].id.clone();
+        let kind = ohl_session::Kind::Jumper;
+        let command = ohl_session::Command::Delete {
+            kind,
+            id,
+            confirm: true,
+        };
+        model.apply("deleted", command).unwrap();
+        let after = w.line_notes(&ctx, &model);
+        assert!(
+            !after
+                .iter()
+                .any(|n| n.contains("the jumpers are not checked"))
+        );
+    }
 
     /// The Clearance page takes the method of the rule file's `[check]` and
     /// says what it leaves: the limits of `ohl thermal clearance-limit` for

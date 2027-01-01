@@ -16241,6 +16241,10 @@ Built 2026-12-17, in active development (not approved yet):
   development, not approved yet): withheld points, a class scheme or the
   list of point clouds that cannot be read stop the checks with the reason
   ([user guide](docs/user-guide/lidar-points.md#withholding-points)).
+- **Later:** a point cloud named for everybody's checks in the project file, as
+  a terrain surface can be. Until then each user chooses the one read, on their
+  computer
+  ([user guide](docs/user-guide/lidar-points.md#several-point-clouds-in-a-project)).
 
 A check reads its points by place and never takes those loaded for the
 view: the same check with another camera gives the same numbers.

@@ -240,6 +240,9 @@ checks would run against points nobody chose.
 - **Choose it** in *Project › Terrain › Survey data › **Point cloud***, or in
   the status bar: while none is chosen, **no point cloud chosen** stands there
   in red; a click on it lists the clouds.
+
+  ![The menu Project, Terrain, Survey data, Point cloud open: the two clouds of the project, scan-1 and scan-2, none of them marked; under Point cloud stands "LiDAR: no point cloud chosen"](../images/terrain/point-cloud-menu.png)
+
 - The choice is **yours, on this computer**, as the ground you look at. It is
   not kept in the project and changes nothing for others. It stays until you
   choose another one or the cloud is deleted.
@@ -260,6 +263,8 @@ checks would run against points nobody chose.
 `ohl` and `ohl-design --pointcloud` take the cloud as `FILE.ohl#NAME`. A
 command that needs one and is not told which, or is told one that is not
 there, stops and names those the project has.
+The file ends at its ending, `.ohl` (or `.copc.laz`): a folder, the file and
+the cloud's name may hold a `#` themselves.
 
 ## Survey data display options
 

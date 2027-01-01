@@ -501,10 +501,20 @@ impl Corridor {
 }
 
 /// A point cloud named as `FILE` or `FILE#cloud-name`: the project file
-/// and the cloud's name.
+/// and the cloud's name. The name begins after the first `#` that follows
+/// the ending of a project file (`.ohl`) or of a COPC file (`.copc.laz`):
+/// the folder, the file and the cloud may have one in their own names. In a
+/// file of another ending it begins after the first `#`.
 pub fn cloud_spec(spec: &str) -> (&Path, Option<&str>) {
-    match spec.split_once('#') {
-        Some((file, name)) => (Path::new(file), Some(name)),
+    let after = |k: &usize| {
+        let file = &spec[..*k];
+        file.ends_with(".copc.laz") || ohl_core::files::is_project_file(Path::new(file))
+    };
+    let mut marks = spec.match_indices('#').map(|(k, _)| k);
+    let whole = [".ohl", ".laz", ".las"].iter().any(|e| spec.ends_with(e));
+    let at = (marks.clone().find(after)).or_else(|| marks.next().filter(|_| !whole));
+    match at {
+        Some(k) => (Path::new(&spec[..k]), Some(&spec[k + 1..])),
         None => (Path::new(spec), None),
     }
 }
@@ -1158,6 +1168,25 @@ mod tests {
             cloud_spec("p.ohl#scan 2"),
             (Path::new("p.ohl"), Some("scan 2"))
         );
+    }
+
+    /// A `#` in the name of the folder, of the file or of the cloud.
+    #[test]
+    fn a_cloud_is_named_after_the_files_ending() {
+        for (spec, file, name) in [
+            ("/a#1/p.ohl", "/a#1/p.ohl", None),
+            ("/a#1/p.ohl#scan", "/a#1/p.ohl", Some("scan")),
+            ("/a/p#2.ohl", "/a/p#2.ohl", None),
+            ("/a/p#2.ohl#scan", "/a/p#2.ohl", Some("scan")),
+            ("/a/p.ohl#scan #3", "/a/p.ohl", Some("scan #3")),
+            ("/a#1/p#2.ohl#s#3.ohl", "/a#1/p#2.ohl", Some("s#3.ohl")),
+            ("/a#1/t.copc.laz", "/a#1/t.copc.laz", None),
+            ("/a#1/t.copc.laz#x", "/a#1/t.copc.laz", Some("x")),
+            ("/a#1/t.laz", "/a#1/t.laz", None),
+            ("p.db#scan", "p.db", Some("scan")),
+        ] {
+            assert_eq!(cloud_spec(spec), (Path::new(file), name), "{spec}");
+        }
     }
 
     /// Writes a small LAZ tile: a 1 m grid of ground points on a plane and,

@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (a `#` in the names, the expected time and the line's notes beside the window)
+
+Built, in active development (not approved yet). [Guide](../user-guide/lidar-points.md#several-point-clouds-in-a-project).
+
+- **A point cloud is named `FILE.ohl#NAME`.** A `#` in the name of a folder or of the file was taken for the start of the cloud's name, and the file was not found. The name now
+  begins after the `#` that follows the file's ending; the cloud's own name may hold one too.
+- **A cloud named for everybody** in the project file is not built: each user chooses, on their computer. Kept in the roadmap.
+- **Ice shedding:** how long the jumps over time will take is worked out beside the window. Before, the window waited for it after every edit of a long line.
+- **Thermal rating:** what its results leave out of the line is worked out once per edit. Before, it was in every frame.
+
 ## 2027-01-01 (the thermal rating under every parameter set)
 
 Built, in active development (not approved yet). [Theory](../theory/route-parameters.md#the-thermal-rating-under-every-set).
