@@ -127,9 +127,15 @@ of tile-0412.laz* (of more than five files, five names and how many more). It
 stands there where the ground or the points drawn are made of the cloud. The
 whole note is in the list of warnings after the export. The route, situation
 and phase plans, the title, notes and appendix pages, and the profile's CSV and
-XML do not carry it. An exported LAS, LAZ or COPC file does not either; the
-export says it. What changed between two versions of the line is shown without
-it.
+XML do not carry it.
+
+**Exported points.** A LAS, LAZ or COPC file has no place for it. So the export
+says it at its end, in red, and writes a text beside the file, for whoever opens
+it later: *survey.laz.NOT-ALL-POINTS.txt*, with the files missing. Pass both on. The
+text goes away when the same file is exported again with every point in.
+
+**Versions compared.** The page *Changes* of the window Versions and `ohl project
+diff` say it too. The points are the same for both versions: those there now.
 
 Importing the files after all, under the folder and name they had, ends it.
 With a command:
@@ -226,7 +232,8 @@ The file is **LAS 1.4, point format 6** (classes 0–255), coordinates on
 the survey's scale, classes, intensities and returns as imported; points
 changed in OpenOHL are written as changed. The note under the controls
 says this, and that *only around the line* is the north-up rectangle
-round the structures, not a band along the spans.
+round the structures, not a band along the spans. Where points of lost files
+are missing, a text beside the file names them (*Exported points*, above).
 
 ![The export area in plan: the structures of the line, their bounding rectangle, grown by the margin on every side; the points inside it are written](../images/terrain/export-area.svg)
 

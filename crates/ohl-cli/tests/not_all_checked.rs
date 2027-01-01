@@ -942,6 +942,23 @@ fn lost_files_are_named_with_every_result_until_they_are_in() {
         assert_eq!(code, 0, "{text}");
         assert!(text.contains("missing: b.las."), "{text}");
     }
+    // The file exported is opened by others: a text beside it says so.
+    let beside = d.0.join("c.laz.NOT-ALL-POINTS.txt");
+    assert!(std::fs::read_to_string(&beside).unwrap().contains("b.las"));
+    // The comparison of two versions too.
+    let compared = |says: bool| {
+        let (code, text) = run_bare(&d.0, &["project", "diff", "c.ohl"]);
+        assert_eq!(code, 0, "{text}");
+        assert_eq!(text.contains("missing: b.las."), says, "{text}");
+    };
+    for args in [
+        &["project", "import", "l.ohl.json", "--into", "c.ohl"][..],
+        &["project", "commit", "c.ohl", "--message", "start"],
+    ] {
+        let (code, text) = run_bare(&d.0, &[args, &["--user", "tester"]].concat());
+        assert_eq!(code, 0, "{text}");
+    }
+    compared(true);
     // They are found again: the tree is, too.
     let (code, text) = import("b.las");
     assert_eq!(code, 0, "{text}");
@@ -950,6 +967,11 @@ fn lost_files_are_named_with_every_result_until_they_are_in() {
         assert_eq!(*code, 1, "{text}");
         assert!(!text.contains("missing: "), "{text}");
     }
+    compared(false);
+    let export = ["pointcloud", "export", "c.ohl", "--out", "c.laz"];
+    let (code, text) = run_bare(&d.0, &export);
+    assert!(code == 0 && !text.contains("missing: "), "{text}");
+    assert!(!beside.exists());
     let (text, svg) = sheet("found", &["--page", "A3"]);
     assert!(!text.contains("missing: "), "{text}");
     assert!(!svg.is_empty() && svg.iter().all(|s| !s.contains("NOT ALL CHECKED")));

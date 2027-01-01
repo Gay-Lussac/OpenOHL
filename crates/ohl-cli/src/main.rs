@@ -2084,8 +2084,7 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                     out.display(),
                     started.elapsed()
                 );
-                let missing = store.without(&cloud).map_err(|e| e.to_string())?;
-                if let Some(n) = ohl_pointcloud::importing::without_note(&missing) {
+                if let Some(n) = store.said_beside(&cloud, &out)? {
                     println!("  {n}");
                 }
             }

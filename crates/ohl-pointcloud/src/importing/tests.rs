@@ -323,6 +323,14 @@ fn lost_files_are_gone_on_without_by_name_until_they_are_in() {
         assert!(said.contains(words), "{said}");
     }
     assert!(is_note(&said));
+    // A file written from it is opened without that note: a text beside it.
+    let out = dir.join("out.laz");
+    let text = beside(&out);
+    let beside_it = store.said_beside(&cloud, &out).unwrap().unwrap();
+    assert!(beside_it.starts_with(&said) && beside_it.contains("out.laz.NOT-ALL-POINTS.txt"));
+    let held = std::fs::read_to_string(&text).unwrap();
+    assert!(held.starts_with("NOT ALL POINTS ARE IN out.laz"), "{held}");
+    assert!(lost.iter().all(|f| held.contains(f)), "{held}");
     // Another import, and one of these files that stops with an error.
     let d = tile(&dir, "d.las", &field(200.0, 10, 400.0));
     import(&mut store, &[d], Overlap::AddAll, |_, _, _| {}).unwrap();
@@ -349,6 +357,14 @@ fn lost_files_are_gone_on_without_by_name_until_they_are_in() {
     tile(&dir, "c.las", &field(300.0, 10, 400.0));
     import(&mut store, &tiles[2..], Overlap::AddAll, |_, _, _| {}).unwrap();
     assert_eq!(note(&db), None);
+    // The text goes with the next file written there; another's is left.
+    let cloud = store.cloud(Some("c")).unwrap();
+    assert!(text.is_file());
+    assert_eq!(store.said_beside(&cloud, &out), Ok(None));
+    assert!(!text.exists());
+    std::fs::write(&text, "mine").unwrap();
+    assert_eq!(store.said_beside(&cloud, &out), Ok(None));
+    assert!(text.is_file());
 }
 
 /// Importing files again that were missing ends the wait for those that came

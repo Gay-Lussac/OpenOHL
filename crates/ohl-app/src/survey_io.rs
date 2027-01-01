@@ -877,9 +877,7 @@ pub(crate) fn export(
         std::fs::write(&ohlc, text).map_err(|e| format!("{}: {e}", ohlc.display()))?;
         extra = format!(" and its class scheme {}", ohlc.display());
     }
-    let missing = store.without(&cloud).map_err(|e| e.to_string())?;
-    let missing = ohl_pointcloud::importing::without_note(&missing)
-        .map_or_else(String::new, |n| format!("\n{n}"));
+    let missing = (store.said_beside(&cloud, path)?).map_or_else(String::new, |n| format!("\n{n}"));
     Ok(format!(
         "{} points written to {}{extra} in {:.0?}{missing}",
         stats.points_visited,
@@ -918,7 +916,13 @@ pub fn job_window(ctx: &egui::Context, job: &mut Job) -> bool {
                 );
             }
             Some(Ok(report)) => {
-                crate::menu::message(ui, report.as_str(), None);
+                // (What the result goes without, in red: 2027-01-01.)
+                let (red, plain): (Vec<&str>, Vec<&str>) =
+                    (report.lines()).partition(|l| ohl_document::is_warning(l));
+                crate::menu::message(ui, plain.join("\n").as_str(), None);
+                for (k, n) in red.iter().enumerate() {
+                    crate::check_help::told_here(ui, ("job-without", k), n);
+                }
                 if job.refresh {
                     ui.label("What was imported is read into the views now.");
                 }

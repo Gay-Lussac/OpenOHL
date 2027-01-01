@@ -382,25 +382,82 @@ fn on_sheets(m: &crate::model::Model) -> Option<String> {
     input.options.not_all_checked
 }
 
-/// A surface built from the points while files were missing says so also
-/// once they are in: it has not got them.
-#[test]
-fn a_surface_built_without_lost_files_keeps_saying_so() {
-    let (file, at) = project_with_cloud("lost-surface", 30);
-    let more = files(&file, at);
-    let path = more[0].display().to_string();
+/// The file `path` of an import into the one cloud of `file`, cut off, gone on
+/// without.
+fn gone_without(file: &Path, path: &Path) {
+    let path = path.display().to_string();
     {
-        let conn = rusqlite::Connection::open(&file).unwrap();
+        let conn = rusqlite::Connection::open(file).unwrap();
         conn.execute_batch(&format!(
             "INSERT INTO pointcloud_importing (cloud, path, began)
              SELECT id, '{path}', datetime('now', '-4 hours') FROM pointcloud"
         ))
         .unwrap();
     }
-    let mut store = ohl_pointcloud::Store::open(&file).unwrap();
+    let mut store = ohl_pointcloud::Store::open(file).unwrap();
     let cloud = store.cloud(None).unwrap();
     store.go_on_without(&cloud, &[path]).unwrap();
-    drop(store);
+}
+
+/// The comparison of two versions and the window of an export say which files
+/// are missing, in red; the file exported has a text beside it.
+#[test]
+fn a_comparison_and_an_export_say_the_files_missing() {
+    for lost in [true, false] {
+        let (file, at) = project_with_cloud(&format!("lost-said-{lost}"), 30);
+        if lost {
+            gone_without(&file, &files(&file, at)[0]);
+        }
+        let mut s = ohl_session::Session::open(&file).unwrap();
+        s.commit("tester", "start").unwrap();
+        drop(s);
+        let m = load(&file);
+        let said = crate::check_ground::files_missing(&m);
+        assert_eq!(said.len(), usize::from(lost), "{said:?}");
+        let short = "The LiDAR points of";
+        let mut h = harness(m, false);
+        until(&mut h, "the ground", &mut settled);
+        let r = h.state_mut().ready().unwrap();
+        r.versions.show_page(crate::versions::Page::Changes);
+        h.run_steps(5);
+        let before = h.query_all_by_label_contains(short).count();
+        h.get_by_label("Compare").click();
+        h.run_steps(5);
+        let after = h.query_all_by_label_contains(short).count();
+        assert_eq!(after - before, usize::from(lost));
+        drop(h);
+        let out = file.with_file_name("out.laz");
+        let export = crate::survey_io::export;
+        let report = export(&file, None, &out, None, None, false, &|_, _| {}).unwrap();
+        assert_eq!(report.contains("more-0.las"), lost, "{report}");
+        assert_eq!(ohl_pointcloud::importing::beside(&out).is_file(), lost);
+        let mut job = crate::survey_io::Job::start(
+            "Exporting".into(),
+            false,
+            &eframe::egui::Context::default(),
+            move |_| Ok(report),
+        );
+        let t = Instant::now();
+        while job.done.is_none() {
+            assert!(t.elapsed() < Duration::from_secs(60));
+            job.poll();
+        }
+        let mut h = Harness::new_ui(move |ui| {
+            crate::survey_io::job_window(ui.ctx(), &mut job);
+        });
+        h.run_steps(3);
+        assert_eq!(h.query_by_label_contains(short).is_some(), lost);
+        assert!(h.query_by_label_contains("points written to").is_some());
+    }
+}
+
+/// A surface built from the points while files were missing says so also
+/// once they are in: it has not got them.
+#[test]
+fn a_surface_built_without_lost_files_keeps_saying_so() {
+    let (file, at) = project_with_cloud("lost-surface", 30);
+    let more = files(&file, at);
+    gone_without(&file, &more[0]);
     let built = crate::surfaces::build_whole(&file, "from-points");
     assert_eq!(built, Ok(vec!["from-points".to_owned()]));
     let on =

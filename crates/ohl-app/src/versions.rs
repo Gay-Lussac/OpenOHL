@@ -886,6 +886,13 @@ impl VersionsWindow {
         for why in &c.said {
             weak(ui, why);
         }
+        // (Of the points as they are now, the same for both sides.)
+        for (k, n) in crate::check_ground::files_missing(&r.model)
+            .iter()
+            .enumerate()
+        {
+            crate::check_help::told_here(ui, ("compared-without", k), n);
+        }
         crate::check_help::list(
             ui,
             "versions-diff",

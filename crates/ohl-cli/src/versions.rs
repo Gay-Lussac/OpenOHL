@@ -1157,6 +1157,32 @@ fn state_of(s: &Session, name: Option<&str>) -> Result<(String, State), String> 
     }
 }
 
+/// What the point clouds of `project` are without, of files of an import gone
+/// on without, or that it could not be read.
+fn points_missing(project: &std::path::Path) -> Vec<String> {
+    let of = || {
+        let store = ohl_pointcloud::Store::open_read_only(project)?;
+        let clouds = store.clouds()?;
+        let several = clouds.len() > 1;
+        let mut out = Vec::new();
+        for c in &clouds {
+            let files = store.without(c)?;
+            out.extend(
+                ohl_pointcloud::importing::without_note(&files).map(|n| match several {
+                    true => format!("point cloud \"{}\": {n}", c.name),
+                    false => n,
+                }),
+            );
+        }
+        Ok::<_, ohl_pointcloud::StoreError>(out)
+    };
+    of().unwrap_or_else(|e| {
+        vec![format!(
+            "NOT CHECKED: whether points of files are missing from the point clouds: {e}"
+        )]
+    })
+}
+
 pub fn run(command: VersionCommand) -> Result<(), String> {
     match command {
         VersionCommand::Commit {
@@ -1380,6 +1406,10 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
                 if h.now && !h.entries.is_empty() {
                     println!("  {name} {}", ohl_session::libraries::RELEASES_NOW);
                 }
+            }
+            // (Of the points as they are now, the same for both sides.)
+            for n in points_missing(&project) {
+                println!("  {n}");
             }
             if impact && !(d.is_empty() && releases.is_empty()) {
                 let args = ImpactArgs {

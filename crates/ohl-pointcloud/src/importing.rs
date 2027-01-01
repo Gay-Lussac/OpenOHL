@@ -318,7 +318,62 @@ pub fn without_note(files: &[String]) -> Option<String> {
     without_words(files).map(|w| as_note(&w))
 }
 
+/// The text beside the point cloud file `out` written without the points of
+/// files gone on without ([`Store::said_beside`]).
+pub fn beside(out: &std::path::Path) -> std::path::PathBuf {
+    let mut name = out.file_name().unwrap_or_default().to_os_string();
+    name.push(".NOT-ALL-POINTS.txt");
+    out.with_file_name(name)
+}
+
+/// How the text of [`beside`] begins: what tells it from a file of another
+/// program.
+const BESIDE: &str = "NOT ALL POINTS ARE IN ";
+
 impl Store {
+    /// Says beside `out`, a point cloud file just written from `cloud`, which
+    /// files' points it is without ([`beside`]: a LAS, LAZ or COPC file has no
+    /// field for it, and is opened later by someone who did not see the
+    /// export). Where none is missing, the text an earlier export left there is
+    /// taken away. The note for the one who exports (none: nothing is missing).
+    pub fn said_beside(
+        &self,
+        cloud: &CloudInfo,
+        out: &std::path::Path,
+    ) -> Result<Option<String>, String> {
+        let files = self.without(cloud).map_err(|e| e.to_string())?;
+        let text = beside(out);
+        let Some(words) = without_words(&files) else {
+            let ours = std::fs::read(&text).is_ok_and(|t| t.starts_with(BESIDE.as_bytes()));
+            if ours {
+                std::fs::remove_file(&text)
+                    .map_err(|e| format!("{}: no longer true: {e}", text.display()))?;
+            }
+            return Ok(None);
+        };
+        let name = out.file_name().unwrap_or_default().to_string_lossy();
+        let all: String = files.iter().map(|f| format!("  {f}\n")).collect();
+        let held = format!(
+            "{BESIDE}{name}\n\nIt was written from the point cloud \"{}\" of an OpenOHL project: \
+             {words}.\n\nThe files missing:\n{all}\nKeep this text with {name}: the file itself does \
+             not say it.\n",
+            cloud.name
+        );
+        std::fs::write(&text, held).map_err(|e| {
+            format!(
+                "{name} is written, without the points of {}; that could not be written beside \
+                 it: {}: {e}",
+                names(&files),
+                text.display()
+            )
+        })?;
+        Ok(Some(format!(
+            "{}. Written beside the file too: {}",
+            as_note(&words),
+            text.display()
+        )))
+    }
+
     /// The files of an import into `cloud` that are not in yet: it is under
     /// way, in this program or another, or its program ended before it did.
     pub fn unfinished(&self, cloud: &CloudInfo) -> Result<Vec<String>, StoreError> {

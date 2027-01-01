@@ -292,6 +292,15 @@ pub fn missing_shown(model: &Model, points: bool) -> Vec<String> {
     out
 }
 
+/// What the points and the grounds shown or checked with are without, of files
+/// of an import gone on without: of [`missing_shown`], for the comparison of
+/// two versions of the line, which are compared without them.
+pub fn files_missing(model: &Model) -> Vec<String> {
+    let mut out = missing_shown(model, true);
+    out.retain(|n| ohl_pointcloud::importing::is_note(n));
+    out
+}
+
 /// [`missing_shown`] in one short line, for the drawing itself.
 pub fn missing_drawn(model: &Model, points: bool) -> Option<String> {
     use ohl_pointcloud::importing::{built_short_words, short_note, short_words};

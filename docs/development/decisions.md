@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (LiDAR files gone on without: said beside an exported file and in the comparison of versions)
+
+Built, in active development (not approved yet). [Guide](../user-guide/lidar-points.md). This takes back what the decision on files gone on without left out.
+
+- **A text beside an exported point cloud** (`NAME.NOT-ALL-POINTS.txt`): a LAS, LAZ or COPC file is opened later by someone who did not see the export. Not in the file (its format has no field for it, and none is added) and not in the name
+  asked for, which a script expects. A complete export under the same name takes the text away; a file of that name by another program is left.
+- **The window of an export** says what is missing in red; before, in the colour of the rest.
+- **The comparison of two versions** of the line says it too, in the window and in `ohl project diff`: of the points there now, which both versions have.
+
 ## 2027-01-01 (the bills and the structure window: the version of a type the structure takes)
 
 Built, in active development (not approved yet). [Guide](../user-guide/bom-and-cost.md#structures-on-routes-with-their-own-library-release).
