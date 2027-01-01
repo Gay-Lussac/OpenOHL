@@ -4902,7 +4902,10 @@ into memory and opened there with every step, the file untouched: table by
 table, all but the LiDAR points (`ohl_pointcloud::POINT_TABLES`:
 `pointcloud_block`, `pointcloud_lod`, `pointcloud_digest`,
 `pointcloud_withheld`; since 2026-12-30, before the whole file with SQLite's
-backup). The clouds are listed in the copy (`pointcloud`); to change points in
+backup) and the tiles of its background images and height model
+(`ohl_project_file::TILE_TABLES`: `background_tile`, `height_tile`,
+`height_tile_import`, `photo_tile`; since 2027-01-01). Whatever shows or prints
+a background reads it from the file itself. The clouds are listed in the copy (`pointcloud`); to change points in
 it, or to ask whether they are there, is refused with the way out. The points
 themselves are read from the file. A command that writes fails on a read-only session (SQLite's
 "attempt to write a readonly database"); the commands that write

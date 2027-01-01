@@ -154,6 +154,66 @@ fn with_jumper(line: &Line, jumper: Value, loads: Option<&str>) -> Line {
     })
 }
 
+/// `line` ([`twin`]) with a string of T3 that two routes' wires hang on: the
+/// twin's first wire is held there by a string of its own under that of the
+/// main route's, not on U3 (and no spacer: none on such a section yet).
+fn string_shared(line: &Line) -> Line {
+    changed(line, |v| {
+        let t3 = object(v, "structures", "T3");
+        let mut at = t3["wires"][0]["position"].clone();
+        at[2] = json!(at[2].as_f64().unwrap() - 3.0);
+        let list = |t3: &mut Value, of: &str, one: Value| {
+            t3[of].as_array_mut().unwrap().push(one);
+        };
+        list(
+            t3,
+            "wires",
+            json!({"label": "W21", "position": at, "set": 21}),
+        );
+        list(
+            t3,
+            "strings",
+            json!({"label": "S21", "top": "W1", "wire": "W21", "length": 3.0, "weight": 300.0}),
+        );
+        object(v, "sections", "U-S1")["points"][2] = json!({"structure": "T3", "set": 21});
+        v["spacers"] = json!([]);
+    })
+}
+
+/// `line` ([`twin`]) with a post on T3 that gives way under load, and two
+/// jumpers on it: one to the twin's wire, one to the main route's.
+fn post_shared(line: &Line) -> Line {
+    changed(line, |v| {
+        let t3 = object(v, "structures", "T3");
+        for (of, one) in [
+            (
+                "points",
+                json!({"label": "A31", "position": [640.2, -10.0, 521.0]}),
+            ),
+            (
+                "wires",
+                json!({"label": "W31", "position": [640.2, -10.0, 522.5], "set": 31}),
+            ),
+            (
+                "strings",
+                json!({"label": "P31", "top": "A31", "wire": "W31", "length": 1.5,
+                    "angle_deg": 180.0, "weight": 300.0, "stiffness": 5e7, "post": true,
+                    "deflection": {"by": 0.05, "under": 1000.0}}),
+            ),
+        ] {
+            t3[of].as_array_mut().unwrap().push(one);
+        }
+        let to_post = |id: &str, from: &str, length: f64| {
+            json!({
+                "id": id, "cable": "acsr-drake-26-7",
+                "from": {"structure": from, "set": 1}, "to": {"structure": "T3", "set": 31},
+                "length": length, "temperature": 15.0
+            })
+        };
+        v["jumpers"] = json!([to_post("J-twin", "U3", 13.0), to_post("J-main", "T3", 9.0)]);
+    })
+}
+
 /// What a run printed and wrote.
 struct Ran {
     status: Option<i32>,
@@ -400,6 +460,33 @@ fn the_routes_chosen_are_found_as_with_the_whole_line_solved() {
         for id in ["main", "twin"] {
             runs.same(&format!("{what}, {id}"), &joined, &route(id));
         }
+    }
+
+    // A string and a post that wires of two routes hang on: what the twin's
+    // wires do there is the main route's doing too, which is not chosen.
+    let tighter = |v: &mut Value| {
+        object(v, "sections", "S1")["stringing"]["horizontal_tension"] = json!(35000.0);
+    };
+    let longer = |v: &mut Value| object(v, "jumpers", "J-main")["length"] = json!(12.0);
+    type Change<'a> = &'a dyn Fn(&mut Value);
+    for (what, joined, other, change) in [
+        ("a string", string_shared(&two), "S1", &tighter as Change),
+        ("a post", post_shared(&two), "J-main", &longer as Change),
+    ] {
+        runs.same(&format!("{what} shared, main"), &joined, &route("main"));
+        let ran = runs.same(&format!("{what} shared, twin"), &joined, &route("twin"));
+        let (sections, jumpers) = chosen(&joined, &route("twin"));
+        assert!(!sections.contains(other) && !jumpers.contains(other));
+        // The chosen wires' clearances to the rest.
+        let free = |ran: &Ran| -> Vec<String> {
+            let of = |f: &str| f.strip_prefix("jumper:").unwrap_or(f) == other;
+            let rows = ran.table.lines().skip(1).map(|r| (r, fields(r)));
+            rows.filter(|(_, f)| f.len() > 7 && !of(&f[3]) && !of(&f[7]))
+                .map(|(r, _)| r.to_owned())
+                .collect()
+        };
+        let changed = runs.run(&changed(&joined, change), &route("twin"));
+        assert_ne!(free(&ran), free(&changed), "{what}: nothing shared");
     }
 
     // The twin's route under parameters of its own, its towers on the

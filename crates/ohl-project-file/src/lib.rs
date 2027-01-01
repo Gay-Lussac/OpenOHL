@@ -49,6 +49,17 @@ pub const TRIGGERS: [(&str, &str); 3] = [
     ),
 ];
 
+/// The tables that hold the pictures of a project's backgrounds and the
+/// heights of its height model, tile by tile (`ohl-background`, whatever
+/// build made the file): with the LiDAR points nearly all of a large
+/// project. A copy of the model leaves them out; their lists are in others.
+pub const TILE_TABLES: [&str; 4] = [
+    "background_tile",
+    "height_tile",
+    "height_tile_import",
+    "photo_tile",
+];
+
 /// How long a connection waits for another program writing the file.
 const WAIT: Duration = Duration::from_secs(10);
 

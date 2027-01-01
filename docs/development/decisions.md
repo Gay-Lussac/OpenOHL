@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (a file of an earlier build: its background images stay in the file)
+
+Built, in active development (not approved yet). [Data model](data-model.md). No calculation and no file format changes.
+
+- **A file of an earlier build opened to read it only** is brought up to date in a copy in memory, without the LiDAR points since 2026-12-30. Now also without the tiles of its
+  background images and of its height model, which can be gigabytes. Nothing reads them from the copy: the plan sheets, the 3D view, the drawings and a server's backgrounds each open
+  the file itself. The lists of the images and the imported drawings stay in the copy.
+- A table of tiles added later and not named in the list is found by a test.
+- **The routes chosen in `ohl line`** have two more cases among their tests: a string and a post of one pylon that wires of two routes hang on.
+
 ## 2027-01-01 (ohl project apply --solve: with structure types and insulators)
 
 Built, in active development (not approved yet). [Guide](../user-guide/project.md#incremental-solving). No file format changes; no other command changes.

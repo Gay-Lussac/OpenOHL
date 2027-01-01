@@ -115,9 +115,10 @@ fn a_file_to_upgrade_is_read_through_a_copy_in_memory() {
 }
 
 /// A file of an earlier build with LiDAR: everything but its points is copied
-/// into memory to be brought up to date (2026-12-30; before, all of it). Its
-/// clouds are known, and what needs their points says why it cannot have them,
-/// never that there are none.
+/// into memory to be brought up to date (2026-12-30; before, all of it), nor
+/// the tiles of its background images (2027-01-01). Its clouds are known, and
+/// what needs their points says why it cannot have them, never that there are
+/// none.
 #[test]
 fn a_file_to_upgrade_is_copied_without_its_points() {
     let path = closed_project("points");
@@ -142,6 +143,16 @@ fn a_file_to_upgrade_is_copied_without_its_points() {
         let mut s = Session::open(&path).unwrap();
         s.commit("ana", "all").unwrap();
     }
+    // (As `ohl-background` makes them.)
+    let image = "CREATE TABLE background_image (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+         CREATE TABLE background_tile (
+             image INTEGER NOT NULL REFERENCES background_image(id) ON DELETE CASCADE,
+             tx INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (image, tx));
+         INSERT INTO background_image VALUES (7, 'photo');
+         INSERT INTO background_tile VALUES (7, 0, zeroblob(3000000));";
+    (Connection::open(&path).unwrap())
+        .execute_batch(image)
+        .unwrap();
     // Two of its indexes and every table, row by row.
     let rows = |c: &Connection, name: &str| -> Vec<String> {
         let mut stmt = c.prepare(&format!("SELECT * FROM \"{name}\"")).unwrap();
@@ -169,10 +180,16 @@ fn a_file_to_upgrade_is_copied_without_its_points() {
         .collect();
     assert!(left.contains(&"pointcloud_block".to_owned()), "{left:?}");
     assert!(
-        left.iter().all(|n| n.starts_with("pointcloud_")),
+        (left.iter()).all(|n| n.starts_with("pointcloud_") || n == "background_tile"),
         "{left:?}"
     );
-    for name in ["pointcloud", "pointcloud_source", "pointcloud_note"] {
+    assert!(left.contains(&"background_tile".to_owned()), "{left:?}");
+    for name in [
+        "pointcloud",
+        "pointcloud_source",
+        "pointcloud_note",
+        "background_image",
+    ] {
         assert!(copied.contains(&name.to_owned()), "{copied:?}");
     }
     let tables = |n: &&String| {

@@ -948,6 +948,32 @@ mod tests {
         assert!(store.images().unwrap().is_empty());
     }
 
+    /// The tables of tiles a copy of the model leaves out are all those there
+    /// are: what else of a file's backgrounds holds bytes are the drawings.
+    #[test]
+    fn the_tables_of_tiles_are_all_named() {
+        let path = scratch("tables").join("p.ohl");
+        drop(Store::open(&path).unwrap());
+        drop(height::HeightStore::open(&path).unwrap());
+        drop(photo::PhotoStore::open(&path).unwrap());
+        let conn = ohl_project_file::open(&path).unwrap();
+        let mut stmt = conn
+            .prepare(
+                "SELECT DISTINCT t.name FROM sqlite_master t, pragma_table_info(t.name) c
+                 WHERE t.type = 'table' AND c.type = 'BLOB' ORDER BY t.name",
+            )
+            .unwrap();
+        let held = stmt.query_map([], |r| r.get::<_, String>(0)).unwrap();
+        let held: Vec<String> = held.map(Result::unwrap).collect();
+        // (That of an import not finished is made by the import.)
+        let mut named: Vec<&str> = ohl_project_file::TILE_TABLES.to_vec();
+        named.retain(|n| *n != height::IMPORTING);
+        assert_eq!(named.len() + 1, ohl_project_file::TILE_TABLES.len());
+        named.push("background_drawing");
+        named.sort_unstable();
+        assert_eq!(held, named);
+    }
+
     /// Read only: the same images, tiles and drawings, the file and its folder
     /// as they were; one that keeps none has none; changed meanwhile, refused.
     #[test]

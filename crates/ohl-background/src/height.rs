@@ -76,7 +76,7 @@ const MAX_FILE_SAMPLES: u64 = 1 << 31;
 const MAX_CHUNK_BYTES: u64 = 512 << 20;
 
 /// The table an import writes to until it is put in place.
-const IMPORTING: &str = "height_tile_import";
+pub(crate) const IMPORTING: &str = "height_tile_import";
 
 /// The height model of a project: where its grid lies and what it keeps.
 #[derive(Debug, Clone, PartialEq)]

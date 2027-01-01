@@ -257,9 +257,11 @@ impl SqliteStore {
     /// [`SqliteStore::open_read_only`] reads it), to upgrade without
     /// touching the file: of everything but its LiDAR points
     /// ([`ohl_pointcloud::POINT_TABLES`]; 2026-12-30: before, of those too,
-    /// as much memory as the file is large). The clouds are listed in it; to
-    /// read their points from it is refused ([`crate::points`]). They are read
-    /// from the file.
+    /// as much memory as the file is large) and the tiles of its background
+    /// images and height model ([`ohl_project_file::TILE_TABLES`], 2027-01-01).
+    /// The clouds are listed in it; to read their points from it is refused
+    /// ([`crate::points`]). They are read from the file, as the backgrounds
+    /// are by all that shows them (`ohl_background::Store`).
     ///
     /// Expected cost: one reading of the tables copied.
     pub fn copy_in_memory(path: &Path) -> Result<Self, SessionError> {
@@ -287,8 +289,13 @@ impl SqliteStore {
             )?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
             .collect::<Result<_, _>>()?;
+        let left_out = [
+            &ohl_pointcloud::POINT_TABLES[..],
+            &ohl_project_file::TILE_TABLES,
+        ]
+        .concat();
         for (name, of, sql) in &made {
-            if ohl_pointcloud::POINT_TABLES.contains(&of.as_str()) {
+            if left_out.contains(&of.as_str()) {
                 continue;
             }
             // (One statement, as SQLite keeps it: "CREATE TABLE …".)
