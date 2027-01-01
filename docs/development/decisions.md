@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (a tree just too near, and a finding on a map: as many digits as show it)
+
+Built, in active development (not approved yet). [Guide](../user-guide/analyses.md#galloping-ellipses-ohlg). No distance is computed otherwise, and no column is added, moved or renamed.
+
+- **The danger trees** (`ohl lidar vegetation --csv`): a point that grows or falls in by less than three digits show has as many as show it, at most six, the same number in its distance, its fall-in margin,
+  its margin and, with a rectangle, its two distances: `3.9996` and `-0.0004`, before `4.000` and `-0.000`.
+- **The work sites** and the list of their trees (the command and the window): each margin by itself, as no distance stands beside it.
+- **The window's file of the vegetation** counts a fall-in margin too: one just below 0 beside a far larger grow-in was still written as `-0.000`.
+- **KML files of the reports** round a number to four digits: what fails by less is written with as many as show it, in the distance found, the one required, the margin, and a height above its limit.
+  The values stay numbers in the same columns. **Shapefiles** always have six digits: unchanged.
+- **Every row that holds is byte for byte as before.**
+
 ## 2027-01-01 (wires at or below the ground: not all checked)
 
 Built, in active development (not approved yet). Guide: [electric field](../user-guide/electric-field.md#what-is-conservative-and-what-is-not), [line

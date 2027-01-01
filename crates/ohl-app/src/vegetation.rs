@@ -983,7 +983,9 @@ impl Report {
                 let seen = ohl_clearance::written::decimals;
                 let d = (w.distance.filter(|_| !wide && w.margin < 0.0))
                     .map_or(3, |v| seen(v, s.required, 3))
-                    .max(seen(w.margin, 0.0, 3));
+                    .max(ohl_clearance::written::margin_digits(
+                        [w.margin].into_iter().chain(w.fall_margin),
+                    ));
                 let _ = writeln!(
                     t,
                     "{},{},{},worst,{},{:.3},{:.3},{:.3},{},{},{},{:.d$},{:.d$},{}{}",

@@ -44,6 +44,7 @@ use std::io::{self, Write as _};
 use std::path::Path;
 
 use ohl_clearance::work_sites::{self, Finding, Findings, SpanName, WorkSites};
+use ohl_clearance::written::decimals;
 use ohl_crs::{Crs, Heights as KeepHeights, Transformation};
 use ohl_io::gis::{Features, Geometry, Kind, Layer, Take};
 use ohl_io::tables::Cell;
@@ -1112,12 +1113,50 @@ fn xml(s: &str) -> String {
     ohl_document::esc(s)
 }
 
-/// A cell in words.
-fn cell_words(c: &Cell) -> String {
+/// The digits after the point of a KML value, at most (zeros at its end are
+/// not written).
+const KML_DIGITS: usize = 4;
+
+/// The digits at most of each of `cells` in a KML file: [`KML_DIGITS`], and
+/// as many as show that a feature fails, in the distance found and the one
+/// required, in a margin, in a height above its limit (2027-01-01;
+/// [`decimals`]). A shapefile always has six.
+fn kml_digits(columns: &[(&'static str, Kind)], cells: &[Cell]) -> Vec<usize> {
+    let place = |name: &str| columns.iter().position(|c| c.0 == name);
+    let number = |k: Option<usize>| match cells.get(k?) {
+        Some(Cell::Number(x)) => Some(*x),
+        _ => None,
+    };
+    let mut out = vec![KML_DIGITS; cells.len()];
+    // (The one that fails by being smaller first.)
+    for (less, more) in [
+        ("found_m", "req_m"),
+        ("dist_m", "req_m"),
+        ("limit_m", "height_m"),
+    ] {
+        let at = [place(less), place(more)];
+        if let [Some(a), Some(b)] = at.map(number) {
+            for k in at.into_iter().flatten() {
+                out[k] = decimals(a, b, KML_DIGITS);
+            }
+        }
+    }
+    for name in ["margin_m", "grow_m", "fall_m"] {
+        let at = place(name);
+        if let (Some(k), Some(m)) = (at, number(at)) {
+            out[k] = decimals(m, 0.0, KML_DIGITS);
+        }
+    }
+    out
+}
+
+/// A cell in words, a number with at most `digits`.
+fn cell_words(c: &Cell, digits: usize) -> String {
     match c {
         Cell::Text(t) => t.clone(),
         Cell::Number(x) => {
-            let r = (x * 1e4).round() / 1e4;
+            let by = 10f64.powi(digits as i32);
+            let r = (x * by).round() / by;
             r.to_string()
         }
         Cell::Empty => String::new(),
@@ -1187,8 +1226,8 @@ fn placemarks(
         writeln!(out, "<Folder><name>{}</name>", xml(l.name()))?;
         l.each(true, &mut |g, cells, flag| {
             let title = match (cells.first(), cells.get(1)) {
-                (Some(a), Some(Cell::Number(n))) => format!("{} {}", cell_words(a), n),
-                (Some(a), _) => cell_words(a),
+                (Some(a), Some(Cell::Number(n))) => format!("{} {}", cell_words(a, KML_DIGITS), n),
+                (Some(a), _) => cell_words(a, KML_DIGITS),
                 _ => String::new(),
             };
             write!(out, "<Placemark><name>{}</name>", xml(&title))?;
@@ -1196,11 +1235,12 @@ fn placemarks(
                 out.write_all(b"<styleUrl>#flag</styleUrl>")?;
             }
             out.write_all(b"<ExtendedData>")?;
-            for ((n, _), c) in l.columns().iter().zip(cells) {
+            let digits = kml_digits(l.columns(), cells);
+            for (((n, _), c), d) in l.columns().iter().zip(cells).zip(digits) {
                 write!(
                     out,
                     "<Data name=\"{n}\"><value>{}</value></Data>",
-                    xml(&cell_words(c))
+                    xml(&cell_words(c, d))
                 )?;
             }
             out.write_all(b"</ExtendedData>")?;
@@ -1264,6 +1304,46 @@ mod tests {
         )));
         assert_eq!(k.matches("<Placemark>").count(), line.structures.len());
         assert!(kml(&layers, "", "x", "y").is_err());
+    }
+
+    /// What fails by less than a KML value shows is written with as many
+    /// digits as show it, a value that holds as ever; numbers in the same
+    /// columns, and a shapefile's six digits show it anyway.
+    #[test]
+    fn a_map_never_writes_a_failure_as_the_limit() {
+        use Kind::Number;
+        let columns = ["found_m", "req_m", "margin_m", "height_m", "limit_m", "x_m"];
+        let at = |cells: [f64; 6]| {
+            let columns = columns.iter().map(|c| (*c, Number)).collect();
+            let mut l = ReportLayer::new("marks", columns);
+            let point = Geometry::Point([2_600_000.0, 1_200_000.0, 420.0]);
+            l.push(point, cells.iter().map(|x| (*x).into()).collect(), true);
+            [l]
+        };
+        let values = |cells| {
+            let k = kml(&at(cells), "EPSG:2056", "x", "y").unwrap();
+            let values = k.split("<value>").skip(1);
+            values
+                .map(|v| v.split('<').next().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        let short = [3.999_96, 4.0, 3.999_96 - 4.0, 60.000_02, 60.0, 1.234_567];
+        let shown = ["3.99996", "4", "-0.00004", "60.00002", "60", "1.2346"];
+        assert_eq!(values(short), shown);
+        let holds = [4.000_01, 4.0, 0.000_01, 59.999_99, 60.0, 1.234_567];
+        assert_eq!(values(holds), ["4", "4", "0", "60", "60", "1.2346"]);
+        let zip = shapefiles(&at(short), "EPSG:2056").unwrap();
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip)).unwrap();
+        let mut dbf = Vec::new();
+        std::io::Read::read_to_end(&mut archive.by_name("marks.dbf").unwrap(), &mut dbf).unwrap();
+        let dbf = String::from_utf8_lossy(&dbf);
+        for x in ["3.999960", "-0.000040", "60.000020"] {
+            assert!(dbf.contains(x), "{x}");
+        }
+        // The margins of the trees, each by itself.
+        let trees = [("grow_m", Number), ("fall_m", Number), ("margin_m", Number)];
+        let cells = [Cell::Number(-0.000_04), Cell::Number(-3.0), Cell::Empty];
+        assert_eq!(kml_digits(&trees, &cells), [5, 4, 4]);
     }
 
     /// The vegetation's findings and sites: three trees 6 m apart beside

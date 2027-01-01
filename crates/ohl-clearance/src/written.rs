@@ -36,11 +36,27 @@ pub fn cells(found: f64, required: Option<f64>) -> [String; 3] {
     [found, r, found - r].map(|v| format!("{v:.d$}"))
 }
 
+/// The digits of the margins to 0 that stand in one row of a CSV, and of the
+/// distances beside them whose required one the row does not give: three, and
+/// where one of `margins` is below 0 as many as show it ([`decimals`]): never
+/// `-0.000`.
+pub fn margin_digits(margins: impl IntoIterator<Item = f64>) -> usize {
+    (margins.into_iter().map(|m| decimals(m, 0.0, 3)))
+        .max()
+        .unwrap_or(3)
+}
+
+/// One margin to 0 alone in its cell, by [`margin_digits`] (none: empty).
+pub fn margin_cell(margin: Option<f64>) -> String {
+    margin.map_or(String::new(), |m| format!("{m:.*}", margin_digits([m])))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{cells, decimals};
+    use super::{cells, decimals, margin_cell, margin_digits};
     use crate::ice_shedding::{IceSheddingReport, IceSheddingRow, IceSheddingRule};
     use crate::internal::{InternalReport, InternalRow, InternalRule, Part};
+    use crate::work_sites::{Finding, site_points_csv, sites_csv, work_sites};
 
     /// By hand: a millimetre and less below, exactly at it, above it, a
     /// margin alone (against 0), and two that round apart while the margin
@@ -61,6 +77,12 @@ mod tests {
             assert_eq!(decimals(found, required, 2), want, "{found} {required}");
         }
         assert_eq!(decimals(1.4998, 1.5, 3), 4);
+        // Of two margins the one that needs more, above 0 none.
+        assert_eq!(margin_digits([-3.0, -0.0004, 0.000_01]), 4);
+        assert_eq!(margin_digits([]), 3);
+        assert_eq!(margin_cell(Some(-0.0004)), "-0.0004");
+        assert_eq!(margin_cell(Some(0.0004)), "0.000");
+        assert_eq!(margin_cell(None), "");
     }
 
     /// The CSV files that write a distance beside the required one: 0.4 mm
@@ -124,6 +146,20 @@ mod tests {
             let text = ice.csv(&[IceSheddingRule::blank("r")], &line);
             let said = format!(",1.000,2.000,5.000,{want},{status},0.500,");
             assert!(text.contains(&said), "{text}");
+            // The work sites of the trees, by their margins alone.
+            let margin = want.rsplit(',').next().unwrap();
+            let list = vec![Finding {
+                point: [0.0; 3],
+                class: 5,
+                span: 0,
+                grow: Some(found - required),
+                fall: Some(-7.0),
+            }];
+            let sites = work_sites(&list, 10.0);
+            let text = sites_csv(&sites, &list, &[]);
+            assert!(text.contains(&format!(",{margin},-7.000,0.0,")), "{text}");
+            let text = site_points_csv(&sites, &list, &[]);
+            assert!(text.ends_with(&format!(",{margin},-7.000\n")), "{text}");
         }
     }
 }

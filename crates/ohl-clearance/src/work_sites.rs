@@ -552,8 +552,7 @@ pub fn sites_csv(w: &WorkSites, list: &dyn Findings, names: &[SpanName]) -> Stri
     use std::fmt::Write as _;
     let mut out = String::from(SITES_CSV_HEADER);
     let margin = |k: Option<usize>, of: &dyn Fn(&Finding) -> Option<f64>| {
-        k.and_then(|k| of(&list.at(k)))
-            .map_or(String::new(), |m| format!("{m:.3}"))
+        crate::written::margin_cell(k.and_then(|k| of(&list.at(k))))
     };
     for (k, s) in w.sites.iter().enumerate() {
         let _ = writeln!(
@@ -599,7 +598,7 @@ pub fn write_site_points_csv(
     names: &[SpanName],
 ) -> std::io::Result<()> {
     out.write_all(SITE_POINTS_CSV_HEADER.as_bytes())?;
-    let m = |v: Option<f64>| v.map_or(String::new(), |m| format!("{m:.3}"));
+    let m = crate::written::margin_cell;
     let field = ohl_core::text::csv_field;
     for (k, s) in w.sites.iter().enumerate() {
         for &i in &s.findings {

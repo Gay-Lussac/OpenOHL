@@ -101,8 +101,10 @@ see it, and the required one and the margin with the same number:
 `3.9996,4.0000,-0.0004`, never `4.000,4.000,-0.000` (since 2027-01-01, in
 the CSV files of the clearance checks, the thermal limit, galloping, the
 distance between conductors, the vegetation, the distances inside the
-structures and the dropped ice). So a file of one check may hold numbers
-of different length.
+structures and the dropped ice, and in those of the danger trees and of the
+trees' work sites). So a file of one check may hold numbers
+of different length. A KML file of a report writes a number with at most
+four digits and does the same for what fails; a shapefile always has six.
 
 The output starts with the *NOT CHECKED* notes of the case
 (2026-11-15): the pairs beyond the requirement's table, and those with a

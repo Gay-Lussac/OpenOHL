@@ -1707,9 +1707,11 @@ pub fn to_csv(
     let f = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.3}"));
     for (w, r) in wires.iter().zip(results) {
         for (kind, v) in rows(r) {
+            let d = digits(v, p);
+            let long = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.d$}"));
             let _ = writeln!(
                 out,
-                "{},{},{},{kind},{},{},{},{:.3},{:.3},{:.3},{},{},{},{},{:.3}",
+                "{},{},{},{kind},{},{},{},{:.3},{:.3},{:.3},{},{},{},{},{:.d$}",
                 ohl_core::text::csv_field(case),
                 ohl_core::text::csv_field(&w.section),
                 w.span,
@@ -1719,15 +1721,21 @@ pub fn to_csv(
                 v.point[0],
                 v.point[1],
                 v.point[2],
-                f(v.distance.is_finite().then_some(v.distance)),
+                long(v.distance.is_finite().then_some(v.distance)),
                 f(v.height),
-                f(v.fall_margin),
+                long(v.fall_margin),
                 f(Some(p.growth())),
                 v.margin(p),
             );
         }
     }
     out
+}
+
+/// The digits of `v`'s distances and margins in a CSV: one that grows or
+/// falls in shows it ([`crate::written::margin_digits`]).
+fn digits(v: &VegPoint, p: &VegetationParams) -> usize {
+    crate::written::margin_digits([v.margin(p)].into_iter().chain(v.fall_margin))
 }
 
 fn rows(r: &WireVegetation) -> Vec<(&'static str, &VegPoint)> {
@@ -1845,15 +1853,17 @@ pub fn danger_csv(
         for (kind, v) in rows(r) {
             let (gc, gp) = place(v.position.filter(|_| v.distance.is_finite()));
             let (fc, fp) = place(v.fall_position);
+            let d = digits(v, p);
+            let long = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.d$}"));
             // Two more cells with a rectangle.
             let gap = match (&p.rectangle, v.rectangle) {
                 (None, _) => String::new(),
                 (_, None) => ",,".to_owned(),
-                (_, Some(g)) => format!(",{:.3},{:.3}", g.across, g.up),
+                (_, Some(g)) => format!(",{:.d$},{:.d$}", g.across, g.up),
             };
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{kind},{},{},{},{:.3},{:.3},{:.3},{},{gc},{gp},{},{},{fc},{fp},{:.3}{gap}",
+                "{},{},{},{},{},{kind},{},{},{},{:.3},{:.3},{:.3},{},{gc},{gp},{},{},{fc},{fp},{:.d$}{gap}",
                 ohl_core::text::csv_field(&s.wire.section),
                 s.wire.span,
                 structure_fields(line, &s.wire.section, s.wire.span),
@@ -1865,9 +1875,9 @@ pub fn danger_csv(
                 v.point[0],
                 v.point[1],
                 v.point[2],
-                f(v.distance.is_finite().then_some(v.distance)),
+                long(v.distance.is_finite().then_some(v.distance)),
                 f(v.height),
-                f(v.fall_margin),
+                long(v.fall_margin),
                 v.margin(p),
             );
         }
@@ -2164,6 +2174,57 @@ mod tests {
         assert!((margins[0] - (12f64.hypot(20.0) - 26.0)).abs() < 1e-9);
         let csv = to_csv("hot", &[level_wire()], std::slice::from_ref(r), &params);
         assert_eq!(csv.lines().count(), 1 + 2 + 3);
+    }
+
+    /// The CSV files: a tree 0.4 mm within the clearance shows it in its
+    /// distance and its margin, exactly at it and 0.8 m within it the row is
+    /// as it always was; with a rectangle its two distances too; a fall-in
+    /// by 0.4 mm below a grow-in far larger shows itself.
+    #[test]
+    fn a_csv_never_writes_a_tree_too_near_as_the_limit() {
+        let none = r#"{"name": "none", "structures": [], "sections": []}"#;
+        let line = ohl_line::Line::from_json(none).unwrap();
+        let fixed = crate::rules::Requirement::Fixed;
+        let round = VegetationParams {
+            clearance: 4.0,
+            growth_per_year: 0.0,
+            ..plain()
+        };
+        let wide = VegetationParams {
+            rectangle: Some(Rectangle {
+                across: fixed(3.0),
+                up: fixed(4.0),
+            }),
+            ..round.clone()
+        };
+        for (z, distance, margin) in [
+            (16.0004, "3.9996", "-0.0004"),
+            (16.0, "4.000", "0.000"),
+            (16.8, "3.200", "-0.800"),
+        ] {
+            for p in [&round, &wide] {
+                let mut check = VegetationCheck::new(vec![level_wire()], &[5], p.clone());
+                check.visit(None, 50.0, 0.0, z, 5);
+                let positions = Arc::clone(check.positions());
+                let mut found = check.finish();
+                let cells = |found: &[WireVegetation]| -> Vec<String> {
+                    let text = danger_csv(&positions, found, p, &line);
+                    let row = text.lines().nth(1).unwrap();
+                    row.split(',').map(str::to_owned).collect()
+                };
+                let row = cells(&found);
+                assert_eq!((&*row[13], &*row[17], &*row[20]), (distance, "", margin));
+                if p.rectangle.is_some() {
+                    let across = format!("{:.*}", distance.len() - 2, 0.0);
+                    assert_eq!(row[21..], [across, distance.to_owned()]);
+                }
+                let old = to_csv("c", &[level_wire()], &found, p);
+                let end = format!(",{distance},,,0.000,{margin}");
+                assert!(old.lines().nth(1).unwrap().ends_with(&end), "{old}");
+                found[0].nearest.as_mut().unwrap().fall_margin = Some(-0.0004);
+                assert_eq!(cells(&found)[17], "-0.0004");
+            }
+        }
     }
 
     /// The same trees with a root ball k = 0.1: the 25 m tree (grown 26,
