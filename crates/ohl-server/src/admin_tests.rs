@@ -23,7 +23,7 @@ use crate::server::Server;
 use crate::{Invitation, ServerMsg};
 
 /// Asks `ask` and waits for its answer (other messages dropped).
-fn ask(j: &mut Joined, ask: AdminAsk) -> Result<AdminReply, String> {
+pub(crate) fn ask(j: &mut Joined, ask: AdminAsk) -> Result<AdminReply, String> {
     let id = j.link.admin(ask).unwrap();
     let started = Instant::now();
     loop {

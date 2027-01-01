@@ -694,7 +694,7 @@ impl NetHost {
                 shipped: *shipped,
             })
             .collect();
-        let assignments = d
+        let assignments: Vec<_> = d
             .assignments
             .iter()
             .filter(|a| network_admin || me.manages(&a.scope))
@@ -721,6 +721,7 @@ impl NetHost {
                     })
             })
             .collect();
+        let lapsed = self.lapsed(me, &assignments, network_admin);
         RightsView {
             me: me.user().to_owned(),
             network_admin,
@@ -731,6 +732,7 @@ impl NetHost {
             roles,
             assignments,
             rev,
+            lapsed,
         }
     }
 

@@ -50,8 +50,13 @@ use serde::{Deserialize, Serialize};
 /// [`crate::on_branch::PARTS_FROM`]; 8 (2026-12-27): a route's own library
 /// pins, [`AdminAsk::RoutePinsPlan`], [`AdminAsk::UpdateRoutePins`]; 9
 /// (2026-12-31): a pinned route whose entries the line lacks told,
-/// [`PinRow::missing`], [`RoutePinKind::missing`]).
-pub const ADMIN: u32 = 9;
+/// [`PinRow::missing`], [`RoutePinKind::missing`]; 10 (2026-12-31): the
+/// rights naming something main does not have, [`RightsView::lapsed`]).
+pub const ADMIN: u32 = 10;
+
+/// The admin messages' version from which a server lists the rights naming
+/// something main does not have.
+pub const LAPSED_FROM: u32 = 10;
 
 /// The admin messages' version from which a server shows and moves a
 /// route's own library pins.
@@ -1674,6 +1679,31 @@ pub struct RightsView {
     pub assignments: Vec<Assignment>,
     /// The rights' revision.
     pub rev: i64,
+    /// Those of the rights the asker manages that name something main does
+    /// not have (from [`LAPSED_FROM`]; an older server says nothing).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lapsed: Vec<LapsedRight>,
+}
+
+/// A right that names something main does not have.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LapsedRight {
+    /// The assignment's number (none: a route's settings).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assignment: Option<i64>,
+    /// The line it names.
+    #[serde(default)]
+    pub line: String,
+    /// The route whose settings they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub route: Option<String>,
+    /// What is not there, and what the right covers now.
+    #[serde(default)]
+    pub words: String,
+    /// It was to hide or guard something and does not: a deny covering
+    /// nothing, a protected route's settings.
+    #[serde(default)]
+    pub open: bool,
 }
 
 /// One user's change.

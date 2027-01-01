@@ -105,6 +105,10 @@ mod admin_cf;
 // `admin`).
 #[path = "network_admin_routes.rs"]
 mod admin_routes;
+// 2026-12-31 (OHL-Server's Assignments page): rights naming what main does
+// not have.
+#[path = "network_admin_lapsed.rs"]
+mod admin_lapsed;
 // 2026-12-27 (OHL-Server's Libraries page): a route's own library pins.
 #[path = "network_admin_pins.rs"]
 mod admin_pins;
@@ -1789,34 +1793,10 @@ impl NetHost {
             .map(|a| a.scope.clone())
             .collect();
         for sc in scopes {
-            if let (Some(l), Some(r), Some(f), Some(t)) =
-                (&sc.line, &sc.route, &sc.from_structure, &sc.to_structure)
+            if let Some(key) = nr::part_key(&sc)
+                && let Some(members) = self.part_members(&key)
             {
-                let key = (l.clone(), r.clone(), f.clone(), t.clone());
-                let rev = self.models.get(l).map_or(0, |m| m.rev);
-                let members = match self.parts.get(&key) {
-                    Some((at, m)) if *at == rev => m.clone(),
-                    _ => {
-                        let m: Option<nr::Members> = self
-                            .models
-                            .get_mut(l)
-                            .and_then(|m| {
-                                m.session
-                                    .pick_extent(&[Pick::Structures {
-                                        route: r.clone(),
-                                        from: f.clone(),
-                                        to: t.clone(),
-                                    }])
-                                    .ok()
-                            })
-                            .map(|e| Arc::new(e.wanted.into_iter().collect()));
-                        self.parts.insert(key.clone(), (rev, m.clone()));
-                        m
-                    }
-                };
-                if let Some(members) = members {
-                    out.parts.insert(key, members);
-                }
+                out.parts.insert(key, members);
             }
             if let (Some(region), None) = (&sc.region, &sc.line) {
                 let k = serde_json::to_string(region).unwrap_or_default();
@@ -1828,6 +1808,33 @@ impl NetHost {
             }
         }
         out
+    }
+
+    /// The objects of the part of a route `key`, on its model as it is
+    /// (none: it cannot be followed), kept until the model changes.
+    fn part_members(&mut self, key: &nr::PartKey) -> Option<nr::Members> {
+        let (l, r, f, t) = key;
+        let rev = self.models.get(l).map_or(0, |m| m.rev);
+        if let Some((at, m)) = self.parts.get(key)
+            && *at == rev
+        {
+            return m.clone();
+        }
+        let m: Option<nr::Members> = self
+            .models
+            .get_mut(l)
+            .and_then(|m| {
+                m.session
+                    .pick_extent(&[Pick::Structures {
+                        route: r.clone(),
+                        from: f.clone(),
+                        to: t.clone(),
+                    }])
+                    .ok()
+            })
+            .map(|e| Arc::new(e.wanted.into_iter().collect()));
+        self.parts.insert(key.clone(), (rev, m.clone()));
+        m
     }
 
     /// The models with an object whose place touches `region`.

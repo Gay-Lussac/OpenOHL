@@ -7,7 +7,7 @@
 //! undo, a merge; not kept, they are as they were.
 
 use ohl_session::rights::{RightsData, Scope, Subject};
-use ohl_session::{Command, Kind};
+use ohl_session::{Command, Kind, Session};
 use ohl_store_pg::Network;
 use ohl_store_pg::rights::RightsCommand as R;
 
@@ -724,5 +724,105 @@ fn a_part_and_a_protection_stay() {
     let who = Subject::parse("user:dora").unwrap();
     let d = now.assignments.into_iter().find(|x| x.id == d).unwrap();
     assert!(d.deny && d.subject == who);
+    server.stop();
+}
+
+/// Rights naming what main does not have are listed for who manages them,
+/// a deny left without its object marked; nothing for the others.
+#[test]
+fn rights_naming_something_gone_are_listed() {
+    let Some(t) = test_network("lapsed-rights", 160) else {
+        return;
+    };
+    let a = t.codes[0].clone();
+    let (s1, _) = structure_of(&t, &a, 1);
+    let net = Network::connect(&t.url).unwrap();
+    add_user(&net, "dora", "designer", Scope::line(&a));
+    add_user(&net, "lena", "line_admin", Scope::line(&a));
+    // Edda manages the line's rights and may not see one of its pylons.
+    add_user(&net, "edda", "line_admin", Scope::line(&a));
+    let (s2, _) = structure_of(&t, &a, 6);
+    let route = route_of(&t, &a).0;
+    // There while the rights are given, deleted after.
+    let on_main = |command: &dyn Fn(&Session) -> Command| {
+        let net = Network::connect_writer(&t.url).unwrap();
+        let mut s = Session::open_on(Box::new(net.store(&a).unwrap()), &a).unwrap();
+        let command = command(&s);
+        s.apply("admin", command).unwrap();
+        s.commit("admin", "a tower").unwrap();
+    };
+    on_main(&|s| {
+        let mut w = s.line().structure(&s1).unwrap().clone();
+        w.id = "T-gone".into();
+        w.position[0] += 20.0;
+        Command::Put {
+            kind: Kind::Structure,
+            id: w.id.clone(),
+            value: serde_json::to_value(&w).unwrap(),
+            ord: None,
+        }
+    });
+    let object = |id: &str| Scope {
+        object: Some(id.into()),
+        ..Scope::line(&a)
+    };
+    let part = Scope {
+        route: Some(route.clone()),
+        from_structure: Some("T-gone".into()),
+        to_structure: Some(s1.clone()),
+        ..Scope::line(&a)
+    };
+    assign(&t, "user:edda", Some("viewer"), true, object(&s2));
+    let unseen = assign(&t, "user:dora", None, true, object(&s2));
+    let there = assign(&t, "user:dora", None, true, object(&s1));
+    let hidden = assign(&t, "user:dora", None, true, object("T-gone"));
+    let role = assign(&t, "user:dora", Some("designer"), false, object("T-gone"));
+    let whole = assign(&t, "user:dora", None, true, part);
+    on_main(&|_| Command::Delete {
+        kind: Kind::Structure,
+        id: "T-gone".into(),
+        confirm: true,
+    });
+    t._cluster.wait_for_locks_gone("net");
+    let server = Server::start_network(local("lapsed-r"), net_options(&t.url)).unwrap();
+    let lapsed = |who: &str| {
+        let mut j = join(&server, who, &[], &mut Vec::new());
+        match crate::admin_tests::ask(&mut j, crate::admin::AdminAsk::Rights) {
+            Ok(crate::admin::AdminReply::Rights(v)) => v.lapsed,
+            other => panic!("{other:?}"),
+        }
+    };
+    let l = lapsed("admin");
+    let of = |id: i64| l.iter().find(|x| x.assignment == Some(id));
+    assert!(of(there).is_none(), "{l:?}");
+    let words = |id: i64| of(id).map(|x| (x.words.as_str(), x.open)).unwrap();
+    let (w, open) = words(hidden);
+    assert!(
+        open && w.ends_with("has no object T-gone: this deny covers nothing"),
+        "{w}"
+    );
+    let (w, open) = words(role);
+    assert!(!open && w.ends_with("this role covers nothing"), "{w}");
+    let (w, open) = words(whole);
+    assert!(
+        !open && w.ends_with("this deny covers the whole route"),
+        "{w}"
+    );
+    assert_eq!(l.len(), 3, "{l:?}");
+    // The line's admin manages them too, and reads the same.
+    assert_eq!(lapsed("lena"), l);
+    // Edda reads one text for what is gone and for what is hidden from
+    // them; what they see is not listed.
+    let e = lapsed("edda");
+    let words = |id: i64, name: &str| {
+        let x = e.iter().find(|x| x.assignment == Some(id)).unwrap();
+        x.words.replace(name, "X")
+    };
+    assert_eq!(words(hidden, "T-gone"), words(unseen, &s2));
+    assert!(
+        words(unseen, &s2).contains("or you may not see it"),
+        "{e:?}"
+    );
+    assert!(e.iter().all(|x| x.assignment != Some(there)), "{e:?}");
     server.stop();
 }

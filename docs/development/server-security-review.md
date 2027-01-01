@@ -441,6 +441,12 @@ A notice in `out_of_date` tells the same to who works on the route. Test:
 - **Accepted.** Who sees a library kind but not one entry of it is told that
   something of the release is missing, not what.
 
+- **Rights naming something gone** (2026-12-31, `network_admin_lapsed.rs`):
+  part of the answer to `rights`, for the assignments and route settings the
+  asker manages, nothing changed and nothing audited. Who may not see all of
+  the line gets one text for what is not there and for what is hidden from
+  them. Test: `rights_naming_something_gone_are_listed`.
+
 - **One filter for every plan** (`NetHost::known`): a route's, a whole
   line's (`pins_plan`), and the answers to OHL-Design's request to update
   library pins (*nothing to update*, *refused*). Kinds, files and entries

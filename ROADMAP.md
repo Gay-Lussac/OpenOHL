@@ -14286,6 +14286,12 @@ or three, L four or more. The phases, in order:
         2026-12-27 a branch over a working set (from a bundle) merged on
         OHL-Design's Routes page, and deleted there once merged
         ([the guide](docs/user-guide/versions.md#the-routes-page-on-a-network)).
+        Since 2026-12-31 OHL-Server lists the rights that name something main does
+        not have ([the guide](docs/user-guide/ohl-server.md#rights-that-name-something-gone)).
+        **Open question:** a section or a route split in two: should a right
+        set on that one object, a role or a deny, go to the new part, too?
+        Today it stays with the part that keeps the id. **Recommended:** yes,
+        on both, and said when splitting.
         **Later, not started:** a bundle brought back as a branch over its
         routes, as a project file is, so that its parts on built and
         protected routes are reviewed route by route.

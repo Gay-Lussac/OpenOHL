@@ -1181,6 +1181,7 @@ impl App {
         };
         let mut open = None;
         let mut ask_route: Option<(String, String)> = None;
+        lapsed_rights(ui, &r.lapsed);
         ui.columns(2, |cols| {
             let ui = &mut cols[0];
             tw::heading(
@@ -1214,6 +1215,15 @@ impl App {
                                         Some(Window::Change(RightsCommand::Unassign { id: a.id }));
                                 }
                             });
+                            for l in r.lapsed.iter().filter(|l| l.assignment == Some(a.id)) {
+                                ui.indent(("lapsed", a.id), |ui| {
+                                    let t = egui::RichText::new(&l.words).small();
+                                    match l.open {
+                                        true => ohl_ui::messages::error_label(ui, t),
+                                        false => ui.weak(t),
+                                    }
+                                });
+                            }
                             let reviews = a.role.as_ref().is_none_or(|role| {
                                 r.roles
                                     .iter()
@@ -1837,4 +1847,43 @@ fn user_change(ui: &mut egui::Ui, u: &UserChange) {
 fn role_may(role: &ohl_server::admin::RoleRow) -> String {
     let words: Vec<&str> = role.permissions.iter().map(|p| p.as_str()).collect();
     format!("may: {}", words.join(", "))
+}
+
+/// The rights naming something main does not have, counted in one line that
+/// opens on what to do and on the routes' settings among them (those of the
+/// assignments stand under each).
+fn lapsed_rights(ui: &mut egui::Ui, lapsed: &[ohl_server::admin::LapsedRight]) {
+    if lapsed.is_empty() {
+        return;
+    }
+    let open = lapsed.iter().filter(|l| l.open).count();
+    let mut short = format!(
+        "{} right(s) name something main does not have",
+        lapsed.len()
+    );
+    if open > 0 {
+        short.push_str(&format!(
+            "; {open} of them no longer hide or guard what they were set for"
+        ));
+    }
+    let mut head = egui::RichText::new(short);
+    if open > 0 {
+        head = head.color(ui.visuals().error_fg_color);
+    }
+    egui::CollapsingHeader::new(head)
+        .id_salt("lapsed-rights")
+        .show(ui, |ui| {
+            ui.label(
+                "What they name was deleted, is on a branch only, or got another id before the \
+                 rights followed a rename. A deny that covers nothing shows what it was to hide; \
+                 the protection of a route that is gone guards nothing. Look for the object under \
+                 its new id, set the right anew on it, then remove the old one.",
+            );
+            for l in lapsed.iter().filter(|l| l.assignment.is_none()) {
+                match l.open {
+                    true => ohl_ui::messages::error_label(ui, l.words.as_str()),
+                    false => ui.label(&l.words),
+                };
+            }
+        });
 }

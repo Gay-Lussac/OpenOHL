@@ -23,12 +23,15 @@ mod common;
 use std::time::{Duration, Instant};
 
 use common::{click, harness, network, shot, shown, shown_part, until, until_shown};
+use ohl_server::client::Incoming;
 use ohl_server::network::NetOptions;
 use ohl_server::server::{Options, Server};
+use ohl_server::{Op, ServerMsg};
 use ohl_server_app::App;
 use ohl_server_app::app::{OpTab, Page, Window};
 use ohl_server_app::conn::JoinHow;
 use ohl_session::rights::{RightsCommand, Scope, Subject};
+use ohl_session::{Command, Kind, Session};
 
 fn serve(url: &str, backups: Option<std::path::PathBuf>) -> Server {
     Server::start_network(
@@ -284,6 +287,96 @@ fn a_network_admin_uses_every_page_and_saves_after_what_changes() {
     assert!(shown_part(&h, "The connection ended: the server stopped"));
     assert!(shown(&h, "Back to the start page"));
     shot(&mut h, "ohl-server-connection-ended.png");
+    drop(h);
+    server.stop();
+}
+
+/// The rights naming something main does not have: counted above the list,
+/// said under each, the protection of a route that is gone with what to do;
+/// in red where something was to be hidden or guarded. Nothing where there
+/// is none.
+#[test]
+fn rights_naming_something_gone_stand_on_their_page() {
+    let Some(t) = network("app-lapsed", 200) else {
+        return;
+    };
+    let object = |id: &str| Scope {
+        object: Some(id.into()),
+        ..Scope::line(&t.codes[0])
+    };
+    let server = serve(&t.url, None);
+    let mut h = connected(&server, "admin");
+    open_page(&mut h, Page::Assignments);
+    assert!(!shown_part(&h, "main does not have"));
+    drop(h);
+    // Two towers, there while the rights are given, deleted after.
+    let model = &t.codes[0];
+    let net = ohl_store_pg::Network::connect(&t.url).unwrap();
+    let tower = {
+        let s = Session::open_on(Box::new(net.store(model).unwrap()), model).unwrap();
+        s.line().structures[0].clone()
+    };
+    let how = ohl_server::client::NetJoin::default();
+    let inv = server.invitation_for("bob");
+    let mut editor = ohl_server::client::join_network(&inv, "bob", &how, &mut |_| {}).unwrap();
+    let mut edit = |command: Command| {
+        let asked = (editor.link.request_on(model, Op::Do { command })).unwrap();
+        let started = Instant::now();
+        loop {
+            assert!(started.elapsed() < Duration::from_secs(60), "no answer");
+            match editor.link.recv_timeout(Duration::from_millis(50)) {
+                Some(Incoming::Msg(ServerMsg::Response { id, result, .. })) if id == asked => {
+                    result.unwrap();
+                    return;
+                }
+                Some(Incoming::Closed(why)) => panic!("closed: {why}"),
+                _ => {}
+            }
+        }
+    };
+    for (id, east) in [("T-101", 20.0), ("T-102", 40.0)] {
+        let mut w = tower.clone();
+        w.id = id.into();
+        w.position[0] += east;
+        edit(Command::Put {
+            kind: Kind::Structure,
+            id: id.into(),
+            value: serde_json::to_value(&w).unwrap(),
+            ord: None,
+        });
+    }
+    for (who, deny, id) in [("vic", true, "T-101"), ("lena", false, "T-102")] {
+        let assign = RightsCommand::Assign {
+            subject: Subject::User(who.into()),
+            role: (!deny).then(|| "designer".into()),
+            deny,
+            scope: object(id),
+            note: String::new(),
+        };
+        net.rights_command("admin", &assign).unwrap();
+        edit(Command::Delete {
+            kind: Kind::Structure,
+            id: id.into(),
+            confirm: true,
+        });
+    }
+    let mut h = connected(&server, "admin");
+    open_page(&mut h, Page::Assignments);
+    let line = "2 right(s) name something main does not have; 1 of them no longer hide or guard \
+                what they were set for";
+    until_shown(&mut h, line);
+    assert!(shown_part(
+        &h,
+        "has no object T-101: this deny covers nothing"
+    ));
+    assert!(shown_part(
+        &h,
+        "has no object T-102: this role covers nothing"
+    ));
+    assert!(!shown_part(&h, "Look for the object under"));
+    click(&mut h, line);
+    until_shown(&mut h, "Look for the object under");
+    shot(&mut h, "ohl-server-rights-gone.png");
     drop(h);
     server.stop();
 }

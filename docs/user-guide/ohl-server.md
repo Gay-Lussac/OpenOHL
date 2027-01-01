@@ -645,6 +645,29 @@ it, and a role that was left on T4 ends when the former T5 takes that id.
 Each of these is in the audit as `rights.followed`. Rights on a branch
 over routes keep the ids of the branch.
 
+### Rights that name something gone
+
+Above the list a line counts the rights you manage that name something main
+does not have; a click opens what to do (built, in active development, not
+approved yet). Under each such assignment is written what is missing and what
+the right covers now:
+
+![The Assignments page: in red "2 right(s) name something main does not have; 1 of them no longer hide or guard what they were set for", opened; under a role on tower T-102 and, in red, under a deny on tower T-101 that line L001 has no such object](../images/ohl-server/ohl-server-rights-gone.png)
+
+| What is missing | What the right does now |
+|---|---|
+| The structure, the route or the other object of a deny | It hides **nothing** (red): what it was set for may be there under another id |
+| An end of a denied part of a route, or both ends no longer on the route | The **whole route** is hidden |
+| The object, the route or the part of a role | It gives nothing |
+| A route with an owner group, *built* or *protected* | It guards nothing (red where *built* or *protected*) |
+| The line, a branch or a library file | It covers nothing |
+
+They come from rights whose object was deleted, or was renamed before the
+rights followed a rename. **Look the list through once** on a network in use:
+find each object under its new id, set the right on it, then **Remove…** the old
+one. An object that only a branch has is listed too. Who may not see all of a
+line reads *…or you may not see it*: the list does not tell which.
+
 ## What changes
 
 Every rights change — an assignment given or removed, a membership, a

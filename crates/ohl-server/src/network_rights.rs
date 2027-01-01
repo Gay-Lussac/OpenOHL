@@ -2160,6 +2160,16 @@ pub(crate) type PartKey = (String, String, String, String);
 /// What a route's part holds.
 pub(crate) type Members = Arc<std::collections::HashSet<(Kind, String)>>;
 
+/// The part of a route `scope` names, if it names one on a line.
+pub(crate) fn part_key(scope: &ohl_session::rights::Scope) -> Option<PartKey> {
+    Some((
+        scope.line.clone()?,
+        scope.route.clone()?,
+        scope.from_structure.clone()?,
+        scope.to_structure.clone()?,
+    ))
+}
+
 /// The route parts of a set of assignments, resolved (the server's
 /// [`ohl_session::rights::Resolve`]).
 pub(crate) struct Resolved {

@@ -7428,6 +7428,14 @@ and beginning *NOT CHECKED: library entries missing:*
 (`crates/ohl-server/src/lost_entries.rs`); an older OHL-Design shows the
 words as the last change.
 
+**Version 10** (2026-12-31, additive, protocol 5 and schema kept; built, in
+active development, not approved yet): `lapsed` (left out when empty) on
+`rights`' answer: [{`assignment`? (its number; none: a route's settings),
+`line`, `route`? (of the settings), `words`, `open` (it was to hide or guard
+something and does not)}], of the rights the asker manages
+(`crates/ohl-server/src/network_admin_lapsed.rs`). Worked out when asked for;
+nothing is stored.
+
 **The admin messages of the Routes and Branches pages** (2026-12-24;
 admin messages **version 5**, additive, protocol 4 kept; handled in
 `crates/ohl-server/src/network_admin_routes.rs`; built, in active

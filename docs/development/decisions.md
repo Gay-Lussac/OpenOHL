@@ -29,6 +29,15 @@ Built, in active development (not approved yet). [Guide](../user-guide/working-s
 - **An ordinary edit** counts nothing. A count takes 5 ms for a route of 1 700 objects and 22 ms for the largest (3 950, 458 of them also on another route), on 12 000 structures with
   one route on a release of its own; nothing where no route has parameters or releases of its own.
 
+## 2026-12-31 (rights that name something gone are listed)
+
+Built, in active development (not approved yet). [Guide](../user-guide/ohl-server.md#rights-that-name-something-gone). Admin messages 10, additive; no protocol or schema
+change.
+
+- **OHL-Server's Assignments page** counts the assignments and route settings that name something main does not have, and says under each what it covers now. Red: a deny that
+  hides nothing, a protected route that is gone.
+- **Nothing is changed by itself:** which object a lapsed right was meant for is not known; whoever manages it looks and sets it anew.
+
 ## 2027-01-01 (outside libraries: another known fault replaced)
 
 Built, in active development (not approved yet). No calculation and no file format changes. Decision (2027-01-01): "Okay for the steps".
