@@ -504,6 +504,7 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             project: crate::project::is_project(&a.file).then_some(a.file.as_path()),
             scope: scope.clone(),
             whole_ground: false,
+            held_ground: None,
             held: a.held_points,
             time_limit: None,
         },

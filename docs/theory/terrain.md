@@ -346,6 +346,31 @@ the same points. So a result never comes from a ground with a piece
 missing, and it is the same whichever pieces were made before. Where a
 piece cannot be made, the answer is refused, not given without it.
 
+**Made along the line** (2027-01-01, `ohl_io::ground_walk`). Every ground
+point of a long line takes more memory as one ground than a computer has: some
+330 bytes a point while it is made, 68 while it is held. The commands
+therefore check the line in the order of the ground, not the ground in the
+order of the line:
+
+- Every weather case, calculation and set of parameters is solved first. The
+  spans are then grouped by the square under the middle of each, the groups
+  taken from one end of the line to the nearest next, and each group is
+  checked in all of them while its squares are there. Taken in the order of
+  the line, ten cases one after the other, the squares of a long line would
+  have been made 77 times over; so 1.03 times.
+- What a group needs is the ground within the largest distance its rules look,
+  around the wires as they hang in each case. Those squares are never let go
+  before the group is done; of the others the farthest go first once all
+  together take more than 1.5 GB. A square made again is the same to the last
+  bit (above), so the limit shows in no result.
+- The results go back in the order of the line. They are those of the ground
+  made at once, to the last bit: the clearance of a wire to the ground depends
+  on that wire and the ground near it alone.
+- **A square that cannot be made** is tried once. Each span that needs it is
+  said as not checked, NOT ON THE SAFE SIDE, with the reason: what is left out
+  is the ground there; the wire can be nearer to it than what is shown; the
+  check run again with the file readable makes it safe.
+
 **Four points and more on one circle.** With no other point inside, such
 points can be joined in several ways, and each is a Delaunay triangulation:
 the four corners of a cell of a regular grid along either diagonal. Which way

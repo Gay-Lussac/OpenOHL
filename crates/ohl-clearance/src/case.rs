@@ -21,6 +21,7 @@ use crate::checks::{
     Hit, PairMode, PairResult, PointCheck, Wire, WireResult, WireSet, checked_parts, ground_check,
     wire_pairs,
 };
+use crate::grounded::GroundRules;
 use crate::not_checked::{NotChecked, SpanWithout, Why};
 use crate::rules::{CheckScope, Rule, Target, Wires};
 
@@ -312,6 +313,22 @@ pub fn not_checked<'a>(
     gaps: Option<&Gaps>,
     budget: &Budget,
 ) -> Result<NotChecked, String> {
+    not_checked_with(rules, checks, of, ground, surfaces, gaps, None, budget)
+}
+
+/// [`not_checked`] with the rules to the ground looked at before, a part of
+/// the wires at a time (`grounded`, as given to [`check_case_ahead`]).
+#[allow(clippy::too_many_arguments)]
+pub fn not_checked_with<'a>(
+    rules: &[Rule],
+    checks: impl IntoIterator<Item = &'a RuleCheck>,
+    of: &dyn Fn(&Wire) -> bool,
+    ground: Option<&Terrain>,
+    surfaces: &[(String, &Terrain)],
+    gaps: Option<&Gaps>,
+    grounded: Option<&GroundRules>,
+    budget: &Budget,
+) -> Result<NotChecked, String> {
     let mut out = NotChecked::default();
     let mut looked: Vec<(&RuleCheck, Vec<SpanWithout>)> = Vec::new();
     for c in checks {
@@ -329,6 +346,11 @@ pub fn not_checked<'a>(
                 out.rule(&rule.name, why);
             }
             _ if rule.target == Target::Ground => {
+                if let Some(g) = grounded
+                    && g.left_out((c.rule, rule), &c.wires, of, &mut out)
+                {
+                    continue;
+                }
                 let Some(ground) = ground_of(rule, ground, surfaces) else {
                     continue;
                 };
@@ -457,7 +479,22 @@ pub fn check_case_with(
     case: &str,
     wires: &[Wire],
     targets: CaseTargets,
+    pointed: Option<crate::stretches::PointRules>,
+) -> Result<Vec<RuleCheck>, String> {
+    check_case_ahead(rules, case, wires, targets, pointed, None)
+}
+
+/// [`check_case_with`] with the rules to the ground that name no surface
+/// checked before too, a part of the wires at a time (`grounded`,
+/// [`GroundRules::of`] the same rules, case and wires): their results are
+/// taken out of it. The ground is still to be among the `targets`.
+pub fn check_case_ahead(
+    rules: &[Rule],
+    case: &str,
+    wires: &[Wire],
+    targets: CaseTargets,
     mut pointed: Option<crate::stretches::PointRules>,
+    mut grounded: Option<&mut GroundRules>,
 ) -> Result<Vec<RuleCheck>, String> {
     let active: Vec<usize> = (0..rules.len())
         .filter(|&k| applies(&rules[k], case))
@@ -554,11 +591,16 @@ pub fn check_case_with(
         }
         let rule = &rules[c.rule];
         c.outcome = match &rule.target {
-            Target::Ground => Outcome::Wires(ground_check(
-                rule,
-                &c.wires,
-                ground_of(rule, targets.ground, targets.surfaces).expect("checked above"),
-            )),
+            Target::Ground => {
+                Outcome::Wires(match grounded.as_mut().and_then(|g| g.take(c.rule)) {
+                    Some(found) => found,
+                    None => ground_check(
+                        rule,
+                        &c.wires,
+                        ground_of(rule, targets.ground, targets.surfaces).expect("checked above"),
+                    ),
+                })
+            }
             Target::Points { .. } => Outcome::Wires(match &mut pointed {
                 Some(p) => p.take(c.rule).expect("the same rules"),
                 None => point_checks[n].take().expect("built above").results,

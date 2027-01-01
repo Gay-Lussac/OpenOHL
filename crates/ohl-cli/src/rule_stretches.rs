@@ -14,22 +14,31 @@
 //! The temperatures tried by `ohl thermal` follow from what was found before,
 //! so no position is known ahead: its points are read again along each section
 //! as it is searched ([`EachSection`]).
+//!
+//! The ground of a stored cloud likewise (2027-01-01: every ground point of a
+//! long line took more memory than there is): made piece by piece along the
+//! line for every position ([`ohl_io::ground_walk`]).
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use ohl_clearance::calculation::{Calc, line_for, of_rules};
+use ohl_clearance::grounded::GroundRules;
 use ohl_clearance::parameter_sets::EachUnder;
 use ohl_clearance::stretches::PointRules;
 use ohl_clearance::{CaseTargets, Rule, Wire};
 use ohl_core::budget::CancelToken;
+use ohl_io::ground_walk::{self, Walk};
 use ohl_io::rule_points::{self, Beside, ReadLimit, RunPoints, Unfinished};
 use ohl_line::Line;
 use ohl_line::jumper::JumperShape;
 use ohl_line::solve::SectionShape;
 use ohl_weather::WeatherCase;
 
-use crate::clearance_run::{LineWires, Prepared, checked_again, checked_wires, other_lines_in};
+use crate::clearance_run::{
+    self, LineWires, Prepared, checked_again, checked_wires, other_lines_in,
+};
 use crate::solved::{Failed, Raw};
 
 /// Where a point cloud is.
@@ -63,11 +72,18 @@ pub struct Others {
 /// drawn), the weather case.
 pub type Key = (Calc, Option<String>, String);
 
-/// The wires in a position and what the points gave.
+/// The wires in a position and what the points and the ground gave.
 pub struct Position {
     pub wires: LineWires,
     pub others: Others,
-    pub pointed: PointRules,
+    /// None: the points are held.
+    pub pointed: Option<PointRules>,
+    /// None: the ground is made at once.
+    pub grounded: Option<GroundRules>,
+    /// Its place in the order the checks go through the positions.
+    place: [usize; 4],
+    /// How far beside the chords its rules look, m.
+    width: f64,
 }
 
 /// What [`check_ahead`] solved and checked, each until it is asked for (of
@@ -76,6 +92,9 @@ pub struct Position {
 pub struct Ahead {
     solved: Vec<(Key, Raw)>,
     positions: Vec<(Key, Position)>,
+    /// The cloud as it is read again farther out, in the order of the checks
+    /// ([`Prepared::read_for`]).
+    pub readings: VecDeque<clearance_run::Reading>,
     /// The points not all checked: said.
     pub unfinished: Option<String>,
 }
@@ -133,22 +152,32 @@ struct Reading {
     rules: Vec<(Calc, Vec<Rule>)>,
 }
 
+impl Reading {
+    /// The rules of calculation `calc`.
+    fn of(&self, calc: Calc) -> &[Rule] {
+        let of = self.rules.iter().find(|(c, _)| *c == calc);
+        of.map_or(&[][..], |(_, rules)| rules)
+    }
+}
+
 /// Solves `line`, that of the rules, in the `cases` by every calculation and
 /// under every set of parameters, and checks the points of the rules against
-/// all of it, a stretch at a time; nothing where they are held.
+/// all of it, a stretch at a time, and the ground, piece by piece; nothing
+/// where both are held.
 ///
 /// Expected cost: the solves are those of the checks after it; the points
 /// read a second time, some seconds per 10⁷, and the checks beside it. Exit
 /// clause: [`ReadLimit`]; ended there, what was not compared is said
 /// ([`Ahead::unfinished`]). Memory: three stretches, and the wires of every
-/// position.
+/// position; then the pieces of the ground kept
+/// ([`ohl_io::ground_walk::check`]).
 pub fn check_ahead(
     p: &mut Prepared,
     line: &Line,
     library: &ohl_cables::Library,
     cases: &[WeatherCase],
 ) -> Result<(), String> {
-    if !p.in_stretches() {
+    if !p.goes_ahead() {
         return Ok(());
     }
     let all = p.rules.clone();
@@ -156,12 +185,14 @@ pub fn check_ahead(
         width: 0.0,
         rules: Vec::new(),
     };
-    for calc in of_rules(&all) {
+    for (g, calc) in of_rules(&all).into_iter().enumerate() {
         p.turn_to(&all, calc);
         reading.rules.push((calc, p.rules.clone()));
         let l = line_for(line, calc);
-        for case in cases {
-            solve_ahead(p, &l, library, case, &mut reading)?;
+        for (c, case) in cases.iter().enumerate() {
+            // (`ohl line` checks each case by every calculation, then each
+            // calculation under its sets.)
+            solve_ahead(p, &l, library, case, [0, c, g, 0], &mut reading)?;
         }
         if EachUnder::of(line).is_none() {
             continue;
@@ -169,22 +200,76 @@ pub fn check_ahead(
         // (Under a set that only the wires those chosen are compared with
         // take, no point is checked.)
         let sets = checked_again(p, line);
-        for set in sets
+        for (s, set) in sets
             .into_iter()
             .filter(|set| p.takes_some(set))
             .collect::<Vec<_>>()
+            .into_iter()
+            .enumerate()
         {
             let under = line.with_parameters(&set.parameters);
             let l = line_for(&under, calc);
             p.again = Some(set);
-            for case in cases {
-                solve_ahead(p, &l, library, case, &mut reading)?;
+            for (c, case) in cases.iter().enumerate() {
+                solve_ahead(p, &l, library, case, [1, g, s, c], &mut reading)?;
             }
             p.again = None;
         }
     }
     p.set_rules(all);
-    p.ahead.unfinished = read(p, line, &reading)?;
+    if p.in_stretches() {
+        p.ahead.unfinished = read(p, line, &reading)?;
+    }
+    if p.counts.is_some() {
+        on_the_ground(p, line, &reading)?;
+    }
+    Ok(())
+}
+
+/// Checks every position against the ground, piece by piece along the line:
+/// each against the ground read as far beside the chords as it is where the
+/// checks come to it ([`Prepared::read_for`]; it is seldom read again).
+fn on_the_ground(p: &mut Prepared, line: &Line, reading: &Reading) -> Result<(), String> {
+    let (all, scheme) = (!p.in_stretches(), p.scheme().name.clone());
+    let (Some(cloud), Some(terrain), Some(counts)) = (&mut p.cloud, &p.ground, &p.counts) else {
+        return Err("a ground in pieces, and no point cloud".into());
+    };
+    let most = cloud.held_ground.unwrap_or(ground_walk::HELD);
+    let read_line = line.reading_wires();
+    let mut left: Vec<&mut (Key, Position)> = p.ahead.positions.iter_mut().collect();
+    left.sort_by_key(|(_, at)| at.place);
+    let (mut read, mut walk) = (cloud.read, Walk::new(terrain, counts.clone(), most));
+    let mut left = left.into_iter().peekable();
+    while left.peek().is_some() {
+        let mut now: Vec<&mut (Key, Position)> = Vec::new();
+        let mut farther = None;
+        while let Some((_, at)) = left.peek() {
+            farther = ohl_clearance::reach::read_again(at.width, read);
+            if farther.is_some() {
+                break;
+            }
+            now.extend(left.next());
+        }
+        let mut positions: Vec<ground_walk::Position> = (now.iter_mut())
+            .filter_map(|(key, at)| {
+                Some(ground_walk::Position {
+                    rules: reading.of(key.0),
+                    wires: at.wires.own(),
+                    found: at.grounded.as_mut()?,
+                })
+            })
+            .collect();
+        let as_it_was = &cloud.as_it_was;
+        ground_walk::check(&mut walk, &mut positions, &|| as_it_was.still())?;
+        drop(positions);
+        if let Some(farther) = farther {
+            let again = cloud.reading(&read_line, p.origin, &scheme, (farther, all))?;
+            read = farther;
+            let counts = again.ground.counts.clone().unwrap_or_default();
+            walk = Walk::new(&again.ground.terrain, counts, most);
+            p.ahead.readings.push_back(again);
+        }
+    }
     Ok(())
 }
 
@@ -195,6 +280,7 @@ fn solve_ahead(
     line: &Line,
     library: &ohl_cables::Library,
     case: &WeatherCase,
+    place: [usize; 4],
     reading: &mut Reading,
 ) -> Result<(), String> {
     let raw = p.raw(line, library, case);
@@ -203,9 +289,10 @@ fn solve_ahead(
     let line = line.reading_wires();
     let wires = checked_wires(p, &line, &shapes, &jumpers);
     let others = other_lines_in(p, library, case)?;
+    let mut width = 0.0;
     if let Some(cloud) = &p.cloud {
         let rules = (p.rules.iter()).filter(|r| ohl_clearance::applies(r, &case.name));
-        let width = ohl_clearance::reach::read_width(&cloud.part(&line), rules, wires.own());
+        width = ohl_clearance::reach::read_width(&cloud.part(&line), rules, wires.own());
         reading.width = reading.width.max(width);
     }
     let targets = CaseTargets {
@@ -218,13 +305,22 @@ fn solve_ahead(
         other_wires: &others.wires,
         min_reach: 0.0,
     };
-    let pointed = PointRules::of(&p.rules, &case.name, wires.own(), &targets);
+    let pointed =
+        (p.in_stretches()).then(|| PointRules::of(&p.rules, &case.name, wires.own(), &targets));
+    // (Only what is taken of them: the others' results are left out.)
+    let again = |w: &Wire| p.again.as_ref().is_none_or(|a| a.takes(&w.section));
+    let takes = |w: &Wire| p.takes(&w.section) && again(w);
+    let grounded =
+        (p.counts.is_some()).then(|| GroundRules::of(&p.rules, &case.name, wires.own(), &takes));
     let key = p.key(case);
     p.ahead.solved.push((key.clone(), raw));
     let position = Position {
         wires,
         others,
         pointed,
+        grounded,
+        place,
+        width,
     };
     p.ahead.positions.push((key, position));
     Ok(())
@@ -237,10 +333,7 @@ fn read(p: &mut Prepared, line: &Line, reading: &Reading) -> Result<Option<Strin
         return Err("more points than are held, and no point cloud".into());
     };
     let rules: Vec<&[Rule]> = (positions.iter())
-        .map(|((calc, _, _), _)| {
-            let of = reading.rules.iter().find(|(c, _)| c == calc);
-            of.map_or(&[][..], |(_, rules)| rules)
-        })
+        .map(|((calc, _, _), _)| reading.of(*calc))
         .collect();
     let part = cloud.part(line);
     cloud.as_it_was.still()?;
@@ -265,7 +358,9 @@ fn read(p: &mut Prepared, line: &Line, reading: &Reading) -> Result<Option<Strin
         },
         &mut |stretch| {
             for ((_, at), rules) in positions.iter_mut().zip(&rules) {
-                at.pointed.check(rules, at.wires.own(), stretch)?;
+                if let Some(pointed) = &mut at.pointed {
+                    pointed.check(rules, at.wires.own(), stretch)?;
+                }
             }
             Ok(())
         },

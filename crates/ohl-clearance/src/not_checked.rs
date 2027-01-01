@@ -59,6 +59,9 @@ pub enum Why {
     /// The ground ends beside the spans listed nearer than the rule needs
     /// it ([`SpanWithout::beside`]).
     GroundEnds,
+    /// Not all the ground near the spans listed could be had, for the reason
+    /// given ([`crate::grounded`]).
+    GroundNotHad(String),
     /// The point cloud has no points of any class beside the spans listed
     /// nearer than the rule looks at them ([`SpanWithout::beside`]).
     ScanEnds,
@@ -218,6 +221,27 @@ impl Entry {
                      too (a survey or terrain surface reaching farther out; from LiDAR, a surface \
                      built without \"near the line only\" or a larger --corridor)",
                     count(self.spans.len(), "span"),
+                );
+            }
+            Why::GroundNotHad(why) => {
+                let mut names: Vec<String> = self
+                    .spans
+                    .iter()
+                    .take(NAMED)
+                    .map(SpanWithout::name)
+                    .collect();
+                let more = self.spans.len().saturating_sub(NAMED);
+                if more > 0 {
+                    names.push(format!("and {more} more"));
+                }
+                return format!(
+                    "{MARK}: {rule}the ground near {} could not all be made from the LiDAR \
+                     points: {} ({why}); a clearance to the ground given there is to the part \
+                     that could, and the wire can be nearer to the rest than required: run the \
+                     check again with the point cloud at hand; if it says so again, check these \
+                     spans against a survey or a terrain surface",
+                    count(self.spans.len(), "span"),
+                    names.join(", ")
                 );
             }
             Why::ScanEnds => {
@@ -442,6 +466,7 @@ impl Row<'_> {
                 down(b.there),
                 up(b.needed)
             ),
+            (Why::GroundNotHad(why), _) => format!("the ground near it could not be made: {why}"),
             (_, Some(s)) => format!("no ground under {} of it", s.percent()),
             (Why::GroundMissing, None) => "no ground under it".into(),
             (Why::GroundEnds, None) => "ground ends beside it".into(),
@@ -551,6 +576,14 @@ impl NotChecked {
     pub fn ground_ends(&mut self, rule: &str, spans: &[SpanWithout]) {
         if !spans.is_empty() {
             self.spans(rule, Why::GroundEnds, spans.to_vec());
+        }
+    }
+
+    /// The spans near which not all the ground could be had for rule `rule`,
+    /// for the reason `why` (none: nothing said).
+    pub fn ground_not_had(&mut self, rule: &str, why: &str, spans: &[SpanWithout]) {
+        if !spans.is_empty() {
+            self.spans(rule, Why::GroundNotHad(why.to_owned()), spans.to_vec());
         }
     }
 
@@ -716,33 +749,42 @@ fn ends_beside(
     budget: &Budget,
     nearest: impl Fn([f64; 2], [f64; 2], f64) -> Option<(f64, f64)> + Sync,
 ) -> Result<Vec<SpanWithout>, String> {
-    let look = |(wire, needed): (&Wire, f64)| -> Option<SpanWithout> {
-        let mut best: Option<(f64, P3)> = None;
-        for s in wire.points.windows(2) {
-            let (a, b) = (s[0], s[1]);
-            // (Nearer than the nearest so far.)
-            let within = best.map_or(needed, |b| b.0);
-            if let Some((d, t)) = nearest([a[0], a[1]], [b[0], b[1]], within)
-                && (d < within || (d == 0.0 && best.is_none()))
-            {
-                best = Some((d, [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)));
-            }
-        }
-        best.map(|(there, at)| SpanWithout {
-            section: wire.section.clone(),
-            span: wire.span,
-            length: 0.0,
-            share: 0.0,
-            at,
-            beside: Some(Beside { needed, there }),
-        })
-    };
-    let found = crate::positions::parallel(wires.len(), budget, |k| Ok(look(wires[k])))?;
+    let found = crate::positions::parallel(wires.len(), budget, |k| {
+        Ok(end_beside(wires[k].0, wires[k].1, &nearest))
+    })?;
     Ok(found.into_iter().flatten().collect())
 }
 
+/// The end of what is looked at nearer beside `wire` than `needed` m, if any
+/// ([`ends_beside`]).
+pub(crate) fn end_beside(
+    wire: &Wire,
+    needed: f64,
+    nearest: impl Fn([f64; 2], [f64; 2], f64) -> Option<(f64, f64)>,
+) -> Option<SpanWithout> {
+    let mut best: Option<(f64, P3)> = None;
+    for s in wire.points.windows(2) {
+        let (a, b) = (s[0], s[1]);
+        // (Nearer than the nearest so far.)
+        let within = best.map_or(needed, |b| b.0);
+        if let Some((d, t)) = nearest([a[0], a[1]], [b[0], b[1]], within)
+            && (d < within || (d == 0.0 && best.is_none()))
+        {
+            best = Some((d, [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)));
+        }
+    }
+    best.map(|(there, at)| SpanWithout {
+        section: wire.section.clone(),
+        span: wire.span,
+        length: 0.0,
+        share: 0.0,
+        at,
+        beside: Some(Beside { needed, there }),
+    })
+}
+
 /// The part of `wire` with no ground under it (none: at most [`LEAST`]).
-fn wire_without(wire: &Wire, terrain: &Terrain) -> Option<SpanWithout> {
+pub(crate) fn wire_without(wire: &Wire, terrain: &Terrain) -> Option<SpanWithout> {
     let points = &wire.points;
     let (first, last) = (*points.first()?, *points.last()?);
     // The length in plan up to each point.

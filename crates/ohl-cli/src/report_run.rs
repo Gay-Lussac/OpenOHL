@@ -808,6 +808,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                         .then_some(a.model.file.as_path()),
                     scope: None,
                     whole_ground: false,
+                    held_ground: None,
                     held: ohl_io::rule_points::STRETCH,
                     time_limit: None,
                 },

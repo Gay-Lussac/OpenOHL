@@ -27,6 +27,7 @@ pub mod gis;
 pub mod ground_count;
 pub mod ground_file;
 pub mod ground_pieces;
+pub mod ground_walk;
 pub mod ifc;
 pub mod import_into;
 pub mod landxml;

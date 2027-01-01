@@ -424,3 +424,62 @@ fn ended_at_its_time_limit_it_is_not_all_checked() {
     assert_eq!(status, 1, "{said}");
     assert!(!said.contains("were compared with the wires"));
 }
+
+/// What was printed without how the ground was made ("…, 2 pieces of 1 km, …").
+fn but_the_ground((status, said, rows): (i32, String, String)) -> (i32, String, String) {
+    let line = |l: &str| match l
+        .strip_prefix("ground: ")
+        .and_then(|g| g.split_once(" points, "))
+    {
+        Some((points, _)) => format!("ground: {points} points"),
+        None => l.to_owned(),
+    };
+    let said: Vec<String> = said.lines().map(line).collect();
+    (status, said.join("\n"), rows)
+}
+
+/// The ground made piece by piece along the line, every piece kept or let go
+/// as soon as it is not needed, gives what the ground made at once gives:
+/// everything printed but how it was made, and every row; with every ground
+/// point and thinned, in several weather cases, calculations and sets of
+/// parameters and in one, along one route, read again farther out, and with
+/// the points of the rules read in stretches too.
+#[test]
+fn the_ground_in_pieces_gives_what_the_ground_made_at_once_does() {
+    let dir = folder("pieces");
+    let scan = format!("{}#scan", dir.join("scan.ohl").display());
+    let cloud = ["--pointcloud", &scan];
+    let at_once = usize::MAX.to_string();
+    for more in [
+        &[][..],
+        &["--thin", "1"],
+        &["--case", "wind"],
+        &["--clearance-route", "branch"],
+        &["--corridor", "12"],
+    ] {
+        let with = |held: &str, points: usize| {
+            run(
+                &dir,
+                &cloud,
+                points,
+                &[more, &["--held-ground", held]].concat(),
+            )
+        };
+        let want = with(&at_once, usize::MAX);
+        assert!(want.1.contains(" triangles") && want.2.contains(",Ground,vertical,"));
+        let want = but_the_ground(want);
+        for (held, points) in [("0", usize::MAX), ("1500000000", usize::MAX), ("0", 400)] {
+            let got = with(held, points);
+            let pieces = (got
+                .1
+                .split_once(" points, ")
+                .unwrap()
+                .1
+                .split_once(" pieces of 1 km"))
+            .map(|(n, _)| n.parse::<usize>().unwrap());
+            assert!(pieces.is_some_and(|n| n > 1), "{}", got.1);
+            let got = but_the_ground(got);
+            assert!(got == want, "{more:?}, {held}, {points}: {}", got.1);
+        }
+    }
+}

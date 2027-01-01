@@ -573,6 +573,11 @@ struct LineArgs {
     /// results.
     #[arg(long, hide = true, default_value_t = ohl_io::rule_points::STRETCH)]
     held_points: usize,
+    /// How much memory, in bytes, the pieces of the LiDAR ground made along
+    /// the line may take before those farthest away are let go, with the same
+    /// results (the largest number: the ground made at once).
+    #[arg(long, hide = true, default_value_t = ohl_io::ground_walk::HELD)]
+    held_ground: usize,
     /// Write a plan and profile sheet (SVG) and profile CSV per route into
     /// this directory.
     #[arg(long)]
@@ -2513,6 +2518,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         max_edge,
         thin,
         held_points,
+        held_ground,
         time_limit,
         clearance,
         rules,
@@ -2704,6 +2710,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 scope,
                 // (The viewer and the drawings show the ground.)
                 whole_ground: html.is_some() || drawings.is_some() || !drawing_specs.is_empty(),
+                held_ground: clearance_run::in_pieces(*held_ground),
                 held: *held_points,
                 time_limit: time_limit.map(std::time::Duration::from_secs),
             },
@@ -3049,13 +3056,12 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 .map_err(|e| format!("{}: {e}", path.display()))?;
         }
         if let Some(g) = prepared
-            .ground
-            .as_ref()
+            .whole_ground()
             .filter(|g| g.num_triangles() <= ohl_line::export::MAX_VIEWER_TRIANGLES)
         {
             extras.ground = Some(g.mesh());
         }
-        let ground = prepared.ground.as_ref();
+        let ground = prepared.whole_ground();
         // --drawings: SVG and profile CSV of every route, as before;
         // `ohl drawing`: what it asks for.
         let legacy = drawings.as_ref().map(|dir| DrawingSpec {

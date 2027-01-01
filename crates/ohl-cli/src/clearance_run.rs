@@ -30,6 +30,8 @@ use ohl_clearance::{
     WireResult, WireSet, wires_both_shapes,
 };
 use ohl_core::text::csv_field;
+use ohl_io::ground_count::{Counts, PerPiece};
+use ohl_io::ground_pieces::{MAKING, Maker};
 use ohl_io::packed_points::{Lattice, PackedPoints};
 use ohl_io::vegetation_batches::{metres, millimetres};
 use ohl_line::Line;
@@ -83,12 +85,22 @@ pub struct Options<'a> {
     pub scope: Option<WiresOn>,
     /// The ground is drawn too: read along the whole line.
     pub whole_ground: bool,
+    /// The ground of a stored cloud may be made piece by piece as the checks
+    /// go along the line, its pieces kept up to so many bytes
+    /// ([`ohl_io::ground_walk`]); none: made at once.
+    pub held_ground: Option<usize>,
     /// The most points of the rules held at once: more are read a stretch of
     /// as many at a time ([`crate::rule_stretches::check_ahead`]).
     pub held: usize,
     /// How long that reading and checking may take (none: by the count of
     /// the points).
     pub time_limit: Option<std::time::Duration>,
+}
+
+/// [`Options::held_ground`] of the option `--held-ground`: the largest number
+/// asks for the ground made at once.
+pub fn in_pieces(bytes: usize) -> Option<usize> {
+    Some(bytes).filter(|b| *b != usize::MAX)
 }
 
 /// The sections and jumpers on the routes and alignments chosen
@@ -196,6 +208,31 @@ fn other_line_unread(path: &Path, why: &str) -> String {
     )
 }
 
+/// The ground of one reading of the cloud.
+pub(crate) struct Ground {
+    pub terrain: Terrain,
+    /// The points of each of its pieces, made when they are asked about
+    /// ([`ohl_io::ground_walk`]); none: it is made already.
+    pub counts: Option<Counts>,
+}
+
+/// A reading of the cloud as far beside the chords as `read`, m, and what was
+/// said of it.
+pub(crate) struct Reading {
+    pub read: f64,
+    pub ground: Ground,
+    found: Found,
+    said: Vec<String>,
+}
+
+/// Above so many ground points the memory for a ground made at once is said
+/// before it is made.
+const MANY: u64 = 30_000_000;
+
+/// What a ground made at once takes while it is made, bytes a point (measured
+/// 2026-12-31: 7.96 GB for 24.4 million).
+const WHOLE_BYTES: f64 = 330.0;
+
 /// The points of the rules' classes one reading found.
 struct Found {
     /// In whole millimetres from the line's origin; none: more than are
@@ -231,6 +268,8 @@ pub(crate) struct Cloud {
     along: Option<BTreeSet<String>>,
     /// The ground along the whole line all the same.
     whole_ground: bool,
+    /// The bytes the pieces of the ground may take ([`Options::held_ground`]).
+    pub held_ground: Option<usize>,
 }
 
 impl Cloud {
@@ -247,14 +286,15 @@ impl Cloud {
     /// The ground and the points of the classes needed, as far beside the
     /// spans of `line` ([`Cloud::part`]) as [`Cloud::read`] says; the points in millimetres
     /// from `origin`, no more than [`Cloud::held`]; for point rules the places
-    /// without points there. What was read is printed (`scheme`: the class
+    /// without points there. What was read is said (`scheme`: the class
     /// scheme's name).
     fn take(
         &self,
         line: &Line,
         origin: [f64; 3],
         scheme: &str,
-    ) -> Result<(Terrain, Found), String> {
+        say: &mut dyn FnMut(String),
+    ) -> Result<(Ground, Found), String> {
         let started = std::time::Instant::now();
         let (mut is_ground, mut is_needed) = ([false; 256], [false; 256]);
         for &c in &self.ground {
@@ -277,12 +317,27 @@ impl Cloud {
         // Exit clause: ~1 min per 10⁸ points from LAZ; 30 min is far beyond.
         let budget =
             ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(1800));
+        // (In pieces: only counted here, read again where the wires are.)
+        let maker = match self.held_ground.filter(|_| !self.whole_ground) {
+            Some(_) => Maker::new(
+                &*self.source,
+                corridor,
+                &self.ground,
+                (self.thin, self.max_edge),
+                None,
+            )?,
+            None => None,
+        };
+        let mut counted = (maker.is_some()).then(|| PerPiece::new(self.thin, self.max_edge));
         let mut ground_points = ohl_lidar::LowestPerCell::new(self.thin);
         let mut points = Some(PackedPoints::new(Some(Lattice::Millimetres(origin))));
         let mut count = 0u64;
         let mut take = |x: f64, y: f64, z: f64, c: u8| {
             if is_ground[c as usize] {
-                ground_points.add(x, y, z);
+                match &mut counted {
+                    Some(counted) => counted.add(x, y, z),
+                    None => ground_points.add(x, y, z),
+                }
             }
             if is_needed[c as usize] && kept(x, y) {
                 count += 1;
@@ -309,7 +364,12 @@ impl Cloud {
             (stats, Some(gaps))
         };
         let ground_classes = &self.ground;
-        println!(
+        let counts = counted.map(PerPiece::counts);
+        let on_ground = match &counts {
+            Some(c) => c.points,
+            None => ground_points.points().len() as u64,
+        };
+        say(format!(
             "points: {} — {} read, {} skipped (other classes or outside the ±{} m corridor); {} decoded, {} used; classes: {}; ground {ground_classes:?}: {} points; for point rules: {} points",
             self.source.describe(),
             stats.read,
@@ -318,14 +378,14 @@ impl Cloud {
             stats.points_read,
             stats.points_visited,
             scheme,
-            ground_points.points().len(),
+            on_ground,
             count
-        );
+        ));
         if let Some(n) = ohl_clearance::reach::read_within(self.read, self.corridor, &self.asked) {
-            println!("  {n}");
+            say(format!("  {n}"));
         }
         if let Some(ids) = &self.along {
-            println!(
+            say(format!(
                 "  read along {} of {} sections, those checked and those their jumpers hang \
                  from{}",
                 ids.len(),
@@ -335,7 +395,7 @@ impl Cloud {
                 } else {
                     ""
                 }
-            );
+            ));
         }
         let words = match self.thin {
             Some(c) => {
@@ -343,12 +403,50 @@ impl Cloud {
             }
             None => format!("LiDAR ground: every point of classes {ground_classes:?}"),
         };
-        let ground = ground_points
-            .terrain(Some(self.max_edge))
-            .map_err(|e| e.to_string())?;
-        say_ground(&words, &ground, started);
+        let ground = match (maker, counts) {
+            (Some(maker), Some(counts)) => {
+                let pieces = counts.pieces;
+                // (As a ground made at once says it.)
+                let none = || {
+                    format!(
+                        "{on_ground} distinct points do not span a surface (need three not on a line)"
+                    )
+                };
+                let maker = maker.within(counts.clone(), MAKING);
+                let terrain = (maker.asked().filter(|_| on_ground > 2)).ok_or_else(none)?;
+                say(format!(
+                    "ground: {words}: {on_ground} points, {pieces} pieces of 1 km, each made \
+                     where the wires are checked ({:.1?})",
+                    started.elapsed()
+                ));
+                Ground {
+                    terrain,
+                    counts: Some(counts),
+                }
+            }
+            _ => {
+                if on_ground > MANY {
+                    say(format!(
+                        "  the ground is made at once: about {:.0} GB of memory for its {:.0} \
+                         million points while it is made ({}); --thin 1, the lowest point per \
+                         cell of 1 m, or fewer routes take less",
+                        on_ground as f64 * WHOLE_BYTES / 1e9,
+                        on_ground as f64 / 1e6,
+                        self.why_at_once()
+                    ));
+                }
+                let terrain = ground_points
+                    .terrain(Some(self.max_edge))
+                    .map_err(|e| e.to_string())?;
+                say(ground_words(&words, &terrain, started));
+                Ground {
+                    terrain,
+                    counts: None,
+                }
+            }
+        };
         if let Some(c) = self.thin {
-            println!("  note: {}", ohl_lidar::lowest_per_cell_note(c));
+            say(format!("  note: {}", ohl_lidar::lowest_per_cell_note(c)));
         }
         let found = Found {
             points,
@@ -356,6 +454,45 @@ impl Cloud {
             gaps,
         };
         Ok((ground, found))
+    }
+
+    /// Why its ground is not made in pieces.
+    fn why_at_once(&self) -> &'static str {
+        if self.whole_ground {
+            "it is drawn"
+        } else if self.held_ground.is_none() {
+            "the report shows it, or it is asked for so"
+        } else if self.max_edge > ohl_terrain::pieces::SIDE / 4.0 {
+            "--max-edge is above 256 m"
+        } else {
+            "only the points stored in a project are read piece by piece"
+        }
+    }
+
+    /// Reads it `read` m beside the chords ([`Cloud::take`]), the points of
+    /// the rules held whatever their number where `all`; what is said is kept.
+    pub(crate) fn reading(
+        &mut self,
+        line: &Line,
+        origin: [f64; 3],
+        scheme: &str,
+        (read, all): (f64, bool),
+    ) -> Result<Reading, String> {
+        let before = (self.read, self.held);
+        self.read = read;
+        if all {
+            self.held = usize::MAX;
+        }
+        let mut said = Vec::new();
+        let taken = self.take(line, origin, scheme, &mut |words| said.push(words));
+        (self.read, self.held) = before;
+        let (ground, found) = taken?;
+        Ok(Reading {
+            read,
+            ground,
+            found,
+            said,
+        })
     }
 }
 
@@ -367,6 +504,9 @@ pub struct Prepared {
     scheme: ohl_lidar::ClassScheme,
     /// Terrain surface, if any.
     pub ground: Option<Terrain>,
+    /// The ground is in pieces made when they are asked about, of so many
+    /// points each ([`crate::rule_stretches::check_ahead`]).
+    pub(crate) counts: Option<Counts>,
     /// The terrain surfaces the ground rules name, read from the project.
     pub surfaces: Vec<(String, Terrain)>,
     /// Points of the point rules' classes, held; none: more than that
@@ -465,13 +605,27 @@ impl Prepared {
         let Some(farther) = ohl_clearance::reach::read_again(width, cloud.read) else {
             return Ok(());
         };
+        // (Read ahead for the wires of this case, or now. The points checked in
+        // stretches, or held: as decided when it was read first.)
+        let all = self.points.is_some();
+        let ahead = self.ahead.readings.pop_front();
+        let Reading {
+            ground,
+            found,
+            said,
+            ..
+        } = match ahead.filter(|r| r.read == farther) {
+            Some(reading) => reading,
+            None => cloud.reading(line, self.origin, &self.scheme.name, (farther, all))?,
+        };
+        for words in said {
+            println!("{words}");
+        }
         cloud.read = farther;
-        // (Checked in stretches, or held: as decided when it was read first.)
-        if self.points.is_some() {
+        if all {
             cloud.held = usize::MAX;
         }
-        let (ground, found) = cloud.take(line, self.origin, &self.scheme.name)?;
-        self.ground = Some(ground);
+        (self.ground, self.counts) = (Some(ground.terrain), ground.counts);
         (self.points, self.count, self.gaps) = (found.points, found.count, found.gaps);
         Ok(())
     }
@@ -659,6 +813,17 @@ impl Prepared {
     /// checked in stretches ([`crate::rule_stretches::check_ahead`]).
     pub fn in_stretches(&self) -> bool {
         self.points.is_none()
+    }
+
+    /// Whether anything is solved and checked ahead
+    /// ([`crate::rule_stretches::check_ahead`]).
+    pub fn goes_ahead(&self) -> bool {
+        self.in_stretches() || self.counts.is_some()
+    }
+
+    /// The ground, where it is made at once: to be drawn.
+    pub fn whole_ground(&self) -> Option<&Terrain> {
+        self.ground.as_ref().filter(|_| self.counts.is_none())
     }
 
     /// Classes of each rule (empty but for point rules).
@@ -936,6 +1101,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     let mut coded = 0;
     let has_cloud = source.is_some();
     let mut cloud = None;
+    let mut counts = None;
     let ground = match (o.terrain, source) {
         (Some(path), _) => {
             // Its points sorted by the scheme's survey codes (O28): those
@@ -967,15 +1133,12 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
             }
             let ground = Terrain::from_points(&split.ground, None).map_err(|e| e.to_string())?;
             // Said with every result (help review 2026-12-06, Q12).
-            say_ground(
-                &format!(
-                    "survey file {}",
-                    path.file_name()
-                        .map_or(String::new(), |n| n.to_string_lossy().into_owned())
-                ),
-                &ground,
-                started,
+            let words = format!(
+                "survey file {}",
+                path.file_name()
+                    .map_or(String::new(), |n| n.to_string_lossy().into_owned())
             );
+            println!("{}", ground_words(&words, &ground, started));
             Some(ground)
         }
         (None, Some(source)) => {
@@ -1004,11 +1167,13 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
                 thin: o.thin,
                 along: o.scope.as_ref().and_then(|s| read_along(line, s)),
                 whole_ground: o.whole_ground,
+                held_ground: o.held_ground,
             };
-            let (ground, near) = from.take(line, origin, &scheme.name)?;
-            found = near;
+            let mut say = |words| println!("{words}");
+            let (ground, near) = from.take(line, origin, &scheme.name, &mut say)?;
+            (found, counts) = (near, ground.counts);
             cloud = Some(from);
-            Some(ground)
+            Some(ground.terrain)
         }
         (None, None) => None,
     };
@@ -1111,6 +1276,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         rules,
         scheme,
         ground,
+        counts,
         surfaces,
         has_points: has_cloud || coded > 0,
         points: found.points,
@@ -1139,13 +1305,13 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
 }
 
 /// "ground: survey file g.csv: 1200 points, 2300 triangles (3.1 ms)".
-fn say_ground(words: &str, g: &Terrain, started: std::time::Instant) {
-    println!(
+fn ground_words(words: &str, g: &Terrain, started: std::time::Instant) -> String {
+    format!(
         "ground: {words}: {} points, {} triangles ({:.1?})",
         g.num_points(),
         g.num_triangles(),
         started.elapsed()
-    );
+    )
 }
 
 /// The CSV header of the clearance rows ([`check`], [`cross_cases`],
@@ -1471,12 +1637,13 @@ pub fn check(
     let read = line.reading_wires();
     let line = &*read;
     let label = (p.again.as_ref()).map_or_else(|| case.name.clone(), |a| a.case(&case.name));
-    // (As its points were checked ahead, if they were.)
-    let (wires, others, pointed) = match p.ahead.position(&p.key(case)) {
-        Some(at) => (at.wires, at.others, Some(at.pointed)),
+    // (As its points and its ground were checked ahead, if they were.)
+    let (wires, others, pointed, mut grounded) = match p.ahead.position(&p.key(case)) {
+        Some(at) => (at.wires, at.others, at.pointed, at.grounded),
         None => (
             checked_wires(p, line, shapes, jumpers),
             other_lines_in(p, library, case)?,
+            None,
             None,
         ),
     };
@@ -1525,7 +1692,7 @@ pub fn check(
         |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| p.feed_points(classes, visit);
     let surfaces: Vec<(String, &Terrain)> =
         p.surfaces.iter().map(|(n, t)| (n.clone(), t)).collect();
-    let mut checks = ohl_clearance::case::check_case_with(
+    let mut checks = ohl_clearance::case::check_case_ahead(
         rules,
         &case.name,
         wires.own(),
@@ -1540,6 +1707,7 @@ pub fn check(
             min_reach: 0.0,
         },
         pointed,
+        grounded.as_mut(),
     )?;
     // Beside the wires not chosen, the rules between the wires of one line
     // alone.
@@ -1577,13 +1745,14 @@ pub fn check(
         }
     }
     // Exit clause: the wires' ground once, seconds for a country.
-    let not_checked = ohl_clearance::case::not_checked(
+    let not_checked = ohl_clearance::case::not_checked_with(
         rules,
         &checks,
         &takes,
         p.ground.as_ref(),
         &surfaces,
         p.gaps.as_ref(),
+        grounded.as_ref(),
         &ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(1800)),
     )?;
 
@@ -2246,7 +2415,7 @@ pub fn for_report(
             .entry(ka)
             .or_insert_with(|| WireIndex::new(&all[ka].wires.all).of_line(line))
             .add_wires(&mut c);
-        if let Some(g) = &p.ground {
+        if let Some(g) = p.whole_ground() {
             add_ground(&mut c, g);
         }
         f.cut = Some(c);

@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (every ground point of a long line: the ground made along it)
+
+Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-long-line-every-ground-point), [theory](../theory/terrain.md#the-ground-in-pieces). No clearance changes; no format changes.
+
+- **What was wrong:** `ohl line` made the ground of all LiDAR ground points at once, some 330 bytes a point: 9.6 GB for 24 million, about 70 GB for 224 million. A long line could only be
+  checked with `--thin`.
+- **Now** it is made in the pieces decided on 2026-12-17, each when the spans near it are checked, in every weather case, calculation and set of parameters together. Kept: at most 1.5 GB (on a long line each
+  piece is then made 1.03 times; with less, more often). Made side by side: from 5 million points at most (8 million: a tenth faster, 1.4 GB more).
+- **Measured:** 24 million ground points: 44 s and 7.6 GB, at once 32 s and 9.6 GB; 224 million: 12 minutes and 8.0 GB. What is printed and every row are the same to the byte, with every point and with
+  `--thin 1`, in one case and in three, and with pieces let go and made again; but for the line that says how the ground was made, which gives its points and pieces, no triangles.
+- **A piece that cannot be made** names every span near it as not checked, with the reason. Points changed meanwhile end the run, as before.
+- **At once as before:** files, `--terrain`, longest sides above 256 m, and runs that draw the ground; above 30 million points they say the memory first and go on.
+- **Found beside it:** three ground points or more on one straight line were an error that ended the run; where the pieces are made along the line, the spans there are said to have no ground under them.
+
 ## 2027-01-01 (the zones, the danger trees and the safety volumes under every parameter set)
 
 Built, in active development (not approved yet). [Theory](../theory/route-parameters.md#the-zones-the-trees-and-the-safety-volumes-under-every-set).

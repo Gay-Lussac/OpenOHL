@@ -1013,8 +1013,41 @@ cargo run --release -p ohl-cli -- line LINE.ohl.json --lidar TILES_DIR \
 | `--ground-role ROLE` | Classes with this role make the terrain surface (default `ground`). |
 | `--corridor M` | Points within M of the spans' chords are read (default 60 m), farther out where the rules look farther from the wires as they swing (2026-12-26: said, *read within … m of the spans' chords, as far as the check looks*). Every tile is read (the bounds in tile headers are not trusted); points flagged *withheld* are left out. |
 | `--max-edge M` | Longest triangle side (default 50 m): no ground is invented across larger gaps. |
-| `--thin M` | Optional: keep the lowest ground point per M × M cell. |
+| `--thin M` | Optional: keep the lowest ground point per M × M cell. Without it every ground point counts ([A long line, every ground point](#a-long-line-every-ground-point)). |
 | `--time-limit SECONDS` | How long the rules may be checked against the points where there are more than are held at once: above some 4 million of the rules' classes near the line they are read a second time, a stretch at a time, each checked in every weather case (since 2026-12-30; the same results, the memory of three stretches). Default: 15 minutes and 20 s per million points, for each weather case. Ended there, what was found stays, the points not compared are said as *NOT ALL CHECKED*, and the exit status is 3 (1 where something is not kept). |
+
+#### A long line, every ground point
+
+Since 2027-01-01, in active development (not approved yet). With a point cloud
+stored in a project, the ground of `ohl line` is made in
+[pieces of 1 km](../theory/terrain.md#the-ground-in-pieces), each when the
+spans near it are checked, and let go when it is far behind. Every clearance,
+every span without ground and every row are the same to the last digit as with
+the ground made at once. The first lines say how many points and pieces it
+has:
+
+`ground: LiDAR ground: every point of classes [2, 9, 11]: 1200000 points, 6 pieces of 1 km, each made where the wires are checked`
+
+- **Memory:** the pieces kept take at most 1.5 GB, those being made about
+  1.7 GB, whatever the length of the line. With the line, its points and what
+  the system keeps back for the program, 7 to 8 GB in all with 24 million
+  ground points and with 224 million (measured); made at once it would be
+  some 330 bytes a point, 9.6 GB and about 70 GB.
+- **Time:** the pieces are made on every core: 44 s with 24 million points
+  (at once 32 s), 12 minutes with 224 million. `--thin 1` takes as long as
+  before, and 2 GB.
+- **A piece that cannot be made** (the file cannot be read there): every span
+  near it is said as *NOT CHECKED, NOT ON THE SAFE SIDE* with the reason, in
+  the list and in the CSV, and the exit status is 3 where nothing else is
+  found. No other height is ever taken for it. The distance to what there is
+  of the ground is given all the same.
+- **The points changed while it runs** (an import into the same project): it
+  ends and asks to be run again, as before.
+- **Made at once all the same:** a LAS or LAZ file, a COPC file, a
+  `--terrain` file, `--max-edge` above 256 m, and a run that draws the ground
+  (`--html`, `--drawings`, `ohl drawing`, the reports). Above 30 million
+  ground points such a run first says how much memory it takes, and goes on.
+  The other commands make it at once too.
 
 `ohl lidar info PATH --classes [--scheme FILE]` lists the tiles and counts the points of every class, with the scheme's names and roles (`ohl lidar info examples/synthetic-line/synthetic-lidar.las --classes`: the example's invented tile, ground, vegetation, a building and wire points).
 
