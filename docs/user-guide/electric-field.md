@@ -535,6 +535,16 @@ unsafe and what makes it safe:
   The surface gradient the same, in the same note (since 2027-01-01). Where the
   straight ground passes over the wires, across a valley, there is no gradient:
   **NOT CHECKED**, each such cross-section named.
+- **Ground that rises across the line** (the surface gradient, with a terrain;
+  since 2027-01-01): each cross-section takes the ground level, at its height
+  under the line. Where the real ground rises by 5° or more from there to under
+  an outer phase, the result says **NOT ON THE SAFE SIDE** with how many
+  cross-sections, the steepest place and its slope. What is left out: that this
+  phase is nearer to the ground; why it can be unsafe: its gradient comes out
+  too low ([how much](../theory/surface-gradient.md#assumptions-and-what-is-left-out));
+  what makes it safe: a margin for it. No value is changed. Where the ground
+  falls away on both sides the wires are farther from it than taken, and
+  nothing is said.
 - **A terrain that ends beside the line** (since 2026-12-24): where the
   terrain has no ground at a place the field is computed at — beyond its
   edge, in a hole — the ground is taken straight between the structures'

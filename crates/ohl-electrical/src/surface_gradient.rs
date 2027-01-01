@@ -48,7 +48,10 @@
 //! **The ground**: without a terrain straight between the structures' feet,
 //! NOT ON THE SAFE SIDE, said as the electric field does; a cross-section
 //! whose wires then lie in the ground has no value, said as NOT CHECKED
-//! ([`GradientCut::no_value`]).
+//! ([`GradientCut::no_value`]). With one the ground is taken level at its
+//! height under the line: where it rises across the line by [`STEEP_DEG`] or
+//! more towards an outer phase, that is said, NOT ON THE SAFE SIDE
+//! (`rise_across`); no value is corrected.
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
@@ -84,6 +87,15 @@ pub const CHARGES: usize = 8;
 /// those measured on line geometries, and the solution stays exact to
 /// 1e-11 up to 64 charges).
 pub const PLACEMENT: f64 = 0.3;
+
+/// The ground's rise across the line towards an outer phase, degrees, from
+/// which the gradient over the level ground is said to be not on the safe side
+/// (the theory page's table: at 5° up to 2 % too low, at 10° 4 %, at 20° 10 %).
+pub const STEEP_DEG: f64 = 5.0;
+
+/// The ground is asked for this far beside the line at least, m, for
+/// [`rise_across`]: nearer a stone would be a slope.
+const BESIDE: f64 = 5.0;
 
 /// The radius of the circle the `n` line charges of a cylinder of radius
 /// `r` stand on: \\( r/k \\), \\( k = 1 + 2\sin(\pi/n) \\) (the charges
@@ -481,6 +493,46 @@ enum Without {
     Failed(&'static str),
 }
 
+/// How steeply the real ground rises from under the axis to under the
+/// outermost phase on either side, the larger of the two, degrees (below zero:
+/// it falls on both sides); none where the terrain has no ground or there is
+/// no phase. On ground that falls away the wires are farther from it than
+/// taken: nothing is too low there.
+fn rise_across(src: &Sources<'_>, axis: &Axis, t: f64, cs: &CrossSection) -> Option<f64> {
+    let ground = src.ground?;
+    let at = |s: f64| {
+        let p = axis.plan(t, s);
+        ground(p[0], p[1])
+    };
+    let (left, right) = (cs.wires.iter().filter(|w| w.phase.is_some()))
+        .map(|w| w.offset)
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), s| {
+            (a.min(s), b.max(s))
+        });
+    let under = at(0.0)?;
+    let sides = [
+        (left <= 0.0).then(|| left.min(-BESIDE)),
+        (right >= 0.0).then(|| right.max(BESIDE)),
+    ];
+    (sides.into_iter().flatten())
+        .filter_map(|s| Some(((at(s)? - under) / s.abs()).atan().to_degrees()))
+        .max_by(f64::total_cmp)
+}
+
+/// What is said where the ground rises across the line at `steep` of `all`
+/// cross-sections: each its rise and its place.
+fn steep_note(steep: &[(f64, String)], all: usize) -> Option<String> {
+    let (most, at) = steep.iter().max_by(|a, b| a.0.total_cmp(&b.0))?;
+    Some(format!(
+        "NOT ON THE SAFE SIDE: the ground rises across the line by {STEEP_DEG}° or more towards \
+         an outer phase at {} of {all} cross-sections, the most at {at}: {most:.0}°. It is taken \
+         level, at its height under the line, and the surface gradient of the phase on the \
+         higher side comes out too low: on an example 8 m above the ground by 2 % at 5°, 4 % at 10° and 10 % at \
+         20°. Safe: a margin for it on these phases",
+        steep.len()
+    ))
+}
+
 /// [`run`] on the ground as it is asked for.
 fn run_on(src: &Sources<'_>, settings: &Settings) -> Result<SurfaceGradients, String> {
     let line = src.line;
@@ -534,6 +586,7 @@ fn run_on(src: &Sources<'_>, settings: &Settings) -> Result<SurfaceGradients, St
     asked.dedup_by(|a, b| a.0 == b.0 && (a.1 - b.1).abs() < 1e-6);
     let mut defaulted = BTreeMap::new();
     let mut cuts = Vec::new();
+    let mut steep = Vec::new();
     for (i, t, place) in asked {
         let span = &spans[i];
         let axis = Axis::of(line, span)?;
@@ -581,6 +634,12 @@ fn run_on(src: &Sources<'_>, settings: &Settings) -> Result<SurfaceGradients, St
                     (Vec::new(), 0.0, Some(why.to_owned()))
                 }
             };
+        if let Some(rise) = rise_across(src, &axis, t, &cs)
+            && no_value.is_none()
+            && rise >= STEEP_DEG
+        {
+            steep.push((rise, at));
+        }
         cuts.push(GradientCut {
             from: span.from.clone(),
             to: span.to.clone(),
@@ -591,6 +650,8 @@ fn run_on(src: &Sources<'_>, settings: &Settings) -> Result<SurfaceGradients, St
             potential_error,
         });
     }
+    let values = cuts.iter().filter(|c| c.no_value.is_none()).count();
+    notes.extend(steep_note(&steep, values));
     // Which voltage each circuit was computed at, always; the nominal
     // one said as not on the safe side (2026-11-11).
     notes.extend(crate::electric::voltage_notes(

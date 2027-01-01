@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the surface gradient on ground that rises across the line)
+
+Built, in active development (not approved yet). [Guide](../user-guide/electric-field.md#what-is-conservative-and-what-is-not). No value and no file format changes.
+
+- **Where the ground rises by 5° or more across the line the surface gradient says NOT ON THE SAFE SIDE.** The cross-section takes the ground level at its height under the line, so the
+  phase on the higher side comes out too low: on an example 2 % at 5°, 4 % at 10°, 10 % at 20°. Measured with the terrain given, from under the line to under the outermost phase
+  on each side; one note for the run, with the number of cross-sections and the steepest. The figures are an example, not a correction.
+- **Not said where it does not matter**: below 5°, and where the ground falls away on both sides (a ridge), which puts the wires farther from it than computed.
+
 ## 2027-01-01 (the surface gradient without a terrain)
 
 Built, in active development (not approved yet). [Guide](../user-guide/electric-field.md#what-is-conservative-and-what-is-not). No value changes. A saved run has one new, optional

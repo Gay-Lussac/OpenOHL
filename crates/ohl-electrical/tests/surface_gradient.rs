@@ -138,6 +138,55 @@ fn wires_under_the_straight_ground_are_not_checked() {
     assert!(!g.cuts[0].bundles.is_empty());
 }
 
+/// The ground is taken level at its height under the line: where it rises by
+/// 5° or more to under an outer phase that is said, with the slope and the
+/// place; not where it is flatter or falls away on both sides; the values are
+/// those over the level ground (2027-01-01).
+#[test]
+fn ground_rising_across_the_line_is_said() {
+    let (line, _) = example();
+    let feet = ohl_electrical::electric::feet_ground(&line);
+    let y0 = line.structure("T1").unwrap().position[1];
+    // (The example's line runs along x: across is y.)
+    let over = |rise: &(dyn Fn(f64) -> f64 + Sync)| {
+        let ground = |x: f64, y: f64| Some(feet(x, y) + rise(y - y0));
+        at_mid_span(&line, Some(&ground))
+    };
+    let said = |g: &SurfaceGradients| {
+        let steep = |n: &&String| n.contains("the ground rises across the line");
+        g.notes.iter().filter(steep).cloned().collect::<Vec<_>>()
+    };
+    let slope = |deg: f64| deg.to_radians().tan();
+    let level = over(&|_| 0.0);
+    assert!(said(&level).is_empty());
+    for (rise, degrees) in [
+        (
+            &(|y: f64| y * slope(4.9)) as &(dyn Fn(f64) -> f64 + Sync),
+            None,
+        ),
+        (&|y| y * slope(12.0), Some("12°")),
+        (&|y| -y * slope(12.0), Some("12°")),
+        // A trough along the line, and a ridge.
+        (&|y| y.abs() * slope(20.0), Some("20°")),
+        (&|y| -y.abs() * slope(20.0), None),
+    ] {
+        let g = over(rise);
+        let notes = said(&g);
+        assert_eq!(notes.len(), usize::from(degrees.is_some()), "{notes:?}");
+        if let (Some(d), [n]) = (degrees, &notes[..]) {
+            assert!(n.starts_with("NOT ON THE SAFE SIDE"), "{n}");
+            assert!(n.contains("at 1 of 1 cross-sections"), "{n}");
+            assert!(
+                n.contains(&format!("the most at T1–T2 150.0 m: {d}")),
+                "{n}"
+            );
+        }
+        for (a, b) in g.cuts[0].bundles.iter().zip(&level.cuts[0].bundles) {
+            assert!((a.average_max_kv_cm / b.average_max_kv_cm - 1.0).abs() < 1e-9);
+        }
+    }
+}
+
 /// Every span at its lowest point and both ends; the phases at some
 /// kV/cm, the earth wires lower but not zero (their induced charge); the
 /// average maximum between the subconductors' mean and the maximum, near
