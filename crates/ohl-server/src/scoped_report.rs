@@ -616,6 +616,12 @@ fn wire_findings(
     b: Option<&WireId>,
     x: &ohl_clearance::WireResult,
 ) -> Vec<Finding> {
+    // Of two wires of the line worked on either can be the reader's own: the
+    // one they may see is named, the other is the hidden one (2027-01-01).
+    let (a, b) = match b {
+        Some(b) if !v.see(&a.neighbour()) => (b, Some(a)),
+        _ => (a, b),
+    };
     let seen = b.is_none_or(|b| v.see(&b.neighbour()));
     let against = b.map(|b| {
         if !seen {

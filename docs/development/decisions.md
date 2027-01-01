@@ -24,6 +24,8 @@ server and programs keep their form.
 - **What a user may not see stays unnamed.** The notes on the limit name spans of the user's own route, or nothing. A text that speaks of a circuit, a system or a wire type
   which only wires they may not see carry is replaced, also where those wires are another route of the same line. The parts left out of such neighbours are counted (*3 parts of
   neighbours you may not see could not be read or solved*); NOT ALL CHECKED stays said. A note that names an own and a hidden circuit together is replaced whole.
+- **Of two wires of the same line** in a clearance result either can come first: both are asked about, and one the reader may not see is *a hidden object of this line*, without
+  a place.
 - **A clearance below the required one** is written in the network's results with as many digits as show it, as in the windows (*3.9996 (required 4.0000)*, before *4.00 (required 4.00)*).
 
 ## 2027-01-01 (a branch beside: its own poles, members and equipment)

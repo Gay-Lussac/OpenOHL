@@ -714,6 +714,14 @@ fn a_hidden_neighbours_missing_wire_is_counted_not_named() {
             for hidden in names {
                 assert!(!text.contains(hidden), "{what}: {hidden} in {text}");
             }
+            // Too near a wire of the other route: told so, without its name.
+            if one_line && check.name() == "clearances" {
+                let hidden = mine.findings.iter().find(|f| f.hidden && f.violates);
+                let f = hidden.expect("one");
+                assert_eq!(f.against.as_deref(), Some("a hidden object of this line"));
+                assert!(f.on.contains("limited by an object you may not see") && f.at.is_none());
+                assert_eq!(mine.violations, all.violations);
+            }
             // (A section's id may begin with its system's.)
             for y in &systems {
                 let named = ohl_session::rights::names_id(&text, y);
