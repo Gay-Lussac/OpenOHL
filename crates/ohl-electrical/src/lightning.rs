@@ -892,7 +892,7 @@ pub fn check(
     }
     // The wires not reaching the cross-sections next to their structures:
     // one note (decided 2026-10-31: one warning, not a long list).
-    const SHORT: &str = ": the wire does not reach the cross-sections next to its structures (its strings do), left out there";
+    const SHORT: &str = cross_section::NOT_REACHED;
     let short: Vec<String> = report
         .notes
         .iter()
@@ -927,12 +927,22 @@ fn check_span(
     section_index: &dyn Fn(&str) -> Option<usize>,
 ) -> (Vec<Row>, Vec<Cut>, Vec<String>) {
     let mut notes = Vec::new();
+    let of_the_rule = span.wires.iter().any(|&(k, _)| protects[k]);
+    let not_looked_at = |why: &str| {
+        format!(
+            "{}: the phases of span {}–{} are not looked at: {why}. Safe: these structures corrected",
+            ohl_clearance::not_checked::MARK,
+            span.from,
+            span.to
+        )
+    };
     let axis = match Axis::of(src.line, span) {
         Ok(a) => a,
-        Err(e) => return (Vec::new(), Vec::new(), vec![e]),
+        Err(e) if of_the_rule => return (Vec::new(), Vec::new(), vec![not_looked_at(&e)]),
+        Err(_) => return (Vec::new(), Vec::new(), notes),
     };
     // Spans without a protected phase: nothing to check.
-    if !span.wires.iter().any(|&(k, _)| protects[k]) {
+    if !of_the_rule {
         return (Vec::new(), Vec::new(), notes);
     }
     let n = (axis.length / rule.step).ceil().max(1.0) as usize;
@@ -972,7 +982,10 @@ fn check_span(
         let cs = match cs {
             Ok(c) => c,
             Err(e) => {
-                notes.push(e);
+                let note = not_looked_at(&e);
+                if !notes.contains(&note) {
+                    notes.push(note);
+                }
                 continue;
             }
         };

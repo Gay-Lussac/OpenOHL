@@ -587,12 +587,7 @@ impl MagneticNeighbours {
             .map(|t| format!("NOT ALL CHECKED: {t}"));
         out.extend(told.filter(|t| !gaps.contains(t)));
         if !f.others.lines.is_empty() {
-            out.extend(
-                f.others
-                    .notes
-                    .iter()
-                    .map(|t| format!("NOT ON THE SAFE SIDE: {t}")),
-            );
+            out.extend(f.others.notes.iter().cloned());
             out.push(ohl_scope::fields::ADDED_BY_SIZE.to_owned());
             if !field.volumes.is_empty() {
                 out.push(

@@ -509,6 +509,11 @@ unsafe and what makes it safe:
   2D profile where it lies in the ground; why it can be unsafe: the field near
   it is too low; what makes it safe: the wire clear of the ground, or a terrain
   surface that is right there.
+- **A wire type that is not in the wire library, a jumper at no section's
+  end** (marked since 2027-01-01; before, the first was not said at all in the
+  fields and the second was a grey note): their charge is missing
+  and the field near them too low. Safe: the type in the library, the jumper
+  joined to a section's end.
 - **Routes with parameters of their own**: the field is computed again
   under each set of the routes and the largest kept per span, cut and
   volume; where routes of different electrical settings both reach a span,

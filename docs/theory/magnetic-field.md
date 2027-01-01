@@ -303,6 +303,12 @@ The guide says when 2D is not to be used (8.1.4.2); the program warns:
 - **near crossings** with other lines: not checked — other lines are not
   in the model yet (said).
 
+Each profile says it, and since 2027-01-01 one note of each kind counts the
+profiles, given points and rows of a grid and names the worst (points and grids
+said nothing before). The angle of a **branch** is seen since then too: at each
+structure the spans that meet there are compared, not only those that follow
+one another along the line.
+
 2D where the guide says not to use it is **NOT ON THE SAFE SIDE** near a
 line angle or a change of arrangement: left out are the wires' bends and
 their places off the profile's plane; it can be unsafe because inside an

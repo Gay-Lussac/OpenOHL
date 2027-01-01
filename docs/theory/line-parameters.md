@@ -139,7 +139,7 @@ the distances between phases.
 A wire type without a geometric mean radius takes \\( e^{-1/4} \\) times
 its radius (a solid round conductor) — **assumption**, said; a stranded
 conductor's differs (give it in the wire library). Without any resistance the
-section is left out (said); without an AC resistance its DC value is
+section is left out (said, **NOT ALL CHECKED**); without an AC resistance its DC value is
 taken (said).
 
 ### Earth wires: Kron's reduction
@@ -260,7 +260,10 @@ pull*.
 A **circuit** is the phases of one system with one circuit name (or none);
 its **stretches** are consecutive spans with the same sections (between
 strain structures, or where a section changes). A span missing one of its
-phases is left out of that circuit (said).
+phases is left out of that circuit (said, **NOT ALL CHECKED**). So are a
+section without a solution in the weather case, one whose wire type is not in
+the library, and the second of two wires of one phase (since 2027-01-01; grey
+notes before): the totals are short of them, or the impedance too high.
 
 ## Sequence values
 

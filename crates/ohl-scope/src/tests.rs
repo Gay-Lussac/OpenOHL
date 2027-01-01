@@ -687,6 +687,24 @@ fn a_line_near_says_what_its_solve_leaves_out() {
     };
     let r = crate::fields::fields(&mut net, &ws, &still, &spec).expect("fields");
     assert_eq!(named(&r), 0, "{:?}", r.not_all_checked);
+    // What line B's own run says is missing from its field is passed on with
+    // its name (2027-01-01: two kinds of it before); what it says of any line,
+    // the ground and the balanced currents, is said once, by line A.
+    let none = crate::fields::FieldSpec::default();
+    let r = crate::fields::fields(&mut net, &ws, &still, &none).expect("fields");
+    let of_b: Vec<&String> = r
+        .notes
+        .iter()
+        .filter(|n| n.starts_with("line B: "))
+        .collect();
+    let missing = "line B: NOT ON THE SAFE SIDE: circuit ";
+    assert!(of_b.iter().any(|n| n.starts_with(missing)), "{of_b:?}");
+    assert!(
+        !of_b.iter().any(|n| ohl_electrical::of_every_line(&n[8..])),
+        "{of_b:?}"
+    );
+    let said = r.notes.iter().filter(|n| n.contains("no terrain is given"));
+    assert_eq!(said.count(), 1, "{:?}", r.notes);
     net.unsolved = Some("B".into());
     let r = crate::fields::fields(&mut net, &ws, &still, &spec).expect("fields");
     assert_eq!(named(&r), 1, "{:?}", r.not_all_checked);

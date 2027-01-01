@@ -93,7 +93,9 @@ pub(crate) fn wire_of(w: &CrossWire, notes: &mut Vec<String>) -> Option<Wire> {
     };
     let Some(r) = w.wire.resistance else {
         notes.push(format!(
-            "wire type {}: no resistance in the wire library; section {} left out",
+            "NOT ALL CHECKED: wire type {}: no resistance in the wire library, so section {} is \
+             left out: the matrices of its spans are without it. Safe: its resistance in the \
+             library",
             w.wire.cable, w.section
         ));
         return None;
@@ -178,7 +180,9 @@ pub fn span_matrices(
             && keys.iter().flatten().any(|(x, _)| x == k)
         {
             notes.push(format!(
-                "span {}–{}: two wires of {} phase {} (section {} left out: parallel wires of one phase are not modelled)",
+                "NOT ALL CHECKED: span {}–{}: two wires of {} phase {}, and section {} is left \
+                 out (parallel wires of one phase are not modelled): the impedance comes out too \
+                 high and the capacitance too low. Safe: the wires as one bundle",
                 cs.station.from,
                 cs.station.to,
                 k.system,
@@ -209,14 +213,16 @@ pub fn span_matrices(
             matrices::kron(&p_all, &phases_all),
         ) else {
             notes.push(format!(
-                "span {}–{}: the earth wires' matrix is singular; left out",
+                "NOT ALL CHECKED: span {}–{} has no matrices, those of its earth wires are \
+                 singular (wires overlapping?). Safe: these wires corrected",
                 cs.station.from, cs.station.to
             ));
             continue;
         };
         let Some(c_all) = p.map(|x| x.re).try_inverse() else {
             notes.push(format!(
-                "span {}–{}: the potential coefficients are singular; left out",
+                "NOT ALL CHECKED: span {}–{} has no matrices, its potential coefficients are \
+                 singular (wires overlapping?). Safe: these wires corrected",
                 cs.station.from, cs.station.to
             ));
             continue;

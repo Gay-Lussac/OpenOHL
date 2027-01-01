@@ -169,7 +169,9 @@ surfaces there are). Where there is none of these, and for a line file, the
 ground is straight between the structures' feet (a warning), which over a
 valley lies above the wires: such a span's wires are left out, said in
 the notes, and the circuit's totals are short of it, both **NOT ALL CHECKED** since 2027-01-01 (the note says so
-too). `--section` keeps only the stretches holding those sections;
+too). The same is said of a section without a solution in the weather case, of a
+wire without a resistance or whose type is not in the library, and of the second
+of two wires of one phase. `--section` keeps only the stretches holding those sections;
 `--matrices` prints each circuit's phase matrices per km (R + jX, and C
 in nF/km); `--cross-sections` every span's wires (offset to the right of
 the line, height above the ground). On the example:

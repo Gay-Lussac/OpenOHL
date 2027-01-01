@@ -167,7 +167,7 @@ span's lowest point by default, computed by the method chosen.
 |---|---|---|
 | Assumes | the wires as solved: sag, line angles, the line's ends, jumpers, the earth wires' network | infinitely long, straight, parallel conductors at the height where each wire crosses the profile; no sag along the span, no angle, no jumpers, no structures |
 | Enough when | always (the reference) | long straight spans away from structures, angles and crossings; at the lowest point it is **on the safe side** against 3D on sagging spans; at the span's mean height it is **not** |
-| Not valid | — | near a line angle over 5°, a crossing, or a span between differently arranged structures (warned per profile) |
+| Not valid | — | near a line angle over 5°, a crossing, or a span between differently arranged structures (warned per profile, and once for the profiles, given points and grids together) |
 | Time | seconds per profile (every piece of the whole line at every point; said beside it) | a moment |
 | Its settings | earth wires, jumpers, wire pieces | earth wires, *wires at the span's mean height* |
 
@@ -602,9 +602,17 @@ unsafe and what makes it safe:
   (the wires hang lower than modelled: keep it off); near a line angle, a
   crossing or a structure it is not valid (warned: use the 3D model).
 - **Jumpers off**: not on the safe side near the structures — their field
-  is missing there; keep them on.
+  is missing there; keep them on. A jumper on a tap, between different phases
+  or not at a section's end has no current of its own: said, with its name.
+- **A circuit without a current** (marked since 2027-01-01; a grey note
+  before): **NOT ON THE SAFE SIDE**. What is left out: its field, 0 A being
+  taken; why it can be unsafe: the real field can be higher; what makes it
+  safe: its current, or its system's operating current. Where it carries
+  none, type 0: then nothing is said.
 - **Earth wire currents** may raise or lower the field: run with and
-  without them when it matters. Through the structures' earthing, the
+  without them when it matters. Asked for and not there — an earth wire
+  without a resistance in the library, or at the ground — is **NOT ALL
+  CHECKED**, one note with the spans (since 2027-01-01). Through the structures' earthing, the
   line's ends are not on the safe side (no substation earthing: the real
   currents there are larger — run also with the earthing off, earthed
   everywhere, and take the larger).

@@ -224,6 +224,16 @@ pub fn stations_of(line: &Line, sections: &BTreeSet<String>) -> Vec<StationSpec>
     out
 }
 
+/// What another line's own run says is missing from its field or too low in it
+/// (`notes`), with the line's name; what it says of any line (the ground, the
+/// balanced currents) the working set's own run says too.
+fn said_of(model: &str, notes: &[String]) -> Vec<String> {
+    (notes.iter())
+        .filter(|n| ohl_document::is_warning(n) && !ohl_electrical::of_every_line(n))
+        .map(|n| format!("line {model}: {n}"))
+        .collect()
+}
+
 /// What is said of a check's comparison with its limit, as the field windows
 /// say it ([`Judged::notes`]): `judged` its profiles, `step` m between their
 /// points; `notes` and `not_all` what the check says itself.
@@ -317,7 +327,9 @@ pub struct OtherLines {
     /// What could not be done for the other lines (each makes it *not all
     /// checked*).
     pub not_all_checked: Vec<String>,
-    /// What was assumed for them.
+    /// What was assumed for them, and what their own runs say is missing from
+    /// their fields, each with its line and its own words of what is not on the
+    /// safe side.
     pub notes: Vec<String>,
 }
 
@@ -430,16 +442,7 @@ pub fn other_lines(
                     out.not_all_checked
                         .push(format!("line {m}: {x}: its field left out"));
                 }
-                if let Some(n) = f.notes.iter().find(|n| n.contains("the wire lifts")) {
-                    out.notes.push(format!("line {m}: {n}"));
-                }
-                if f.notes.iter().any(|n| n.contains("no current given")) {
-                    out.notes.push(format!(
-                        "line {m}: a circuit without a current (0 A taken: its field is missing, \
-                         so the real field can be higher) — give the check's current or the \
-                         systems' operating currents"
-                    ));
-                }
+                out.notes.extend(said_of(&m, &f.notes));
                 for s in &secs {
                     out.pulled
                         .read

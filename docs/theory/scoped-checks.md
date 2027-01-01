@@ -168,8 +168,12 @@ each point.
   leaves out at most 0.00019 µT where the largest field is 4.2 µT; a line with
   far larger currents just beyond the distance leaves more out. The
   distance is a setting of the check: larger, less is left out.
+- What another line's own run says is missing from its field or too low in it
+  (a circuit without a current, a jumper without one, a wire type not in its
+  library, strings the wire lifts) is passed on with the line's name (since
+  2027-01-01; before, the currents and the strings only).
 - A circuit without a current (its system gives none and the check gives
-  none) takes 0 A, said: its field is then missing, so the real field can
+  none) takes 0 A, **NOT ON THE SAFE SIDE**: its field is then missing, so the real field can
   be higher — give the check's current or the systems' operating currents.
 - **On an offline working set's file** (2026-11-24): OHL-Design's
   Magnetic field window takes the other lines by this same selection and

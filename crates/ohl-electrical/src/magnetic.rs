@@ -1122,6 +1122,11 @@ struct Currents {
     directions: Directions,
 }
 
+/// What is said of a circuit without a current, the start of it.
+fn no_current(label: &str) -> String {
+    format!("circuit {label}: no current given, ")
+}
+
 impl Currents {
     fn new(
         line: &ohl_line::Line,
@@ -1162,10 +1167,16 @@ impl Currents {
                     c.label()
                 ));
             } else {
-                notes.push(format!(
-                    "circuit {}: no current given, 0 A taken",
-                    c.label()
-                ));
+                // (A DC circuit's field is not computed at all, said apart.)
+                let sys = line.systems.iter().find(|s| s.id == c.system);
+                if sys.is_none_or(|s| s.kind != SystemKind::Dc) {
+                    notes.push(format!(
+                        "NOT ON THE SAFE SIDE: {}0 A taken, and its field is missing from the \
+                         result, so the real field can be higher. Safe: its current, or its \
+                         system's operating current; 0 A given where it carries none",
+                        no_current(&c.label())
+                    ));
+                }
             }
         }
         Ok(Self {
@@ -1262,7 +1273,7 @@ impl Currents {
                 .collect();
             let label = key.label();
             notes.retain(|n| {
-                !n.starts_with(&format!("circuit {label}: no current given"))
+                !n.contains(&no_current(&label))
                     && !n.starts_with(&format!("circuit {label}: its system's operating current"))
             });
             notes.push(format!(
@@ -1513,8 +1524,7 @@ impl Currents {
                         .collect();
                 }
             }
-            let none = format!("circuit {}: no current given", key.label());
-            notes.retain(|n| !n.starts_with(&none));
+            notes.retain(|n| !n.contains(&no_current(&key.label())));
             notes.push(format!(
                 "circuit {}: the currents from its end points ({}); every section's by Kirchhoff's current law",
                 key.label(),
@@ -1591,7 +1601,7 @@ fn earth_terms(
     cs: &CrossSection,
     currents: &Currents,
     method: ohl_line::electrical::EarthReturn,
-    notes: &mut Vec<String>,
+    without: &mut NoEarthCurrents,
 ) -> Vec<EarthTerms> {
     // The earth wires computed: those without a typed current (a typed
     // one is a given current beside the phases', below).
@@ -1605,14 +1615,16 @@ fn earth_terms(
     }
     let mut ew = Vec::new();
     for w in &earthed {
-        let mut quiet = Vec::new();
-        match crate::parameters::wire_of(w, &mut quiet) {
+        // (Why it gives none is said below; what it assumes, in the line
+        // parameters.)
+        match crate::parameters::wire_of(w, &mut Vec::new()) {
             Some(x) => ew.push(x),
             None => {
-                notes.push(format!(
-                    "span {}–{}: earth wire {} has no resistance or lies on the ground; no earth wire currents in this span",
-                    cs.station.from, cs.station.to, w.section
-                ));
+                let why = match w.wire.resistance {
+                    None => "has no resistance in the wire library",
+                    Some(_) => "lies at or below the ground at its mean height",
+                };
+                without.add(format!("earth wire {} {why}", w.section), cs);
                 return Vec::new();
             }
         }
@@ -1664,6 +1676,41 @@ fn earth_terms(
     out
 }
 
+/// The spans whose earth wires have no currents though they were asked for,
+/// by why.
+#[derive(Default)]
+struct NoEarthCurrents(BTreeMap<String, Vec<String>>);
+
+impl NoEarthCurrents {
+    /// Why there are none that the matrices give.
+    const SINGULAR: &str = "the matrix of their impedances is singular (wires overlapping?)";
+
+    fn add(&mut self, why: String, cs: &CrossSection) {
+        let span = format!("{}–{}", cs.station.from, cs.station.to);
+        let spans = self.0.entry(why).or_default();
+        if !spans.contains(&span) {
+            spans.push(span);
+        }
+    }
+
+    /// One note per reason.
+    fn notes(self) -> impl Iterator<Item = String> {
+        self.0.into_iter().map(|(why, spans)| {
+            let more = match spans.len() {
+                0..=5 => "",
+                _ => ", …",
+            };
+            format!(
+                "NOT ALL CHECKED: no earth wire currents in {} span(s) ({}{more}): {why}. The \
+                 field there is without them and can be higher near these wires. Safe: these \
+                 wires corrected, or their currents typed",
+                spans.len(),
+                spans[..spans.len().min(5)].join(", ")
+            )
+        })
+    }
+}
+
 /// The earth wires' induced currents in a span from its (mean)
 /// cross-section, per frequency: \( I_e = -Z_{ee}^{-1} Z_{ep} I_p \)
 /// with the primitive matrices of [`matrices::impedance`] (an infinitely
@@ -1672,15 +1719,12 @@ fn earth_wire_currents(
     cs: &CrossSection,
     currents: &Currents,
     method: ohl_line::electrical::EarthReturn,
-    notes: &mut Vec<String>,
+    without: &mut NoEarthCurrents,
 ) -> EarthWireMap {
     let mut out = EarthWireMap::new();
-    for t in earth_terms(cs, currents, method, notes) {
+    for t in earth_terms(cs, currents, method, without) {
         let Some(inv) = t.zee.clone().try_inverse() else {
-            notes.push(format!(
-                "span {}–{}: the earth wires' matrix is singular; no earth wire currents",
-                cs.station.from, cs.station.to
-            ));
+            without.add(NoEarthCurrents::SINGULAR.to_owned(), cs);
             continue;
         };
         let ie = -(inv * &t.emf);
@@ -1733,27 +1777,28 @@ fn earth_wire_network(
     notes: &mut Vec<String>,
 ) -> (EarthWireMap, Vec<TowerCurrent>) {
     let method = line.electrical.earth_return;
-    // Per span: its structures, length and terms.
+    let mut without = NoEarthCurrents::default();
+    // Per span: its cross-section, length and terms.
     let mut spans = Vec::new();
     for (span, cs) in means {
         let Some(length) = axes.iter().find(|(s, _)| s == span).map(|a| a.1) else {
             continue;
         };
-        for t in earth_terms(cs, currents, method, notes) {
-            spans.push((span.from.clone(), span.to.clone(), length, t));
+        for t in earth_terms(cs, currents, method, &mut without) {
+            spans.push((cs, length, t));
         }
     }
-    let mut freqs: Vec<f64> = spans.iter().map(|s| s.3.frequency_hz).collect();
+    let mut freqs: Vec<f64> = spans.iter().map(|s| s.2.frequency_hz).collect();
     freqs.sort_by(f64::total_cmp);
     freqs.dedup();
     let mut map = EarthWireMap::new();
     let mut towers = Vec::new();
     let mut assumed = 0usize;
     for f in freqs {
-        let these: Vec<_> = spans.iter().filter(|s| s.3.frequency_hz == f).collect();
+        let these: Vec<_> = spans.iter().filter(|s| s.2.frequency_hz == f).collect();
         let mut nodes: Vec<String> = Vec::new();
         for s in &these {
-            for id in [&s.0, &s.1] {
+            for id in [&s.0.station.from, &s.0.station.to] {
                 if !nodes.contains(id) {
                     nodes.push(id.clone());
                 }
@@ -1774,11 +1819,10 @@ fn earth_wire_network(
         // (Z L)⁻¹ kept for the currents.
         let mut solved = Vec::new();
         for s in &these {
-            let (from, to, len, t) = (&s.0, &s.1, s.2, &s.3);
+            let (cs, len, t) = (s.0, s.1, &s.2);
+            let (from, to) = (&cs.station.from, &cs.station.to);
             let Some(inv) = (t.zee.clone() * C::new(len, 0.0)).try_inverse() else {
-                notes.push(format!(
-                    "span {from}–{to}: the earth wires' matrix is singular; no earth wire currents"
-                ));
+                without.add(NoEarthCurrents::SINGULAR.to_owned(), cs);
                 continue;
             };
             let ones = DVector::from_element(t.keys.len(), C::new(1.0, 0.0));
@@ -1795,9 +1839,10 @@ fn earth_wire_network(
             solved.push((i, j, inv, emf, ones, t));
         }
         let Some(v) = a.lu().solve(&rhs) else {
-            notes.push(format!(
-                "the earth wire network at {f} Hz could not be solved; no earth wire currents"
-            ));
+            for s in &these {
+                let why = format!("the earth wire network at {f} Hz could not be solved");
+                without.add(why, s.0);
+            }
             continue;
         };
         for (i, j, inv, emf, ones, t) in solved {
@@ -1823,6 +1868,7 @@ fn earth_wire_network(
             });
         }
     }
+    notes.extend(without.notes());
     if assumed > 0 {
         let (r, _) = line.electrical.earthing_resistance();
         notes.push(format!(
@@ -2426,7 +2472,9 @@ fn add_jumpers(
     }
     if !left_out.is_empty() {
         notes.push(format!(
-            "jumpers without a current of their own: {}",
+            "NOT ON THE SAFE SIDE: jumpers without a current of their own: {}. The field is \
+             without them and can be higher near them. Safe: each jumper between the ends of two \
+             sections of one phase, one the current comes in by and one it leaves by",
             left_out.join(", ")
         ));
     }
@@ -2636,20 +2684,43 @@ impl Not2d {
     }
 }
 
-/// Line angles at the structures between consecutive spans, degrees.
+/// The line angle at every structure where spans meet, degrees: how far a
+/// span turns from the one that carries it on the straightest; where a line
+/// branches, the largest over the spans there (before 2027-01-01 only
+/// between spans that follow one another in the line's order, and a branch's
+/// angle was not seen). Spans side by side the same way turn nowhere.
 pub(crate) fn line_angles(spans: &[LineSpan], axes: &[Option<Axis>]) -> BTreeMap<String, f64> {
-    let mut out = BTreeMap::new();
-    for i in 1..spans.len() {
-        if spans[i - 1].to != spans[i].from {
-            continue;
-        }
-        let (Some(a), Some(b)) = (&axes[i - 1], &axes[i]) else {
-            continue;
-        };
-        let c = (a.u[0] * b.u[0] + a.u[1] * b.u[1]).clamp(-1.0, 1.0);
-        out.insert(spans[i].from.clone(), c.acos().to_degrees());
+    let mut away: BTreeMap<&str, Vec<[f64; 2]>> = BTreeMap::new();
+    for (s, a) in spans.iter().zip(axes) {
+        let Some(a) = a else { continue };
+        away.entry(&s.from).or_default().push(a.u);
+        away.entry(&s.to).or_default().push([-a.u[0], -a.u[1]]);
     }
-    out
+    let between = |a: &[f64; 2], b: &[f64; 2]| {
+        let c = (a[0] * b[0] + a[1] * b[1]).clamp(-1.0, 1.0);
+        c.acos().to_degrees()
+    };
+    let turn = |a: &[f64; 2], b: &[f64; 2]| {
+        if between(a, b) < LINE_ANGLE_2D_DEG {
+            0.0
+        } else {
+            between(&[-a[0], -a[1]], b)
+        }
+    };
+    (away.into_iter())
+        .filter(|(_, of)| of.len() > 1)
+        .map(|(id, of)| {
+            let largest = (0..of.len())
+                .map(|i| {
+                    (0..of.len())
+                        .filter(|&j| j != i)
+                        .map(|j| turn(&of[i], &of[j]))
+                        .fold(f64::INFINITY, f64::min)
+                })
+                .fold(0.0, f64::max);
+            (id.to_owned(), largest)
+        })
+        .collect()
 }
 
 /// Whether the wires of a span sit differently relative to each other at
@@ -2867,6 +2938,7 @@ fn run_on(
     // Earth wire currents, per span from its mean cross-section.
     let (means, mean_notes) = cross_section::span_cross_sections(src, line.electrical.mean_height);
     notes.extend(mean_notes);
+    notes.extend(cross_section::missing_from(&means));
     let mut earth = EarthWireMap::new();
     let mut earth_rows = Vec::new();
     let mut towers = Vec::new();
@@ -2904,8 +2976,9 @@ fn run_on(
             "earth wire currents: the earth wires as a network over the line, each structure leading current into the ground through its earthing resistance (per span from its mean cross-section); the earth wires end at the line's end structures, earthed there alone (a substation's earthing grid is not modelled)".into(),
         );
     } else if settings.earth_wires {
+        let mut without = NoEarthCurrents::default();
         for (span, cs) in &means {
-            let m = earth_wire_currents(cs, &currents, line.electrical.earth_return, &mut notes);
+            let m = earth_wire_currents(cs, &currents, line.electrical.earth_return, &mut without);
             for ((section, _), list) in &m {
                 for (f, i) in list {
                     earth_rows.push(EarthWireCurrent {
@@ -2924,6 +2997,7 @@ fn run_on(
             }
             earth.extend(m);
         }
+        notes.extend(without.notes());
         notes.push(
             "earth wire currents: induced by the phases on an infinitely long earth wire earthed everywhere (I_e = −inv(Z_ee) · Z_ep · I_p per span, from its mean cross-section) — an approximation: the towers' earthing and the earth wires' ends are not modelled".into(),
         );
@@ -3011,6 +3085,9 @@ fn run_on(
         Model::TwoD => None,
     };
     let angles = line_angles(&spans, &axes);
+    // The 2D method's places where it is not valid: each profile says it too;
+    // of the points and the grids' rows only these notes do (2027-01-01).
+    let mut not_2d = Not2d::default();
     // The stations.
     let mut stations: Vec<(usize, f64)> = Vec::new();
     if !settings.profiles {
@@ -3219,6 +3296,7 @@ fn run_on(
                     span.from, span.to
                 ));
             }
+            not_2d.look(beside, format!("{}–{} {t:.1} m", span.from, span.to));
         }
         profiles.push(Profile {
             from: span.from.clone(),
@@ -3339,6 +3417,11 @@ fn run_on(
                             span,
                             StationAt::Fraction((t / axis.length).min(1.0)),
                         )?;
+                        let beside = beside_2d(src, span, axis, &angles, t, settings.width);
+                        not_2d.look(
+                            beside,
+                            format!("the grid at {}–{} {t:.1} m", span.from, span.to),
+                        );
                         let groups = build_2d(line, &cs, &currents, &earth, settings.earth_wires);
                         for k in 0..grid_offsets.len() {
                             let p = &places[r * grid_offsets.len() + k];
@@ -3420,13 +3503,16 @@ fn run_on(
             }
             None => {
                 let mut out = Vec::new();
-                for &(_, i, t, s, _, z) in &located {
+                for &(gp, i, t, s, _, z) in &located {
                     let axis = axes[i].as_ref().expect("an axis");
                     let cs = cross_section::cross_section(
                         src,
                         &spans[i],
                         StationAt::Fraction(t / axis.length),
                     )?;
+                    let within = settings.width.max(s.abs());
+                    let beside = beside_2d(src, &spans[i], axis, &angles, t, within);
+                    not_2d.look(beside, format!("point {}", gp.name));
                     let groups = build_2d(line, &cs, &currents, &earth, settings.earth_wires);
                     out.push(field_2d(&groups, -s, z - cs.ground.elevation));
                 }
@@ -3447,6 +3533,7 @@ fn run_on(
             });
         }
     }
+    notes.extend(not_2d.notes("", ""));
     let used = circuits(line)
         .into_iter()
         .map(|c| {

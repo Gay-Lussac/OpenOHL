@@ -893,8 +893,12 @@ fn stretch_charges(
         let mut without = Vec::new();
         for k in 0..n {
             let fraction = (k as f64 + 0.5) / n as f64;
-            let Ok(cs) = cross_section::cross_section(src, span, StationAt::Fraction(fraction))
-            else {
+            // (Each wire at its clamp where a stretch's middle lies under its
+            // strings; before 2027-01-01 such a stretch fell back to the
+            // span's mean charges, for every wire. An error here is one of
+            // the span, said with its mean cross-section.)
+            let at = StationAt::Fraction(fraction);
+            let Ok(cs) = cross_section::cross_section_to_the_clamps(src, span, at) else {
                 continue;
             };
             let per_f = cross_section_charges(&cs, voltages, &mut BTreeMap::new(), &mut without);
@@ -1063,6 +1067,7 @@ fn build_3d(
                 continue;
             };
             // The charge per metre of the section at its first end.
+            let mut at_an_end = false;
             let end = [&j.from, &j.to].into_iter().find_map(|e| {
                 let p = e.point()?;
                 line.sections.iter().find_map(|sec| {
@@ -1070,13 +1075,15 @@ fn build_3d(
                     if n < 2 {
                         return None;
                     }
-                    if sec.points[0] == *p {
-                        charges.get(&(sec.id.clone(), 0))
+                    let span = if sec.points[0] == *p {
+                        0
                     } else if sec.points[n - 1] == *p {
-                        charges.get(&(sec.id.clone(), n - 2))
+                        n - 2
                     } else {
-                        None
-                    }
+                        return None;
+                    };
+                    at_an_end = true;
+                    charges.get(&(sec.id.clone(), span))
                 })
             });
             match end {
@@ -1085,15 +1092,13 @@ fn build_3d(
                         out.push(f, &shape.points, q);
                     }
                 }
+                // (At a section's end without charges: a DC pole's, or what
+                // is said of that section.)
+                None if at_an_end => {}
                 None => left_out.push(j.id.clone()),
             }
         }
-        if !left_out.is_empty() {
-            notes.push(format!(
-                "jumpers without a charge (not at a section's end): {}",
-                left_out.join(", ")
-            ));
-        }
+        notes.extend(crate::joint::jumpers_without_voltage("", &left_out));
     }
     out
 }
@@ -1212,6 +1217,7 @@ fn run_on(
     // Charges per span from its mean cross-section.
     let (means, mean_notes) = cross_section::span_cross_sections(src, line.electrical.mean_height);
     notes.extend(mean_notes);
+    notes.extend(cross_section::missing_from(&means));
     let mut defaulted = BTreeMap::new();
     let mut charges = ChargeMap::new();
     let mut rows = Vec::new();

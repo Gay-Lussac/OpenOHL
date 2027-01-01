@@ -256,7 +256,11 @@ charge than near its ends.
   Neither conservative nor not.
 - **Simplification**: in 3D the charge is constant within each of a
   span's stretches. The charge changes by a few per cent over a span,
-  well under 1 % within a stretch. Neither conservative nor not.
+  well under 1 % within a stretch. Neither conservative nor not. Where a
+  wire's strings reach past a stretch's middle, that wire is taken at its
+  clamp there and the others at their own place (before 2027-01-01 every wire
+  of that stretch took the span's mean charge, too little where the ground
+  rises towards the structure).
 
 **How many stretches** (measured 2026-11-01 on the example double
 circuit, `crates/ohl-electrical/tests/sensitivity.rs`: the largest value
@@ -320,7 +324,9 @@ distance once, blocks of 64 points, all cores).
 
 *Jumpers* (4 Model, on by default): a jumper at a section's end carries
 the charge per metre of that section's end span (its mean
-cross-section). A jumper not at a section's end is left out, said. Off:
+cross-section). A jumper not at a section's end has no voltage known and is
+left out: **NOT ON THE SAFE SIDE** (said, with the jumpers; a grey note before
+2027-01-01), safe once it is joined to a section's end. Off:
 all are left out — **NOT ON THE SAFE SIDE** near the structures: left
 out is the jumpers' charge; it can be unsafe because their field near
 the structure (below a jumper, beside the tower) is then missing; what

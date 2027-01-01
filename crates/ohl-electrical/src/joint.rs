@@ -527,7 +527,8 @@ pub fn line_wires(
         Ok(p) => p,
         Err(e) => {
             notes.push(format!(
-                "{label}: its phases could not be read ({e}): left out"
+                "NOT ALL CHECKED: {label}: its phases could not be read, and the field is without \
+                 its wires: {e}. Safe: its phases corrected"
             ));
             return Vec::new();
         }
@@ -541,7 +542,8 @@ pub fn line_wires(
         };
         let Some(cable) = library.get(&section.cable) else {
             notes.push(format!(
-                "{label}: section {}: wire type {} not in the wire library, left out",
+                "NOT ALL CHECKED: {label}: section {}: its wire type {} is not in the wire \
+                 library, and the field is without it. Safe: the wire type in the library",
                 section.id, section.cable
             ));
             continue;
@@ -603,7 +605,9 @@ pub fn line_wires(
             .or_else(|| library.get(&section.cable))
         else {
             notes.push(format!(
-                "{label}: jumper {}: wire types {} and {} not in the wire library, left out",
+                "NOT ALL CHECKED: {label}: jumper {}: its wire type {} and its section's, {}, are \
+                 not in the wire library, and the field is without it. Safe: one of them in the \
+                 library",
                 j.id, j.cable, section.cable
             ));
             continue;
@@ -635,14 +639,7 @@ pub fn line_wires(
             },
         ));
     }
-    if !no_section.is_empty() {
-        notes.push(format!(
-            "NOT ON THE SAFE SIDE: {label}: jumper(s) {} end at no section's end, so their \
-             voltage is not known: left out of the system — a conductor near the ground missing, \
-             the field near them can be higher; join them to a section's end",
-            no_section.join(", ")
-        ));
-    }
+    notes.extend(jumpers_without_voltage(&format!("{label}: "), &no_section));
     if dc {
         notes.push(format!(
             "{label}: DC poles left out (a static field and space charge: another calculation)"
@@ -655,6 +652,19 @@ pub fn line_wires(
         }
     }));
     out
+}
+
+/// What is said of the `jumpers` (after `of`, whose they are) that end at no
+/// section's end, in a line's own field as in the lines' joint system.
+pub(crate) fn jumpers_without_voltage(of: &str, jumpers: &[String]) -> Option<String> {
+    (!jumpers.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: {of}jumper(s) {} end at no section's end, so their \
+             voltage is not known: left out of the system — a conductor near the ground missing, \
+             the field near them can be higher; join them to a section's end",
+            jumpers.join(", ")
+        )
+    })
 }
 
 /// The ground of several lines where no terrain gives it: straight

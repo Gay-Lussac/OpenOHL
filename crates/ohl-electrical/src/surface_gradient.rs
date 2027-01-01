@@ -526,7 +526,11 @@ fn run_on(src: &Sources<'_>, settings: &Settings) -> Result<SurfaceGradients, St
             let axis = match Axis::of(line, s) {
                 Ok(axis) => axis,
                 Err(e) => {
-                    notes.push(format!("span {}–{} left out: {e}", s.from, s.to));
+                    notes.push(format!(
+                        "NOT ALL CHECKED: span {}–{} has no cross-section, and the result is \
+                         without it: {e}. Safe: these structures corrected",
+                        s.from, s.to
+                    ));
                     continue;
                 }
             };
@@ -560,12 +564,20 @@ fn run_on(src: &Sources<'_>, settings: &Settings) -> Result<SurfaceGradients, St
         let axis = Axis::of(line, span)?;
         let cs =
             cross_section::cross_section_reached(src, span, StationAt::Fraction(t / axis.length))?;
+        let at = format!("{}–{} {t:.1} m", span.from, span.to);
         for nt in &cs.notes {
-            if !notes.contains(nt) {
-                notes.push(nt.clone());
+            let nt = match nt.strip_suffix(cross_section::NOT_REACHED) {
+                Some(wire) => format!(
+                    "NOT ALL CHECKED: no surface gradient at {at} of {wire}: the wire does not \
+                     reach it (its strings do), and the others there are computed without it. \
+                     Safe: a station between the clamps"
+                ),
+                None => nt.clone(),
+            };
+            if !notes.contains(&nt) {
+                notes.push(nt);
             }
         }
-        let at = format!("{}–{} {t:.1} m", span.from, span.to);
         let straight = src.ground.is_none();
         let (bundles, potential_error, no_value) =
             match cut_gradients(&cs, &settings.voltages, n, points, &mut defaulted) {

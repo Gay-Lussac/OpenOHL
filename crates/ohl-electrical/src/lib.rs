@@ -134,3 +134,10 @@ pub fn run(
     notes.extend((asked.straight(higher, width)).or_else(|| asked.note(higher, width)));
     parameters::line_parameters(spans, settings.earth_return, notes)
 }
+
+/// Whether `note`, of a field's run, is said of any line alike (the balanced
+/// currents, the ground): of several lines computed together it is said once,
+/// by the one it is for.
+pub fn of_every_line(note: &str) -> bool {
+    note == magnetic::BALANCED_NOTE || cross_section::of_the_ground(note)
+}

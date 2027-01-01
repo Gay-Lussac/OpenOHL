@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (what an electrical result goes without is marked)
+
+Built, in active development (not approved yet). Guide: [magnetic field](../user-guide/magnetic-field.md#what-is-conservative-and-what-is-not), [electric
+field](../user-guide/electric-field.md#what-is-conservative-and-what-is-not), [line parameters](../user-guide/line-parameters.md#without-the-window). No file format changes.
+
+- **Looked through: every place of the fields, the line parameters, the surface gradient, the lightning check and the lines' joint system where something is left out.** What makes a result look
+  better than it is was often a grey note among others, in some cases nothing (a wire type
+  missing from the library was not said by the fields at all). It is now marked.
+- **NOT ALL CHECKED**: a wire type not in the wire library; a span without a cross-section; a line of the joint system whose phases cannot be read; earth wire currents asked for and not there (one
+  note with the spans); in the line parameters a wire without a resistance, the second of two wires of one phase, a span whose matrices are singular; in the surface
+  gradient a wire that does not reach the station; in the lightning check a span that cannot be looked at.
+- **NOT ON THE SAFE SIDE**: a circuit without a current (0 A taken; 0 A given is an answer and says nothing); a jumper without a current or a voltage of its own, as the theory page said already.
+- **The network's magnetic field passes on what another line's own run says is missing.** It took two kinds of its notes and dropped the others.
+- **A line angle at a branch is seen**, and the magnetic field's 2D given points and grids say what its 2D profiles say.
+- **Changed values**: in the 3D electric field, in the stretches where a wire's strings reach past their middle, the other wires keep their own charges; they took the span's mean.
+
 ## 2027-01-01 (2D electric field near a line angle and between differently arranged structures)
 
 Built, in active development (not approved yet). [Theory](../theory/electric-field.md#the-2d-model), [guide](../user-guide/electric-field.md#what-is-conservative-and-what-is-not). No value and no file

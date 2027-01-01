@@ -394,6 +394,16 @@ pub(crate) fn rise_across(
 pub(crate) const STRAIGHT: &str =
     "ground: straight between the structures' feet and level across the line (no terrain)";
 
+/// Whether `note` is one of [`Asked`]'s.
+pub(crate) fn of_the_ground(note: &str) -> bool {
+    [
+        "the terrain has no ground at",
+        "no terrain is given: the ground",
+    ]
+    .iter()
+    .any(|words| note.contains(words))
+}
+
 /// The ground a computation is given, counting where it is asked for and
 /// has none (outside the terrain, in a hole of it): there the ground is
 /// taken straight between the structures' feet, and that is said
@@ -541,10 +551,27 @@ pub fn span_cross_sections(
     for span in line_spans(src.line) {
         match cross_section(src, &span, StationAt::Mean(rule)) {
             Ok(c) => out.push((span, c)),
-            Err(e) => notes.push(e),
+            Err(e) => notes.push(format!(
+                "NOT ALL CHECKED: span {}–{} has no cross-section, and the result is without it: \
+                 {e}. Safe: these structures corrected",
+                span.from, span.to
+            )),
         }
     }
     (out, notes)
+}
+
+/// What the cross-sections `of` a line's spans go without, each once (a
+/// section without a solution is the result's own to say; before 2027-01-01
+/// the fields said none of it).
+pub(crate) fn missing_from(of: &[(LineSpan, CrossSection)]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for n in of.iter().flat_map(|(_, cs)| &cs.notes) {
+        if ohl_document::is_warning(n) && !out.contains(n) {
+            out.push(n.clone());
+        }
+    }
+    out
 }
 
 /// The cross-section of the span between structures `from` and `to` (in
@@ -585,6 +612,18 @@ pub fn cross_section_reached(
     cross_section_of(src, span, at, Reach::LeftOut)
 }
 
+/// [`cross_section`], a wire that does not reach the station (its strain
+/// string does) taken at its clamp there: the station's other wires keep
+/// their own place, and none is missing beside them (the charges along a
+/// span, 2027-01-01).
+pub(crate) fn cross_section_to_the_clamps(
+    src: &Sources<'_>,
+    span: &LineSpan,
+    at: StationAt,
+) -> Result<CrossSection, String> {
+    cross_section_of(src, span, at, Reach::Clamp(f64::INFINITY))
+}
+
 /// The cross-section of `span` at one of its two structures (`end`: at
 /// its second, `to`; else at `from`), in the plane square to the span
 /// through the structure (the lightning check, 2026-11-15). A wire whose
@@ -602,6 +641,11 @@ pub fn cross_section_at_structure(
     let at = StationAt::Fraction(if end { 1.0 } else { 0.0 });
     cross_section_of(src, span, at, Reach::Clamp(reach))
 }
+
+/// What is said of a wire left out of a cross-section it does not reach,
+/// after its section and span.
+pub(crate) const NOT_REACHED: &str = ": the wire does not reach the cross-sections next to its \
+                                      structures (its strings do), left out there";
 
 /// What a cross-section does with a wire that does not cross its plane.
 #[derive(Clone, Copy)]
@@ -668,7 +712,9 @@ fn cross_section_of(
         };
         let Some(cable) = src.library.get(wire) else {
             notes.push(format!(
-                "section {}: wire type {wire} not in the wire library, left out",
+                "NOT ALL CHECKED: section {}: its wire type {wire} is not in the wire library, and \
+                 what is computed from the spans' cross-sections is without it. Safe: the wire \
+                 type in the library",
                 section.id
             ));
             continue;
@@ -700,7 +746,7 @@ fn cross_section_of(
                 Some(v) => v,
                 None if !matches!(reach, Reach::Exact) => {
                     notes.push(format!(
-                        "section {} span {}: the wire does not reach the cross-sections next to its structures (its strings do), left out there",
+                        "section {} span {}{NOT_REACHED}",
                         section.id,
                         j + 1
                     ));

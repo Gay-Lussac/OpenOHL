@@ -932,6 +932,71 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("The 2D method takes ground that rises across the line level: the field is too low"),
     ),
     (
+        "its phases could not be read, and the field",
+        Some(About::Wires),
+        Some("A line whose phases cannot be read is missing from the field"),
+    ),
+    (
+        "is not in the wire library, and ",
+        Some(About::Wires),
+        Some("Sections whose wire type is not in the library are left out"),
+    ),
+    (
+        "are not in the wire library, and the",
+        Some(About::Jumpers),
+        Some("Jumpers whose wire type is not in the library are left out"),
+    ),
+    (
+        "has no cross-section, and the result",
+        Some(About::Structures),
+        Some("Spans without a cross-section are missing from the result"),
+    ),
+    (
+        "are not looked at: ",
+        Some(About::Structures),
+        Some("Spans whose lightning shielding is not looked at"),
+    ),
+    (
+        "no resistance in the wire library, so section",
+        Some(About::Wires),
+        Some("Wires without a resistance are left out of the line parameters"),
+    ),
+    (
+        "parallel wires of one phase are not modelled",
+        Some(About::Wires),
+        Some("Of several wires of one phase only the first is in the line parameters"),
+    ),
+    (
+        "has no matrices, ",
+        Some(About::Wires),
+        Some("Spans without matrices are missing from the line parameters"),
+    ),
+    (
+        "0 A taken, and its field is missing",
+        Some(About::Values),
+        Some("Circuits without a current are missing from the field"),
+    ),
+    (
+        "no earth wire currents in ",
+        Some(About::Wires),
+        Some("Spans without earth wire currents"),
+    ),
+    (
+        "jumpers without a current of their own",
+        Some(About::Jumpers),
+        Some("Jumpers without a current are missing from the field"),
+    ),
+    (
+        "end at no section's end, so",
+        Some(About::Jumpers),
+        Some("Jumpers at no section's end are missing from the electric field"),
+    ),
+    (
+        "the wire does not reach it (its strings do)",
+        Some(About::Wires),
+        Some("Wires that do not reach a station have no surface gradient there"),
+    ),
+    (
         "2D near a line angle of more than",
         Some(About::Values),
         Some(
