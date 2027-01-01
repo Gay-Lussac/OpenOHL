@@ -68,6 +68,18 @@ impl Live {
         }
     }
 
+    /// With its libraries read again, after a command that changed one: the
+    /// line solved fully on them.
+    pub fn on_libraries(
+        self,
+        library: ohl_cables::Library,
+        (types, insulators): (StructureLibrary, InsulatorLibrary),
+    ) -> Self {
+        let case = self.solved.case().clone();
+        let types = (types, insulators, ResolveCache::default());
+        Self::of(self.session, library, Some(types), &case)
+    }
+
     /// The line as it is solved: with its structure types and assemblies
     /// ([`Live::with_types`]), or, where they do not fit it, as it is stored.
     pub fn line(&self) -> &Line {

@@ -846,17 +846,20 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
                 cables: library.as_deref(),
                 ..Default::default()
             };
-            // (Their folder is there until they are read.)
-            let libs = Libraries::resolve(&project, given)?;
-            let library = crate::wires::load(&libs.cables)?;
-            let mut types =
-                ohl_session::libraries::read(s.line(), &libs.structures, &libs.insulators)?;
-            // (The first structure on a type may be the command's.)
-            if types.0.is_empty() && text.contains("\"type\"") {
-                types.0 = ohl_structures::StructureLibrary::load_dir(&libs.structures)
-                    .map_err(|e| e.to_string())?;
-            }
-            drop(libs);
+            let read = |line: &ohl_line::Line| -> Result<_, String> {
+                // (Their folder is there until they are read.)
+                let libs = Libraries::resolve(&project, given)?;
+                let library = crate::wires::load(&libs.cables)?;
+                let mut types =
+                    ohl_session::libraries::read(line, &libs.structures, &libs.insulators)?;
+                // (The first structure on a type may be the command's.)
+                if types.0.is_empty() && text.contains("\"type\"") {
+                    types.0 = ohl_structures::StructureLibrary::load_dir(&libs.structures)
+                        .map_err(|e| e.to_string())?;
+                }
+                Ok((library, types))
+            };
+            let (library, types) = read(s.line())?;
             let case = ohl_weather::WeatherCase::still(
                 "state",
                 ohl_core::units::Temperature::from_celsius(temperature),
@@ -868,6 +871,13 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
             let (applied, update) = live.apply(&user, command).map_err(|e| e.to_string())?;
             let incremental = started.elapsed();
             report(&applied);
+            // A library file changed: every section may hang on it.
+            if (applied.objects.iter()).any(|(k, _)| *k == ohl_session::Kind::Library) {
+                let (library, types) = read(live.session().line())
+                    .map_err(|e| format!("the command is applied; its libraries: {e}"))?;
+                live = live.on_libraries(library, types);
+                println!("  a library changed: every section solved again on it");
+            }
             if let Some(why) = live.unread() {
                 println!("  solved without the structure types and insulator assemblies: {why}");
             }

@@ -8,6 +8,13 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (`ohl project apply --solve`: a command that changes a library)
+
+Built, in active development (not approved yet). [Guide](../user-guide/project.md#incremental-solving).
+
+- **What was wrong:** the libraries were read once, before the command. A command that puts or deletes a library file was solved on the file as it was before.
+- **Now** they are read again after such a command and every section is solved on them, said in a line. The project was right before too: only what this command printed was not.
+
 ## 2027-01-01 (a branch beside, each section drawn in its own case)
 
 Built, in active development (not approved yet). [Guide](../user-guide/calculation-level.md#the-case-each-sections-own-case-sections-table). Display only.

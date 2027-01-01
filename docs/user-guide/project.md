@@ -184,7 +184,9 @@ The line is solved with the project's own wires, structure types and insulator
 assemblies (types and assemblies since 2027-01-01: before, a section on a
 structure with a type was reported as not solved). Where they do not fit the
 line, a type missing for example, the command says why and solves what it can
-without them.
+without them. After a command that changes a library file every section is solved
+again on it (since 2027-01-01: before, on the file as it was before the
+command).
 
 On a real 554-section line, moving a structure carrying 28 sections re-solved
 those 28 in 4.6 ms (command, log and solve), against 11.7 ms for all 554.

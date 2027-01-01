@@ -367,6 +367,48 @@ fn a_command_is_solved_on_the_projects_own_wires() {
     assert!(!said.contains("not solved"), "{said}");
 }
 
+/// `ohl project apply --solve` with a command that puts a library file: solved
+/// on what it holds then (before 2027-01-01, on the libraries as they were
+/// before the command), alone and in one change with an edit of the line.
+#[test]
+fn a_command_that_changes_a_library_is_solved_on_it() {
+    let s = Setup::new("solve-library");
+    let line = std::fs::read_to_string(example("synthetic-line.ohl.json")).unwrap();
+    let rename = |t: &str| with(t, "acsr-drake-26-7", "invented-wire");
+    let put = serde_json::json!({
+        "op": "put", "kind": "library", "id": format!("cables/{}", FILES[0]),
+        "value": {
+            "id": format!("cables/{}", FILES[0]), "kind": "cables", "name": FILES[0],
+            "text": rename(&s.own[0]),
+        },
+    });
+    let moved = serde_json::json!({
+        "op": "move_structure", "id": "T4", "position": [945.0, 52.1, 510.0],
+    });
+    let both = serde_json::json!({"op": "batch", "commands": [moved, put]});
+    for (name, command, fails) in [
+        ("moved", &moved, true),
+        ("put", &put, false),
+        ("both", &both, false),
+    ] {
+        let file = format!("{name}.ohl");
+        let mut session = Session::open(&s.dir.join(&file)).unwrap();
+        session
+            .import(&ohl_line::Line::from_json(&rename(&line)).unwrap(), "ana")
+            .unwrap();
+        drop(session);
+        let command = command.to_string();
+        let args = [
+            "project", "apply", &file, "--user", "ana", "--solve", &command,
+        ];
+        let out = ohl_in(&s.dir, &args);
+        let said = text(&out);
+        assert!(out.status.success(), "{name}: {said}");
+        assert_eq!(said.contains("not solved"), fails, "{name}: {said}");
+        assert_eq!(said.contains("a library changed"), !fails, "{name}: {said}");
+    }
+}
+
 /// A route on a wire of its own version (the same name, 25 % heavier): the
 /// limits of its sections are those of that wire, the others' the model's;
 /// structures are proposed along it on that wire.
