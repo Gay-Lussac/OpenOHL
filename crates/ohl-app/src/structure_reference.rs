@@ -609,8 +609,8 @@ pub fn view_note(model: &Model) -> Option<(String, bool)> {
 /// background (after a change of the reference state in use every case
 /// is solved again when needed, those drawn first): which, and that
 /// their wires are drawn once solved; and, in the per-section view, why
-/// the case "Each section's own case" was not solved; none when nothing
-/// is being solved and nothing failed.
+/// the case "Each section's own case" was not solved and in which cases the
+/// lines beside are drawn; none when there is nothing of it.
 pub fn solving_note(model: &Model) -> Option<String> {
     let mut names: Vec<String> = model
         .solving
@@ -650,10 +650,9 @@ pub fn solving_note(model: &Model) -> Option<String> {
             names.join(", ")
         )
     });
-    match (solving, failed) {
-        (Some(s), Some(f)) => Some(format!("{s}; {f}")),
-        (s, f) => s.or(f),
-    }
+    let beside = crate::own_case::beside_note(model);
+    let said: Vec<String> = solving.into_iter().chain(failed).chain(beside).collect();
+    (!said.is_empty()).then(|| said.join("; "))
 }
 
 /// Paints [`view_note`] at the bottom left of `rect`, and above it

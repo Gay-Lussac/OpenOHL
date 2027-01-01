@@ -1330,7 +1330,7 @@ fn paint_other_lines(painter: &egui::Painter, fr: &Frame<'_>) {
             for shape in &solved.shapes {
                 if !cases_of
                     .entry(shape.section.as_str())
-                    .or_insert_with(|| model.section_cases(&shape.section, case))
+                    .or_insert_with(|| model.section_cases_beside(&shape.section, case))
                     .contains(&k)
                     || !(whole || d.sections.contains(&shape.section))
                 {

@@ -4175,6 +4175,22 @@ impl Model {
         cases
     }
 
+    /// The weather cases section `section` of a line shown beside is drawn
+    /// in: as of the line worked on ([`Model::section_cases`]), but for the
+    /// case "Each section's own case", which is solved for the line worked on
+    /// alone. In its place the cases shown for the whole line, said in the 3D
+    /// view ([`crate::own_case::beside_note`]; 2027-01-01: before, nothing was
+    /// drawn of such a section).
+    pub fn section_cases_beside(&self, section: &str, case: usize) -> Vec<usize> {
+        let mut cases = self.section_cases(section, case);
+        if let Some(at) = cases.iter().position(|k| *k == crate::own_case::OWN_CASE) {
+            let mut shown = self.shown(case);
+            shown.retain(|k| !cases.contains(k));
+            cases.splice(at..=at, shown);
+        }
+        cases
+    }
+
     /// [`Model::section_cases`] without a check result's case.
     fn cases_drawn(&self, section: &str, case: usize) -> Vec<usize> {
         let valid = |v: &Vec<usize>| -> Vec<usize> {

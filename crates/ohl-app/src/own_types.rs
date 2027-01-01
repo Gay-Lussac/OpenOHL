@@ -210,6 +210,15 @@ impl<'a> DrawnWith<'a> {
         }
     }
 
+    /// The cases section `section` of the line drawn is drawn in.
+    pub fn section_cases(&self, section: &str, case: usize) -> Vec<usize> {
+        if self.beside {
+            self.model.section_cases_beside(section, case)
+        } else {
+            self.model.section_cases(section, case)
+        }
+    }
+
     fn own(&self, versions: &TypeVersions, st: &ohl_line::Structure) -> Option<&'a OwnTypes> {
         let own = self.own?;
         own.has(versions.type_of(st)?).then_some(own)

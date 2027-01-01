@@ -414,8 +414,12 @@ since 2026-12-28).
 - **Where it is drawn**: the 3D view, the plan and the profile draw its
   sections from it; the lines on the ground beside the line are measured
   from it as drawn. The jumpers are drawn in the cases shown for the whole
-  line, as in every per-section view. Not drawn for it: the branches
-  shown beside the line (they take the weather cases).
+  line, as in every per-section view. The case is not solved for the
+  branches shown beside the line: their sections with conditions of their
+  own are drawn in the cases shown for the whole line, in 3D and in plan
+  (since 2027-01-01; before, their wires were missing). Those wires are not
+  comparable with the line worked on, and the 3D view says so at the bottom
+  left.
 
 ## Foot movements
 

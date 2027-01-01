@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (a branch beside, each section drawn in its own case)
+
+Built, in active development (not approved yet). [Guide](../user-guide/calculation-level.md#the-case-each-sections-own-case-sections-table). Display only.
+
+- **What was wrong:** the case "Each section's own case" is solved for the line worked on alone. With it shown, the wires of a branch beside were missing in 3D and in plan for every section with conditions of its
+  own, and its strings were not drawn to their clamps. Nothing said it.
+- **Now** those sections of the branch are drawn in the cases shown for the whole line, and the 3D view says that they are not comparable with the line worked on. That case is not solved for the branches: on a
+  long line it takes about a minute each.
+
 ## 2027-01-01 (the electric field of several lines: a jumper's own version of the wire)
 
 Built, in active development (not approved yet). [Theory](../theory/electric-field.md).

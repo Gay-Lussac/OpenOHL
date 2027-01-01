@@ -985,7 +985,7 @@ impl Structures {
         let mut found: Vec<(u32, StringsAt)> = Vec::new();
         for sec in &line.sections {
             // The strings to their clamps in each case drawn.
-            for k in model.section_cases(&sec.id, case) {
+            for k in with.section_cases(&sec.id, case) {
                 let Some(c) = with.solved(cases, k) else {
                     continue;
                 };
@@ -1814,6 +1814,11 @@ impl<'a> WireMaker<'a> {
         let _cases_span = crate::perf::span("wire items: cases");
         let hidden = self.scope.as_ref().filter(|_| model.hide_other_routes);
         let cases_shown = model.shown(case);
+        // (A line shown beside is not solved in each section's own case.)
+        let section_cases = |id: &str| match tint {
+            Some(_) => model.section_cases_beside(id, case),
+            None => model.section_cases(id, case),
+        };
         // Each case drawn as it is given (2026-12-15).
         for (k, solved) in self.cases.iter().enumerate().chain(own) {
             let this_case = shown == cases_shown.contains(&k);
@@ -1823,7 +1828,7 @@ impl<'a> WireMaker<'a> {
             let _unsolved = crate::perf::span("wire items: not solved");
             if tint.is_none() {
                 for (id, _) in &solved.unsolved {
-                    if shown == model.section_cases(id, case).contains(&k) {
+                    if shown == section_cases(id).contains(&k) {
                         let mut made = Vec::new();
                         self.unsolved(&mut made, id, k);
                         out.extend(made.into_iter().map(WireItem::Made));
@@ -1833,7 +1838,7 @@ impl<'a> WireMaker<'a> {
             drop(_unsolved);
             let _shapes = crate::perf::span("wire items: shapes");
             for (n, shape) in solved.shapes.iter().enumerate() {
-                if shown != model.section_cases(&shape.section, case).contains(&k) {
+                if shown != section_cases(&shape.section).contains(&k) {
                     continue;
                 }
                 // Only the sections of `line` (a project line shown: what
@@ -1877,7 +1882,7 @@ impl<'a> WireMaker<'a> {
             // Yokes at the clamps (a bar, a triangle, a polygon), with their
             // section, in its cases.
             for (n, sec) in solved.bundles.yoke_sections.iter().enumerate() {
-                if shown == model.section_cases(sec, case).contains(&k)
+                if shown == section_cases(sec).contains(&k)
                     && (tint.is_none() || line.section_by_id(sec).is_some())
                 {
                     out.push(WireItem::Yoke {

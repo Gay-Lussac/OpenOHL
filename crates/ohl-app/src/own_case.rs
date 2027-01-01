@@ -483,6 +483,27 @@ pub fn stand_in_note(model: &Model) -> Option<String> {
     })
 }
 
+/// What is drawn of the lines shown beside in the per-section view: this case
+/// is solved for the line worked on alone, so the sections with conditions of
+/// their own are drawn in the cases shown for the whole line there; none where
+/// no such section is drawn beside.
+pub fn beside_note(model: &Model) -> Option<String> {
+    let drawn = |l: &crate::model::OtherLine, id: &String| {
+        model.other_lines_whole || l.differs.sections.contains(id)
+    };
+    let any = model.cases_shown == crate::model::CasesShown::PerSection
+        && model.other_lines.iter().any(|l| {
+            (l.line.sections.iter()).any(|s| drawn(l, &s.id) && model.has_own_conditions(&s.id))
+        });
+    any.then(|| {
+        format!(
+            "Of the lines beside, sections with a case of their own drawn in {}: not comparable \
+             with the line worked on, which is drawn in that case",
+            stand_in_names(model)
+        )
+    })
+}
+
 /// What is drawn while it is solved: the cases shown for the whole line
 /// (its first solve), else its sections dashed red as solved before.
 fn meanwhile(model: &Model) -> String {

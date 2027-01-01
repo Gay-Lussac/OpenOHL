@@ -339,6 +339,71 @@ fn a_branchs_strings_are_drawn_to_its_own_clamps() {
     assert!(beside == worked_on);
 }
 
+/// **Each section drawn in its own case**: that case is solved for the line
+/// worked on alone, so a branch beside is drawn in the case shown for the whole
+/// line, its wires and its strings, and it is said (before 2027-01-01 nothing
+/// was drawn of such a section, without a word).
+#[test]
+fn a_branch_beside_is_drawn_where_sections_have_a_case_of_their_own() {
+    let mut m = typed_project("branch-own-case");
+    for (id, t) in [("S1", 21.0), ("S2", 26.5)] {
+        m.set_display(id, Vec::new(), Some(t)).unwrap();
+    }
+    branched(&mut m);
+    switch(&mut m, "phase 1");
+    let p = m.line.structure("T2").unwrap().position;
+    m.apply(
+        "shift",
+        ohl_session::Command::MoveStructure {
+            id: "T2".into(),
+            position: [p[0] + 3.0, p[1], p[2]],
+        },
+    )
+    .unwrap();
+    switch(&mut m, "main");
+    m.show_line("phase 1").unwrap();
+    solve_beside(&mut m, 0);
+    let wires = |m: &model::Model| -> Vec<Vec<[f64; 3]>> {
+        (crate::scene::prims(m, crate::scene::Layer::OtherLines, 0).into_iter())
+            .filter(|p| !p.filled)
+            .map(|p| p.points)
+            .collect()
+    };
+    let as_whole = wires(&m);
+    assert_eq!(crate::own_case::beside_note(&m), None);
+    // Each in its own case, solved for the line worked on.
+    m.cases_shown = model::CasesShown::PerSection;
+    let ctx = egui::Context::default();
+    let start = std::time::Instant::now();
+    while m.own.solve.is_none() {
+        m.want_own(&ctx);
+        m.poll_own();
+        assert!(start.elapsed().as_secs() < 60, "not solved in a minute");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(!m.own_stand_in());
+    assert_eq!(m.section_cases("S1", 0), [crate::own_case::OWN_CASE]);
+    assert_eq!(m.section_cases_beside("S1", 0), [0]);
+    let now = wires(&m);
+    for shape in &m.other_lines[0].cases[0].shapes {
+        if shape.section == "S1" || shape.section == "S2" {
+            for span in &shape.spans {
+                assert!(now.contains(&span.points), "{}", shape.section);
+            }
+        }
+    }
+    assert!(now == as_whole);
+    let name = m.case_name(0);
+    let note = crate::structure_reference::solving_note(&m).unwrap();
+    assert!(
+        note.contains("Of the lines beside") && note.contains(&format!("\"{name}\"")),
+        "{note}"
+    );
+    // No line beside: nothing to say.
+    m.other_lines.clear();
+    assert_eq!(crate::own_case::beside_note(&m), None);
+}
+
 /// **The line worked on drawn deflected** (its reference state in use) does
 /// not draw a branch's structures of the same names deflected: a branch is
 /// drawn with its structures as drawn ([`model::OTHER_LINE_AS_DRAWN`]).
