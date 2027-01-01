@@ -144,6 +144,19 @@ press the button.
 - **Refused, nothing kept**: a bundle changing a read-only neighbour or a
   library file, a bundle changed by hand, of another user's export, of an
   export the network does not know, or brought back already.
+- **Deleting offline** (2027-01-01, built, in active development, not
+  approved yet): a structure, a wire point, a section, a jumper or a
+  spacer of your working set can be deleted in the file when everything
+  that goes with it (a tower's sections, their jumpers) is in your working
+  set, too. Else the deletion is refused and says how many objects it
+  would take along: another route's section on the tower, for example.
+  Export again with their routes, or delete it on the network, where
+  OHL-Design lists them first. Deleting a route, an alignment or a point
+  of it, and renaming, are for the network.
+- **What you deleted** is deleted on the new branch, with what went with
+  it in your file. If that would now take along anything your file did
+  not hold — somebody's annotation on the tower —, nothing is brought
+  back, and the refusal says how many objects that are.
 - **Nothing is reserved** for you while you work offline: others may
   change your working set on the network; bringing back lists it.
 - **Main's unrecorded changes** (edits on the network not yet in a

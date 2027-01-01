@@ -222,9 +222,10 @@ pub struct Ready {
     pub goto_search: String,
     /// What the last edit did (or why it was not done: `true`).
     pub status: Option<(String, bool)>,
-    /// A deletion waiting for its confirmation: what it takes with it, and
-    /// the deletion confirmed.
-    pub confirm: Option<(Box<ohl_session::Impact>, crate::edit::Action)>,
+    /// A deletion waiting for its confirmation: what it takes with it, one
+    /// for each object deleted that takes others, and the deletion
+    /// confirmed.
+    pub confirm: Option<(Vec<ohl_session::Impact>, crate::edit::Action)>,
     /// The editor window open (structure, string, section).
     pub editor: Option<crate::editors::Form>,
     /// String wire: the strings clicked so far.

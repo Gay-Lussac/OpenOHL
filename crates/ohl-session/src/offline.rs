@@ -48,7 +48,7 @@ use crate::versions::{
     BUNDLE_FILE_FORMAT, BUNDLE_FILE_VERSION, Bundle, MAIN, Revision, canonical, hash, short,
 };
 use crate::working_set::{Replica, WorkingSetSpec};
-use crate::{Kind, Session, SessionError, refused};
+use crate::{Command, Kind, Session, SessionError, refused};
 
 /// The `ols_meta` key of an offline working set's record (JSON,
 /// [`OfflineMeta`]).
@@ -229,6 +229,24 @@ impl OfflineChanges {
     }
 }
 
+/// Why offline work whose deletions `deletes` take along `n` objects its
+/// user has not seen does not come back.
+fn not_seen(deletes: &[(Kind, String)], n: usize) -> String {
+    let some: Vec<String> = (deletes.iter().take(5))
+        .map(|(k, id)| format!("{} {id}", k.as_str().replace('_', " ")))
+        .collect();
+    let more = match deletes.len() - some.len() {
+        0 => String::new(),
+        k => format!(" and {k} more"),
+    };
+    format!(
+        "deleting {}{more} takes {n} more object(s) along that the offline working set did not \
+         hold, or only to be read: nothing is brought back. Export again with their routes and \
+         delete there, or delete it on the server, which lists them first",
+        some.join(", ")
+    )
+}
+
 /// The hash a tree gives an object's JSON (SHA-256 of its canonical text,
 /// hexadecimal): an object of the server and of an offline file compared.
 pub fn value_hash(v: &Value) -> String {
@@ -385,6 +403,91 @@ pub fn offline_changes(
 }
 
 impl Session {
+    /// The one command that brings `puts` and `deletes` — what offline work
+    /// changed — onto the current line, the export's base: the changes
+    /// first, then the deletions, each on what those leave.
+    ///
+    /// Refused, with their number, when a deletion takes along what the
+    /// offline work left as it is: that was not in the offline set, or only
+    /// to be read, and its user has not seen it go.
+    pub fn brought_back(
+        &mut self,
+        puts: &[(Kind, String, Value)],
+        deletes: &[(Kind, String)],
+    ) -> Result<Command, SessionError> {
+        let commands = (puts.iter())
+            .map(|(kind, id, value)| Command::Put {
+                kind: *kind,
+                id: id.clone(),
+                value: value.clone(),
+                ord: None,
+            })
+            .chain(deletes.iter().map(|(kind, id)| Command::Delete {
+                kind: *kind,
+                id: id.clone(),
+                confirm: true,
+            }))
+            .collect();
+        let command = Command::Batch { commands };
+        if deletes.is_empty() {
+            return Ok(command);
+        }
+        let changed: BTreeSet<(Kind, &str)> = (puts.iter().map(|(k, id, _)| (*k, id.as_str())))
+            .chain(deletes.iter().map(|(k, id)| (*k, id.as_str())))
+            .collect();
+        // What it comes to, object by object.
+        let (mut steps, mut notes) = (Vec::new(), Vec::new());
+        self.primitives_one_id(command.clone(), &mut steps, &mut notes)?;
+        let mut unseen: BTreeSet<(Kind, String)> = (steps.into_iter())
+            .filter_map(|c| match c {
+                Command::Put { kind, id, .. } | Command::Delete { kind, id, .. } => {
+                    Some((kind, id))
+                }
+                _ => None,
+            })
+            .filter(|(k, id)| !changed.contains(&(*k, id.as_str())))
+            .collect();
+        unseen.extend(self.annotations_let_go(puts, deletes, &changed)?);
+        if !unseen.is_empty() {
+            return Err(refused(not_seen(deletes, unseen.len())));
+        }
+        Ok(command)
+    }
+
+    /// The annotations not in `changed` that lose what they are attached to
+    /// by the offline work: they would go with it.
+    fn annotations_let_go(
+        &self,
+        puts: &[(Kind, String, Value)],
+        deletes: &[(Kind, String)],
+        changed: &BTreeSet<(Kind, &str)>,
+    ) -> Result<Vec<(Kind, String)>, SessionError> {
+        let others: Vec<(String, Value)> = (self.objects.iter())
+            .filter(|((k, id), _)| *k == Kind::Annotation && !changed.contains(&(*k, id.as_str())))
+            .map(|((_, id), o)| (id.clone(), o.value.value()))
+            .collect();
+        if others.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut objects = self.objects.clone();
+        for (kind, id) in deletes {
+            objects.remove(&(*kind, id.clone()));
+        }
+        for (kind, id, value) in puts {
+            let ord = (self.objects.get(&(*kind, id.clone())))
+                .map_or_else(|| crate::in_place::next_ord(&objects, *kind), |o| o.ord);
+            let object = crate::Object {
+                ord,
+                version: 1,
+                value: crate::Json::of(value),
+            };
+            objects.insert((*kind, id.clone()), object);
+        }
+        let line = crate::line_of(&objects)?;
+        let gone = crate::annotations::orphaned(others.iter().map(|(id, v)| (id, v)), &line);
+        Ok(gone.into_iter().map(|id| (Kind::Annotation, id)).collect())
+    }
+
     /// Writes `replica` (an offline working set: its rows, working set and
     /// structures' users) into a new project file at `path` as
     /// [`Session::write_replica`] does, with `meta` beside it, makes its

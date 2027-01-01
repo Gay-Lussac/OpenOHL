@@ -43,7 +43,7 @@ use ohl_session::part::PartSummary;
 use ohl_session::rights::{Permission, UserRights};
 use ohl_session::versions::{Bundle, MAIN, short};
 use ohl_session::working_set::{Extent, Pick, Replica, WORKING_SET_KEY, WorkingSetSpec};
-use ohl_session::{Command, Kind, Session};
+use ohl_session::{Kind, Session};
 use ohl_store_pg::offline::OfflineExport;
 
 use super::NetHost;
@@ -1325,21 +1325,6 @@ impl NetHost {
                 });
             }
         }
-        let mut commands: Vec<Command> = changes
-            .puts
-            .iter()
-            .map(|(kind, id, value)| Command::Put {
-                kind: *kind,
-                id: id.clone(),
-                value: value.clone(),
-                ord: None,
-            })
-            .collect();
-        commands.extend(changes.deletes.iter().map(|(kind, id)| Command::Delete {
-            kind: *kind,
-            id: id.clone(),
-            confirm: false,
-        }));
         let message = format!(
             "Offline work of {user} (offline working set {}, {} revision(s), head {}): {}",
             row.id,
@@ -1353,15 +1338,8 @@ impl NetHost {
                 .join("; ")
         );
         let applied = self
-            .apply(
-                None,
-                user,
-                &code,
-                &name,
-                Op::Do {
-                    command: Command::Batch { commands },
-                },
-            )
+            .brought_back(&code, &name, &changes.puts, &changes.deletes)
+            .and_then(|command| self.apply(None, user, &code, &name, Op::Do { command }))
             .and_then(|()| self.apply(None, user, &code, &name, Op::Commit { message }));
         if let Err(e) = applied {
             // All or nothing: the branch goes again.

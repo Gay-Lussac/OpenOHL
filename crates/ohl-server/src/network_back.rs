@@ -399,26 +399,7 @@ impl NetHost {
                      library files or read-only objects)"
                 ));
             }
-            let mut commands: Vec<Command> = sorted
-                .puts
-                .into_iter()
-                .map(|(kind, id, value)| Command::Put {
-                    kind,
-                    id,
-                    value,
-                    ord: None,
-                })
-                .collect();
-            commands.extend(
-                sorted
-                    .deletes
-                    .into_iter()
-                    .map(|(kind, id)| Command::Delete {
-                        kind,
-                        id,
-                        confirm: false,
-                    }),
-            );
+            let command = self.brought_back(&code, &name, &sorted.puts, &sorted.deletes)?;
             let message = format!(
                 "Brought back from {stem}, branch {line} (export {}, {} revision(s), head {}): {}",
                 row.id,
@@ -431,15 +412,7 @@ impl NetHost {
                     .collect::<Vec<_>>()
                     .join("; ")
             );
-            self.apply(
-                None,
-                user,
-                &code,
-                &name,
-                Op::Do {
-                    command: Command::Batch { commands },
-                },
-            )?;
+            self.apply(None, user, &code, &name, Op::Do { command })?;
             self.apply(None, user, &code, &name, Op::Commit { message })
         })();
         if let Err(e) = result {
@@ -463,6 +436,21 @@ impl NetHost {
         }
         back.branch = Some(name);
         Ok(back)
+    }
+
+    /// The command bringing offline work onto branch `name` of model `code`
+    /// ([`ohl_session::Session::brought_back`]: a deletion takes nothing
+    /// along that its user has not seen).
+    pub(super) fn brought_back(
+        &mut self,
+        code: &str,
+        name: &str,
+        puts: &[(Kind, String, serde_json::Value)],
+        deletes: &[(Kind, String)],
+    ) -> Result<Command, String> {
+        let m = (self.models.get_mut(code))
+            .ok_or_else(|| format!("the network has no line {code} now"))?;
+        (m.session.with_line(name, |s| s.brought_back(puts, deletes))).map_err(s)
     }
 
     /// The objects `changes` adds under an id model `code` has outside

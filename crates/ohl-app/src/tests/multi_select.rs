@@ -365,8 +365,15 @@ fn delete_selected_deletes_all_in_one_command() {
         // T6 and T7 take the branch's section with them: asked first.
         assert!(r.confirm.is_some(), "a confirmation");
         assert!(r.model.line.structure("T6").is_some());
-        let (impact, action) = r.confirm.take().unwrap();
-        assert!(!impact.sections.is_empty(), "{impact:?}");
+        let (impacts, action) = r.confirm.take().unwrap();
+        // What each of the two takes is listed; the section of both once.
+        let of: Vec<&str> = impacts.iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(of, ["T7", "T6"], "{impacts:?}");
+        assert!(!impacts[0].sections.is_empty(), "{impacts:?}");
+        assert!(!impacts[1].attachments.is_empty(), "{impacts:?}");
+        let all: Vec<&String> = impacts.iter().flat_map(|i| &i.sections).collect();
+        let once: std::collections::BTreeSet<&String> = all.iter().copied().collect();
+        assert_eq!(all.len(), once.len(), "{impacts:?}");
         assert!(r.perform(action), "{:?}", r.status);
         assert!(r.model.line.structure("T6").is_none());
         assert!(r.model.line.structure("T7").is_none());

@@ -214,8 +214,9 @@ fn structures_strings_and_wires_are_added_edited_and_deleted() {
     use_tool(&mut harness, Tool::Delete, string_at("T8", 1), None);
     {
         let r = harness.state_mut().ready().unwrap();
-        let (impact, _) = r.confirm.as_ref().unwrap();
-        assert_eq!(impact.sections, vec!["S4"]);
+        let (impacts, _) = r.confirm.as_ref().unwrap();
+        assert_eq!(impacts.len(), 1);
+        assert_eq!(impacts[0].sections, vec!["S4"]);
     }
     harness.get_by_label("Delete all").click();
     harness.run();

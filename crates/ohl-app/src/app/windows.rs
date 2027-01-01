@@ -1222,11 +1222,19 @@ pub(super) fn tool_windows(
     }
     string_builder_window(ctx, r);
     pylon_windows(ctx, r);
-    let Some((impact, confirmed)) = r.confirm.clone() else {
+    let Some((impacts, confirmed)) = r.confirm.clone() else {
         return;
     };
+    let several = match &confirmed {
+        crate::edit::Action::Command { command, .. } => crate::edit::deletions(command),
+        _ => 1,
+    };
+    let title = match &impacts[..] {
+        [one] if several < 2 => format!("Delete {}?", one.what()),
+        _ => format!("Delete {several} objects?"),
+    };
     let mut decision: Option<bool> = None;
-    tool_window(r, "confirm", format!("Delete {}?", impact.what())).show(ctx, |ui| {
+    tool_window(r, "confirm", title).show(ctx, |ui| {
         crate::tool_ui::intro_of(
             ui,
             "Deleting it also deletes or changes what is listed below. Check the list, then \
@@ -1240,13 +1248,19 @@ pub(super) fn tool_windows(
         egui::ScrollArea::vertical()
             .max_height(300.0)
             .show(ui, |ui| {
-                for (title, items) in impact.groups() {
-                    if items.is_empty() {
-                        continue;
+                for impact in &impacts {
+                    if several > 1 {
+                        ui.label(egui::RichText::new(format!("With {}:", impact.what())).strong());
                     }
-                    ui.label(egui::RichText::new(format!("{title} ({})", items.len())).strong());
-                    for it in items {
-                        ui.label(egui::RichText::new(format!("  {it}")).small());
+                    for (title, items) in impact.groups() {
+                        if items.is_empty() {
+                            continue;
+                        }
+                        let title = format!("{title} ({})", items.len());
+                        ui.label(egui::RichText::new(title).strong());
+                        for it in items {
+                            ui.label(egui::RichText::new(format!("  {it}")).small());
+                        }
                     }
                 }
             });

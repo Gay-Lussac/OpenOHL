@@ -181,7 +181,9 @@ impl Session {
     }
 
     /// In a part: refuses a user's command it cannot see the whole of (a
-    /// deletion, a rename and what is made of them).
+    /// deletion, a rename and what is made of them). An offline working set
+    /// takes the deletions it can see the whole of
+    /// ([`Self::check_part_deletion`]).
     pub(crate) fn check_part_command(&self, command: &Command) -> Result<(), SessionError> {
         if self.part.is_none() {
             return Ok(());
@@ -199,6 +201,26 @@ impl Session {
                 }
                 Ok(())
             }
+            Command::Delete {
+                kind: kind @ (Kind::Structure | Kind::Section | Kind::Jumper | Kind::Spacer),
+                id,
+                ..
+            } if self.offline_meta()?.is_some() => {
+                self.check_part_deletion(*kind, id, self.deletion_impact(*kind, id)?)
+            }
+            Command::DeleteStructure { id, .. } if self.offline_meta()?.is_some() => {
+                self.check_part_deletion(Kind::Structure, id, self.structure_deletion(id)?)
+            }
+            Command::DeleteAttachment {
+                structure,
+                set,
+                phase,
+                ..
+            } if self.offline_meta()?.is_some() => {
+                let set = phase.map_or(*set, |p| ohl_line::assembly::set_from_v1(*set, p));
+                let impact = self.attachment_deletion(structure, set)?;
+                self.check_part_deletion(Kind::Structure, structure, impact)
+            }
             Command::Delete { kind, .. } if of_kind(*kind).is_some() => whole("a deletion"),
             Command::DeleteStructure { .. } | Command::DeleteAttachment { .. } => {
                 whole("a deletion")
@@ -210,6 +232,41 @@ impl Session {
             Command::ReplaceStructure { .. } => whole("replacing a structure"),
             Command::ReplaceLine { .. } => whole("replacing the line"),
             _ => Ok(()),
+        }
+    }
+
+    /// In an offline working set: refuses deleting `kind`/`id` where that
+    /// takes along (`impact`) what is not in the working set — in the file to
+    /// be read only, or noted as using the structure from outside. What uses
+    /// it beyond what the file knows is found when the work comes back
+    /// ([`Self::brought_back`]).
+    fn check_part_deletion(
+        &self,
+        kind: Kind,
+        id: &str,
+        impact: crate::Impact,
+    ) -> Result<(), SessionError> {
+        let Some(wanted) = &self.part else {
+            return Ok(());
+        };
+        if !wanted.contains(&(kind, id.to_owned())) {
+            // (Said by [`Self::check_part_objects`].)
+            return Ok(());
+        }
+        let read: BTreeSet<(Kind, String)> =
+            (impact.objects()).filter(|k| !wanted.contains(k)).collect();
+        let outside = match kind {
+            Kind::Structure => self.part_users.get(id).map_or(0, Vec::len),
+            _ => 0,
+        };
+        match read.len() + outside {
+            0 => Ok(()),
+            n => Err(refused(format!(
+                "deleting {} {id} would take {n} object(s) along that are not in this offline \
+                 working set, or only to be read: export again with their routes, or delete it \
+                 on the network, which lists them first",
+                kind.as_str()
+            ))),
         }
     }
 

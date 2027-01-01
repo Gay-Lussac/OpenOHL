@@ -1152,6 +1152,16 @@ impl Action {
     }
 }
 
+/// How many deletions `command` holds.
+pub(crate) fn deletions(command: &ohl_session::Command) -> usize {
+    use ohl_session::Command;
+    match command {
+        Command::Delete { .. } | Command::DeleteAttachment { .. } => 1,
+        Command::Batch { commands } => commands.iter().map(deletions).sum(),
+        _ => 0,
+    }
+}
+
 /// Whether `command` holds a deletion not confirmed.
 fn asks(command: &ohl_session::Command) -> bool {
     use ohl_session::Command;

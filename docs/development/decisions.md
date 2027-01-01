@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (offline work with a deletion comes back; Delete selected lists everything)
+
+Built, in active development (not approved yet). [Offline working sets](../user-guide/offline-working-set.md), [several objects](../user-guide/desktop-app.md). No file format, protocol or
+schema changes.
+
+- **What was missing:** an offline working set refused every deletion, and bringing one back asked for a confirmation nobody could give. And Delete selected, with several objects,
+  listed only what the first of them takes along.
+- **An offline working set deletes** a structure, a wire point, a section, a jumper or a spacer when all that goes with it is in the working set, too. Else it refuses and says how
+  many objects that would take along. Routes, alignments, their points and renames stay with the network; so does everything in a working set of the network that is connected.
+- **It comes back** when everything the deletion takes along was changed or deleted by the offline work itself, so its user has seen it. What that work kept of it (a section led
+  past the tower) is afterwards as the work has it, in its place.
+- **Else nothing is brought back**, and the refusal says how many objects the export did not hold, or only to be read, and what to do. An annotation on the object counts.
+- **Delete selected** lists under each object what goes with it; what several take, once.
+
 ## 2027-01-01 (the steps of one change see each other)
 
 Built, in active development (not approved yet). [Guide](../user-guide/tables.md). No file format, protocol or schema changes.

@@ -387,7 +387,7 @@ impl Ready {
                 true
             }
             Err(EditError::NeedsConfirmation(impact)) => {
-                self.confirm = retry.map(|a| (impact, a));
+                self.confirm = retry.map(|a| (self.impacts(*impact, &a), a));
                 false
             }
             Err(e) => {
@@ -408,6 +408,22 @@ impl Ready {
         self.update_draft();
         self.refresh_views();
         done
+    }
+
+    /// What every deletion of `action` takes with it (`first`: the one the
+    /// session asked for first), for its confirmation.
+    fn impacts(
+        &self,
+        first: ohl_session::Impact,
+        action: &crate::edit::Action,
+    ) -> Vec<ohl_session::Impact> {
+        let all = match (action, self.model.session()) {
+            (crate::edit::Action::Command { command, .. }, Some(s)) => {
+                s.deletions_impact(command).unwrap_or_default()
+            }
+            _ => Vec::new(),
+        };
+        if all.is_empty() { vec![first] } else { all }
     }
 
     /// After the line changed: the 3D layers of the line (not the ground,

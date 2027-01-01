@@ -412,6 +412,45 @@ impl Impact {
             && self.supports.is_empty())
     }
 
+    /// The objects deleted with it.
+    pub(crate) fn deleted(&self) -> impl Iterator<Item = (Kind, String)> + '_ {
+        let of = |kind: Kind, ids: &[String]| -> Vec<(Kind, String)> {
+            ids.iter().map(|id| (kind, id.clone())).collect()
+        };
+        (of(Kind::Section, &self.sections).into_iter())
+            .chain(of(Kind::Jumper, &self.jumpers))
+            .chain(of(Kind::Spacer, &self.spacers))
+            .chain(of(Kind::Alignment, &self.alignments_deleted))
+    }
+
+    /// The other objects it deletes or changes.
+    pub(crate) fn objects(&self) -> impl Iterator<Item = (Kind, String)> + '_ {
+        let changed = [
+            (Kind::Alignment, &self.alignments_changed),
+            (Kind::Structure, &self.structures_changed),
+            (Kind::AlignmentPoint, &self.alignment_detached),
+        ];
+        self.deleted().chain(
+            (changed.into_iter()).flat_map(|(k, ids)| ids.iter().map(move |id| (k, id.clone()))),
+        )
+    }
+
+    /// Without what `gone` holds: deleted by itself, or listed before.
+    fn without(mut self, gone: &std::collections::BTreeSet<(Kind, String)>) -> Self {
+        for (kind, ids) in [
+            (Kind::Section, &mut self.sections),
+            (Kind::Jumper, &mut self.jumpers),
+            (Kind::Spacer, &mut self.spacers),
+            (Kind::Alignment, &mut self.alignments_deleted),
+            (Kind::Alignment, &mut self.alignments_changed),
+            (Kind::Structure, &mut self.structures_changed),
+            (Kind::AlignmentPoint, &mut self.alignment_detached),
+        ] {
+            ids.retain(|id| !gone.contains(&(kind, id.clone())));
+        }
+        self
+    }
+
     /// The dependents as (heading, items), for listing.
     pub fn groups(&self) -> Vec<(&'static str, &[String])> {
         vec![
@@ -4063,6 +4102,51 @@ impl Session {
             }
         }
         Ok(())
+    }
+
+    /// What the deletions of `command` take with them, whether confirmed or
+    /// not: one for each that takes others, in their order; what `command`
+    /// deletes by itself, and what one before takes, is not listed again
+    /// (nothing is changed).
+    pub fn deletions_impact(&self, command: &Command) -> Result<Vec<Impact>, SessionError> {
+        fn flat<'a>(c: &'a Command, out: &mut Vec<&'a Command>) {
+            match c {
+                Command::Batch { commands } => commands.iter().for_each(|c| flat(c, out)),
+                c => out.push(c),
+            }
+        }
+        let mut steps = Vec::new();
+        flat(command, &mut steps);
+        let mut gone: std::collections::BTreeSet<(Kind, String)> = (steps.iter())
+            .filter_map(|c| match c {
+                Command::Delete { kind, id, .. } => Some((*kind, id.clone())),
+                Command::DeleteStructure { id, .. } => Some((Kind::Structure, id.clone())),
+                _ => None,
+            })
+            .collect();
+        let mut out = Vec::new();
+        for c in steps {
+            let impact = match c {
+                Command::Delete { kind, id, .. } => self.deletion_impact(*kind, id)?,
+                Command::DeleteStructure { id, .. } => self.structure_deletion(id)?,
+                Command::DeleteAttachment {
+                    structure,
+                    set,
+                    phase,
+                    ..
+                } => {
+                    let set = phase.map_or(*set, |p| ohl_line::assembly::set_from_v1(*set, p));
+                    self.attachment_deletion(structure, set)?
+                }
+                _ => continue,
+            };
+            let impact = impact.without(&gone);
+            gone.extend(impact.deleted());
+            if impact.has_dependents() {
+                out.push(impact);
+            }
+        }
+        Ok(out)
     }
 
     /// What deleting object `kind`/`id` takes with it (nothing is

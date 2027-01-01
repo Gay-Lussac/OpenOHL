@@ -132,6 +132,199 @@ fn a_bundle_holds_only_the_changes() {
     );
 }
 
+type Changes = (Vec<(Kind, String, serde_json::Value)>, Vec<(Kind, String)>);
+
+/// What `desk` changed of `base`.
+fn between(base: &Session, desk: &Session) -> Changes {
+    let puts = (desk.objects.iter())
+        .filter(|(k, o)| base.objects.get(k).is_none_or(|b| b.value != o.value))
+        .map(|((k, id), o)| (*k, id.clone(), o.value.value()))
+        .collect();
+    let deletes = (base.objects.keys())
+        .filter(|k| !desk.objects.contains_key(k))
+        .cloned()
+        .collect();
+    (puts, deletes)
+}
+
+/// Project file `path` of `line`.
+fn made(path: &std::path::Path, line: &ohl_line::Line) -> Session {
+    let mut s = Session::open(path).unwrap();
+    s.import(line, "ana").unwrap();
+    s.set_user("ana", "ben", Role::Designer).unwrap();
+    s
+}
+
+fn delete(kind: Kind, id: &str) -> Command {
+    let (id, confirm) = (id.into(), true);
+    Command::Delete { kind, id, confirm }
+}
+
+/// Deletions made offline come back as they were made: what they take
+/// along goes, what the offline work kept of it stays, in its place.
+#[test]
+fn deletions_of_offline_work_come_back() {
+    let rename = |kind: Kind, id: &str, new_id: &str| Command::Rename {
+        kind,
+        id: id.into(),
+        new_id: new_id.into(),
+    };
+    // Sections S1 and S2 led past T4, then T4 deleted.
+    let tension = example().sections[0].stringing.clone();
+    let mut past: Vec<Command> = (example().sections.iter_mut())
+        .filter(|s| s.id != "S3")
+        .map(|s| {
+            s.points.retain(|p| p.structure != "T4");
+            // (S2's clipped-in lengths are of its four spans.)
+            s.stringing = tension.clone();
+            Command::Put {
+                kind: Kind::Section,
+                id: s.id.clone(),
+                value: serde_json::to_value(&*s).unwrap(),
+                ord: None,
+            }
+        })
+        .collect();
+    past.push(delete(Kind::Structure, "T4"));
+    let works: [(&str, Vec<Command>); 6] = [
+        ("past", past),
+        ("tower", vec![delete(Kind::Structure, "T4")]),
+        ("route", vec![delete(Kind::Route, "branch")]),
+        ("renamed", vec![rename(Kind::Structure, "T4", "T4b")]),
+        ("route-renamed", vec![rename(Kind::Route, "branch", "spur")]),
+        (
+            "section",
+            vec![delete(Kind::Section, "S1"), delete(Kind::Section, "S2")],
+        ),
+    ];
+    for (name, work) in works {
+        let d = dir(&format!("deletes-{name}"));
+        let make = |n: &str| made(&d.join(n), &example());
+        let (mut base, mut desk) = (make("base.ohl"), make("desk.ohl"));
+        for c in work {
+            desk.apply("ben", c).unwrap();
+        }
+        let (puts, deletes) = between(&base, &desk);
+        assert!(!deletes.is_empty(), "{name}");
+        let command = base.brought_back(&puts, &deletes).unwrap();
+        base.apply("ben", command).unwrap();
+        let (a, b) = (between(&base, &desk), between(&desk, &base));
+        assert_eq!((a, b), (Default::default(), Default::default()), "{name}");
+
+        // One object it changed or took along left out: refused with the
+        // number, nothing changed.
+        let mut base = make("base2.ohl");
+        for k in 0..deletes.len() {
+            let mut fewer = deletes.clone();
+            let out = fewer.remove(k);
+            let Err(e) = base.brought_back(&puts, &fewer) else {
+                // (Nothing else that is deleted takes it along.)
+                continue;
+            };
+            let e = e.to_string();
+            assert!(e.contains("takes 1 more object(s) along"), "{name}: {e}");
+            assert!(
+                !e.contains(&format!("{} {},", out.0.as_str(), out.1)),
+                "{e}"
+            );
+        }
+    }
+}
+
+/// An offline working set deletes what it holds whole, and it comes back;
+/// not a tower another route hangs on, nor what it cannot judge.
+#[test]
+fn an_offline_working_set_deletes_what_it_holds_whole() {
+    let (path, mut whole, meta, tree) = exported("deletes-inside");
+    let mut s = Session::open(&path).unwrap();
+    let why = |s: &mut Session, c: Command| s.apply("ben", c).unwrap_err().to_string();
+    // T3: the branch's section hangs on it.
+    let e = why(&mut s, delete(Kind::Structure, "T3"));
+    assert!(
+        e.contains("deleting structure T3 would take") && e.contains("on the network"),
+        "{e}"
+    );
+    let rename = Command::Rename {
+        kind: Kind::Structure,
+        id: "T4".into(),
+        new_id: "T4b".into(),
+    };
+    for c in [delete(Kind::Route, "main"), rename] {
+        let e = why(&mut s, c);
+        assert!(e.contains("on the whole line"), "{e}");
+    }
+    // Asked first, as everywhere.
+    let asks = Command::Delete {
+        kind: Kind::Structure,
+        id: "T4".into(),
+        confirm: false,
+    };
+    assert!(matches!(
+        s.apply("ben", asks),
+        Err(SessionError::NeedsConfirmation(_))
+    ));
+    let gone: Vec<(Kind, String)> = {
+        let impact = s.deletion_impact(Kind::Structure, "T4").unwrap();
+        impact.deleted().collect()
+    };
+    assert!(gone.iter().any(|(k, _)| *k == Kind::Section), "{gone:?}");
+    s.apply("ben", delete(Kind::Structure, "T4")).unwrap();
+    s.check_kept().unwrap();
+    s.commit("ben", "T4 away").unwrap();
+    let bundle = s.offline_bundle().unwrap();
+    let back = offline_changes(&bundle, &meta.export, &tree).unwrap();
+    let command = whole.brought_back(&back.puts, &back.deletes).unwrap();
+    whole.apply("ben", command).unwrap();
+    assert!(whole.line().structure("T4").is_none());
+    for (kind, id) in &gone {
+        assert!(!whole.has_object(*kind, id), "{id}");
+    }
+    assert!(whole.line().sections.iter().any(|x| x.id == "S3"));
+}
+
+/// What a deletion takes along that the offline work did not hold stops it,
+/// an annotation somebody put on the tower too.
+#[test]
+fn a_deletion_takes_only_what_the_offline_work_let_go() {
+    let d = dir("deletes-kept");
+    let mut base = made(&d.join("base.ohl"), &example());
+    // The route's structures typed: gone with it unseen.
+    let e = base
+        .brought_back(&[], &[(Kind::Route, "branch".into())])
+        .unwrap_err()
+        .to_string();
+    assert!(
+        e.contains("route branch") && e.contains("nothing is brought back"),
+        "{e}"
+    );
+    let alone = |s: &Session| -> Changes {
+        let mut desk = made(&d.join("desk.ohl"), s.line());
+        desk.apply("ben", delete(Kind::Structure, "T4")).unwrap();
+        let changes = between(&base, &desk);
+        drop(desk);
+        std::fs::remove_file(d.join("desk.ohl")).unwrap();
+        changes
+    };
+    let (puts, deletes) = alone(&base);
+    assert!(base.brought_back(&puts, &deletes).is_ok());
+    let note = crate::annotations::Annotation {
+        id: "N1".into(),
+        kind: crate::annotations::AnnotationKind::Note,
+        tool: String::new(),
+        anchors: vec![crate::annotations::Anchor::Structure {
+            structure: "T4".into(),
+        }],
+        text: "to be kept".into(),
+        author: "ana".into(),
+        time: String::new(),
+        last: None,
+        size: None,
+    };
+    base.apply("ana", note.put()).unwrap();
+    let e = base.brought_back(&puts, &deletes).unwrap_err().to_string();
+    assert!(e.contains("takes 1 more object(s) along"), "{e}");
+}
+
 #[test]
 fn a_bundle_changed_or_cut_or_from_elsewhere_is_refused() {
     let (path, _whole, meta, tree) = exported("tampered");

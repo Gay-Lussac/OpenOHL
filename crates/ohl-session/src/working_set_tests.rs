@@ -563,9 +563,14 @@ fn a_copy_without_a_shared_route_names_what_it_reads_without() {
     let all = without(&mut s, crate::working_set::PERIMETER_M, 2);
     assert!(all.is_empty(), "{all:?}");
     // The branch of those parameters, too: every section has them. Only the
-    // tower shared with the main route still misses that route's.
+    // tower shared with the main route still misses that route's, and the
+    // jumper on it.
     let c = s.route_parameters_command("branch", Some(p)).unwrap();
     s.apply("ana", c).unwrap();
     let named = without(&mut s, 0.0, 3);
-    assert_eq!(named, [(Kind::Structure, "T3".to_owned())]);
+    let of = |kind: Kind, id: &str| (kind, id.to_owned());
+    assert_eq!(
+        named,
+        [of(Kind::Structure, "T3"), of(Kind::Jumper, "J-T3-branch")]
+    );
 }

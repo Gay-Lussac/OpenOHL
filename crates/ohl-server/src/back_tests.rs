@@ -455,6 +455,82 @@ fn what_comes_back_is_capped_by_the_rights_now() {
     server.stop();
 }
 
+/// Offline work that deletes a tower comes back, as a file and as a bundle
+/// (what stops one: `ohl_session`'s offline tests).
+#[test]
+fn deletions_come_back_with_what_was_seen() {
+    let Some((cluster, url)) = one_model("c4delete", 240) else {
+        return;
+    };
+    let m = model(&url, "CH");
+    let r = (m.routes.iter())
+        .find(|r| own_structures(&m, r).len() >= 6)
+        .unwrap()
+        .clone();
+    let ids = own_structures(&m, &r);
+    {
+        let net = Network::connect(&url).unwrap();
+        add_user(&net, "dora", "designer", model_scope());
+    }
+    let server = Server::start_network(local("c4delete"), net_options(&url)).unwrap();
+    let dir: PathBuf = cluster.scratch().join("deletes");
+    std::fs::create_dir_all(&dir).unwrap();
+    let exported = dir.join("x.ohl");
+    let _ = export(&server, "dora", &[r.as_str()], &exported);
+    let work = |name: &str, id: &str| -> PathBuf {
+        let file = dir.join(name);
+        copy_file(&exported, &file);
+        let mut s = Session::open(&file).unwrap();
+        let user = s.offline_meta().unwrap().unwrap().user;
+        let (kind, id, confirm) = (Kind::Structure, id.to_owned(), true);
+        s.apply(&user, Command::Delete { kind, id, confirm })
+            .unwrap();
+        s.commit(&user, "a tower less").unwrap();
+        file
+    };
+    // (A tower whose sections all are the export's: the desktop deletes it.)
+    let id = ids[ids.len() / 2].clone();
+    let file = work("a.ohl", &id);
+    let b = back(&server, "dora", &file).unwrap();
+    let l = b.lines.iter().find(|l| l.line == MAIN).unwrap();
+    let branch = l.branch.clone().unwrap_or_else(|| panic!("{l:?}"));
+    let desk = Session::open(&file).unwrap();
+    let s = on_network(&url);
+    assert_eq!(position(&s, &branch, &id), None);
+    assert!(position(&s, MAIN, &id).is_some());
+    let main = s.line().clone();
+    let mut left = 0;
+    for x in &main.sections {
+        if x.points.iter().any(|p| p.structure == id) {
+            let here = s.line_object_value(&branch, Kind::Section, &x.id);
+            assert!(here.is_none(), "{} is still there", x.id);
+            assert!(desk.line().sections.iter().all(|d| d.id != x.id));
+        } else {
+            left += 1;
+            assert!(s.line_object_value(&branch, Kind::Section, &x.id).is_some());
+        }
+    }
+    assert!(left > 0);
+    let bundle = desk.offline_bundle().unwrap();
+    let import = |bundle: ohl_session::versions::Bundle, branch: &str| {
+        server.offline(
+            "dora",
+            crate::server::OfflineJob::Import {
+                bundle: Box::new(bundle),
+                branch: Some(branch.into()),
+            },
+        )
+    };
+    // (Brought back once already.)
+    let e = import(bundle, "again").unwrap_err();
+    assert!(e.contains("brought back already"), "{e}");
+    let other = ids[1].clone();
+    let desk = Session::open(&work("b.ohl", &other)).unwrap();
+    import(desk.offline_bundle().unwrap(), "as-a-bundle").unwrap();
+    assert_eq!(position(&on_network(&url), "as-a-bundle", &other), None);
+    server.stop();
+}
+
 /// This process's resident memory now, MB (`ps`; none where it cannot
 /// say).
 fn rss_mb() -> Option<f64> {
