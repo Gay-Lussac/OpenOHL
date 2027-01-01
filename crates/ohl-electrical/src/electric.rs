@@ -1146,6 +1146,14 @@ pub fn run_keeping(
     Ok((field, kept))
 }
 
+/// What the electric field's 2D method does near a line angle and between
+/// differently arranged structures, against the 3D method (the test
+/// `beside_2d`, over level ground).
+const ANGLE_2D: &str = ": on examples the largest field of a profile 10 m from the structure by \
+                        up to 3 % at 10°, 7 % at 30° and 14 % at 60°, 50 m from it by about 1 %";
+const REARRANGED_2D: &str = ": on examples the largest field of a profile 30 m and more from the \
+                             structures by up to 1.6 %";
+
 /// What is said of 2D profiles and points on ground that rises across the
 /// line: `steep` of `all` places, each its rise and its place.
 fn steep_note(steep: &[(f64, String)], all: usize) -> Option<String> {
@@ -1422,14 +1430,18 @@ fn run_on(
             profile_floors[k] = Some(r?);
         }
     }
-    // The 2D method's places where the ground rises across the line.
+    let angles = magnetic::line_angles(&spans, &axes);
+    // The 2D method's places where it is not valid.
     let mut steep: Vec<(f64, String)> = Vec::new();
-    let mut rises = |axis: &Axis, t: f64, cs: &CrossSection, at: String| {
+    let mut not_2d = magnetic::Not2d::default();
+    let mut look = |i: usize, axis: &Axis, t: f64, within: f64, cs: &CrossSection, at: String| {
         let rise = cross_section::rise_across(src, axis, t, cs);
         steep.extend(
             rise.filter(|r| *r >= cross_section::STEEP_DEG)
-                .map(|r| (r, at)),
+                .map(|r| (r, at.clone())),
         );
+        let beside = magnetic::beside_2d(src, &spans[i], axis, &angles, t, within);
+        not_2d.look(beside, at);
     };
     let mut profiles = Vec::new();
     for (k, &(i, t)) in stations.iter().enumerate() {
@@ -1463,7 +1475,8 @@ fn run_on(
             (None, _) => {
                 let cs =
                     cross_section::cross_section(src, span, StationAt::Fraction(t / axis.length))?;
-                rises(axis, t, &cs, format!("{}–{} {t:.1} m", span.from, span.to));
+                let at = format!("{}–{} {t:.1} m", span.from, span.to);
+                look(i, axis, t, settings.width, &cs, at);
                 let lines = own_charges_2d(&cs, &settings.voltages, &mut notes);
                 let g0 = cs.ground.elevation;
                 if let Some(pr) = progress {
@@ -1608,7 +1621,8 @@ fn run_on(
                     &spans[i],
                     StationAt::Fraction(t / a.length),
                 )?;
-                rises(a, t, &cs, format!("point {}", gp.name));
+                let within = settings.width.max(s.abs());
+                look(i, a, t, within, &cs, format!("point {}", gp.name));
                 field_2d(
                     &own_charges_2d(&cs, &settings.voltages, &mut notes),
                     -s,
@@ -1628,6 +1642,7 @@ fn run_on(
         });
     }
     notes.extend(steep_note(&steep, stations.len() + settings.points.len()));
+    notes.extend(not_2d.notes(ANGLE_2D, REARRANGED_2D));
     // Cuts and volumes (3D).
     let mut cuts = Vec::new();
     let mut volumes = Vec::new();

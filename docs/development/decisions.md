@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (2D electric field near a line angle and between differently arranged structures)
+
+Built, in active development (not approved yet). [Theory](../theory/electric-field.md#the-2d-model), [guide](../user-guide/electric-field.md#what-is-conservative-and-what-is-not). No value and no file
+format changes.
+
+- **2D profiles and points say NOT ON THE SAFE SIDE near a line angle of more than 5° and in a span between differently arranged structures**, one note for each of the two with how many places and
+  the worst. It is the magnetic field's check, one function for both; until now the electric field's text only said that nobody looks.
+- **How far it matters, against the program's own 3D model** (a test): 10 m from the structure the largest field comes out too low by up to 3 % at a line angle of 10°, 7 % at 30° and 14 % at 60°,
+  50 m from it by about 1 %; between differently arranged structures by up to 1.6 %.
+
 ## 2027-01-01 (lightning shielding: the CSV file says where the run left something out)
 
 Built, in active development (not approved yet). [Guide](../user-guide/lightning-shielding.md#without-the-window). Nothing is computed otherwise, and no column is added or moved.

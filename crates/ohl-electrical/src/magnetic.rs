@@ -2541,8 +2541,103 @@ pub(crate) fn lowest_station(src: &Sources<'_>, span: &LineSpan, axis: &Axis) ->
     best.map_or(0.5 * axis.length, |b| b.1.clamp(0.0, axis.length))
 }
 
+/// What makes a cross-section of `span` no section of an endless line: the
+/// 2D method is not valid there (both fields' check).
+pub(crate) struct Beside2d {
+    /// The line angles of more than [`LINE_ANGLE_2D_DEG`] near the station:
+    /// degrees, the structure, its distance from the station in plan, m.
+    pub angles: Vec<(f64, String, f64)>,
+    /// The span's two structures carry the wires differently: how far a
+    /// wire's place relative to the others changes, m (more than
+    /// [`ARRANGEMENT_TOLERANCE_M`]).
+    pub rearranged: Option<f64>,
+}
+
+/// [`Beside2d`] of the station `t` m along `span`: the line's `angles`
+/// ([`line_angles`]) within `within` m of it, the span's two structures.
+pub(crate) fn beside_2d(
+    src: &Sources<'_>,
+    span: &LineSpan,
+    axis: &Axis,
+    angles: &BTreeMap<String, f64>,
+    t: f64,
+    within: f64,
+) -> Beside2d {
+    let at = axis.plan(t, 0.0);
+    let near = angles
+        .iter()
+        .filter(|(_, angle)| **angle > LINE_ANGLE_2D_DEG)
+        .filter_map(|(id, angle)| {
+            let p = src.line.structure(id)?.position;
+            let d = (p[0] - at[0]).hypot(p[1] - at[1]);
+            (d <= within).then(|| (*angle, id.clone(), d))
+        })
+        .collect();
+    let change = arrangement_change(src, span, axis);
+    Beside2d {
+        angles: near,
+        rearranged: (change > ARRANGEMENT_TOLERANCE_M).then_some(change),
+    }
+}
+
+/// The places of a 2D run where the method is not valid ([`beside_2d`]), each
+/// kind with how far and where.
+#[derive(Default)]
+pub(crate) struct Not2d {
+    /// The places looked at.
+    all: usize,
+    /// Near a line angle: degrees and how near, -m (of one angle the nearest
+    /// place is the worst), the place with its structure.
+    angled: Vec<([f64; 2], String)>,
+    /// Between differently arranged structures: m, the place.
+    rearranged: Vec<(f64, String)>,
+}
+
+impl Not2d {
+    /// Takes the place `at` with what there is `beside` it.
+    pub fn look(&mut self, beside: Beside2d, at: String) {
+        self.all += 1;
+        let largest = (beside.angles.into_iter()).max_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((angle, id, d)) = largest {
+            let at = format!("{at}, {d:.0} m from structure {id}");
+            self.angled.push(([angle, -d], at));
+        }
+        if let Some(change) = beside.rearranged {
+            self.rearranged.push((change, at));
+        }
+    }
+
+    /// One note of each kind; `angle` and `rearranged`: how far it matters,
+    /// where that is known.
+    pub fn notes(&self, angle: &str, rearranged: &str) -> impl Iterator<Item = String> {
+        let all = self.all;
+        let worst = (self.angled.iter())
+            .max_by(|(a, _), (b, _)| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+        let angled = worst.map(|([most, _], at)| {
+            let n = self.angled.len();
+            format!(
+                "NOT ON THE SAFE SIDE: 2D near a line angle of more than {LINE_ANGLE_2D_DEG}°: {n} \
+                 of {all} places, the largest at {at}: {most:.0}°. The 2D method takes the line \
+                 straight on, without its bend, and the field can come out too low{angle}. Safe: \
+                 the 3D method"
+            )
+        });
+        let worst = (self.rearranged.iter()).max_by(|a, b| a.0.total_cmp(&b.0));
+        let rearranged = worst.map(|(most, at)| {
+            let n = self.rearranged.len();
+            format!(
+                "NOT ON THE SAFE SIDE: 2D between differently arranged structures: {n} of {all} \
+                 places, the most at {at}: along the span a wire's place relative to the others \
+                 changes by {most:.1} m. The 2D method takes the wires parallel, as they hang at \
+                 the place, and the field can come out too low{rearranged}. Safe: the 3D method"
+            )
+        });
+        [angled, rearranged].into_iter().flatten()
+    }
+}
+
 /// Line angles at the structures between consecutive spans, degrees.
-fn line_angles(spans: &[LineSpan], axes: &[Option<Axis>]) -> BTreeMap<String, f64> {
+pub(crate) fn line_angles(spans: &[LineSpan], axes: &[Option<Axis>]) -> BTreeMap<String, f64> {
     let mut out = BTreeMap::new();
     for i in 1..spans.len() {
         if spans[i - 1].to != spans[i].from {
@@ -3111,24 +3206,14 @@ fn run_on(
             ));
         }
         if settings.model == Model::TwoD {
-            let at = axis.plan(t, 0.0);
             let within = reach.unwrap_or(settings.width).max(settings.width);
-            for (id, angle) in &angles {
-                if *angle <= LINE_ANGLE_2D_DEG {
-                    continue;
-                }
-                let Some(s) = line.structure(id) else {
-                    continue;
-                };
-                let d = (s.position[0] - at[0]).hypot(s.position[1] - at[1]);
-                if d <= within {
-                    warnings.push(format!(
-                        "2D not valid here: line angle of {angle:.1}° at structure {id}, {d:.0} m from the station (within {within:.0} m; more than {LINE_ANGLE_2D_DEG}°) — use 3D"
-                    ));
-                }
+            let beside = beside_2d(src, span, axis, &angles, t, within);
+            for (angle, id, d) in &beside.angles {
+                warnings.push(format!(
+                    "2D not valid here: line angle of {angle:.1}° at structure {id}, {d:.0} m from the station (within {within:.0} m; more than {LINE_ANGLE_2D_DEG}°) — use 3D"
+                ));
             }
-            let change = arrangement_change(src, span, axis);
-            if change > ARRANGEMENT_TOLERANCE_M {
+            if let Some(change) = beside.rearranged {
                 warnings.push(format!(
                     "2D not valid here: the wires are arranged differently at {} and {} (a wire's place relative to the others changes by {change:.2} m) — use 3D",
                     span.from, span.to

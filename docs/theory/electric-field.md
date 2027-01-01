@@ -586,10 +586,11 @@ straight and over level ground: the sag along the span, line angles,
 jumpers, the terrain and the steel are not seen. Under the lowest point
 of a long level span it is close to 3D (see Validation); the NISV guide
 finds 2D generally enough for the electric field (BAFU 2007, 8.7.5,
-p. 75). **NOT ON THE SAFE SIDE** near a line angle, a structure or on
-ground that rises across the line (said under the choice and above its results): left out
-are the other span's wires at an angle, the jumpers and the terrain's
-slope; it can be unsafe because there they can raise the field above the
+p. 75). **NOT ON THE SAFE SIDE** near a line angle, between differently
+arranged structures or on ground that rises across the line (each said in the
+results with its worst place, and under the choice): left out
+are the line's bend, how the wires come together or apart, the jumpers and
+the terrain's slope; it can be unsafe because there they can raise the field above the
 straight, level case; what makes it safe is the 3D model (the default).
 Cuts and volumes are 3D only.
 
@@ -612,9 +613,32 @@ largest field of the profile comes out too low by
 So from 5° on, measured with the terrain from under the line to under the
 outermost phase on each side, a 2D result says **NOT ON THE SAFE SIDE** (since
 2027-01-01; before, only the text beside the method named sloping ground). No
-value is corrected. Safe: the 3D model. A line angle or a structure near a 2D
-profile is not looked for. The magnetic field has no such error: the
-earth plays no part in it.
+value is corrected. Safe: the 3D model. The magnetic field has no such error:
+the earth plays no part in it.
+
+**Near a line angle.** The program's 2D profiles against its 3D model over
+level ground (the same two arrangements, each with its lowest phases 22 m and
+16 m above the ground at the structures, spans of 300 m, the line turned at the
+middle structure, profiles 1 m above the ground with 50 m on each side): the
+largest field of the profile comes out too low by up to, over the four
+examples,
+
+| Line angle | 10 m from the structure | 50 m from it |
+|---|---|---|
+| 0° | 1.4 % | 0.3 % |
+| 10° | 2.8 % | 0.3 % |
+| 30° | 6.6 % | 0.6 % |
+| 60° | 14 % | 1.1 % |
+
+(The 1.4 % without an angle is the wires' sharp bend at the clamps, which 2D
+does not see either.) **Between differently arranged structures** (the three
+phases from side by side to one above the other, and the double circuit's from
+above one another to side by side) by up to 1.6 %, 30 m and more from both
+structures. So a 2D profile or point within its half width (a point: its own
+offset, if larger) of a line angle over 5°, or in a span where a wire's place
+relative to the others changes by more than 0.5 m, says **NOT ON THE SAFE
+SIDE** (since 2027-01-01): the check of the [magnetic
+field](magnetic-field.md#the-2d-model). Crossings are not looked for.
 
 Tested: one wire over level ground, the field at the ground below it
 \\( q/(\pi\varepsilon_0 h) \\), in 2D and from a long 3D wire with its

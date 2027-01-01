@@ -163,7 +163,7 @@ span's lowest point by default, computed by the method chosen.
 |---|---|---|
 | Assumes | the wires and jumpers as solved (sag, line angles, the line's length), each span in stretches at its own charge, over the ground (a tiled floor on the terrain, or a plane under each point), the steel optional | infinitely long, straight, parallel line charges where each wire crosses the profile, over level ground at the cross-section; no sag along the span, no angle, no jumpers, no structures; of the terrain only the height under the line and the points' own |
 | Enough when | always (the reference); the terrain counts | long straight spans over level ground away from structures and angles; under the lowest point close to 3D on a long level span |
-| Not valid | — | near a line angle or a structure (not looked for) or on ground that rises across the line (said in the results from 5° on) |
+| Not valid | — | near a line angle over 5°, between differently arranged structures or on ground that rises across the line by 5° or more (each said in the results with its worst place), near a crossing (not looked for) |
 | Time | the floors and the points: said beside them | a moment |
 | Its settings | jumpers, stretches, ground and its tiles, steel, wire pieces | none (4 Model says so) |
 
@@ -568,9 +568,17 @@ unsafe and what makes it safe:
 - **Profiles at the lowest point only**: not on the safe side on uneven
   ground — where the ground rises under the span it comes nearer the
   wires; add a profile there, a cut or a volume.
-- **2D only**: infinite straight conductors over level ground; near a
-  line angle or a structure not on the safe side, which the results do not
-  look for — use the 3D model there.
+- **2D only, near a line angle or between differently arranged
+  structures** (since 2027-01-01; before, not said in the results): a line
+  angle of more than 5° within the profile's half width of the station, or a
+  span whose two structures carry the wires differently (a wire's place
+  relative to the others changes by more than 0.5 m), as the magnetic field
+  looks for them. The result says **NOT ON THE SAFE SIDE**, one note for each
+  of the two, with how many profiles and points and the worst place. What is
+  left out: the wires' bend and how they come together or apart along the
+  span; why it can be unsafe: the field comes out too low
+  ([how much](../theory/electric-field.md#the-2d-model)); what makes it safe:
+  the 3D model.
 - **2D only, on ground that rises across the line** (since 2027-01-01; before,
   not said in the results): where it rises by 5° or more from under the line to
   under an outer phase, the result says **NOT ON THE SAFE SIDE** with how many
