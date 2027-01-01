@@ -396,7 +396,14 @@ ohl lightning examples/lightning/shielded-line.ohl.json \
 ```
 
 It prints the notes and one line per phase, span, rule and case, the
-exposed first; `--csv` writes every field, `--json` the rows and every
+exposed first; `--csv` writes every field, its last column `status`:
+`exposed`, `covered`, or `not all checked` where the phase is covered but the
+run left something out (read its notes first; since 2027-01-01, built, in
+active development, not approved yet). A phase exposed by less than the digits
+show has more of them, here and in the window: 30.00002° with an outer angle of
+30°, never 30.000. Its r_max is found to 1 cm and can read up to 1 cm less than
+the rule's distance: the `status` and the depth, above 0, say that it is
+exposed. `--json` the rows and every
 cross-section. The ground: `--terrain` or `--surface`, else the
 project's surface of the checks, else the only one it keeps, else its
 point cloud's ground (`--lidar-ground`: that one whatever surfaces there

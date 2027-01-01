@@ -132,24 +132,25 @@ pub fn run(a: &LightningArgs) -> Result<Verdict, String> {
     );
     for r in &report.rows {
         let rule = &set.lightning_rules[r.rule];
-        let margin = match (rule.method, r.margin) {
-            (ohl_clearance::lightning::Method::Angle { .. }, Some(m)) => format!("{m:.1}°"),
-            (_, Some(m)) if m >= lightning::R_MAX => format!(">{:.0} m", lightning::R_MAX),
-            (_, Some(m)) => match r.current {
-                Some(i) => format!("{m:.1} m {i:.1} kA"),
-                None => format!("{m:.1} m"),
-            },
+        let text = lightning::margin_text(r, rule, 1);
+        let margin = match (rule.method, text) {
             (_, None) => "-".into(),
+            (ohl_clearance::lightning::Method::Angle { .. }, Some(m)) => format!("{m}°"),
+            _ if r.margin >= Some(lightning::R_MAX) => format!(">{:.0} m", lightning::R_MAX),
+            (_, Some(m)) => match r.current {
+                Some(i) => format!("{m} m {i:.1} kA"),
+                None => format!("{m} m"),
+            },
         };
         println!(
-            "{:<20} {:<14} {:<10} {:>4} {:<16} {:>9.1} {:>10.1} {:>9.1} {:>9} {}",
+            "{:<20} {:<14} {:<10} {:>4} {:<16} {:>9.1} {:>10} {:>9.1} {:>9} {}",
             rule.name,
             r.case,
             r.section,
             r.span + 1,
             r.phase,
             r.length,
-            r.exposed,
+            lightning::exposed_text(r.exposed, 1),
             r.worst_along,
             margin,
             if r.passes() { "covered" } else { "EXPOSED" }
@@ -159,14 +160,18 @@ pub fn run(a: &LightningArgs) -> Result<Verdict, String> {
     let failed = report.rows.iter().filter(|r| !r.passes()).count();
     let left_out = ohl_clearance::not_checked::left_out(&report.notes);
     println!(
-        "{} phases × spans × cases × rules checked, {failed} exposed, {exposed:.1} m of phase \
+        "{} phases × spans × cases × rules checked, {failed} exposed, {} m of phase \
          exposed{}",
         report.rows.len(),
+        lightning::exposed_text(exposed, 1),
         left_out_words(left_out)
     );
     if let Some(path) = &a.csv {
-        std::fs::write(path, lightning::csv(&report.rows, &set.lightning_rules))
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        std::fs::write(
+            path,
+            lightning::csv(&report.rows, &set.lightning_rules, &report.notes),
+        )
+        .map_err(|e| format!("{}: {e}", path.display()))?;
         println!("written: {}", path.display());
     }
     if let Some(path) = &a.json {

@@ -56,6 +56,9 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use ohl_clearance::lightning::{LightningRule, Method};
+use ohl_clearance::not_checked::left_out;
+use ohl_clearance::written::NOT_ALL_CHECKED;
+use ohl_document::limit::shown;
 use ohl_line::condition::Calculation;
 use serde::Serialize;
 
@@ -1206,9 +1209,35 @@ pub fn sort_rows(rows: &mut [Row]) {
     });
 }
 
-/// The rows as CSV.
-pub fn csv(rows: &[Row], rules: &[LightningRule]) -> String {
+/// A length exposed, m, with `digits` after the point; one above 0 never
+/// reads 0.
+pub fn exposed_text(length: f64, digits: usize) -> String {
+    shown(length, Some(0.0), digits)
+}
+
+/// The margin of `r` by its `rule` (none: covered from [`R_MIN`]) with
+/// `digits` after the point; of a phase exposed with as many more as show it
+/// beyond the rule's angle or striking distance.
+pub fn margin_text(r: &Row, rule: &LightningRule, digits: usize) -> Option<String> {
+    let m = r.margin?;
+    let allowed = match rule.method {
+        _ if r.passes() => None,
+        // (The largest angle needed is over the one that holds there: the
+        // larger of the two it is over, so that it reads as neither.)
+        Method::Angle { outer, inner } => ([outer, inner].into_iter())
+            .filter(|a| m > *a)
+            .reduce(f64::max),
+        Method::Sphere { distance, .. } => Some(distance.metres()),
+    };
+    Some(shown(m, allowed, digits))
+}
+
+/// The rows as CSV; `notes`: the run's. The last column is `exposed`,
+/// `covered`, or `not all checked` where nothing is exposed but the run left
+/// something out ([`left_out`]).
+pub fn csv(rows: &[Row], rules: &[LightningRule], notes: &[String]) -> String {
     use std::fmt::Write;
+    let all = left_out(notes) == 0;
     let mut out = String::from(
         "rule,method,case,section,span,from,to,phase,span_length_m,exposed_m,worst_along_m,worst_depth,margin,current_ka,status\n",
     );
@@ -1216,7 +1245,7 @@ pub fn csv(rows: &[Row], rules: &[LightningRule]) -> String {
         let rule = &rules[r.rule];
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},{},{},{:.2},{:.2},{:.2},{:.4},{},{},{}",
+            "{},{},{},{},{},{},{},{},{:.2},{},{:.2},{},{},{},{}",
             ohl_core::text::csv_field(&rule.name),
             rule.method.as_str(),
             ohl_core::text::csv_field(&r.case),
@@ -1226,12 +1255,16 @@ pub fn csv(rows: &[Row], rules: &[LightningRule]) -> String {
             ohl_core::text::csv_field(&r.to),
             ohl_core::text::csv_field(&r.phase),
             r.length,
-            r.exposed,
+            exposed_text(r.exposed, 2),
             r.worst_along,
-            r.worst_depth,
-            r.margin.map_or(String::new(), |m| format!("{m:.3}")),
+            shown(r.worst_depth, (!r.passes()).then_some(0.0), 4),
+            margin_text(r, rule, 3).unwrap_or_default(),
             r.current.map_or(String::new(), |c| format!("{c:.2}")),
-            if r.passes() { "covered" } else { "exposed" },
+            match r.passes() {
+                false => "exposed",
+                true if all => "covered",
+                true => NOT_ALL_CHECKED,
+            },
         );
     }
     out
@@ -1410,5 +1443,68 @@ mod tests {
         // Between them, the left wire's inner angle still covers.
         let q = wire(2.0, 25.0);
         assert!(angle_check(q, &shields, 30.0, 45.0).0 < 0.0);
+    }
+
+    /// A phase just exposed never reads as one at the rule's angle or 0 m; what
+    /// is covered is written as before, and is no pass where the run left
+    /// something out.
+    #[test]
+    fn a_phase_just_exposed_shows_it_in_the_csv() {
+        let mut rules = [
+            LightningRule::blank("angle"),
+            LightningRule::blank("sphere"),
+        ];
+        rules[0].method = Method::Angle {
+            outer: 30.0,
+            inner: 45.0,
+        };
+        rules[1].method = Method::Sphere {
+            distance: ohl_clearance::lightning::StrikingDistance::Typed(38.0),
+            ground_factor: 1.0,
+        };
+        let row = |rule: usize, exposed: f64, worst_depth: f64, margin: f64| Row {
+            rule,
+            case: "c".into(),
+            section: "S".into(),
+            span: 0,
+            from: "A".into(),
+            to: "B".into(),
+            phase: "L1".into(),
+            length: 300.0,
+            exposed,
+            worst_along: 150.0,
+            worst_depth,
+            margin: Some(margin),
+            current: None,
+            exposed_parts: Vec::new(),
+        };
+        let rows = [
+            row(0, 0.004, 0.000_02, 30.000_02),
+            row(0, 25.0, 0.000_02, 45.000_02),
+            row(1, 25.0, 0.000_02, 38.000_4),
+            row(1, 25.0, 1.5, 41.0),
+            row(0, 0.0, -0.000_02, 29.999_98),
+        ];
+        let end = |notes: &[String]| -> Vec<String> {
+            (csv(&rows, &rules, notes).lines().skip(1))
+                .map(|l| l.split(",L1,300.00,").nth(1).unwrap().to_owned())
+                .collect()
+        };
+        let mut want = vec![
+            "0.004,150.00,0.00002,30.00002,,exposed",
+            "25.00,150.00,0.00002,45.00002,,exposed",
+            "25.00,150.00,0.00002,38.0004,,exposed",
+            "25.00,150.00,1.5000,41.000,,exposed",
+            "0.00,150.00,-0.0000,30.000,,covered",
+        ];
+        assert_eq!(end(&[]), want);
+        want[4] = "0.00,150.00,-0.0000,30.000,,not all checked";
+        assert_eq!(
+            end(&["NOT CHECKED: section S2 is not solved".to_owned()]),
+            want
+        );
+        assert_eq!(exposed_text(0.4, 0), "0.4");
+        assert_eq!(margin_text(&rows[0], &rules[0], 1).unwrap(), "30.00002");
+        assert_eq!(margin_text(&rows[4], &rules[0], 1).unwrap(), "30.0");
     }
 }

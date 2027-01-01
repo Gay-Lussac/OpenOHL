@@ -2387,7 +2387,8 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   within half a step of the plane — `null` for a cut at the middle of a
   step; a `Row`'s `worst_along` may now be 0 or the span's length); its CSV `rule, method, case, section, span, from, to,
   phase, span_length_m, exposed_m, worst_along_m, worst_depth, margin,
-  current_ka, status`; `ohl lightning --json` writes the `Report`
+  current_ka, status` (2027-01-01: `exposed`, `covered` or `not all checked`);
+  `ohl lightning --json` writes the `Report`
   (2026-11-15: but not its `cuts_of`, the rule × case pair the `cuts`
   belong to — the last checked — kept for the window to say when a row's
   drawing is another pair's). The app keeps the window's rules in

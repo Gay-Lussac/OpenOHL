@@ -558,12 +558,13 @@ impl LightningWindow {
         let worst = report.report.rows.first();
         let text = match worst {
             Some(r) if !exposed.is_empty() => format!(
-                "✖ {} phase × span{} exposed, {total:.0} m in all — the longest {}: {:.0} m of \
+                "✖ {} phase × span{} exposed, {} m in all — the longest {}: {} m of \
                  {:.0} m ({}, rule {}, case {})",
                 exposed.len(),
                 if exposed.len() == 1 { "" } else { "s" },
+                engine::exposed_text(total, 0),
                 Cell::span(&r.section, r.span).text,
-                r.exposed,
+                engine::exposed_text(r.exposed, 0),
                 r.length,
                 r.phase,
                 report.rules[r.rule].name,
@@ -619,7 +620,7 @@ impl LightningWindow {
         .full_csv(
             "lightning.csv",
             "Every row with every field, as ohl lightning writes it",
-            || engine::csv(&report.report.rows, &report.rules),
+            || engine::csv(&report.report.rows, &report.rules, &report.report.notes),
         )
         .below(400.0)
         .ui(ui)
@@ -692,15 +693,16 @@ impl LightningWindow {
 /// A row's margin cell.
 fn margin_cell(rule: &LightningRule, r: &Row) -> check_ui::Cell {
     use check_ui::Cell;
+    let text = engine::margin_text(r, rule, 1).unwrap_or_default();
     match (rule.method, r.margin) {
-        (Method::Angle { .. }, Some(m)) => Cell::sorted(format!("{m:.1}°"), m),
+        (Method::Angle { .. }, Some(m)) => Cell::sorted(format!("{text}°"), m),
         (Method::Sphere { .. }, Some(m)) if m >= engine::R_MAX => {
             Cell::sorted(format!("> {:.0} m", engine::R_MAX), m)
         }
         (Method::Sphere { .. }, Some(m)) => Cell::sorted(
             match r.current {
-                Some(i) => format!("{m:.1} m ({i:.1} kA)"),
-                None => format!("{m:.1} m"),
+                Some(i) => format!("{text} m ({i:.1} kA)"),
+                None => format!("{text} m"),
             },
             m,
         ),
@@ -1253,7 +1255,7 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                     Cell::text(&r.phase),
                     Cell::text(&rule.name),
                     Cell::text(&r.case),
-                    Cell::num(Some(r.exposed), 1).bad(bad),
+                    Cell::sorted(engine::exposed_text(r.exposed, 1), r.exposed).bad(bad),
                     Cell::num(Some(r.length), 1),
                     Cell::num(Some(r.worst_along), 1),
                     margin_cell(rule, r),

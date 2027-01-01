@@ -8,6 +8,13 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (lightning shielding: the CSV file says where the run left something out)
+
+Built, in active development (not approved yet). [Guide](../user-guide/lightning-shielding.md#without-the-window). Nothing is computed otherwise, and no column is added or moved.
+
+- **The column `status`** of `ohl lightning --csv` and of the window's full report says `not all checked` instead of `covered` for a phase that is not exposed in a run that left something out, as in the files of the other checks.
+- **A phase just exposed** shows it: its length exposed never reads 0, its depth never 0.0000, and the angle it needs never the rule's. The file, the window and the command say the same. What is covered is written as before.
+
 ## 2027-01-01 (OHL-Structure and OHL-Foundations: a result over its limit never reads as the limit)
 
 Built, in active development (not approved yet). Guide: [usages](../user-guide/analyses.md#usage-digits), [foundations](../user-guide/foundations.md). No usage is computed otherwise, and what holds is written as before.
