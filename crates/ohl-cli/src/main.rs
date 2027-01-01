@@ -2766,7 +2766,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         let mut case_wires: Vec<Vec<clearance_run::CaseWires>> =
             groups.iter().map(|_| Vec::new()).collect();
         let mut envelope = ohl_clearance::Envelope::default();
-        // Sections not solved by a rule's own calculation.
+        // Sections not solved, by the line's calculation or a rule's own.
         let mut rules_not_solved: Vec<String> = Vec::new();
         let mut extras = ohl_line::export::ViewerExtras::default();
         let mut failed: solved::Failed = Vec::new();
@@ -2876,6 +2876,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 results,
                 (&mut failed, &mut beside),
             );
+            let sections_failed = failed.len() - before;
             let listed =
                 |s: &&ohl_line::solve::SectionShape| part.is_none_or(|p| p.section(&s.section));
             println!(
@@ -2885,10 +2886,32 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 if part.is_some() { " chosen" } else { "" }
             );
             let jumpers = print_jumpers(&line, part, jumper_results, (&mut failed, &mut beside));
-            if !own_wires && groups.contains(&None) {
-                for (id, e) in beside {
+            // What the clearances below miss for it (2027-01-01: the sections
+            // and jumpers checked too, before only those beside them).
+            let written = !all_rules.is_empty() || clearance_csv.is_some();
+            if written && !own_wires && groups.contains(&None) {
+                let (sections, jumpers) = failed[before..].split_at(sections_failed);
+                let of = |what: &'static str, key: &'static str, list: &[(String, String)]| {
+                    (list.iter())
+                        .map(|(id, e)| (format!("{key}{id}"), format!("{what} {id}"), e.clone()))
+                        .collect::<Vec<_>>()
+                };
+                let all = [
+                    of("section", "", sections),
+                    of("jumper", "jumper:", jumpers),
+                ]
+                .concat();
+                let (own, others): (Vec<_>, Vec<_>) =
+                    all.into_iter().partition(|(key, ..)| prepared.takes(key));
+                for (_, name, e) in own {
+                    rules_not_solved.push(format!("\"{}\": {name} not solved: {e}", case.name));
+                }
+                let others = (others.into_iter())
+                    .filter(|(key, ..)| prepared.reads(key))
+                    .map(|(_, name, e)| (name, e));
+                for (name, e) in others.chain(beside) {
                     rules_not_solved.push(format!(
-                        "\"{}\": {id}, to compare the wires chosen with: not solved: {e}",
+                        "\"{}\": {name}, to compare the wires chosen with: not solved: {e}",
                         case.name
                     ));
                 }

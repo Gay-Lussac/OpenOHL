@@ -392,8 +392,9 @@ fn the_internal_clearances_keep_the_worst_set() {
         ]);
         assert!(!err.contains("error:"), "{out}{err}");
         let table = std::fs::read_to_string(&csv).unwrap();
-        // By structure and part.
-        let of: std::collections::BTreeMap<(String, String), f64> = (table.lines().skip(1))
+        // By structure and part, without the rows of what is not checked.
+        let checked = (table.lines().skip(1)).filter(|l| !l.contains(",not checked,"));
+        let of: std::collections::BTreeMap<(String, String), f64> = checked
             .map(|l| {
                 let r: Vec<&str> = l.split(',').collect();
                 ((r[2].into(), r[3].into()), r[5].parse().unwrap())

@@ -61,7 +61,11 @@ fn ohl_internal_checks_the_structures_with_a_body() {
         "{text}"
     );
     let table = std::fs::read_to_string(&csv).unwrap();
-    let rows: Vec<&str> = table.lines().skip(1).collect();
+    // (Then a row for each structure and each note of what is not checked.)
+    let checked = |r: &&str| !r.contains(",not checked,");
+    let rows: Vec<&str> = table.lines().skip(1).filter(checked).collect();
+    let row = |r: &str| r.starts_with("not checked: ") && r.contains(",T1,");
+    assert!(table.lines().any(row), "{table}");
     assert!(!rows.is_empty(), "{text}");
     // Only the level-3 structures, the case the rule names.
     let at = |r: &str, s: &str| r.contains(&format!(",{s},"));
@@ -115,7 +119,7 @@ fn ohl_internal_checks_the_structures_with_a_body() {
     };
     let (said, high) = conditioned("high");
     assert!(!said.contains("no internal rule"), "{said}");
-    let high_rows: Vec<&str> = high.lines().skip(1).collect();
+    let high_rows: Vec<&str> = high.lines().skip(1).filter(checked).collect();
     assert_eq!(high_rows.len(), rows.len());
     assert!(
         high_rows
@@ -124,7 +128,9 @@ fn ohl_internal_checks_the_structures_with_a_body() {
         "{high}"
     );
     let (said, low) = conditioned("low");
-    assert_eq!(low.lines().count(), 1, "{low}");
+    assert_eq!(low.lines().filter(checked).count(), 1, "{low}");
+    let row = "not checked: no internal rule for Example 1 (insulation high)";
+    assert!(low.contains(row), "{low}");
     assert!(
         said.contains(
             "NOT CHECKED, NOT ON THE SAFE SIDE: no internal rule for Example 1 (insulation high)"
@@ -384,6 +390,7 @@ fn ohl_internal_measures_to_the_equipment() {
     // A row less far than before, to the box's surface; never one farther.
     let rows = |t: &str| -> std::collections::BTreeMap<String, (f64, String)> {
         (t.lines().skip(1))
+            .filter(|l| !l.contains(",not checked,"))
             .map(|l| {
                 let c: Vec<&str> = l.split(',').collect();
                 (

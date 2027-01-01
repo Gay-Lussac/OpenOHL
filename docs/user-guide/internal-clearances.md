@@ -443,6 +443,9 @@ ohl internal examples/synthetic-line/synthetic-line-typed.ohl.json \
   --rules my-internal-rules.ohlr --csv internal.csv
 ```
 
+The CSV has a row per part, case and structure, with *pass* or *fail* in `status`. Then, since 2027-01-01, a row with `status` *not checked* for each structure without a body and each
+note of something not checked (a section that does not solve, a rule whose weather case is not run), *not checked: …* with the reason in its first column. The table of the window is written the same way.
+
 With `--local`, or `local = true` under `[check]` in the rule file, it
 takes the structures' [local conditions](weather.md#local-conditions) as
 **Use local conditions** does. It does not apply the window's scope (said:

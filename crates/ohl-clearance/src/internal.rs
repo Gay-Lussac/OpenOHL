@@ -629,7 +629,9 @@ impl InternalReport {
         self.not_checked.len() + crate::not_checked::left_out(&self.notes)
     }
 
-    /// The results as CSV.
+    /// The results as CSV: a row each, then one (`status` "not checked") for
+    /// each structure not checked and for each note of something not checked,
+    /// with why in its first column (2027-01-01).
     pub fn csv(&self, rules: &[InternalRule]) -> String {
         use std::fmt::Write;
         let q = ohl_core::text::csv_field;
@@ -659,6 +661,18 @@ impl InternalReport {
                 r.on_member[1],
                 r.on_member[2],
                 q(r.under.as_ref().map_or("", |u| &u.words)),
+            );
+        }
+        let left_out = (self.not_checked.iter()).map(|(s, why)| (s.as_str(), why.as_str()));
+        let notes = (self.notes.iter()).filter(|n| ohl_document::is_open(n));
+        for (structure, why) in left_out.chain(notes.map(|n| ("", n.as_str()))) {
+            let why = (why.strip_prefix(crate::not_checked::MARK))
+                .map_or(why, |w| w.trim_start_matches(": "));
+            let _ = writeln!(
+                out,
+                "{},,{},,,,,,,not checked,,,,,,,",
+                q(&format!("not checked: {why}")),
+                q(structure),
             );
         }
         out

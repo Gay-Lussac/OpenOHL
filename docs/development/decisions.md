@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (a wire that does not solve: named in the written clearances)
+
+Built, in active development (not approved yet). [Guide](../user-guide/terrain.md). No calculation changes; the files have rows more, their columns stay.
+
+- **What was wrong:** `ohl line` printed a section or jumper that did not solve in a weather case and ended with an error, but the file of `--clearance-csv` and the list under
+  NOT ALL CHECKED said nothing of it. Who read the file alone took the wire as kept. `ohl internal --csv`, and the table written from the Internal clearances window, left out everything
+  not checked: wires that do not solve, and structures without a body.
+- **Now** each has its row, with the weather case, the section or jumper and the reason, and a line in the list. With routes chosen, those of the sections chosen and of those
+  compared with them. `ohl line` still ends with an error.
+- **Looked at, as it was:** `ohl zones` names them in its file, once over the cases. `ohl thermal` has a row for each section, its status *error*; the reason is printed only.
+
 ## 2027-01-01 (line parameters: a section not solved is NOT ALL CHECKED)
 
 Built, in active development (not approved yet). [Guide](../user-guide/line-parameters.md#line-parameters). No parameter is computed otherwise.

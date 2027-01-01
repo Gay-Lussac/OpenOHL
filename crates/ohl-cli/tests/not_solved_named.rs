@@ -245,6 +245,148 @@ fn the_written_results_name_the_section_not_solved() {
     }
 }
 
+/// The written clearances name the section and the jumper on it in every case
+/// (2027-01-01: those of `ohl line` and `ohl internal` left them out, and the
+/// list of what is not checked did too): a row each with as many columns as
+/// the others, and a place in the list.
+#[test]
+fn the_written_clearances_name_the_wire_not_solved() {
+    let (dir, line) = bad_line("clearances");
+    let rules = dir.join("r.ohlr");
+    let text_of = |rule: &str| {
+        format!("format = \"ohl-clearance-rules\"\nversion = 1\nname = \"Invented\"\n\n{rule}")
+    };
+    let ground = "[[rule]]\nname = \"Ground\"\ntarget = \"ground\"\nvertical = \"3 m\"\n";
+    std::fs::write(&rules, text_of(ground)).unwrap();
+    let rules = rules.display().to_string();
+    let written = |args: &[&str], csv: &str| -> (Option<i32>, String, Vec<String>) {
+        let file = dir.join(format!("{}.csv", args[0]));
+        std::fs::remove_file(&file).ok();
+        let out = file.display().to_string();
+        let shipped = [
+            root().join("libraries/cables").display().to_string(),
+            example("weather-cases.ohlwc").display().to_string(),
+        ];
+        let given = [
+            "--library",
+            &shipped[0],
+            "--weather",
+            &shipped[1],
+            csv,
+            &out,
+        ];
+        let ran = ohl(&[args, &given].concat());
+        let said = text(&ran);
+        let table = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{e}: {said}"));
+        (
+            ran.status.code(),
+            said,
+            table.lines().map(str::to_owned).collect(),
+        )
+    };
+    let columns = |row: &str| {
+        let mut quoted = false;
+        row.chars()
+            .filter(|c| {
+                quoted ^= *c == '"';
+                *c == ',' && !quoted
+            })
+            .count()
+    };
+    let survey = example("synthetic-survey.csv").display().to_string();
+    let of_wires = ["--terrain", &survey, "--rules", &rules];
+    for scope in [&[][..], &["--clearance-route", "main"]] {
+        let args = [&["line", &line][..], &of_wires, scope].concat();
+        let (code, said, rows) = written(&args, "--clearance-csv");
+        // (As before: an error, a section it was to solve did not.)
+        assert_eq!(code, Some(2), "{said}");
+        assert!(
+            said.contains("\nNOT ALL CHECKED: 10 more not checked"),
+            "{said}"
+        );
+        for case in [
+            "everyday",
+            "max temperature",
+            "glaze ice",
+            "rime ice + wind",
+            "high wind",
+        ] {
+            for wire in ["section S1".to_owned(), format!("jumper {JUMPER}")] {
+                let why = format!("\"{case}\": {wire} not solved: ");
+                let listed = |l: &&str| {
+                    l.starts_with("  NOT CHECKED, NOT ON THE SAFE SIDE: ")
+                        && l.contains(&why)
+                        // (Under ice its solve ends at another step.)
+                        && l.contains("rolling")
+                };
+                assert_eq!(said.lines().filter(listed).count(), 1, "{why} {said}");
+                let why = why.replace('"', "\"\"");
+                let of = |r: &&String| r.starts_with("not checked,,") && r.contains(&why);
+                let found: Vec<&String> = rows.iter().filter(of).collect();
+                assert_eq!(found.len(), 1, "{why}: {rows:?}");
+                assert_eq!(columns(found[0]), columns(&rows[0]), "{}", found[0]);
+            }
+        }
+    }
+    // Without a rule too, where the lowest ground clearances are written.
+    let (_, said, rows) = written(&["line", &line, "--terrain", &survey], "--clearance-csv");
+    let of = |r: &&String| r.starts_with("not checked,,") && r.contains("section S1 not solved: ");
+    assert_eq!(rows.iter().filter(of).count(), 5, "{said}");
+
+    // (Once over the cases, as `ohl zones` says it.)
+    let (_, said, rows) = written(&[&["zones", &line][..], &of_wires].concat(), "--csv");
+    for wire in ["S1", JUMPER] {
+        let of = |r: &&String| r.starts_with("not checked,") && r.contains(wire) && r.contains(WHY);
+        assert!(rows.iter().any(|r| of(&r)), "{wire}: {rows:?} {said}");
+    }
+
+    // Inside the pylons: what the notes say is not checked, and the
+    // structures without a body.
+    let internal = "[[internal_rule]]\nname = \"invented 0.5 m\"\ncases = [\"everyday\"]\n\
+                    distance = \"0.5 m\"\n";
+    let inside = dir.join("i.ohlr");
+    std::fs::write(&inside, text_of(internal)).unwrap();
+    let inside = inside.display().to_string();
+    let typed = std::fs::read_to_string(example("synthetic-line-typed.ohl.json")).unwrap();
+    let mut typed: serde_json::Value = serde_json::from_str(&typed).unwrap();
+    typed["sections"][0]["stringing"]["horizontal_tension"] = 100.0.into();
+    std::fs::write(&line, typed.to_string()).unwrap();
+    let types = example("Structures").display().to_string();
+    let args = [
+        "internal",
+        &line,
+        "--structures",
+        &types,
+        "--rules",
+        &inside,
+    ];
+    let (_, said, rows) = written(&args, "--csv");
+    for (why, structure) in [
+        ("\"\"everyday\"\": section S1 not solved: ".to_owned(), ""),
+        (
+            format!("\"\"everyday\"\": jumper {JUMPER} not solved: "),
+            "",
+        ),
+        (String::new(), ",T1,"),
+    ] {
+        let of = |r: &&String| {
+            let head = ["not checked: ", "\"not checked: "];
+            head.iter().any(|h| r.starts_with(h))
+                && r.contains(&why)
+                && r.contains(structure)
+                && r.contains(",not checked,")
+        };
+        let found: Vec<&String> = rows.iter().filter(of).collect();
+        assert!(!found.is_empty(), "{why}{structure}: {rows:?} {said}");
+        for r in found {
+            assert_eq!(columns(r), columns(&rows[0]), "{r}");
+        }
+    }
+    let marked = said.matches("NOT CHECKED, NOT ON THE SAFE SIDE: ").count();
+    let not = rows.iter().filter(|r| r.contains("not checked: ")).count();
+    assert_eq!(not, marked, "{rows:?} {said}");
+}
+
 /// `ohl report summary` prints what the solve of the wires leaves out, each
 /// note once, as they stand on its page.
 #[test]
