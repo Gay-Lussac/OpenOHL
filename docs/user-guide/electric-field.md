@@ -502,6 +502,12 @@ unsafe and what makes it safe:
   of each, or take a weather case they are solved in), then run again.
   Every wire that has a solution is in the field, whatever routes are
   [worked on](working-on.md#the-calculations).
+- **A wire at or below the ground** (marked since 2027-01-01; before, a plain
+  note, and only by the wire's mean height in its span): **NOT ALL CHECKED**,
+  each wire once. What is left out: its charge, in the span's stretches or the
+  2D profile where it lies in the ground; why it can be unsafe: the field near
+  it is too low; what makes it safe: the wire clear of the ground, or a terrain
+  surface that is right there.
 - **Routes with parameters of their own**: the field is computed again
   under each set of the routes and the largest kept per span, cut and
   volume; where routes of different electrical settings both reach a span,

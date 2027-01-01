@@ -892,6 +892,26 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("No surface gradient: the wires lie at the ground or under it"),
     ),
     (
+        "lies at or below the ground there or at a part",
+        Some(About::Ground),
+        Some("Wires at or below the ground are left out of the field"),
+    ),
+    (
+        "lies at or below the ground at its mean height",
+        Some(About::Ground),
+        Some("Wires at or below the ground are left out of the line parameters"),
+    ),
+    (
+        "without all its phases left out",
+        Some(About::Wires),
+        Some("The circuit's totals are short of the spans without all its phases"),
+    ),
+    (
+        "have no charges there, their potential coefficients singular",
+        Some(About::Wires),
+        Some("Spans without charges are missing from the field"),
+    ),
+    (
         "2D on ground that rises across the line",
         Some(About::Ground),
         Some("The 2D method takes ground that rises across the line level: the field is too low"),

@@ -403,8 +403,7 @@ core staying independent of them.
   sag), the line's own wires; the soil resistivity as a line setting (one
   value, 100 Ω·m assumed when not given, said). Not yet: other lines'
   wires (an empty extension point), soil resistivity along the route, the
-  terrain under the spans (straight between the feet), the plugin
-  extension point (with step 6).
+  plugin extension point (with step 6).
 - **Operating data per system**: voltage (rated, highest), current per
   circuit (given, from the load flow, or the thermal rating's ampacity),
   phase sequence and transposition along the line.
@@ -423,7 +422,9 @@ core staying independent of them.
    values ideally transposed and the coupling as built, zero sequence
    coupling between circuits on the same spans, transpositions along the
    line in the totals. Not yet: parallel lines elsewhere, a transposition
-   plan, soil along the route. The draft: per circuit and section, from the
+   plan, soil along the route, and the zero sequence mutual **capacitance**
+   between circuits (a dash since 2027-01-01; the phase matrix it comes from
+   is there: to build when it is needed). The draft: per circuit and section, from the
    cross-sections (mean height in the span, or several stations
    averaged): series impedance with earth return (Carson, or its complex
    depth approximation) and the earth wires reduced out, as phase

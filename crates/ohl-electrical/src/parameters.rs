@@ -106,7 +106,9 @@ pub(crate) fn wire_of(w: &CrossWire, notes: &mut Vec<String>) -> Option<Wire> {
     }
     if w.height <= radius {
         notes.push(format!(
-            "section {} span {}: at or below the ground ({:.2} m), left out",
+            "NOT ALL CHECKED: {} span {} ({:.2} m) lies at or below the ground at its mean height \
+             and is left out: the matrices of the span are without it. Safe: the wire clear of \
+             the ground, or a terrain surface that is right there",
             w.section,
             w.span + 1,
             w.height
@@ -592,7 +594,8 @@ pub fn line_parameters(
         }
         if incomplete > 0 {
             notes.push(format!(
-                "{}: {incomplete} span(s) without all its phases left out (see the notes on its wires); its totals are short of them",
+                "NOT ALL CHECKED: {}: {incomplete} span(s) without all its phases left out (see the \
+                 notes on its wires): its totals are short of them. Safe: what those notes ask for",
                 key.label()
             ));
         }

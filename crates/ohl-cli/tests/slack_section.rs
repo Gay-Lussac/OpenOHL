@@ -148,7 +148,10 @@ fn its_field_its_shielding_and_its_ice_jump_are_not_checked() {
         let [(slack, named), (simplified, none)] = both(&dir, file, &args);
         assert_eq!(slack, status, "{name}: {named}");
         assert!(named.contains("Simplified (equal H) solves it"), "{name}");
-        assert_eq!((simplified, none.as_str()), (0, ""), "{name}");
+        // (So slack, its wire lies in the ground: no charge there, not all
+        // checked either.)
+        let then = if name == "electric" { 3 } else { 0 };
+        assert_eq!((simplified, none.as_str()), (then, ""), "{name}");
     }
 }
 

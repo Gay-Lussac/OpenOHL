@@ -786,7 +786,9 @@ pub(crate) fn cross_section_charges(
         let r = 0.5 * w.wire.diameter;
         if w.height <= r {
             notes.push(format!(
-                "section {} span {}: at or below the ground, left out of the charges",
+                "NOT ALL CHECKED: {} span {} lies at or below the ground there or at a part of the \
+                 span, and has no charge there: the field is without it, too low near it. Safe: \
+                 the wire clear of the ground, or a terrain surface that is right there",
                 w.section,
                 w.span + 1
             ));
@@ -824,7 +826,9 @@ pub(crate) fn cross_section_charges(
             .collect();
         let Some(q) = charges(&wires, &v) else {
             notes.push(format!(
-                "span {}–{}: the potential coefficients are singular; no charges",
+                "NOT ALL CHECKED: the wires of {}–{} have no charges there, their potential \
+                 coefficients singular (wires overlapping?): the field is without them, too low near them. \
+                 Safe: these wires corrected",
                 cs.station.from, cs.station.to
             ));
             return Vec::new();
@@ -878,19 +882,21 @@ fn stretch_charges(
     spans: &[cross_section::LineSpan],
     voltages: &[CircuitVoltage],
     n: usize,
+    notes: &mut Vec<String>,
 ) -> StretchCharges {
     // Each span's stretches on all cores (some 0.1 s a span of a long
     // line: its wires placed at each stretch's middle).
     let one = |i: usize| {
         let span = &spans[i];
         let mut out: Vec<StretchCharge> = Vec::new();
+        let mut without = Vec::new();
         for k in 0..n {
             let fraction = (k as f64 + 0.5) / n as f64;
             let Ok(cs) = cross_section::cross_section(src, span, StationAt::Fraction(fraction))
             else {
                 continue;
             };
-            let per_f = cross_section_charges(&cs, voltages, &mut BTreeMap::new(), &mut Vec::new());
+            let per_f = cross_section_charges(&cs, voltages, &mut BTreeMap::new(), &mut without);
             for (w, wire) in cs.wires.iter().enumerate() {
                 out.push((
                     (wire.section.clone(), wire.span),
@@ -899,10 +905,10 @@ fn stretch_charges(
                 ));
             }
         }
-        (i, out)
+        (i, out, without)
     };
     let next = std::sync::atomic::AtomicUsize::new(0);
-    let parts: Vec<_> = std::thread::scope(|scope| {
+    let mut parts: Vec<_> = std::thread::scope(|scope| {
         let handles: Vec<_> = (0..field_views::threads())
             .map(|_| {
                 scope.spawn(|| {
@@ -924,7 +930,10 @@ fn stretch_charges(
             .collect()
     });
     let mut out = StretchCharges::new();
-    for (i, list) in parts {
+    // (In the order of the spans, whichever core was first.)
+    parts.sort_by_key(|p| p.0);
+    for (i, list, without) in parts {
+        notes.extend(without);
         for (key, k, q) in list {
             let e = out.entry(key).or_insert_with(|| (i, vec![Vec::new(); n]));
             e.1[k] = q;
@@ -1126,6 +1135,10 @@ pub fn run_keeping(
              floor's tiles, there straight between the structures' feet and level across the line"
         ));
     }
+    // A wire without a charge is found in every cross-section it lies in the
+    // ground at: said once.
+    let mut seen = std::collections::BTreeSet::new();
+    field.notes.retain(|n| seen.insert(n.clone()));
     let (higher, width) = HIGHER_GROUND;
     let note = (asked.straight(higher, width)).or_else(|| asked.note(higher, width));
     field.notes.extend(note);
@@ -1231,7 +1244,8 @@ fn run_on(
         );
     }
     let model3d = (settings.model == Model::ThreeD).then(|| {
-        let stretches = stretch_charges(src, &spans, &settings.voltages, settings.stretches.max(1));
+        let n = settings.stretches.max(1);
+        let stretches = stretch_charges(src, &spans, &settings.voltages, n, &mut notes);
         build_3d(src, &charges, &stretches, &axes, settings, &mut notes)
     });
     if let Some(m) = &model3d {
@@ -1449,7 +1463,7 @@ fn run_on(
                 let cs =
                     cross_section::cross_section(src, span, StationAt::Fraction(t / axis.length))?;
                 rises(axis, t, &cs, format!("{}–{} {t:.1} m", span.from, span.to));
-                let lines = own_charges_2d(&cs, &settings.voltages);
+                let lines = own_charges_2d(&cs, &settings.voltages, &mut notes);
                 let g0 = cs.ground.elevation;
                 if let Some(pr) = progress {
                     pr.done.fetch_add(offsets.len(), Ordering::Relaxed);
@@ -1595,7 +1609,7 @@ fn run_on(
                 )?;
                 rises(a, t, &cs, format!("point {}", gp.name));
                 field_2d(
-                    &own_charges_2d(&cs, &settings.voltages),
+                    &own_charges_2d(&cs, &settings.voltages, &mut notes),
                     -s,
                     z - cs.ground.elevation,
                 )
@@ -2630,8 +2644,12 @@ type LineCharge = (f64, f64, Vec<(f64, C)>);
 /// cross-section read the field 3–4 % low where the wires hang lowest):
 /// \\( q = P^{-1} V \\) of this cross-section, the bundle's charge shared by
 /// its subconductors.
-fn own_charges_2d(cs: &CrossSection, voltages: &[CircuitVoltage]) -> Vec<LineCharge> {
-    let per_f = cross_section_charges(cs, voltages, &mut BTreeMap::new(), &mut Vec::new());
+fn own_charges_2d(
+    cs: &CrossSection,
+    voltages: &[CircuitVoltage],
+    notes: &mut Vec<String>,
+) -> Vec<LineCharge> {
+    let per_f = cross_section_charges(cs, voltages, &mut BTreeMap::new(), notes);
     cs.wires
         .iter()
         .enumerate()

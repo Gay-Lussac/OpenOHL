@@ -43,8 +43,8 @@ changes](#shunt-capacitance)). The window takes the surface of the
 checks or another one chosen, the command line `--terrain`, else the
 project's surface or the ground of its point cloud. Over a
 valley the straight line between the feet can lie above the wires: those
-wires are then left out of the span, said, and the circuit's totals are
-short of the span (said).
+wires are then left out of the span and the circuit's totals are short of
+the span, both said, **NOT ALL CHECKED**.
 
 The record (`CrossSection`, see the [data model](../development/data-model.md#cross-sections-and-line-parameters-ohl-electrical-derived))
 holds per wire its section and span, offset, height, elevation, bundle

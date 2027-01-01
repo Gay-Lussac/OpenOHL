@@ -160,7 +160,7 @@ point cloud within 60 m of the spans (`--lidar-ground`: that one whatever
 surfaces there are). Where there is none of these, and for a line file, the
 ground is straight between the structures' feet (a warning), which over a
 valley lies above the wires: such a span's wires are left out, said in
-the notes, and the circuit's totals are short of it (the note says so
+the notes, and the circuit's totals are short of it, both **NOT ALL CHECKED** since 2027-01-01 (the note says so
 too). `--section` keeps only the stretches holding those sections;
 `--matrices` prints each circuit's phase matrices per km (R + jX, and C
 in nF/km); `--cross-sections` every span's wires (offset to the right of

@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (wires at or below the ground: not all checked)
+
+Built, in active development (not approved yet). Guide: [electric field](../user-guide/electric-field.md#what-is-conservative-and-what-is-not), [line
+parameters](../user-guide/line-parameters.md#without-the-window). No value and no file format changes.
+
+- **A wire left out because it lies at or below the ground is NOT ALL CHECKED**, in the electric field (it has no charge: the field is too low near it) and in the line parameters (the circuit's
+  totals are short of the span, which is marked too). Both were plain notes among others. So is a span whose charges cannot be solved.
+- **The electric field looks for it in every stretch and every 2D profile.** Before, only by the wire's mean height in its span: over a ridge a wire lost its charge at a part of the span
+  and nothing said so.
+- **`ohl electrical electric` with a limit ends with exit status 3** (not everything checked) where a wire lies in the ground, and its verdict says NOT ALL CHECKED, as the window's does; before,
+  it could end with 0.
+- **The surface gradient** gives no value at all at such a cross-section, NOT CHECKED, since the same day: nothing to add there.
+
 ## 2027-01-01 (2D electric field on ground that rises across the line)
 
 Built, in active development (not approved yet). [Theory](../theory/electric-field.md#the-2d-model). No field value and no file format changes; the Markt–Mengele column does on sloping ground.

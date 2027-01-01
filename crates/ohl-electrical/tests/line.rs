@@ -519,3 +519,32 @@ fn the_ground_counts_for_the_capacitances() {
         assert!(more(p[1], p0[1]).abs() < 0.01 && more(z[1], z0[1]).abs() < 0.2);
     }
 }
+
+/// A phase in the ground is left out, and the circuit's totals with its span:
+/// both NOT ALL CHECKED (2027-01-01; before, plain notes).
+#[test]
+fn a_circuit_short_of_a_span_is_said() {
+    let (line, library) = example();
+    let solved = shapes(&line, &library, 40.0);
+    let at = Temperature::from_celsius(40.0);
+    let feet = ohl_electrical::electric::feet_ground(&line);
+    // The ground of the first span above its lowest wires.
+    let ground = |x: f64, y: f64| Some(feet(x, y) + if x < 300.0 { 19.0 } else { 0.0 });
+    let p = ohl_electrical::run(&line, &library, &solved, at, Some(&ground));
+    let said = |start: &str| p.notes.iter().filter(|n| n.starts_with(start)).count();
+    for s in ["NL1", "SL1"] {
+        assert_eq!(
+            said(&format!("NOT ALL CHECKED: {s} span 1 (")),
+            1,
+            "{:?}",
+            p.notes
+        );
+    }
+    for c in ["North", "South"] {
+        let start = format!("NOT ALL CHECKED: {c}: 1 span(s) without all its phases");
+        assert_eq!(said(&start), 1, "{:?}", p.notes);
+    }
+    for c in &p.circuits {
+        assert!((c.total.length - 300.0).abs() < 1e-9);
+    }
+}

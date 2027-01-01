@@ -147,3 +147,61 @@ fn a_given_point_with_its_elevation_needs_no_ground() {
         assert_eq!(said, z.is_none(), "{:?}", b.notes);
     }
 }
+
+/// A wire in the ground at a part of its span only, its mean height above it,
+/// has no charge there: said, NOT ALL CHECKED, once for the wire, in 3D (its
+/// stretches) and in 2D (the profile there); not where every wire is clear
+/// (2027-01-01; before, only by its mean height, in a plain note).
+#[test]
+fn a_wire_in_the_ground_at_a_part_of_its_span_is_said() {
+    let (line, library) = example();
+    let at = Temperature::from_celsius(40.0);
+    let case = ohl_weather::WeatherCase::still("still", at);
+    let shapes: Vec<_> = ohl_line::solve::solve_line(&line, &library, &case)
+        .into_iter()
+        .map(Result::unwrap)
+        .collect();
+    let feet = electric::feet_ground(&line);
+    // A ridge across the line at the middle of T1–T2, over the lowest wires.
+    let ridge = |x: f64, y: f64| {
+        let up = 20.0 * (1.0 - (x - 150.0).abs() / 30.0).max(0.0);
+        Some(feet(x, y) + up)
+    };
+    let level = |x: f64, y: f64| Some(feet(x, y));
+    let notes = |ground: Ground<'_>, model: magnetic::Model| {
+        let src = Sources {
+            line: &line,
+            library: &library,
+            shapes: &shapes,
+            temperature: at,
+            ground: Some(ground),
+            jumpers: &[],
+        };
+        let settings = electric::Settings {
+            model,
+            stations: vec![StationSpec {
+                from: "T1".into(),
+                to: "T2".into(),
+                fraction: Some(0.5),
+            }],
+            ground_model: electric::GroundModel::Plane,
+            ..Default::default()
+        };
+        electric::run(&src, &settings, None).unwrap().notes
+    };
+    for model in [magnetic::Model::TwoD, magnetic::Model::ThreeD] {
+        let of = |notes: Vec<String>| {
+            let of = notes
+                .into_iter()
+                .filter(|n| n.contains("lies at or below the ground"));
+            of.collect::<Vec<_>>()
+        };
+        assert!(of(notes(&level, model)).is_empty());
+        let said = of(notes(&ridge, model));
+        for s in ["NL1", "SL1"] {
+            let start = format!("NOT ALL CHECKED: {s} span 1 ");
+            let n = said.iter().filter(|n| n.starts_with(&start)).count();
+            assert_eq!(n, 1, "{said:?}");
+        }
+    }
+}
