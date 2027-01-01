@@ -447,7 +447,7 @@ part ordered and dismantled, the most material, never less — and said.
 |---|---|---|
 | **new** | only in the line worked on | ordered |
 | **removed** | only in the line compared with | dismantled |
-| **type changed** | in both, another type or extension (also when moved; said) | the old ones dismantled, the new ones ordered — none re-used: a changed type is a new structure |
+| **type changed** | in both, another type or extension, or [another release of the type](#routes-on-a-library-release-of-their-own) (also when moved; said) | the old ones dismantled, the new ones ordered — none re-used: a changed type is a new structure |
 | **moved** | in both, the same type and extension, further apart than the place tolerance or turned by more than the angle tolerance | those both lines give **re-used** (taken down and put up again at the new place); more ordered, fewer dismantled |
 | **existing** | in both, the same type and extension at the same place | those both lines give **kept**; more ordered (e.g. insulator sets added), fewer dismantled |
 
@@ -480,7 +480,21 @@ with took from the line worked on, and the notes. A line or tag that cannot
 be read (deleted, its structure types not read) is said in the error colour
 (*Not compared: …*) and no difference is shown.
 
-**Routes on a library release of their own:** a branch is read with the releases
+#### Routes on a library release of their own
+
+A structure is compared as the version it is counted as. A release taken by its
+route in one of the two lines is a **type changed**, from one version to the
+other (*type-02 ➡ type-02__3f9a61c2*): the old parts dismantled, the new ones
+ordered (since 2027-01-01; built, in active development, not approved yet).
+
+- **Nothing is said** where the parts library lists both versions with the same
+  parts.
+- **A version the parts library does not list** is counted with the parts of the
+  type, in a red note. It is not known to have the same parts, so the type reads
+  as changed. To see only what differs, list the version in the parts library
+  (`[[structure_type]]`, `type = "type-02__3f9a61c2"`).
+
+A branch is read with the releases
 its own routes hold, a tag with those its routes held then (*built 2026-12-31,
 in active development, not approved yet*). A tag made by a version before that
 does not keep them: its routes are read with the releases they hold now, and

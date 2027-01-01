@@ -1971,7 +1971,9 @@ matched_by?, moved_m?, turned_deg?, before?, after?, routes }` (the
 planned line's in its order, then the removed ones), `StatusRow {
 structure, compared?, status, action, routes, source, via, part,
 description, unit, quantity, mass_kg?, missing }` (per structure: the
-rows keyed by (`source_key`, `via`, `part`) of both bills; new → order,
+rows keyed by (`source_key`, `via`, `part`) of both bills; the type is the
+version the structure is counted as, `PartsBill::types`: another version is
+another type unless both are listed with the same parts; new → order,
 removed → dismantle, type changed → old dismantled + new ordered, moved
 → common re-used, existing → common kept, the rest ordered or
 dismantled), `ActionTotal { action, part, description, unit, quantity,

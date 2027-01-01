@@ -23,6 +23,13 @@
 //! extension, more than the tolerance away or turned by more than
 //! [`Tolerance::angle_deg`]), else *existing*.
 //!
+//! On routes with library sets of their own a structure's type is the version
+//! it is counted as ([`crate::versions`]): another version is another type.
+//! Not where the parts libraries say what both versions are built from and it
+//! is the same: then nothing is said. Where one of them does not have a version
+//! of its own entry (counted with the model's parts) the two are not known to
+//! be the same, and the type is changed.
+//!
 //! **What is done with each part** ([`Action`]), per structure and per
 //! row of its bill (its source without the count, the assemblies it came
 //! through, the part): a new structure's parts are ordered, a removed
@@ -102,7 +109,7 @@ pub enum Status {
     Existing,
     /// In both, the same type and extension, at another place or turned.
     Moved,
-    /// In both, another type or extension (perhaps also moved).
+    /// In both, another type, version of it or extension (perhaps also moved).
     TypeChanged,
     /// Only in the compared line: taken down.
     Removed,
@@ -216,7 +223,9 @@ pub struct StructureStatus {
     /// How far it turned, degrees (matched; −180 to 180).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub turned_deg: Option<f64>,
-    /// Its type and extension in the compared line (`type-02 +3`).
+    /// Its type and extension in the compared line (`type-02 +3`; the version
+    /// of the type it is counted as; as [`Self::after`] where the two versions
+    /// are built from the same parts).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub before: Option<String>,
     /// Its type and extension in the planned line.
@@ -344,12 +353,57 @@ pub struct DifferenceBill {
     keys: BTreeMap<String, BTreeMap<String, String>>,
 }
 
-/// A structure's type and extension in words; none: no type.
-fn kind(t: &Option<String>, e: &Option<String>) -> Option<String> {
-    match (t, e) {
-        (Some(t), Some(e)) => Some(format!("{t} {e}")),
-        (Some(t), None) => Some(t.clone()),
-        (None, _) => None,
+/// The type of `s` as it is counted in `bill` (its version's id) and its
+/// extension, in words; none: no type.
+fn kind(bill: &PartsBill, s: &ohl_line::Structure) -> Option<String> {
+    let t = (bill.types.get(&s.id).map(|t| &t.id)).or(s.structure_type.as_ref())?;
+    Some(match &s.extension {
+        Some(e) => format!("{t} {e}"),
+        None => t.clone(),
+    })
+}
+
+/// How the types of a structure in the two lines compare.
+#[derive(Clone, Copy, PartialEq)]
+enum Types {
+    /// The same type or version, and the same extension.
+    Same,
+    /// Two versions of one type, known to be built from the same parts.
+    SameParts,
+    /// Another type, extension or version.
+    Other,
+}
+
+/// How the type of `s` in the bill `a` (its rows `rows_a`) compares with that of
+/// `o` in `b`.
+fn types(
+    (s, a, rows_a): (&ohl_line::Structure, &PartsBill, &[&PartRow]),
+    (o, b, rows_b): (&ohl_line::Structure, &PartsBill, &[&PartRow]),
+) -> Types {
+    if (&s.structure_type, &s.extension) != (&o.structure_type, &o.extension) {
+        return Types::Other;
+    }
+    let (Some(x), Some(y)) = (a.types.get(&s.id), b.types.get(&o.id)) else {
+        return Types::Same;
+    };
+    if x.id == y.id {
+        return Types::Same;
+    }
+    // (The type's own parts, not its strings': those are compared row by row.)
+    let own = |rows: &[&PartRow]| -> BTreeMap<(String, Vec<String>, String), f64> {
+        let of_type: Vec<&PartRow> = (rows.iter().copied())
+            .filter(|r| r.source_key.starts_with("structure type "))
+            .collect();
+        (keyed(&of_type).into_iter())
+            .map(|((source, via, part), q, _)| ((source.into(), via.into(), part.into()), q))
+            .collect()
+    };
+    let (p, q) = (own(rows_a), own(rows_b));
+    let same = p.len() == q.len()
+        && (p.iter()).all(|(k, n)| q.get(k).is_some_and(|m| (n - m).abs() <= NOTHING));
+    match x.parts_known && y.parts_known && same {
+        true => Types::SameParts,
+        false => Types::Other,
     }
 }
 
@@ -554,7 +608,7 @@ pub fn difference(
     for (k, s) in planned.structures.iter().enumerate() {
         let our_rows = ours.get(s.id.as_str()).unwrap_or(&empty);
         let routes = routes.get(&s.id).cloned().unwrap_or_default();
-        let after = kind(&s.structure_type, &s.extension);
+        let after = kind(planned_bill, s);
         let Some(&(c, how)) = of_planned.get(&k) else {
             let st = StructureStatus {
                 structure: s.id.clone(),
@@ -576,8 +630,14 @@ pub fn difference(
         let o = &compared.structures[c];
         let moved = apart(s, o);
         let turn = turned(s.orientation_deg, o.orientation_deg);
-        let before = kind(&o.structure_type, &o.extension);
-        let status = if (&s.structure_type, &s.extension) != (&o.structure_type, &o.extension) {
+        let their_rows = theirs.get(o.id.as_str()).unwrap_or(&empty);
+        let types = types((s, planned_bill, our_rows), (o, compared_bill, their_rows));
+        // (Two versions of the same parts: nothing is said of them.)
+        let before = match types {
+            Types::SameParts => after.clone(),
+            _ => kind(compared_bill, o),
+        };
+        let status = if types == Types::Other {
             Status::TypeChanged
         } else if moved > tol.place_m || turn.abs() > tol.angle_deg {
             Status::Moved
@@ -605,7 +665,6 @@ pub fn difference(
                 ),
             });
         }
-        let their_rows = theirs.get(o.id.as_str()).unwrap_or(&empty);
         if status == Status::TypeChanged {
             for r in their_rows {
                 push(&mut rows, &st, Action::Dismantle, r, r.quantity);
@@ -657,7 +716,7 @@ pub fn difference(
             matched_by: None,
             moved_m: None,
             turned_deg: None,
-            before: kind(&o.structure_type, &o.extension),
+            before: kind(compared_bill, o),
             after: None,
             routes: their_routes.get(&o.id).cloned().unwrap_or_default(),
         };

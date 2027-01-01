@@ -369,16 +369,26 @@ fn the_parts_window_compares_with_a_tag_as_its_routes_read_it() {
         note.contains("tag issued") && !note.contains("library release"),
         "{note}"
     );
-    // With the branch: the string more is to order (its four parts), and
-    // nothing else.
+    // With the branch: T6 of another release, whose own parts the library does
+    // not list: another type, taken down and ordered whole, with the four
+    // parts of the string more. Nothing else.
     r.parts.against = Some("variant".into());
     r.parts.open(&r.model);
     let d = r.parts.shown_difference().expect("compared");
     let changed: Vec<_> = (d.totals.iter())
         .filter(|t| matches!(t.action, Action::Order | Action::Dismantle))
-        .map(|t| (t.action, t.quantity))
+        .map(|t| (t.action, t.quantity, t.structures.join(" ")))
         .collect();
-    assert_eq!(changed, [(Action::Order, 1.0); 4], "{d:?}");
+    let t6 = d.structures.iter().find(|s| s.structure == "T6").unwrap();
+    let words = "type changed: type-05__fedcba987654 ➡ type-05__0123456789ab";
+    assert_eq!(t6.words(d.tolerance), words);
+    assert!((d.structures.iter()).all(|s| s.structure == "T6" || s.status == Status::Existing));
+    assert!(changed.iter().all(|(_, _, s)| s == "T6"), "{changed:?}");
+    let of = |action| {
+        let n = changed.iter().filter(|(a, ..)| *a == action);
+        n.map(|(_, q, _)| q).sum::<f64>()
+    };
+    assert_eq!(of(Action::Order) - of(Action::Dismantle), 4.0, "{d:?}");
     // On a sheet, not shown beside the line (2026-12-31; before, with this
     // line's library files, its structures without their types).
     let model = &r.model;

@@ -277,7 +277,8 @@ fn ohl_parts_against_a_tag_with_a_routes_own_types() {
         assert!(line.is_none(), "{line:?}\n{text}");
     }
     assert!(!text.contains("library release"), "{text}");
-    // With the branch: the string more is to order, and nothing else.
+    // With the branch: T6 of another release, whose parts the library does not
+    // list: another type, taken down and ordered whole with the string more.
     let (ok, text) = ohl(&[
         "parts".as_ref(),
         project.as_os_str(),
@@ -285,12 +286,16 @@ fn ohl_parts_against_a_tag_with_a_routes_own_types() {
         "variant".as_ref(),
     ]);
     assert!(ok, "{text}");
-    let changed = text.split("keep:").next().unwrap();
-    assert!(changed.contains("order:") && !changed.contains("dismantle:"));
     assert!(
-        changed.contains("EX-SHACKLE-120                1  pcs"),
+        text.contains("0 new, 6 existing, 0 moved, 1 type changed, 0 removed"),
         "{text}"
     );
+    let changed = text.split("keep:").next().unwrap();
+    let (order, dismantle) = changed.split_once("dismantle:").unwrap();
+    for (part, n) in [(order, 2), (dismantle, 1)] {
+        let shackles = format!("EX-SHACKLE-120                {n}  pcs");
+        assert!(part.contains(&shackles), "{n}: {text}");
+    }
     // Drawn beside the line (2026-12-31; before, "type not in the structure
     // library").
     let out = dir.join("sheets");

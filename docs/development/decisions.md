@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (two bills of parts compared: a release taken by a route is another type)
+
+Built, in active development (not approved yet). [Guide](../user-guide/bom-and-cost.md#routes-on-a-library-release-of-their-own). This takes back what the decision on the bills by version left out. No file format changes.
+
+- **A structure is matched as the version it is counted as.** Another version is a *type changed* from one to the other, its old parts dismantled and its new ones ordered, as with any other type.
+- **The same parts, nothing said:** where the parts library lists both versions and what they are built from is the same. The strings are compared row by row as before.
+- **A version the library does not list** is counted with the type's parts, in red. Whether it has the same is not known, so the type reads as changed: every part ordered and dismantled, never less.
+
 ## 2027-01-01 (the CSV files of the bill of materials carry their notes)
 
 Built, in active development (not approved yet). [Guide](../user-guide/bom-and-cost.md#from-the-command-line-1).

@@ -746,6 +746,19 @@ pub struct PartsBill {
     /// Every part's keys (for the totals of a part of a part filtered).
     #[serde(skip)]
     pub(crate) keys: BTreeMap<String, BTreeMap<String, String>>,
+    /// The type each structure is counted as, by the structure's id.
+    #[serde(skip)]
+    pub(crate) types: BTreeMap<String, TypeRead>,
+}
+
+/// The type a structure is counted as.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct TypeRead {
+    /// The type's id, or that of the version its route's library set holds.
+    pub id: String,
+    /// The library says what that very version (with the structure's extension)
+    /// is built from: not the model's in its place, not nothing.
+    pub parts_known: bool,
 }
 
 /// The bill of parts of `line` (its typed structures resolved, as for
@@ -777,6 +790,7 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
     let mut said_version: BTreeSet<String> = BTreeSet::new();
     let mut said_extension: BTreeSet<(String, String)> = BTreeSet::new();
     let mut said_insulator: BTreeSet<String> = BTreeSet::new();
+    let mut types = BTreeMap::new();
     for sp in &structures {
         let note = |text: String| Note {
             structure: Some(sp.structure.clone()),
@@ -790,6 +804,13 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
                 sp.structure
             ))),
             Some(t) => {
+                let known = |e| (library.structure_type(t, e)).is_some_and(|(_, model)| !model);
+                let read = TypeRead {
+                    id: t.clone(),
+                    parts_known: known(None)
+                        && (sp.extension.as_deref()).is_none_or(|e| known(Some(e))),
+                };
+                types.insert(sp.structure.clone(), read);
                 match library.structure_type(t, None) {
                     Some((tp, as_model)) => {
                         let source = type_source(t, None);
@@ -901,6 +922,7 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
         notes,
         key_names: library.key_names(),
         keys,
+        types,
     };
     bill.add_up();
     bill

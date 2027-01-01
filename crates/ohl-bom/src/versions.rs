@@ -414,6 +414,73 @@ mod tests {
         assert!(several(&b.for_structures(&["T2".into()])).is_empty());
     }
 
+    /// Two lines' bills of parts, one with a route on a release of its own: its
+    /// structure is of another type, from one version to the other. Nothing is
+    /// said where both versions are listed with the same parts; with a version
+    /// not listed they are not known to be the same.
+    #[test]
+    fn a_release_taken_by_a_route_is_another_type() {
+        use crate::parts_status::{Action, DifferenceBill, Status, Tolerance, difference};
+        let parts = |version: &str| {
+            let text = "format = \"ohl-parts\"\nversion = 1\n\
+                        [[part]]\nid = \"A\"\ndescription = \"a\"\nunit = \"pcs\"\n\
+                        [[part]]\nid = \"B\"\ndescription = \"b\"\nunit = \"pcs\"\n\
+                        [[structure_type]]\ntype = \"type-02\"\n\
+                        items = [{ part = \"A\", quantity = 1 }]\n";
+            let own = match version {
+                "" => String::new(),
+                items => format!("[[structure_type]]\ntype = \"{VERSION}\"\nitems = [{items}]\n"),
+            };
+            PartsLibrary::from_texts(&[("p.ohlparts".into(), format!("{text}{own}"))]).unwrap()
+        };
+        let (plain, own) = (
+            line(&["main"], &["branch"], &[]),
+            line(&["main"], &["branch"], &["branch"]),
+        );
+        let compared = |a: &Line, b: &Line, version: &str| {
+            let library = parts(version);
+            let (p, q) = (parts_bill(a, &library), parts_bill(b, &library));
+            difference(a, &p, b, &q, "main", Tolerance::default())
+        };
+        let changed = |d: &DifferenceBill| -> Vec<String> {
+            (d.structures.iter())
+                .filter(|s| s.status != Status::Existing)
+                .map(|s| format!("{} {}", s.structure, s.words(d.tolerance)))
+                .collect()
+        };
+        let sum = |d: &DifferenceBill, action| -> Vec<(String, f64)> {
+            (d.totals.iter().filter(|t| t.action == action))
+                .map(|t| (t.part.clone(), t.quantity))
+                .collect()
+        };
+        let (a, b) = ("A".to_owned(), "B".to_owned());
+        let d = compared(&own, &plain, "{ part = \"B\", quantity = 3 }");
+        let words = format!("T4 type changed: type-02 ➡ {VERSION}");
+        assert_eq!(changed(&d), [words.as_str()]);
+        assert_eq!(sum(&d, Action::Order), [(b.clone(), 3.0)]);
+        assert_eq!(sum(&d, Action::Dismantle), [(a.clone(), 1.0)]);
+        // The other way round.
+        let d = compared(&plain, &own, "{ part = \"B\", quantity = 3 }");
+        assert_eq!(
+            changed(&d),
+            [format!("T4 type changed: {VERSION} ➡ type-02")]
+        );
+        assert_eq!(sum(&d, Action::Order), [(a.clone(), 1.0)]);
+        // The same parts: nothing; more of one: another type.
+        let d = compared(&own, &plain, "{ part = \"A\", quantity = 1 }");
+        assert!(changed(&d).is_empty(), "{:?}", changed(&d));
+        assert!(d.structures.iter().all(|s| s.before == s.after));
+        assert!(sum(&d, Action::Order).is_empty() && sum(&d, Action::Dismantle).is_empty());
+        let d = compared(&own, &plain, "{ part = \"A\", quantity = 2 }");
+        assert_eq!(changed(&d), [words.as_str()]);
+        // Not listed: counted with the model's parts, and that is not known.
+        let d = compared(&own, &plain, "");
+        assert_eq!(changed(&d), [words]);
+        assert_eq!(sum(&d, Action::Order), [(a, 1.0)]);
+        // One release on both: nothing.
+        assert!(changed(&compared(&own, &own, "")).is_empty());
+    }
+
     /// The tables in CSV carry the bill's notes under their rows, each in one
     /// cell that begins with `# `: the wires' table not those on structures.
     #[test]
