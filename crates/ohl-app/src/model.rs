@@ -1524,6 +1524,26 @@ impl Model {
         })
     }
 
+    /// The library set structure `id` takes its type from where it is on
+    /// `routes` (none: on those it has; a structure not there yet: those of
+    /// the line's own). 0: the model's library.
+    pub fn library_set(&self, id: &str, routes: &[String]) -> usize {
+        let line = &self.line;
+        if line.route_libraries.is_empty() {
+            return 0;
+        }
+        if routes.is_empty() {
+            return line.structure_library(id, &self.routes_of().structures);
+        }
+        line.structure_library(id, &[(id.to_owned(), routes.to_vec())].into())
+    }
+
+    /// The id the library holds structure type `id` under in library set `set`
+    /// ([`Self::library_set`]): that of the set's own version, else `id`.
+    pub fn type_in_set<'a>(&'a self, set: usize, id: &'a str) -> &'a str {
+        (self.line.route_libraries.qualified(set, "structures", id)).unwrap_or(id)
+    }
+
     /// Whether the 3D view draws foundations: some structure has one, and they
     /// are not hidden.
     pub fn foundations_shown(&self) -> bool {

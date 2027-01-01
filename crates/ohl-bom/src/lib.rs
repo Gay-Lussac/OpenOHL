@@ -42,6 +42,10 @@
 //! joint details (plates, covers, bolts, welds) and makes its bill of
 //! materials (joint details stage 4.6).
 //!
+//! On a line whose routes hold library sets of their own, a structure and its
+//! insulator assemblies are counted as the versions it is drawn with
+//! ([`versions`]), in every bill.
+//!
 //! [`parts`] reads the parts library (`.ohlparts`: parts, assemblies and
 //! what structure types and insulator assemblies are built from) and
 //! makes the bill of parts of a line, per structure and per route (roadmap
@@ -58,6 +62,7 @@ pub mod structure;
 #[cfg(test)]
 #[path = "../../../tools/test_temp_dirs.rs"]
 mod temp_dirs;
+pub mod versions;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -72,7 +77,8 @@ pub use cost::CostData;
 /// Structures of one type and extension.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StructureCount {
-    /// Structure type id (none: a structure given by its attachments).
+    /// Structure type id, of a route's own version the version's
+    /// ([`versions`]; none: a structure given by its attachments).
     pub structure_type: Option<String>,
     /// Extension (none: the type as it is).
     pub extension: Option<String>,
@@ -329,7 +335,8 @@ fn strings_found(line: &Line) -> Found {
 pub struct StructureParts {
     /// The structure's id.
     pub structure: String,
-    /// Its type (none: given by its attachments).
+    /// Its type, in the version it is drawn with ([`versions`]; none: given
+    /// by its attachments).
     pub structure_type: Option<String>,
     /// Its extension.
     pub extension: Option<String>,
@@ -354,6 +361,7 @@ pub struct StructureParts {
 pub fn structure_parts(line: &Line, notes: &mut Vec<String>) -> Vec<StructureParts> {
     let read = line.reading_wires();
     let line = &*read;
+    let versions = versions::Versions::of(line);
     let (used, missing) = strings_found(line);
     notes.extend(missing.iter().map(|(structure, set)| {
         format!("{structure} set {set}: no such wire point (strings not counted)")
@@ -366,6 +374,7 @@ pub fn structure_parts(line: &Line, notes: &mut Vec<String>) -> Vec<StructurePar
             for (_, i) in used.range((s.id.clone(), 0)..=(s.id.clone(), usize::MAX)) {
                 let string = &s.strings[*i];
                 if let Some(name) = insulator_name(s, string) {
+                    let name = versions.insulator(s, name);
                     *insulators.entry(name.clone()).or_default() += 1;
                     let wires = holding.entry(name).or_default();
                     if !wires.contains(&string.wire) {
@@ -381,7 +390,7 @@ pub fn structure_parts(line: &Line, notes: &mut Vec<String>) -> Vec<StructurePar
             missing.dedup();
             StructureParts {
                 structure: s.id.clone(),
-                structure_type: s.structure_type.clone(),
+                structure_type: versions.type_of(s),
                 extension: s.extension.clone(),
                 insulators: insulators
                     .into_iter()
@@ -449,12 +458,13 @@ fn bill_read(
     hardware: &cost::Hardware,
     order: &cost::Order,
 ) -> Bom {
-    let mut notes = Vec::new();
+    let mut notes: Vec<String> = versions::several_note(line).into_iter().collect();
+    let versions = versions::Versions::of(line);
 
     let mut structures: BTreeMap<(Option<String>, Option<String>), Vec<String>> = BTreeMap::new();
     for s in &line.structures {
         structures
-            .entry((s.structure_type.clone(), s.extension.clone()))
+            .entry((versions.type_of(s), s.extension.clone()))
             .or_default()
             .push(s.id.clone());
     }
@@ -473,6 +483,7 @@ fn bill_read(
     for (structure, i) in &used {
         let s = line.structure(structure).expect("found above");
         if let Some(name) = insulator_name(s, &s.strings[*i]) {
+            let name = versions.insulator(s, name);
             *insulators.entry(name).or_default() += 1;
         }
     }
@@ -1083,7 +1094,10 @@ fn structure_name(s: &StructureCount) -> String {
 
 impl CostEstimate {
     /// Prices `bom` with `cost` (none: quantities only).
-    pub fn new(bom: Bom, cost: Option<&CostData>) -> Self {
+    pub fn new(mut bom: Bom, cost: Option<&CostData>) -> Self {
+        if let Some(c) = cost {
+            bom.notes.extend(c.priced_as_the_models(&bom));
+        }
         let mut lines = Vec::new();
         let mut orders: Vec<(String, f64)> = Vec::new();
         let supply_item_of = |item: &str, by_order: bool| {

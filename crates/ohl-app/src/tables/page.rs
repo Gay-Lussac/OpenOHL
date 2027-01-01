@@ -2165,6 +2165,9 @@ impl TablePage {
         tools: &mut TableTools<'_>,
     ) {
         if let Some((cell, picker)) = &mut self.type_picker {
+            if let TypeCell::Row { key, .. } = &*cell {
+                picker.set = model.library_set(key, &[]);
+            }
             let id = egui::Id::new(("structure-picker", kind));
             match picker.show(ui.ctx(), id, model, tools.rs, tools.preview) {
                 Some(crate::structure_picker::Outcome::Choose {

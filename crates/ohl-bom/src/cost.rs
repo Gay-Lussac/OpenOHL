@@ -83,6 +83,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use crate::versions::{first_own, priced_note};
 use ohl_core::units::Length;
 use serde::Deserialize;
 
@@ -466,9 +467,30 @@ impl CostData {
 
     /// The prices of a structure type.
     pub fn structure(&self, structure_type: &str) -> Option<&StructurePrice> {
-        self.structures
-            .iter()
-            .find(|s| s.structure_type == structure_type)
+        // A route's version of a type: the model's prices where the file names
+        // none of its own, as for a wire (said: [`Self::priced_as_the_models`]).
+        first_own(structure_type, |id| {
+            self.structures.iter().find(|s| s.structure_type == id)
+        })
+        .map(|x| x.0)
+    }
+
+    /// What is said of the versions in `bom` ([`crate::versions`]) that this
+    /// file has no price of their own for, priced as the model's.
+    pub(crate) fn priced_as_the_models(&self, bom: &crate::Bom) -> Vec<String> {
+        let mut types: Vec<&str> = (bom.structures.iter())
+            .filter_map(|s| s.structure_type.as_deref())
+            .filter(|t| !self.structures.iter().any(|s| s.structure_type == *t))
+            .filter(|t| self.structure(t).is_some())
+            .collect();
+        types.dedup();
+        let assemblies = (bom.insulators.iter())
+            .map(|i| i.id.as_str())
+            .filter(|i| !self.insulators.iter().any(|x| x.id == *i))
+            .filter(|i| self.insulator(i).is_some());
+        (types.into_iter().map(|t| priced_note("structure type", t)))
+            .chain(assemblies.map(|i| priced_note("insulator assembly", i)))
+            .collect()
     }
 
     /// Supply price of a structure type with an extension (none: the
@@ -495,7 +517,7 @@ impl CostData {
 
     /// The price of an insulator assembly.
     pub fn insulator(&self, id: &str) -> Option<f64> {
-        self.insulators.iter().find(|i| i.id == id).map(|i| i.price)
+        first_own(id, |id| self.insulators.iter().find(|i| i.id == id)).map(|x| x.0.price)
     }
 
     /// The prices of a cable.

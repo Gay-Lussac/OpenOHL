@@ -212,7 +212,7 @@ pub fn bill(
         structures: None,
         merge: None,
         out_of_date: None,
-        notes: None,
+        notes: ohl_bom::versions::several_short(line),
     }
 }
 
@@ -268,7 +268,7 @@ pub fn bom(line: &Line, equipment: &ohl_bom::equipment::OfLine) -> SheetTable {
         merge: Some((2, 3)),
         // A string not found is said, as the line's bill says it.
         out_of_date: (!notes.is_empty()).then(|| notes.join("; ")),
-        notes: None,
+        notes: ohl_bom::versions::several_short(line),
     }
 }
 
@@ -303,7 +303,10 @@ pub fn parts_table(line: &Line, library: &ohl_bom::parts::PartsLibrary) -> Sheet
     }
     let notes: Vec<&str> = bill.notes.iter().map(|n| n.text.as_str()).collect();
     t.caption = notes.join("; ");
-    let said = match notes.len() {
+    let of_the_library = (notes.iter())
+        .filter(|n| !ohl_bom::versions::is_of_structures(n))
+        .count();
+    let said = match of_the_library {
         0 => None,
         1 => Some("1 note".to_owned()),
         n => Some(format!("{n} notes")),
@@ -314,6 +317,8 @@ pub fn parts_table(line: &Line, library: &ohl_bom::parts::PartsLibrary) -> Sheet
              read them in the bill of parts"
         )
     });
+    let several = ohl_bom::versions::several_short(line);
+    let said = (several.into_iter().chain(said)).reduce(|a, b| format!("{a}. {b}"));
     SheetTable {
         title: format!(
             "Bill of parts of the sheet's structures ({})",
@@ -370,17 +375,27 @@ pub fn materials_with_parts(
             bill.notes
                 .iter()
                 .filter(|n| n.structure.as_deref() == Some(id.as_str()))
+                // (Of several versions: said with the structure already.)
+                .filter(|n| !ohl_bom::versions::is_of_structures(&n.text))
                 .map(|n| n.text.strip_prefix(&own).unwrap_or(&n.text).to_owned()),
         );
+        if let Some(t) = &m.structure_type
+            && library.structure_type(t, None).is_some_and(|x| x.1)
+        {
+            m.parts_problems.push(format!(
+                "{t} not in the parts library, counted with the parts of {}",
+                ohl_line::route_libraries::entry_of(t)
+            ));
+        }
         if let (Some(t), Some(e)) = (&m.structure_type, &m.extension)
-            && !library.types.contains_key(&(t.clone(), Some(e.clone())))
+            && library.structure_type(t, Some(e)).is_none()
         {
             m.parts_problems.push(format!(
                 "extension {e} not in the parts library (the type's parts only)"
             ));
         }
         for a in &m.assemblies {
-            if !library.insulators.contains_key(&a.name) {
+            if library.insulator(&a.name).is_none() {
                 m.parts_problems
                     .push(format!("insulator {} not in the parts library", a.name));
             }
@@ -400,6 +415,10 @@ pub fn materials_with_parts(
 pub fn materials(line: &Line) -> ohl_drawing::materials::Materials {
     use ohl_drawing::materials::{Assembly, StructureMaterials};
     let mut notes = Vec::new();
+    let several: std::collections::BTreeSet<String> = (ohl_bom::versions::several(line))
+        .into_iter()
+        .map(|s| s.structure)
+        .collect();
     ohl_bom::structure_parts(line, &mut notes)
         .into_iter()
         .map(|p| {
@@ -412,7 +431,7 @@ pub fn materials(line: &Line) -> ohl_drawing::materials::Materials {
                     wires: p.holding.get(&i.id).cloned().unwrap_or_default(),
                 })
                 .collect();
-            let problems = if p.missing.is_empty() {
+            let mut problems = if p.missing.is_empty() {
                 Vec::new()
             } else {
                 vec![format!(
@@ -421,6 +440,9 @@ pub fn materials(line: &Line) -> ohl_drawing::materials::Materials {
                     p.missing.join(", ")
                 )]
             };
+            if several.contains(&p.structure) {
+                problems.push(ohl_bom::versions::SEVERAL.to_owned());
+            }
             (
                 p.structure,
                 StructureMaterials {
@@ -1272,6 +1294,63 @@ mod tests {
         assert_eq!(offered, ["bom", "parts", "heights", "report:r1"]);
         drop(s);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A structure on routes of two versions of its type: named in red under
+    /// the title of every bill on the sheets and beside the structure, with the
+    /// version it is counted as.
+    #[test]
+    fn the_bills_on_the_sheets_say_who_has_several_versions() {
+        use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+        let (mut line, _) = crate::tests::typed_with("");
+        let (_, cables, _) = crate::tests::example();
+        let parts = ohl_bom::parts::PartsLibrary::default();
+        let all = |line: &Line| {
+            let none = ohl_bom::equipment::OfLine::default();
+            [
+                bill(line, &cables, &none),
+                bom(line, &none),
+                parts_table(line, &parts),
+            ]
+        };
+        let named = "versions: T4";
+        for t in all(&line) {
+            assert!(!t.notes.is_some_and(|n| n.contains(named)));
+        }
+        let t4 = line.structures.iter_mut().find(|s| s.id == "T4").unwrap();
+        t4.routes = vec!["main".into(), "branch".into()];
+        let set = RouteLibrary {
+            routes: vec!["branch".into()],
+            entries: [(
+                "structures".to_owned(),
+                [("type-02".to_owned(), "type-02__b2".to_owned())].into(),
+            )]
+            .into(),
+            words: String::new(),
+        };
+        line.route_libraries = std::sync::Arc::new(RouteLibraries {
+            sets: vec![set],
+            ..RouteLibraries::default()
+        });
+        for t in all(&line) {
+            let said = t.notes.unwrap();
+            assert!(
+                ohl_document::is_warning(&said) && said.contains(named),
+                "{said}"
+            );
+        }
+        let t = bom(&line, &Default::default());
+        let of = |id: &str| {
+            let row = |r: &&(Vec<String>, _)| r.0[3] == id && r.0[0] == "structure";
+            t.table.rows.iter().find(row).unwrap().0[1].clone()
+        };
+        assert_eq!(
+            (of("T2"), of("T4")),
+            ("type-02".into(), "type-02__b2".into())
+        );
+        let m = materials(&line);
+        assert!(m["T2"].problems.is_empty());
+        assert_eq!(m["T4"].problems, [ohl_bom::versions::SEVERAL]);
     }
 
     /// The equipment on the structures, in the table of the sheet's

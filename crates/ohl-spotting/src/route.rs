@@ -324,7 +324,13 @@ pub fn candidates(
     notes: &mut Vec<String>,
 ) -> Vec<(Candidate, usize, [f64; 2])> {
     let mut out = Vec::new();
-    for t in types.iter() {
+    // (A version of a type that a route's library set holds is no type of its
+    // own: on that route the type itself is read as it.)
+    let version = |id: &str| {
+        let entry = ohl_line::route_libraries::entry_of(id);
+        entry != id && types.get(entry).is_some()
+    };
+    for t in types.iter().filter(|t| !version(&t.id)) {
         let extensions =
             std::iter::once(None).chain(t.extensions.iter().map(|e| Some(e.name.as_str())));
         for ext in extensions {

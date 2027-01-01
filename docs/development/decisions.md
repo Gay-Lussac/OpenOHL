@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the bills and the structure window: the version of a type the structure takes)
+
+Built, in active development (not approved yet). [Guide](../user-guide/bom-and-cost.md#structures-on-routes-with-their-own-library-release).
+
+- **Before:** the bills counted a structure by the type's plain name. On a route with its own release of the types, two different towers were one line of an order, and a structure on routes of two releases was counted without a word.
+- **Counted as drawn, a line for each version** (`ohl_bom::versions`, the one place): the bill of materials and its cost, the bill of parts, the material report, the lists on the plan sheets. Insulator assemblies the same way. The wires were
+  counted so already.
+- **Several versions on one structure:** counted once and said in red, not counted twice and not by the heavier one. It is one structure, and only the release its routes settle on is right for an order.
+- **No price or parts of its own:** the type's, said. In the bill of parts in red: an order of parts can be short.
+- **Comparing two bills of parts** still matches a structure by the type's plain name: a release taken by a route is not shown there as another type.
+- **The structure window, the structure picker, Replace structure and the placing at a station** offer the extensions, feet and points of the version the structure's route holds. The versions themselves are no longer listed as types to choose.
+
 ## 2027-01-01 (line parameters on ground that slopes across the line)
 
 Built, in active development (not approved yet). [Theory](../theory/line-parameters.md#shunt-capacitance), [guide](../user-guide/line-parameters.md#what-is-assumed). No value and no file format changes.

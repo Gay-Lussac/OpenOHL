@@ -29,6 +29,12 @@ this page.
 
 A table of many types scrolls; the buttons stay in view.
 
+Where the structure's route, or the branch worked on, takes a [release of its
+own](library-editors.md) of the structure types, each type is offered as that
+release has it: its extensions, its height, its drawing. The structure window says
+below the type which version is taken, and offers the extensions and the feet of
+that version (since 2027-01-01; built, in active development, not approved yet).
+
 ## The table
 
 | Column | Unit | What |

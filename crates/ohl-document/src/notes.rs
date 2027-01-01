@@ -515,6 +515,16 @@ fn apart<'b>(a: &str, b: &'b str) -> Option<(usize, usize, &'b str)> {
 /// `{pulls}`: the names or the numbers in it).
 const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
     (
+        "counted as one of several versions",
+        Some(About::Structures),
+        Some("Structures on routes of different versions counted as one of them"),
+    ),
+    (
+        "not in the parts library, counted with the parts of",
+        Some(About::Structures),
+        Some("A route's version not in the parts library: counted as the model's"),
+    ),
+    (
         "a span is compared with the limit only at the places computed",
         Some(About::Values),
         Some(

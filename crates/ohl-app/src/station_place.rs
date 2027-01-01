@@ -1831,6 +1831,15 @@ pub fn where_text(p: &Place) -> String {
 /// The type and extension of a new structure.
 fn type_choice(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) {
     let types = &model.type_index;
+    // (On the route of its alignment: in the version of its library set.)
+    let libs = &model.line.route_libraries;
+    let versions = crate::type_index::TypeIndex::versions(libs);
+    let set = match libs.is_empty() {
+        true => 0,
+        false => (w.view(&model.alignment_views())).map_or(libs.own, |v| {
+            model.library_set(&w.id, std::slice::from_ref(&v.route))
+        }),
+    };
     ui.horizontal(|ui| {
         let before = w.structure_type.clone();
         egui::ComboBox::from_id_salt("station-place-type")
@@ -1838,7 +1847,7 @@ fn type_choice(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) {
             .height(300.0)
             .show_ui(ui, |ui| {
                 ui.selectable_value(&mut w.structure_type, None, "(none)");
-                for t in types.iter() {
+                for t in types.iter().filter(|t| !versions.contains(t.id.as_str())) {
                     ui.selectable_value(&mut w.structure_type, Some(t.id.clone()), &t.id);
                 }
             });
@@ -1848,7 +1857,7 @@ fn type_choice(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) {
         let extensions: Vec<String> = w
             .structure_type
             .as_deref()
-            .and_then(|id| types.get(id))
+            .and_then(|id| types.get(model.type_in_set(set, id)))
             .map(|t| t.extensions.iter().map(|e| e.0.clone()).collect())
             .unwrap_or_default();
         if !extensions.is_empty() {

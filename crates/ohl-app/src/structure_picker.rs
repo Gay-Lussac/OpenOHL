@@ -333,7 +333,13 @@ pub struct Picker {
     pub sort: (Column, bool),
     /// How the selection is drawn.
     pub view: View,
-    /// The library's types ([`Model::type_index`]).
+    /// The library set the types are taken from ([`Model::library_set`]).
+    pub set: usize,
+    /// The set `rows` are of.
+    set_shown: usize,
+    /// The library's types ([`Model::type_index`]) `rows` are made of.
+    library: std::sync::Arc<TypeIndex>,
+    /// The library's types as the set holds them.
     rows: std::sync::Arc<TypeIndex>,
     /// The type shown drawn (its id, of these rows).
     drawn: Option<(String, crate::type_workspace::Geometry)>,
@@ -371,11 +377,22 @@ impl Picker {
             allow_none,
             sort: (Column::Id, true),
             view: View::default(),
+            set: 0,
+            set_shown: 0,
+            library: Default::default(),
             rows: Default::default(),
             drawn: None,
             scroll_to: true,
             choose: false,
         }
+    }
+
+    /// The same, offering the types as library set `set` holds them
+    /// ([`Model::library_set`]): what the structure will stand as.
+    #[must_use]
+    pub fn in_set(mut self, set: usize) -> Self {
+        self.set = set;
+        self
     }
 
     /// The filter typed (this session).
@@ -390,8 +407,10 @@ impl Picker {
 
     /// The rows of the library's types as they are now.
     fn refresh(&mut self, model: &Model) {
-        if !std::sync::Arc::ptr_eq(&self.rows, &model.type_index) {
-            self.rows = model.type_index.clone();
+        if !std::sync::Arc::ptr_eq(&self.library, &model.type_index) || self.set_shown != self.set {
+            self.set_shown = self.set;
+            self.library = model.type_index.clone();
+            self.rows = self.library.in_set(&model.line.route_libraries, self.set);
             self.drawn = None;
         }
     }
@@ -705,7 +724,7 @@ impl Picker {
         // (The type itself read for its drawing, the one shown alone.)
         if self.drawn.as_ref().is_none_or(|(id, _)| *id != row.id)
             && let Some((types, insulators)) = &model.types
-            && let Some(t) = types.get(&row.id)
+            && let Some(t) = types.get(model.type_in_set(self.set, &row.id))
         {
             self.drawn = Some((row.id.clone(), drawing(t, insulators)));
         }

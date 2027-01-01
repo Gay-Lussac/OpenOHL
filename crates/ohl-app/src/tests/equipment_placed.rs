@@ -393,6 +393,79 @@ fn the_internal_clearances_take_the_routes_own_version() {
     );
 }
 
+/// The structure window, the structure picker and the placing at a station
+/// offer a type as the structure's route holds it: the extensions of that
+/// version, its feet and its drawing, under the type's own id; the versions
+/// themselves are no types to choose.
+#[test]
+fn the_structure_window_offers_the_routes_own_version() {
+    use crate::editors::{Form, StructureForm};
+    use crate::structure_picker::Picker;
+    use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+    const VERSION: &str = "type-02__aaaabbbbcccc";
+    let mut m = typed_project_edited(
+        "form-route-version",
+        |structures| {
+            let plain = std::fs::read_to_string(structures.join("type-02.ohls")).unwrap();
+            let renamed = plain.replacen("id = \"type-02\"", &format!("id = \"{VERSION}\""), 1);
+            assert_ne!(plain, renamed);
+            let taller = "\n[[extension]]\nname = \"+9\"\ndz = \"9 m\"\n";
+            std::fs::write(structures.join(format!("{VERSION}.ohls")), renamed + taller).unwrap();
+        },
+        |line| {
+            for (id, on) in [("T2", "main"), ("T4", "branch")] {
+                let s = line.structures.iter_mut().find(|s| s.id == id).unwrap();
+                s.routes = vec![on.to_owned()];
+            }
+        },
+    );
+    let sets = |own: usize| {
+        std::sync::Arc::new(RouteLibraries {
+            sets: vec![RouteLibrary {
+                routes: vec!["branch".into()],
+                entries: [(
+                    "structures".to_owned(),
+                    [("type-02".to_owned(), VERSION.to_owned())].into(),
+                )]
+                .into(),
+                words: String::new(),
+            }],
+            own,
+            ..RouteLibraries::default()
+        })
+    };
+    m.line.route_libraries = sets(0);
+    let extensions = |m: &model::Model, id: &str| {
+        let rows = m
+            .type_index
+            .in_set(&m.line.route_libraries, m.library_set(id, &[]));
+        assert!(rows.get(VERSION).is_none(), "a version is no type");
+        rows.get("type-02").unwrap().extensions.len()
+    };
+    assert_eq!((extensions(&m, "T2"), extensions(&m, "T4")), (0, 1));
+    // A structure not there yet: as its route, else as the line's own set (a
+    // branch on a release of its own).
+    assert_eq!(m.library_set("T99", &[]), 0);
+    assert_eq!(m.library_set("T99", &["branch".into()]), 1);
+    m.line.route_libraries = sets(1);
+    assert_eq!(m.library_set("T99", &[]), 1);
+    m.line.route_libraries = sets(0);
+    let mut ids = Picker::new("t", Some("type-02"), None, true, true);
+    assert!(!ids.shown_ids(&m, "").contains(&VERSION.to_owned()));
+    let forms = ["T2", "T4"].map(|id| StructureForm::of(&m, id).unwrap());
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1000.0))
+        .build_eframe(|_| App::with_model(m, None));
+    for (f, version) in forms.into_iter().zip([false, true]) {
+        let r = h.state_mut().ready().unwrap();
+        r.editor = Some(Form::Structure(f));
+        h.run_steps(4);
+        assert_eq!(h.query_by_label("extension").is_some(), version);
+        let words = format!("taken as {VERSION}");
+        assert_eq!(h.query_by_label_contains(&words).is_some(), version);
+    }
+}
+
 /// The report Structure heights counts it: a mast above the tower, on the
 /// turned tower and on the one of an extension 3 m taller.
 #[test]

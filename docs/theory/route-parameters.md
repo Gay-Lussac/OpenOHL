@@ -253,9 +253,10 @@ as fulfilled.
 A **tower shared with another line** is checked as each line has it: [the usage
 of a shared tower](scoped-checks.md#the-usage-of-a-shared-tower-on-every-lines-loads).
 
-The bill of materials counts a structure under the plain name of its type,
-whichever version it stands as: no strength is read from it, but two
-versions of one type are one line there.
+The bill of materials counts a structure as the version it is drawn with,
+each version on a line of its own; a structure on routes of several versions is
+counted once and named in red ([Bill of
+materials](../user-guide/bom-and-cost.md#structures-on-routes-with-their-own-library-release)).
 
 **Conservative assumption:** the entries a route's release lacks but the
 model's files hold stay readable for the route; Update library pins of a

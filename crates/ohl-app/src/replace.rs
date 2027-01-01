@@ -393,13 +393,16 @@ impl Replace {
         }
         Ok(Replace {
             id: id.to_owned(),
-            stage: Stage::Pick(Box::new(Picker::new(
-                format!("Replace structure {id} — the new structure type"),
-                s.structure_type.as_deref(),
-                s.extension.as_deref(),
-                true,
-                false,
-            ))),
+            stage: Stage::Pick(Box::new(
+                Picker::new(
+                    format!("Replace structure {id} — the new structure type"),
+                    s.structure_type.as_deref(),
+                    s.extension.as_deref(),
+                    true,
+                    false,
+                )
+                .in_set(model.library_set(id, &[])),
+            )),
         })
     }
 
@@ -530,7 +533,9 @@ impl Replace {
         let new_type = model
             .types
             .as_ref()
-            .and_then(|(t, _)| t.get(&structure_type))
+            .and_then(|(t, _)| {
+                t.get(model.type_in_set(model.library_set(id, &[]), &structure_type))
+            })
             .ok_or_else(|| format!("type {structure_type} not in the library"))?
             .clone();
         let points = point_rows(&new_type, &new, old_resolved);

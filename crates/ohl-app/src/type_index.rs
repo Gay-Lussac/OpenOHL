@@ -179,6 +179,44 @@ impl TypeIndex {
         !self.equipped.is_empty()
     }
 
+    /// The ids of the versions of types the routes' library sets hold.
+    pub fn versions(
+        libs: &ohl_line::route_libraries::RouteLibraries,
+    ) -> std::collections::BTreeSet<&str> {
+        (libs.sets.iter())
+            .filter_map(|s| s.entries.get("structures"))
+            .flat_map(|m| m.values().map(String::as_str))
+            .collect()
+    }
+
+    /// The types as library set `set` of `libs` holds them: each under the id a
+    /// structure names it by, in the set's own version; the versions the
+    /// routes' sets hold are no types of their own. For a list to choose from:
+    /// without the equipment.
+    pub fn in_set(
+        self: &std::sync::Arc<Self>,
+        libs: &ohl_line::route_libraries::RouteLibraries,
+        set: usize,
+    ) -> std::sync::Arc<Self> {
+        let versions = Self::versions(libs);
+        if versions.is_empty() {
+            return self.clone();
+        }
+        let row = |r: &TypeRow| {
+            let version = libs.qualified(set, "structures", &r.id);
+            let read = version.and_then(|v| self.get(v)).unwrap_or(r);
+            TypeRow {
+                id: r.id.clone(),
+                ..read.clone()
+            }
+        };
+        let plain = |r: &&TypeRow| !versions.contains(r.id.as_str());
+        std::sync::Arc::new(Self {
+            rows: self.rows.iter().filter(plain).map(row).collect(),
+            ..Self::default()
+        })
+    }
+
     /// Whether some type can have a higher point than the line holds of its
     /// structures: equipment, or a pole ([`ohl_reports::heights::Tops`]).
     pub fn adds_to_heights(&self) -> bool {

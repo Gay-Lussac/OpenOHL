@@ -42,6 +42,8 @@ fn only(mut e: CostEstimate, categories: &[&str]) -> CostEstimate {
     e.total = e.lines.iter().filter_map(|l| l.amount).sum();
     e.missing
         .retain(|m| categories.iter().any(|c| m.starts_with(&format!("{c}:"))));
+    // (The structures are not in this window.)
+    (e.bom.notes).retain(|n| !ohl_bom::versions::is_of_structures(n));
     e
 }
 

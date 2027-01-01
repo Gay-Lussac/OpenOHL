@@ -9,6 +9,13 @@ use super::*;
 use crate::object_list;
 
 impl StructureForm {
+    /// The id the library holds its type under as it will stand: the version
+    /// of its route's library set ([`Model::library_set`]).
+    pub(super) fn type_read<'a>(&'a self, model: &'a Model) -> Option<&'a str> {
+        let set = model.library_set(&self.id, &self.routes);
+        Some(model.type_in_set(set, self.structure_type.as_deref()?))
+    }
+
     /// A new structure at `at`: the type and orientation of the nearest
     /// structure, the id after the last one's.
     pub fn new_at(model: &Model, at: [f64; 3]) -> Self {
@@ -461,12 +468,19 @@ pub(super) fn structure_ui(
                         f.extension.as_deref(),
                         true,
                         true,
-                    ));
+                    )
+                    .in_set(model.library_set(&f.id, &f.routes)));
                 }
                 ui.end_row();
-                let extensions: Vec<String> = f
-                    .structure_type
-                    .as_deref()
+                let read = f.type_read(model);
+                if let (Some(read), Some(t)) = (read, f.structure_type.as_deref())
+                    && read != t
+                {
+                    ui.label("");
+                    help(ui, &format!("taken as {read}: the version of its route's library set"));
+                    ui.end_row();
+                }
+                let extensions: Vec<String> = read
                     .and_then(|id| types.get(id))
                     .map(|t| t.extensions.iter().map(|e| e.0.clone()).collect())
                     .unwrap_or_default();
@@ -948,7 +962,7 @@ fn feet_ui(ui: &mut egui::Ui, f: &mut StructureForm, model: &Model) {
             .small()
             .weak(),
         );
-        let read_for = (f.structure_type.clone(), f.extension.clone());
+        let read_for = (f.type_read(model).map(str::to_owned), f.extension.clone());
         if f.support_joints
             .as_ref()
             .is_none_or(|b| (&b.0, &b.1) != (&read_for.0, &read_for.1))
@@ -1125,7 +1139,7 @@ pub(super) fn structure_geometry(
 ) -> crate::type_workspace::Geometry {
     let none = ohl_structures::InsulatorLibrary::default();
     if let Some((types, insulators)) = &model.types
-        && let Some(t) = f.structure_type.as_deref().and_then(|id| types.get(id))
+        && let Some(t) = f.type_read(model).and_then(|id| types.get(id))
     {
         let mut g = crate::type_workspace::geometry(t, insulators);
         // The base at 0.

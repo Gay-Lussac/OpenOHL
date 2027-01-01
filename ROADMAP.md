@@ -14171,12 +14171,14 @@ or three, L four or more. The phases, in order:
         check of the wires at levels 3 and 4 takes a structure of several
         versions as giving way as one of them; OHL-Structure and
         OHL-Foundations are handed the model's file of the type; a model
-        or a pole in a file of its own is the line's; the bill of
-        materials counts both versions of a type on one line (a row per
-        version needs its cost and parts lookups to fall back to the
-        type's plain name); the structure form offers the extensions and
-        feet of the model's type, also where the structure stands as a
-        route's version; a line file alone holds no routes' library sets.
+        or a pole in a file of its own is the line's; a
+        line file alone holds no routes' library sets; two lines' bills of
+        parts compared do not show a release taken by a route as another
+        type. *Since 2027-01-01 (built, in active development, not
+        approved yet):* the
+        [bills](docs/user-guide/bom-and-cost.md#structures-on-routes-with-their-own-library-release)
+        count each version on a line of its own, and the structure window
+        offers the version the structure takes.
         *Built 2026-12-26 as well, in active development (not approved
         yet):* a tower shared by two lines is checked as [each line has
         it](docs/theory/scoped-checks.md#the-usage-of-a-shared-tower-on-every-lines-loads),

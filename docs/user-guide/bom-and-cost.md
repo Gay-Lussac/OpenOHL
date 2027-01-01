@@ -17,6 +17,25 @@ The **bill of materials** lists what a line is built from: structures by type an
 
 The wire lengths are cut lengths: no sag or waste allowance is added to them. A stringing allowance given in the cost file ([`[order]`](#order-lengths-and-drums)) is shown as its own **order length** beside them; the cut lengths never change.
 
+### Structures on routes with their own library release
+
+Built 2027-01-01, in active development (not approved yet).
+
+Where a route takes a [release of its own](library-editors.md) of the structure
+types or the insulator assemblies, a structure is counted as the **version it is
+drawn with**, and each version has a line of its own: *type-02* 1, *type-02__3f9a61c2*
+1. This holds for the bill of materials, its cost, the [bill of parts](#parts), the
+material report and the lists on the plan sheets. With one version everywhere
+nothing changes.
+
+- **On routes of several versions** a structure is still one structure: counted
+  once, as it is drawn. A red note names it, the version counted and the others,
+  **NOT ON THE SAFE SIDE**: the wrong steel could be ordered. Pin the routes that
+  meet there to one release before ordering.
+- **Prices and parts:** a version without its own entry in the cost file or the
+  parts library takes that of the type it is a version of, and a note says so. In
+  the bill of parts the note is red, as the version can need other parts.
+
 ## Cost files (`.ohlcost`)
 
 ```toml

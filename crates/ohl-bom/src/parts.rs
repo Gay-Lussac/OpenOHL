@@ -67,7 +67,10 @@ use std::path::Path;
 
 use ohl_core::text::csv_field;
 use ohl_line::Line;
+use ohl_line::route_libraries::entry_of;
 use serde::{Deserialize, Serialize};
+
+use crate::versions::{self, first_own};
 
 /// The file extension of a parts library.
 pub const PARTS_FILE_EXTENSION: &str = "ohlparts";
@@ -523,6 +526,21 @@ impl PartsLibrary {
         Ok(())
     }
 
+    /// What structure type `t` is built from (`extension`: what that adds), and
+    /// whether that is the model's entry of a version of a route's own which the
+    /// library does not list ([`crate::versions`]).
+    pub fn structure_type(&self, t: &str, extension: Option<&str>) -> Option<(&TypeParts, bool)> {
+        let key = |id: &str| (id.to_owned(), extension.map(str::to_owned));
+        let (found, as_model) = first_own(t, |id| self.types.get(&key(id)))?;
+        Some((&found.0, as_model))
+    }
+
+    /// What insulator assembly `id` is built from, as [`Self::structure_type`].
+    pub fn insulator(&self, id: &str) -> Option<(&InsulatorParts, bool)> {
+        let (found, as_model) = first_own(id, |id| self.insulators.get(id))?;
+        Some((&found.0, as_model))
+    }
+
     /// Whether it holds nothing.
     pub fn is_empty(&self) -> bool {
         self.parts.is_empty()
@@ -612,6 +630,21 @@ struct Expanded {
     missing: bool,
 }
 
+/// The note on `what` `id`, a route's own version, counted from the parts of the
+/// model's entry.
+fn as_the_models(what: &str, id: &str) -> Note {
+    let entry = entry_of(id);
+    Note {
+        structure: None,
+        text: format!(
+            "NOT ON THE SAFE SIDE: {what} {id}: not in the parts library, counted with the parts \
+             of {entry}. Left out: what that version changes. Why it can be unsafe: too few parts, \
+             or others, are ordered. To make it safe: list {id} in the parts library, or compare \
+             the two versions"
+        ),
+    }
+}
+
 /// `structure type T` or `structure type T extension E`.
 fn type_source(t: &str, extension: Option<&str>) -> String {
     match extension {
@@ -650,7 +683,8 @@ pub struct PartRow {
     /// The part is not in the library.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub missing: bool,
-    /// The source without its count (`insulator I`): what the comparison
+    /// The source without its count and by the model's entry, not a route's
+    /// version of it (`insulator I`): what the comparison
     /// of two lines matches a structure's rows by ([`crate::parts_status`]).
     #[serde(skip)]
     pub source_key: String,
@@ -734,8 +768,13 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
             text,
         })
         .collect();
+    notes.extend(versions::several(line).iter().map(|s| Note {
+        structure: Some(s.structure.clone()),
+        text: s.note(),
+    }));
     let routes = line.structure_routes();
     let mut rows = Vec::new();
+    let mut said_version: BTreeSet<String> = BTreeSet::new();
     let mut said_extension: BTreeSet<(String, String)> = BTreeSet::new();
     let mut said_insulator: BTreeSet<String> = BTreeSet::new();
     for sp in &structures {
@@ -751,10 +790,14 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
                 sp.structure
             ))),
             Some(t) => {
-                match library.types.get(&(t.clone(), None)) {
-                    Some((tp, _)) => {
+                match library.structure_type(t, None) {
+                    Some((tp, as_model)) => {
                         let source = type_source(t, None);
-                        lists.push((source.clone(), source, &tp.items, 1.0));
+                        let key = type_source(entry_of(t), None);
+                        lists.push((source, key, &tp.items, 1.0));
+                        if as_model && said_version.insert(t.clone()) {
+                            notes.push(as_the_models("structure type", t));
+                        }
                     }
                     None => notes.push(note(format!(
                         "{}: structure type {t} not in the parts library: its body not counted",
@@ -762,10 +805,14 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
                     ))),
                 }
                 if let Some(e) = &sp.extension {
-                    match library.types.get(&(t.clone(), Some(e.clone()))) {
-                        Some((tp, _)) => {
+                    match library.structure_type(t, Some(e)) {
+                        Some((tp, as_model)) => {
                             let source = type_source(t, Some(e));
-                            lists.push((source.clone(), source, &tp.items, 1.0));
+                            let key = type_source(entry_of(t), Some(e));
+                            lists.push((source, key, &tp.items, 1.0));
+                            if as_model && said_version.insert(t.clone()) {
+                                notes.push(as_the_models("structure type", t));
+                            }
                         }
                         None => {
                             if said_extension.insert((t.clone(), e.clone())) {
@@ -783,13 +830,18 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
             }
         }
         for ins in &sp.insulators {
-            match library.insulators.get(&ins.id) {
-                Some((ip, _)) => lists.push((
-                    format!("insulator {} × {}", ins.id, ins.count),
-                    format!("insulator {}", ins.id),
-                    &ip.items,
-                    ins.count as f64,
-                )),
+            match library.insulator(&ins.id) {
+                Some((ip, as_model)) => {
+                    lists.push((
+                        format!("insulator {} × {}", ins.id, ins.count),
+                        format!("insulator {}", entry_of(&ins.id)),
+                        &ip.items,
+                        ins.count as f64,
+                    ));
+                    if as_model && said_insulator.insert(ins.id.clone()) {
+                        notes.push(as_the_models("insulator", &ins.id));
+                    }
+                }
                 None => {
                     if said_insulator.insert(ins.id.clone()) {
                         notes.push(Note {

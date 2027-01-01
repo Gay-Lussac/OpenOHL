@@ -112,13 +112,17 @@ pub fn material(inp: &Inputs<'_>) -> Material {
         .map(|m| format!("NOT COUNTED — parts library: {m}"))
         .collect();
     for n in &bill.notes {
-        let words = format!("NOT COUNTED — {}", n.text);
+        let words = match crate::warns(&n.text) {
+            true => n.text.clone(),
+            false => format!("NOT COUNTED — {}", n.text),
+        };
         match &n.structure {
             Some(s) => notes.entry(s).or_default().push(words),
             None => not_counted.push(words),
         }
     }
     let routes = inp.line.structure_routes();
+    let versions = ohl_loads::route_types::TypeVersions::of(inp.line);
     let taken: BTreeSet<&str> = ids.iter().map(String::as_str).collect();
     let structures = inp
         .line
@@ -129,7 +133,7 @@ pub fn material(inp: &Inputs<'_>) -> Material {
             let parts = parts.remove(&s.id).unwrap_or_default();
             StructureMaterial {
                 structure: s.id.clone(),
-                structure_type: s.structure_type.clone().unwrap_or_default(),
+                structure_type: versions.type_of(s).unwrap_or_default().to_owned(),
                 extension: s.extension.clone().unwrap_or_default(),
                 routes: routes.get(&s.id).cloned().unwrap_or_default(),
                 position: s.position,

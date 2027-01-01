@@ -464,6 +464,9 @@ A simple, open format for the same numbers (version 1):
 
 - `s` station along the route's centreline, `o` offset from it (right
   positive), `z` height, `x`/`y` project coordinates; all in metres.
+- A structure's `top` is its highest attachment point, not its height: an
+  earth wire peak, a pole or equipment can stand above it. Its height is in the
+  report [Structure heights](reports.md#structure-heights).
 - `<ground>` and `<clearance>` hold **runs**: a run ends where there is no
   terrain surface.
 - A `<wire>` is one span or jumper of one weather case; `dash` is set for
