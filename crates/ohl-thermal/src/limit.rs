@@ -686,6 +686,18 @@ fn worse(a: &Result<Limit, String>, b: &Result<Limit, String>) -> std::cmp::Orde
 }
 
 impl SectionLimit {
+    /// Why there is no limit, or that it can be lower, in words: the column
+    /// `reason` of `ohl thermal clearance-limit` and of OHL-Design's file
+    /// (2027-01-01). Empty: all of it was checked.
+    pub fn reason(&self) -> &str {
+        match &self.result {
+            Err(e) => e,
+            Ok(Limit::NotChecked) => "nothing of it checked",
+            Ok(_) if self.not_checked.can_lower() => "not all checked: it can be lower",
+            Ok(_) => "",
+        }
+    }
+
     /// This, or `other`, the same section rated in another way: the lower
     /// limit, none where one of them has none; what either left out.
     fn or_lower(&mut self, other: SectionLimit) {

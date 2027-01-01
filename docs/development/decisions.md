@@ -65,6 +65,7 @@ Built, in active development (not approved yet). [Guide](../user-guide/thermal.m
 
 - **A last column `reason`** in the CSV files of `ohl thermal clearance-limit` and `clearance-check`: why a section has no result (*error*, *not checked*, *no current*), and with a limit found, that it can be
   lower because not all of it was checked. Before, that was printed only. Every other column keeps its place.
+- **The Thermal rating window's** *Export CSV…* of the limits ends with the same column, in the same words: one function gives both.
 
 ## 2027-01-01 (`ohl project apply --solve`: a command that changes a library)
 

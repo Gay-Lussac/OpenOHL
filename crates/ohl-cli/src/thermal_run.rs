@@ -832,13 +832,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
             }
         }
         // Why there is no limit, or that it can be lower (2027-01-01).
-        let reason = match &s.result {
-            Err(e) => e.as_str(),
-            Ok(Limit::NotChecked) => "nothing of it checked",
-            Ok(_) if part.is_empty() => "",
-            Ok(_) => "not all checked: it can be lower",
-        };
-        let _ = writeln!(csv, "{row},{}", csv_field(reason));
+        let _ = writeln!(csv, "{row},{}", csv_field(s.reason()));
     }
     if let Some(path) = &a.csv {
         write_csv(path, &csv)?;

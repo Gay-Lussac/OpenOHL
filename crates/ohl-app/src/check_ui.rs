@@ -2199,7 +2199,7 @@ impl<'a> ResultTable<'a> {
     }
 
     #[cfg(test)]
-    fn csv_text(&self, idx: &[u32]) -> String {
+    pub(crate) fn csv_text(&self, idx: &[u32]) -> String {
         let mut out = Vec::new();
         self.csv_to(&Order::Some(idx.to_vec()), &mut out).unwrap();
         String::from_utf8(out).unwrap()

@@ -217,7 +217,8 @@ the `reason` of a section without a clearance (2027-01-01), for example why it
 does not solve.
 The window's two clearance tables' *Export CSV…* give the governing
 span's **From structure** and **To structure** after Governing (only in
-the file).
+the file). The limits' file ends with the **Reason** (2027-01-01), in the words
+of the command's `reason`: why a section has no limit, or that it can be lower.
 
 ## Desktop application
 

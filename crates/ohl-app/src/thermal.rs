@@ -2634,19 +2634,6 @@ fn limit_table(
     add_notes(&mut said, limits.iter().flat_map(|l| &l.notes));
     add_notes(&mut said, &general);
     clearance_notes(ui, w, &said);
-    let cases = w.cases();
-    let mut cols = vec![
-        Col::text("Section"),
-        Col::text("Wire type"),
-        Col::num("Clearance limit [°C]"),
-        Col::text("Governing").tip("The clearance that fails just above the limit"),
-    ];
-    for c in cases {
-        cols.push(
-            Col::num(format!("{} at limit [A]", c.name))
-                .tip("The ampacity at the limit, per phase (above the range: a lower bound)"),
-        );
-    }
     // Written from the limits (the runs arrived) and, for the ampacity
     // at the limit, the line, the method, the range and the cases.
     let also = key_of(&[
@@ -2654,76 +2641,97 @@ fn limit_table(
         &w.method,
         &w.options.max_temperature,
         &w.options.min_temperature,
-        &cases,
+        &w.cases(),
     ]);
     let mut rows = w.rows.limit.borrow_mut();
     let rows = rows.get_or_build((w.generation, also), || {
-        limits
-            .iter()
-            .map(|l| {
-                let t = match &l.result {
-                    Ok(Limit::At(t)) => Some(*t),
-                    Ok(Limit::AboveRange) => Some(w.options.max_temperature),
-                    _ => None,
-                };
-                let mut cells = vec![
-                    Cell::text(&l.section),
-                    wire_cell(&l.cable, l.under.as_deref(), l.wires.len()),
-                ];
-                cells.push(match &l.result {
-                    Ok(Limit::At(t)) => Cell::num(Some(*t), 1),
-                    Ok(Limit::AboveRange) => Cell::sorted(
-                        format!("above {}", w.options.max_temperature),
-                        w.options.max_temperature + 1e-6,
-                    ),
-                    Ok(Limit::BelowRange) => Cell::sorted(
-                        format!("below {}", w.options.min_temperature),
-                        w.options.min_temperature - 1e-6,
-                    )
-                    .bad(true),
-                    Ok(Limit::NotChecked) => Cell::text("NOT CHECKED").bad(true),
-                    Err(e) => Cell::text(format!("error: {e}")).bad(true),
-                });
-                cells.push(Cell::text(
-                    l.governing.as_ref().map_or(String::new(), |g| {
-                        format!("{} at {:.1} °C", governing_words(g), g.temperature)
-                    }),
-                ));
-                let bundle = model
-                    .line
-                    .sections
-                    .iter()
-                    .find(|s| s.id == l.section)
-                    .map_or(1, |s| s.bundle);
-                let conductor = ohl_thermal::sections::conductors_of(&model.library, &l.wires);
-                for c in cases {
-                    cells.push(match t {
-                        Some(t) => {
-                            let (text, hover, v) = rating(w.method, &conductor, c, t, bundle);
-                            match v {
-                                Some(v) => Cell::sorted(text, v).tip(hover),
-                                None => Cell::text(text).tip(hover),
-                            }
-                        }
-                        None => Cell::text("—"),
-                    });
-                }
-                let below = matches!(l.result, Ok(Limit::BelowRange | Limit::NotChecked) | Err(_));
-                // The governing span's structures, for the CSV.
-                let structures = l.governing.as_ref().map_or_else(Default::default, |g| {
-                    model.line.span_structures(&l.section, g.span)
-                });
-                check_ui::Row::new(cells, below).export(structures)
-            })
-            .collect()
+        limits.iter().map(|l| limit_row(w, model, l)).collect()
     });
-    let k = check_ui::ResultTable::new("thermal-limit-rows", cols)
-        .rows_kept(rows)
+    let k = limit_columns(w).rows_kept(rows).ui(ui)?;
+    limits.get(k).map(|l| l.section.clone())
+}
+
+/// The limits' table without its rows ([`limit_row`]). Only in its file:
+/// the governing span's structures and, last, the reason
+/// ([`SectionLimit::reason`]).
+fn limit_columns<'a>(w: &ThermalWindow) -> check_ui::ResultTable<'a> {
+    let mut cols = vec![
+        Col::text("Section"),
+        Col::text("Wire type"),
+        Col::num("Clearance limit [°C]"),
+        Col::text("Governing").tip("The clearance that fails just above the limit"),
+    ];
+    for c in w.cases() {
+        cols.push(
+            Col::num(format!("{} at limit [A]", c.name))
+                .tip("The ampacity at the limit, per phase (above the range: a lower bound)"),
+        );
+    }
+    let last = cols.len() - 1;
+    check_ui::ResultTable::new("thermal-limit-rows", cols)
         .no_filter()
         .span_structures(3)
+        .export_cols(last, &["Reason"])
         .csv("thermal-clearance-limit.csv")
-        .ui(ui)?;
-    limits.get(k).map(|l| l.section.clone())
+}
+
+/// The row of one section's limit ([`limit_columns`]).
+fn limit_row(w: &ThermalWindow, model: &Model, l: &SectionLimit) -> check_ui::Row {
+    let t = match &l.result {
+        Ok(Limit::At(t)) => Some(*t),
+        Ok(Limit::AboveRange) => Some(w.options.max_temperature),
+        _ => None,
+    };
+    let mut cells = vec![
+        Cell::text(&l.section),
+        wire_cell(&l.cable, l.under.as_deref(), l.wires.len()),
+    ];
+    cells.push(match &l.result {
+        Ok(Limit::At(t)) => Cell::num(Some(*t), 1),
+        Ok(Limit::AboveRange) => Cell::sorted(
+            format!("above {}", w.options.max_temperature),
+            w.options.max_temperature + 1e-6,
+        ),
+        Ok(Limit::BelowRange) => Cell::sorted(
+            format!("below {}", w.options.min_temperature),
+            w.options.min_temperature - 1e-6,
+        )
+        .bad(true),
+        Ok(Limit::NotChecked) => Cell::text("NOT CHECKED").bad(true),
+        Err(e) => Cell::text(format!("error: {e}")).bad(true),
+    });
+    cells.push(Cell::text(
+        l.governing.as_ref().map_or(String::new(), |g| {
+            format!("{} at {:.1} °C", governing_words(g), g.temperature)
+        }),
+    ));
+    let bundle = model
+        .line
+        .sections
+        .iter()
+        .find(|s| s.id == l.section)
+        .map_or(1, |s| s.bundle);
+    let conductor = ohl_thermal::sections::conductors_of(&model.library, &l.wires);
+    for c in w.cases() {
+        cells.push(match t {
+            Some(t) => {
+                let (text, hover, v) = rating(w.method, &conductor, c, t, bundle);
+                match v {
+                    Some(v) => Cell::sorted(text, v).tip(hover),
+                    None => Cell::text(text).tip(hover),
+                }
+            }
+            None => Cell::text("—"),
+        });
+    }
+    let below = matches!(l.result, Ok(Limit::BelowRange | Limit::NotChecked) | Err(_));
+    // The governing span's structures, for the CSV.
+    let structures = l.governing.as_ref().map_or_else(Default::default, |g| {
+        model.line.span_structures(&l.section, g.span)
+    });
+    check_ui::Row::new(cells, below)
+        .export(structures)
+        .export([l.reason().to_owned()])
 }
 
 /// The clearance at the current: per section its current, the case and
@@ -3029,6 +3037,29 @@ mod tests {
         // calculation does not leave it out.
         let left = w.by_notes.as_ref().expect("another line").join("\n");
         assert!(left.contains("point loads"), "{left}");
+        // The file of *Export CSV…*: last, why there is none, in the
+        // command's words.
+        let all = w.limits.as_ref().unwrap().as_ref().unwrap();
+        let file = |of: &[SectionLimit]| {
+            let rows = of.iter().map(|l| limit_row(&w, &model, l)).collect();
+            let order: Vec<u32> = (0..of.len() as u32).collect();
+            limit_columns(&w).rows(rows).csv_text(&order)
+        };
+        let whole = file(all);
+        assert!(whole.lines().next().unwrap().ends_with(",Reason"));
+        assert!(whole.lines().skip(1).all(|l| l.ends_with(',')), "{whole}");
+        let mut changed = all.clone();
+        changed[0].result = Err("why, in words".into());
+        changed[1].result = Ok(Limit::NotChecked);
+        changed[2].not_checked.other("a gap in the points");
+        let text = file(&changed);
+        let rows: Vec<&str> = text.lines().skip(1).collect();
+        assert!(rows[0].ends_with(",\"why, in words\""), "{text}");
+        assert!(rows[1].ends_with(",nothing of it checked"), "{text}");
+        assert!(
+            rows[2].ends_with(",not all checked: it can be lower"),
+            "{text}"
+        );
         // Another method in the file: the limits are out of date.
         let mut w = w;
         assert_eq!(w.out_of_date(&model), None);
