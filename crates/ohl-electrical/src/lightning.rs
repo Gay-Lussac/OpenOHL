@@ -15,7 +15,8 @@
 //! middle of each of the span's steps (n = ⌈length / step⌉ equal steps)
 //! and at each of its two structures (2026-11-15; each wire there at its
 //! clamp when within half a step of the plane:
-//! [`cross_section::cross_section_at_structure`]); each cut stands for
+//! [`cross_section::cross_section_at_structure`]), and at the clamp of a
+//! phase whose string reaches further in (2027-01-01); each cut stands for
 //! half the way to its neighbours: the wires where they cross it (as
 //! solved), the ground across it (the terrain sampled every
 //! [`GROUND_STEP`] m, else straight between the structures' feet and
@@ -120,7 +121,7 @@ pub struct Cut {
     pub along: f64,
     /// The structure it is taken at (2026-11-15: a cut at each of the
     /// span's two structures, beside those at the middle of each step);
-    /// none: at the middle of a step.
+    /// none: at the middle of a step, or at a phase's clamp.
     pub at_structure: Option<String>,
     /// The span's first structure's position (the plane's origin).
     pub origin: [f64; 3],
@@ -819,7 +820,8 @@ pub fn step_note(rules: &[LightningRule], rows: &[Row]) -> Option<String> {
         .max_by(f64::total_cmp)?;
     Some(format!(
         "NOT ON THE SAFE SIDE: the phases are looked at in the cross-sections only — at the \
-         middle of each step along the span (up to {step} m here) and at each structure: an \
+         middle of each step along the span (up to {step} m here), at each structure and at the \
+         clamps of long strings: an \
          exposure shorter than a step, between two cross-sections away from the structures, \
          can be missed — a smaller step finds it (and takes longer)"
     ))
@@ -902,13 +904,59 @@ pub fn check(
         report.notes.retain(|n| !n.ends_with(SHORT));
         let shown: Vec<&str> = short.iter().take(5).map(String::as_str).collect();
         report.notes.push(format!(
-            "{} wire span(s) do not reach the cross-sections next to their structures (their strings do) and are left out there — a phase there is checked without them (conservative for a shielding wire): {}{}",
+            "{} span(s) of shielding wires do not reach the cross-sections next to their structures (their strings do) and are left out there — a phase there is checked without them (conservative): {}{}",
             short.len(),
             shown.join(", "),
             if short.len() > 5 { ", …" } else { "" }
         ));
     }
     report
+}
+
+/// Where along a span a cross-section is taken.
+enum Place {
+    /// At a structure.
+    Structure(String),
+    /// At the middle of a step.
+    Step,
+    /// At the clamps of these phases (section, span index), whose strings
+    /// reach further into the span than the cut at the structure takes them.
+    Clamps(Vec<(usize, usize)>),
+}
+
+/// The clamps nearer to each other than this along a span, m, are looked at
+/// in one cut.
+const TOGETHER: f64 = 0.1;
+
+/// Where along a span of `length` m the clamps of `wires` (each from clamp to
+/// clamp) are that lie more than `reach` m from its structures, and whose
+/// they are: of some close together the one farthest into the span, which
+/// every wire of them reaches.
+fn clamps_not_reached(
+    wires: impl Iterator<Item = ((usize, usize), [f64; 2])>,
+    length: f64,
+    reach: f64,
+) -> Vec<(f64, Vec<(usize, usize)>)> {
+    let wires: Vec<_> = wires.collect();
+    let mut out = Vec::new();
+    for end in [0, 1] {
+        // From the structure into the span.
+        let inward = |t: f64| if end == 0 { t } else { length - t };
+        let mut at: Vec<(f64, (usize, usize))> = (wires.iter())
+            .map(|(w, clamps)| (inward(clamps[end]), *w))
+            .filter(|(t, _)| *t > reach)
+            .collect();
+        at.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut cuts: Vec<(f64, Vec<(usize, usize)>)> = Vec::new();
+        for (t, w) in at {
+            match cuts.last_mut() {
+                Some((first, of)) if *first - t <= TOGETHER => of.push(w),
+                _ => cuts.push((t, vec![w])),
+            }
+        }
+        out.extend(cuts.into_iter().map(|(t, of)| (inward(t), of)));
+    }
+    out
 }
 
 /// A span's index, its rows, cross-sections and notes.
@@ -954,9 +1002,17 @@ fn check_span(
         Method::Angle { .. } => (0.0, 0.0),
     };
     let sphere = matches!(rule.method, Method::Sphere { .. });
-    // Per phase (section, span index): per station (along, CutPhase,
-    // world point).
-    type Station = (f64, CutPhase, [f64; 3], Vec<CutWire>);
+    // A phase in one cut.
+    struct Station {
+        along: f64,
+        phase: CutPhase,
+        /// Its place in the world.
+        at: [f64; 3],
+        shields: Vec<CutWire>,
+        /// The cut is at its clamp.
+        clamp: bool,
+    }
+    // Per phase (section, span index).
     let mut per_phase: std::collections::BTreeMap<(String, usize), Vec<Station>> =
         Default::default();
     let mut cuts = Vec::new();
@@ -966,18 +1022,30 @@ fn check_span(
     // phases hang highest, is no longer missed; measured on the example:
     // 2.5 % more computing time, under 0.02 s). Each cut stands for half
     // the way to its neighbours.
-    let places = std::iter::once((0.0, Some(span.from.clone())))
-        .chain((0..n).map(|k| ((k as f64 + 0.5) / n as f64, None)))
-        .chain(std::iter::once((1.0, Some(span.to.clone()))));
-    for (f, at_structure) in places {
-        // At a structure each wire at its clamp when it lies within half a
-        // step of the plane (a string swung along the line, a short strain
-        // string): the first cut in the span is half a step in.
-        let cs = match &at_structure {
-            Some(_) => {
+    //
+    // And at the clamp of a phase whose string reaches further into the span
+    // than the cut at the structure takes it (2027-01-01: before, it was
+    // left out of the cuts up to there).
+    let mut places = vec![(0.0, Place::Structure(span.from.clone()))];
+    places.extend((0..n).map(|k| ((k as f64 + 0.5) / n as f64, Place::Step)));
+    places.push((1.0, Place::Structure(span.to.clone())));
+    let phases = (span.wires.iter().copied())
+        .filter(|&(k, _)| protects[k] && !shields_of[k])
+        .filter_map(|w| Some((w, cross_section::between_clamps(src, &axis, w)?)));
+    let at = clamps_not_reached(phases, axis.length, 0.5 * rule.step);
+    places.extend((at.into_iter()).map(|(t, of)| (t / axis.length, Place::Clamps(of))));
+    places.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (f, place) in places {
+        // At a structure, and at a clamp, each wire at its clamp when it lies
+        // within half a step of the plane (a string swung along the line, a
+        // short strain string): the first cut in the span is half a step in.
+        let at = StationAt::Fraction(f);
+        let cs = match &place {
+            Place::Structure(_) => {
                 cross_section::cross_section_at_structure(src, span, f > 0.5, 0.5 * rule.step)
             }
-            None => cross_section::cross_section_reached(src, span, StationAt::Fraction(f)),
+            Place::Step => cross_section::cross_section_reached(src, span, at),
+            Place::Clamps(_) => cross_section::cross_section_near(src, span, at, 0.5 * rule.step),
         };
         let cs = match cs {
             Ok(c) => c,
@@ -990,7 +1058,13 @@ fn check_span(
             }
         };
         for nt in &cs.notes {
-            if !notes.contains(nt) {
+            // (A phase that does not reach it has its cuts at its clamps.)
+            let phase = nt.ends_with(cross_section::NOT_REACHED)
+                && !(span.wires.iter().filter(|w| shields_of[w.0])).any(|&(k, j)| {
+                    let id = &src.line.sections[k].id;
+                    nt.starts_with(&format!("section {id} span {}:", j + 1))
+                });
+            if !phase && !notes.contains(nt) {
                 notes.push(nt.clone());
             }
         }
@@ -1015,7 +1089,15 @@ fn check_span(
                 phases.push((w.section.clone(), w.span, cw));
             }
         }
-        if phases.is_empty() {
+        // A cut at some phases' clamps is for these: the others have their
+        // own cuts beside it.
+        let counts = |section: &str, j: usize| match &place {
+            Place::Clamps(of) => {
+                (of.iter()).any(|&(k, span)| span == j && src.line.sections[k].id == section)
+            }
+            _ => true,
+        };
+        if !phases.iter().any(|(section, j, _)| counts(section, *j)) {
             continue;
         }
         // The ground across: wide enough for the sphere's reach (and the
@@ -1065,12 +1147,18 @@ fn check_span(
                 depth,
                 margin,
             };
-            per_phase.entry((section.clone(), *j)).or_default().push((
-                t,
-                cp.clone(),
-                [0.0; 3],
-                shields.clone(),
-            ));
+            if counts(section, *j) {
+                per_phase
+                    .entry((section.clone(), *j))
+                    .or_default()
+                    .push(Station {
+                        along: t,
+                        phase: cp.clone(),
+                        at: [0.0; 3],
+                        shields: shields.clone(),
+                        clamp: matches!(place, Place::Clamps(_)),
+                    });
+            }
             cut_phases.push(cp);
         }
         let shown_ground = drawn(&ground);
@@ -1080,7 +1168,10 @@ fn check_span(
             from: span.from.clone(),
             to: span.to.clone(),
             along: t,
-            at_structure,
+            at_structure: match &place {
+                Place::Structure(id) => Some(id.clone()),
+                _ => None,
+            },
             origin: axis.a,
             u: axis.u,
             right: axis.right,
@@ -1091,11 +1182,11 @@ fn check_span(
             centres,
         };
         // The world points of the phases at this cut.
-        for (section, j, p) in &phases {
+        for (section, j, p) in phases.iter().filter(|p| counts(&p.0, p.1)) {
             if let Some(v) = per_phase.get_mut(&(section.clone(), *j))
                 && let Some(last) = v.last_mut()
             {
-                last.2 = cut.world([p.s, p.z]);
+                last.at = cut.world([p.s, p.z]);
             }
         }
         cuts.push(cut);
@@ -1130,67 +1221,85 @@ fn check_span(
                 }
             })
             .unwrap_or_default();
-        let m = stations.len();
-        let ts: Vec<f64> = stations.iter().map(|s| s.0).collect();
-        let exposed: f64 = stations
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| s.1.exposed)
-            .map(|(k, _)| weight(&ts, k))
-            .fold(0.0, |a, b| a + b);
-        let worst = stations
-            .iter()
-            .max_by(|a, b| a.1.depth.total_cmp(&b.1.depth))
-            .expect("a station");
+        let deepest = |clamp: Option<bool>| {
+            (stations.iter())
+                .filter(|s| clamp.is_none_or(|c| s.clamp == c))
+                .max_by(|a, b| a.phase.depth.total_cmp(&b.phase.depth))
+        };
+        let worst = deepest(None).expect("a station");
         let margin = match rule.method {
             Method::Angle { .. } => stations
                 .iter()
-                .filter_map(|s| s.1.margin)
+                .filter_map(|s| s.phase.margin)
                 .max_by(f64::total_cmp),
             Method::Sphere { .. } => {
                 // At the deepest place: the ground there sampled as wide
                 // as the largest sphere reaches.
-                let (t, cp, _, shields) = worst;
-                let p = cp.wire;
                 let beta = rg / r.max(1e-9);
-                let reach = R_MAX * (1.0 + beta) + p.r + 2.0;
-                let mut ground = Vec::new();
-                let mut s = p.s - reach;
-                while s <= p.s + reach + 1e-9 {
-                    ground.push([s, axis.ground(src.ground, *t, s)]);
-                    s += GROUND_STEP;
-                }
-                let envelope = |rr: f64| {
-                    let gg = beta * rr;
-                    Envelope::of(&ground, gg, p.s - rr - p.r - 1.0, p.s + rr + p.r + 1.0)
+                let of = |s: &Station, above: Option<f64>| {
+                    let p = s.phase.wire;
+                    let reach = R_MAX * (1.0 + beta) + p.r + 2.0;
+                    let mut ground = Vec::new();
+                    let mut x = p.s - reach;
+                    while x <= p.s + reach + 1e-9 {
+                        ground.push([x, axis.ground(src.ground, s.along, x)]);
+                        x += GROUND_STEP;
+                    }
+                    let envelope = |rr: f64| {
+                        let gg = beta * rr;
+                        Envelope::of(&ground, gg, p.s - rr - p.r - 1.0, p.s + rr + p.r + 1.0)
+                    };
+                    // (Not searched where it is covered at `above` already.)
+                    let covered = |rr| sphere_depth(p, &s.shields, &envelope(rr), rr) <= 1e-6;
+                    match above {
+                        Some(rr) if covered(rr) => None,
+                        _ => r_max(p, &s.shields, &envelope),
+                    }
                 };
-                r_max(p, shields, &envelope)
+                let found = of(worst, None);
+                // The deepest of the cuts at its clamps beside the deepest
+                // of the others: the larger of the two.
+                let other = (stations.iter().any(|s| s.clamp))
+                    .then(|| deepest(Some(!worst.clamp)))
+                    .flatten()
+                    .and_then(|s| of(s, found.map(|rm| rm + 0.01)));
+                found.into_iter().chain(other).reduce(f64::max)
             }
         };
         let current = match (rule.method, margin) {
             (Method::Sphere { distance, .. }, Some(rm)) => distance.current_of(rm),
             _ => None,
         };
+        // The length exposed: a cut at a clamp that finds the phase covered
+        // stands for nothing (unless there is no other): the next one's
+        // verdict goes on to the structure, and no length gets shorter by it.
+        let mut counted: Vec<&Station> = (stations.iter())
+            .filter(|s| !s.clamp || s.phase.exposed)
+            .collect();
+        if counted.is_empty() {
+            counted = stations.iter().collect();
+        }
+        let ts: Vec<f64> = counted.iter().map(|s| s.along).collect();
+        let exposed: f64 = (counted.iter().enumerate())
+            .filter(|(_, s)| s.phase.exposed)
+            .map(|(k, _)| weight(&ts, k))
+            .fold(0.0, |a, b| a + b);
         // The exposed runs as polylines (a lone station: a short piece
         // around it).
         let mut parts: Vec<Vec<[f64; 3]>> = Vec::new();
-        let mut run: Vec<[f64; 3]> = Vec::new();
-        for (k, s) in stations.iter().enumerate() {
-            if s.1.exposed {
-                run.push(s.2);
+        for run in counted.chunk_by(|a, b| a.phase.exposed == b.phase.exposed) {
+            if !run[0].phase.exposed {
+                continue;
             }
-            if (!s.1.exposed || k == m - 1) && !run.is_empty() {
-                if run.len() == 1 {
-                    // Into the span (a cut at its last structure: back).
-                    let d = if s.0 >= axis.length - 1e-9 { -0.2 } else { 0.2 };
-                    run.push([
-                        run[0][0] + d * axis.u[0],
-                        run[0][1] + d * axis.u[1],
-                        run[0][2],
-                    ]);
-                }
-                parts.push(std::mem::take(&mut run));
+            let mut points: Vec<[f64; 3]> = run.iter().map(|s| s.at).collect();
+            if let [s] = run {
+                // Into the span (a cut at its last structure: back).
+                let last = s.along >= axis.length - 1e-9;
+                let d = if last { -0.2 } else { 0.2 };
+                let [x, y, z] = s.at;
+                points.push([x + d * axis.u[0], y + d * axis.u[1], z]);
             }
+            parts.push(points);
         }
         rows.push(Row {
             rule: index,
@@ -1202,8 +1311,8 @@ fn check_span(
             phase: label,
             length: axis.length,
             exposed,
-            worst_along: worst.0,
-            worst_depth: worst.1.depth,
+            worst_along: worst.along,
+            worst_depth: worst.phase.depth,
             margin,
             current,
             exposed_parts: parts,

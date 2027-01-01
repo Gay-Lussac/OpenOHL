@@ -89,8 +89,9 @@ straight between the structures' feet and level across — see
 centre and its outer radius. At a structure, a wire whose clamp lies a
 little off the plane (its suspension string swung along the line, a
 short strain string) is taken at its clamp, when that is within half a
-step of the plane. A wire still on its strings at a cut (near a
-dead-end, its strain string reaching further into the span) is left out
+step of the plane. A phase whose strain string reaches further into the
+span is cut **at its clamp** as well (since 2027-01-01; before, it was left
+out up to there). A shielding wire still on its strings at a cut is left out
 of that cut, said once in the notes.
 
 Each span is checked in its own plane, also at an angle structure: a
@@ -339,8 +340,11 @@ On the safe side ([theory](../theory/lightning-shielding.md)):
   wires that a sphere coming from above could not reach;
 - the **other phases and the structures never shield**, and trees and
   buildings are not counted as intercepting strokes;
-- a wire still on its strings at a cut is left out there: a shielding
-  wire so left out does not shield;
+- a shielding wire still on its strings at a cut is left out there and does
+  not shield;
+- a phase on long strain strings is looked at at its clamp, and that cut
+  makes no result better: where the phase is covered there, the next cut's
+  verdict still goes on to the structure;
 - a cut at each structure, where the phases hang highest: an exposure
   next to a structure, shorter than a step, is no longer missed (since
   2026-11-15).
@@ -348,7 +352,8 @@ On the safe side ([theory](../theory/lightning-shielding.md)):
 Not on the safe side, and said in the results each time it applies:
 
 - **The step**: the phases are looked at in the cuts only, at the middle
-  of each step and at each structure. An exposure shorter than a step,
+  of each step, at each structure and at the clamps of long strings. An
+  exposure shorter than a step,
   between two cuts away from the structures, can be missed: *NOT ON THE
   SAFE SIDE: the phases are looked at in the cross-sections only …* in
   every result. A smaller step finds it and takes longer. (Until
@@ -381,7 +386,8 @@ Not on the safe side, and said in the results each time it applies:
   tall structures it is known to cover less than it appears to (the
   reason the rolling sphere is offered beside it).
 - **r_max** is found at one place per phase and span (its worst at the
-  rule's r), not the largest over every cut: the margin is that place's.
+  rule's r; beside it the worst of its clamps on long strings, the larger of
+  the two), not the largest over every cut: the margin is that place's.
 
 ## Without the window
 

@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (lightning shielding: a phase on long strings is looked at at its clamp)
+
+Built, in active development (not approved yet). [Theory](../theory/lightning-shielding.md#cross-sections), [guide](../user-guide/lightning-shielding.md#3-cross-sections-square-to-the-span). No file format changes.
+
+- **A strain string longer than half a step** kept its phase out of the cut at the structure and of the first ones in the span, with a note in grey: exposed there only, the phase was said covered, in the CSV
+  file too, and on a span shorter than its strings it had no row. It now has a cut at its clamp.
+- **Results change, to the safe side only.** A clamp found covered makes no exposed length shorter, and the largest striking distance still reaching the phase is the larger of the clamps' and the other cuts'.
+  Tried with 21 rules, steps of 2 to 20 m, on the shielded example and the tutorial's line, given a system and an earth wire: 4 rows of 11 340 from covered to exposed, none the other way; that distance larger by up to 26 m,
+  the angle needed by up to 0.4°. The check of the tutorial's line (five spans, 21 rules, a 5 m step) takes about 7 % longer.
+- **Not taken at the clamp's place in the cut at the structure**, as the 3D electric field does for a wire beside others: a shielding wire can be missing there, and 449 of 1260 rows came out exposed falsely.
+- The note of the wires left out of a cut now counts shielding wires only, where leaving out is on the safe side.
+
 ## 2027-01-01 (the line angle where routes run side by side or cross)
 
 Built, in active development (not approved yet). [Theory](../theory/magnetic-field.md#the-2d-model). No value and no file format changes: the notes of 2D profiles, points and grids do.

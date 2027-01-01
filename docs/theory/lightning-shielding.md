@@ -52,9 +52,33 @@ At a structure the plane passes through the structure's place; a wire's
 clamp may lie a little off it (a suspension string swung along the line
 by unequal spans, a short strain string): such a wire is taken at its
 clamp — its end nearest the plane — when that lies within half a step of
-the plane along the span (`cross_section::cross_section_at_structure`),
-else left out as below. The first cut inside the span is half a step in,
-so no wire is taken at a place another cut stands for.
+the plane along the span (`cross_section::cross_section_at_structure`).
+The first cut inside the span is half a step in, so no wire is taken at a
+place another cut stands for.
+
+**A phase whose string reaches further into the span** — a strain string
+longer than half a step — meets neither the cut at the structure nor, it
+may be, the first cuts inside the span. Since 2027-01-01 it has a **cut at
+its clamp**, the plane square to the span through it, the shielding wires
+taken as at a structure (clamps within 0.1 m of each other along the span
+share the cut farthest into it). Before, it was left out up to there with a
+note in grey, a phase exposed there only was said covered, and one on a
+span too short for any cut to meet it had no row. Two rules make no result
+better by this cut — **conservative**:
+
+- where it finds the phase covered it counts for the margin only. For the
+  length exposed the next cut's verdict goes on to the structure, as before;
+- \\( r_{\max} \\) is the larger of two: at the deepest of the clamps' cuts
+  and at the deepest of the others.
+
+Why not at its clamp's place in the cut at the structure: there the
+shielding wire, whose own fittings reach into the span too, can be missing,
+and phases well covered come out exposed.
+
+On the shielded example (`examples/lightning`) with a 10 m step and a
+striking distance of 24.6 m, phase S4 of span T4–T5 is covered in every other
+cut and exposed at its clamp at T5, where a sphere of up to 25.2 m reaches it
+(a test): said covered before.
 
 **Limitation (not on the safe side): the phase is looked at in the cuts
 only.** An exposure shorter than a step, between two cuts away from the
@@ -66,9 +90,8 @@ exposed intervals along the wire, found between the cuts where the depth
 changes sign. Next to the structures, where the phases hang highest and
 an exposure is likeliest, the cut at each structure looks at the phase
 there (since 2026-11-15; before, an exposure within half a step of a
-structure could be missed too). A wire that does not reach a cut — near a
-dead-end the strain string reaches into the span — is left out of that
-cut, said once in the notes. For a shielding wire this is
+structure could be missed too), or the one at its clamp. A shielding wire
+that does not reach a cut is left out of it, said once in the notes:
 **conservative** (the phase is checked without it there).
 
 Why square to the span and not on the alignment (as the field cuts

@@ -639,7 +639,34 @@ pub fn cross_section_at_structure(
     reach: f64,
 ) -> Result<CrossSection, String> {
     let at = StationAt::Fraction(if end { 1.0 } else { 0.0 });
+    cross_section_near(src, span, at, reach)
+}
+
+/// [`cross_section`] at `at`, a wire whose clamp is within `reach` m of it
+/// along the span taken at the clamp, any other that does not reach it left
+/// out, said (the lightning check's cuts at the clamps, 2027-01-01).
+pub(crate) fn cross_section_near(
+    src: &Sources<'_>,
+    span: &LineSpan,
+    at: StationAt,
+    reach: f64,
+) -> Result<CrossSection, String> {
     cross_section_of(src, span, at, Reach::Clamp(reach))
+}
+
+/// From where to where along `axis` the wire of section `k` hangs between
+/// its clamps in its span `j`, m (none: not solved, or broken).
+pub(crate) fn between_clamps(
+    src: &Sources<'_>,
+    axis: &Axis,
+    (k, j): (usize, usize),
+) -> Option<[f64; 2]> {
+    let id = &src.line.sections[k].id;
+    let shape = src.shapes.iter().find(|s| s.section == *id)?;
+    let span = shape.spans.get(j).filter(|s| s.points.len() >= 2)?;
+    let (a, b) = (span.points.first()?, span.points.last()?);
+    let (a, b) = (axis.local(a).0, axis.local(b).0);
+    Some([a.min(b), a.max(b)])
 }
 
 /// What is said of a wire left out of a cross-section it does not reach,
