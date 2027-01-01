@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (2D electric field on ground that rises across the line)
+
+Built, in active development (not approved yet). [Theory](../theory/electric-field.md#the-2d-model). No field value and no file format changes; the Markt–Mengele column does on sloping ground.
+
+- **2D profiles and points say NOT ON THE SAFE SIDE where the ground rises across the line by 5° or more** towards an outer phase, one note with how many, the steepest place and the 3D
+  method as the safe way. The largest field comes out too low against the program's own 3D model: 1 to 8 % at 5°, 3 to 15 % at 10°, 12 to 24 % at 20° on four examples (a test).
+- **The 2D method's text was wrong**: it said that sloping ground is "warned". Nothing in the results did; nor do they look for a line angle or a structure near the profile, as the magnetic
+  field's do. The text and the guide now say so.
+- **The surface gradient's Markt–Mengele column takes the same level ground as the gradient beside it.** It took each wire's height over the ground under it, so that on a slope across the two
+  differed for that reason and the column checked nothing: about 1 % on an example at 12°. On level ground it is as before.
+
 ## 2027-01-01 (a missing mutual capacitance is a dash)
 
 Built, in active development (not approved yet). [Theory](../theory/line-parameters.md#sequence-values).

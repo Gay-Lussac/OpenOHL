@@ -183,6 +183,9 @@ fn ground_rising_across_the_line_is_said() {
         }
         for (a, b) in g.cuts[0].bundles.iter().zip(&level.cuts[0].bundles) {
             assert!((a.average_max_kv_cm / b.average_max_kv_cm - 1.0).abs() < 1e-9);
+            // The cross-check over the same level ground (before, over the
+            // ground under each wire).
+            assert!((a.markt_mengele_kv_cm / b.markt_mengele_kv_cm - 1.0).abs() < 1e-9);
         }
     }
 }

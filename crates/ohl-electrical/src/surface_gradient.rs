@@ -61,7 +61,10 @@ use ohl_core::text::csv_field;
 use ohl_line::Bundle;
 use serde::{Deserialize, Serialize};
 
-use crate::cross_section::{self, Asked, Axis, CrossSection, LineSpan, Sources, StationAt};
+use crate::cross_section::{
+    self, Asked, Axis, CrossSection, CrossWire, LineSpan, STEEP_DEG, Sources, StationAt,
+    rise_across,
+};
 use crate::earth::EPS0;
 use crate::electric::{C, CircuitVoltage, HIGHER_GROUND, cross_section_charges, phase_voltage};
 use crate::magnetic::{self, StationSpec};
@@ -87,15 +90,6 @@ pub const CHARGES: usize = 8;
 /// those measured on line geometries, and the solution stays exact to
 /// 1e-11 up to 64 charges).
 pub const PLACEMENT: f64 = 0.3;
-
-/// The ground's rise across the line towards an outer phase, degrees, from
-/// which the gradient over the level ground is said to be not on the safe side
-/// (the theory page's table: at 5° up to 2 % too low, at 10° 4 %, at 20° 10 %).
-pub const STEEP_DEG: f64 = 5.0;
-
-/// The ground is asked for this far beside the line at least, m, for
-/// [`rise_across`]: nearer a stone would be a slope.
-const BESIDE: f64 = 5.0;
 
 /// The radius of the circle the `n` line charges of a cylinder of radius
 /// `r` stand on: \\( r/k \\), \\( k = 1 + 2\sin(\pi/n) \\) (the charges
@@ -493,32 +487,6 @@ enum Without {
     Failed(&'static str),
 }
 
-/// How steeply the real ground rises from under the axis to under the
-/// outermost phase on either side, the larger of the two, degrees (below zero:
-/// it falls on both sides); none where the terrain has no ground or there is
-/// no phase. On ground that falls away the wires are farther from it than
-/// taken: nothing is too low there.
-fn rise_across(src: &Sources<'_>, axis: &Axis, t: f64, cs: &CrossSection) -> Option<f64> {
-    let ground = src.ground?;
-    let at = |s: f64| {
-        let p = axis.plan(t, s);
-        ground(p[0], p[1])
-    };
-    let (left, right) = (cs.wires.iter().filter(|w| w.phase.is_some()))
-        .map(|w| w.offset)
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), s| {
-            (a.min(s), b.max(s))
-        });
-    let under = at(0.0)?;
-    let sides = [
-        (left <= 0.0).then(|| left.min(-BESIDE)),
-        (right >= 0.0).then(|| right.max(BESIDE)),
-    ];
-    (sides.into_iter().flatten())
-        .filter_map(|s| Some(((at(s)? - under) / s.abs()).atan().to_degrees()))
-        .max_by(f64::total_cmp)
-}
-
 /// What is said where the ground rises across the line at `steep` of `all`
 /// cross-sections: each its rise and its place.
 fn steep_note(steep: &[(f64, String)], all: usize) -> Option<String> {
@@ -751,8 +719,20 @@ fn cut_gradients(
         }
         solutions.push(s);
     }
-    // Markt–Mengele: the bundles' charges of the equivalent wires.
-    let eq = cross_section_charges(cs, given, &mut BTreeMap::new(), &mut Vec::new());
+    // Markt–Mengele: the bundles' charges of the equivalent wires, over the
+    // same level ground as the cylinders (2027-01-01; before, each wire's
+    // height over the ground under it: on ground sloping across the two no
+    // longer checked the same thing).
+    let level = CrossSection {
+        wires: (cs.wires.iter())
+            .map(|w| CrossWire {
+                height: w.elevation - cs.ground.elevation,
+                ..w.clone()
+            })
+            .collect(),
+        ..cs.clone()
+    };
+    let eq = cross_section_charges(&level, given, &mut BTreeMap::new(), &mut Vec::new());
     let mut out = Vec::new();
     for (k, (w, range)) in cs.wires.iter().zip(ranges).enumerate() {
         let r = 0.5 * w.wire.diameter;
@@ -1015,6 +995,74 @@ mod tests {
         let q = (s.charge(0) + s.charge(1)).norm();
         let mm = markt_mengele(q, 2, r, 0.2);
         assert!((m0 / mm - 1.0).abs() < 0.01, "{m0} {mm}");
+    }
+
+    /// Ground that rises across the line, taken level at its height under the
+    /// line, against the tilted plane: the same wires turned by the slope
+    /// about the point of the ground under the line, over level ground (the
+    /// theory page's table: the wire of the higher outer bundle that comes out
+    /// the lowest; 2027-01-01).
+    #[test]
+    fn ground_tilted_across_against_the_level_one() {
+        // The phases and earth wires: across, height above the lowest phase.
+        type Places<'a> = &'a [(f64, f64)];
+        let flat: (Places, Places) = (
+            &[(-10.0, 0.0), (0.0, 0.0), (10.0, 0.0)],
+            &[(-7.0, 10.778), (7.0, 10.778)],
+        );
+        let double: (Places, Places) = (
+            &[
+                (7.0, 0.0),
+                (8.5, 9.5),
+                (6.0, 18.5),
+                (-7.0, 0.0),
+                (-8.5, 9.5),
+                (-6.0, 18.5),
+            ],
+            &[(0.0, 28.778)],
+        );
+        // The phase on the higher side, by its place in the list.
+        for (name, (phases, earth), outer, height, want) in [
+            ("flat", flat, 2, 8.0, [1.6, 3.7, 9.9]),
+            ("flat", flat, 2, 13.0, [0.7, 1.6, 4.0]),
+            ("double", double, 0, 8.0, [0.8, 1.9, 5.0]),
+            ("double", double, 0, 13.0, [0.3, 0.8, 2.0]),
+        ] {
+            let gradient = |degrees: f64| {
+                let (s, c) = degrees.to_radians().sin_cos();
+                let mut cyl = Vec::new();
+                let mut push = |y: f64, z: f64, radius: f64, volts: C| {
+                    let (y, z) = (y * c + z * s, z * c - y * s);
+                    cyl.push(Cylinder {
+                        y,
+                        z,
+                        radius,
+                        volts,
+                    });
+                };
+                for (k, &(y, z)) in phases.iter().enumerate() {
+                    let angle = -2.0 * PI * (k % 3) as f64 / 3.0;
+                    let volts = C::from_polar(420e3 / 3f64.sqrt(), angle);
+                    for d in [-0.2, 0.2] {
+                        push(y + d, height + z, 0.016, volts);
+                    }
+                }
+                for &(y, z) in earth {
+                    push(y, height + z, 0.008, C::new(0.0, 0.0));
+                }
+                let s = [solve(&cyl, 8, true, PLACEMENT).unwrap()];
+                [0, 1].map(|d| surface_gradient(&s, 2 * outer + d, 360).0)
+            };
+            for (degrees, want) in [5.0, 10.0, 20.0].into_iter().zip(want) {
+                // The wire of the two that comes out the lower.
+                let (level, tilted) = (gradient(0.0), gradient(degrees));
+                let low = (0..2)
+                    .map(|k| 100.0 * (1.0 - level[k] / tilted[k]))
+                    .fold(f64::NEG_INFINITY, f64::max);
+                eprintln!("{name} {height} m, {degrees}°: {low:.2} % too low");
+                assert!((low - want).abs() < 0.051, "{low} {want}");
+            }
+        }
     }
 
     #[test]

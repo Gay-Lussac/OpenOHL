@@ -1388,6 +1388,7 @@ impl ElectricFieldWindow {
                                 &mut self.common.two_d,
                                 &PROFILES_3D,
                                 &PROFILES_2D,
+                                TWO_D_ASSUMES,
                             ),
                             FieldPage::Cuts => field_common::cuts_method_ui(ui, &CUTS_3D),
                             FieldPage::Volumes => {}
@@ -1690,7 +1691,7 @@ impl ElectricFieldWindow {
         });
         // The 2D-only method's assumptions said with its results.
         if m.model == FieldModel::TwoD && !m.profiles.is_empty() {
-            let said = field_common::TWO_D_ASSUMES;
+            let said = TWO_D_ASSUMES;
             ui.colored_label(help::note_colour(ui, said), said);
         }
         if !m.charges.is_empty() {
@@ -2076,6 +2077,15 @@ const PROFILES_3D: field_common::MethodText = field_common::MethodText {
            charges and their images). It sees what the span does along it and the terrain.",
 };
 
+/// What the 2D-only method assumes, said where it is chosen and in its
+/// results. (Of a line angle or a structure near a profile the electric
+/// field's results do not warn, unlike the magnetic field's.)
+const TWO_D_ASSUMES: &str = "2D only assumes infinitely long, straight, parallel conductors at \
+     the section's heights over level ground (no sag along the span, no line angle, no jumpers, \
+     no structures): NOT ON THE SAFE SIDE near a line angle, a structure or a crossing, which is \
+     not looked for, and on ground that rises across the line, which the notes say from 5° on: \
+     the real field can be higher there. Use the 3D method there.";
+
 /// The profiles by the 2D-only method.
 const PROFILES_2D: field_common::MethodText = field_common::MethodText {
     short: "Infinite line charges at the section's heights over level ground; enough on long \
@@ -2083,9 +2093,10 @@ const PROFILES_2D: field_common::MethodText = field_common::MethodText {
     long: "Each wire an infinitely long straight line charge where it crosses the profile, over \
            level ground at the cross-section (the charges' images in it), the classic \
            cross-section method. No sag along the span, no line angle, no jumpers, no \
-           structures, no terrain. Under the lowest point close to 3D on a long level span; \
-           not valid near a line angle, a structure or on sloping ground (warned). The width \
-           and step change only the points shown; a profile takes a moment.",
+           structures; of the terrain only the height under the line and the points' own. \
+           Under the lowest point close to 3D on a long level span; not valid near a line \
+           angle or a structure (not looked for) or on ground that rises across the line (said \
+           in the notes from 5° on). The width and step change only the points shown; a profile takes a moment.",
 };
 
 /// The cuts from the 3D model (the only method the engine has for cuts).

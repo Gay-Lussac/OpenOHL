@@ -1015,6 +1015,7 @@ pub(crate) fn profiles_method_ui(
     two_d: &mut bool,
     three_d: &MethodText,
     flat: &MethodText,
+    flat_assumes: &str,
 ) {
     egui::Grid::new("field-profiles-method")
         .num_columns(2)
@@ -1039,14 +1040,15 @@ pub(crate) fn profiles_method_ui(
     // said where it is chosen.
     if *two_d {
         ui.colored_label(
-            crate::check_help::note_colour(ui, TWO_D_ASSUMES),
-            TWO_D_ASSUMES,
+            crate::check_help::note_colour(ui, flat_assumes),
+            flat_assumes,
         );
     }
 }
 
-/// What the 2D-only method assumes, said where it is chosen and in its
-/// results.
+/// What the magnetic field's 2D-only method assumes, said where it is chosen
+/// and in its results (the electric field's, which takes the ground level
+/// besides: [`crate::electric_field`]).
 pub(crate) const TWO_D_ASSUMES: &str = "2D only assumes infinitely long, straight, parallel \
      conductors at the section's heights (no sag along the span, no line angle, no jumpers, no \
      structures): NOT ON THE SAFE SIDE near a line angle, a structure or a crossing, where the \

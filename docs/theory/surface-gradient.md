@@ -164,7 +164,10 @@ field \\( E \\) has \\( 2E\cos\theta \\) added at its surface; so its
 largest gradient is the mean \\( \frac{Q/n}{2\pi\varepsilon_0 r} \\) plus
 \\( \frac{Q/n}{2\pi\varepsilon_0}\frac{n-1}{R} \\). The other phases'
 and the ground's field at the bundle are left out (they are far), so
-the formula is a cross-check, not the result. \\( Q \\) is the bundle's
+the formula is a cross-check, not the result. It is taken over the same level
+ground as the simulation (since 2027-01-01; before, each wire's height was
+that over the ground under it, and on ground sloping 12° across the two differed
+by about 1 % for that reason alone). \\( Q \\) is the bundle's
 charge from the potential coefficients with the bundle as its equivalent
 wire (the electric field's). A single wire: its mean
 \\( Q/(2\pi\varepsilon_0 r) \\).
@@ -276,8 +279,9 @@ Measured on 2027-01-01 on two made-up 420 kV lines, span 320 m, wires at
 sine between the feet: **flat**, one circuit, its phases side by side 10 m
 apart; **double**, two circuits one above the other on either side. The
 height is the lowest wires' at mid-span above the real ground there; the
-change is that of the average maximum computed over the ground **straight
-between the feet** instead of the real one. A minus: the value shown is too
+change is that of each subconductor's largest gradient (a range: the two of
+the bundle), computed over the ground **straight between the feet** instead
+of the real one. A minus: the value shown is too
 low, **NOT ON THE SAFE SIDE**.
 
 | Real ground at mid-span | flat 8 m, outer | flat 8 m, middle | flat 13 m, outer | double 8 m, lowest | double 13 m, lowest |
@@ -292,7 +296,9 @@ second on the safe side for the lowest phases. The upper phases of the double
 circuit go the other way by up to 1.8 %: too low over the valley. Where the
 straight ground reaches the wires there is **no value**, and the result says
 **NOT CHECKED** with the place. Without a terrain the program says **NOT ON
-THE SAFE SIDE**; what makes it safe is a terrain surface.
+THE SAFE SIDE**; what makes it safe is a terrain surface. These figures come
+from the program; a separate charge simulation agrees with each of its
+gradients within 0.01 %.
 
 With a terrain, each cross-section takes the ground level at its height under
 the line. On ground that **rises across the line** the outer phase on the
@@ -302,16 +308,17 @@ higher side is nearer to it than taken, and its gradient comes out too low:
 |---|---|---|---|---|
 | 5° | 1.6 % | 0.7 % | 0.8 % | 0.3 % |
 | 10° | 3.7 % | 1.6 % | 1.9 % | 0.8 % |
-| 20° | 10 % | 4.0 % | 5.0 % | 2.0 % |
+| 20° | 9.9 % | 4.0 % | 5.0 % | 2.0 % |
 
-(The ground a plane through the point under the line, the height there as
-before.) From 5° on, measured from under the line to under the outermost phase
+(The subconductor of the two that comes out the lowest; the ground a plane
+through the point under the line, the height there as before.) The program's
+own results cannot show this error, since it takes the ground level. The table
+is the charge simulation of this page on the same wires turned by the slope
+about the point under the line, which makes the plane level (tested), and the
+separate calculation gave the same within 0.1 %. From 5° on, measured from under the line to under the outermost phase
 on each side, the result says **NOT ON THE SAFE SIDE** with the steepest
 place. The figures are examples, not corrections: no value is changed. Below
 5° nothing is said, and the error is the smaller the flatter the ground.
-
-These figures come from the program itself and were computed again with a
-separate charge simulation, which agrees within 0.01 %.
 
 ## Assumptions and what is left out
 

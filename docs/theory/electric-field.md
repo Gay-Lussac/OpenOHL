@@ -587,11 +587,34 @@ jumpers, the terrain and the steel are not seen. Under the lowest point
 of a long level span it is close to 3D (see Validation); the NISV guide
 finds 2D generally enough for the electric field (BAFU 2007, 8.7.5,
 p. 75). **NOT ON THE SAFE SIDE** near a line angle, a structure or on
-sloping ground (said under the choice and above its results): left out
+ground that rises across the line (said under the choice and above its results): left out
 are the other span's wires at an angle, the jumpers and the terrain's
 slope; it can be unsafe because there they can raise the field above the
 straight, level case; what makes it safe is the 3D model (the default).
 Cuts and volumes are 3D only.
+
+**Ground that rises across the line.** The images lie in level ground at its
+height under the line, while the points stand on the real ground: those on the
+higher side then lie above that level. The program's 2D profiles against its
+3D model on a plane that rises across the line, where its plane under each point
+is exact (the electrical example's double circuit, and its one circuit laid
+flat with 10 m between the phases; the middle of a 300 m span, the lowest
+phases at the height given above the ground under the line, 1 m above the
+ground; what 2D and 3D differ by on level ground, up to 0.6 %, taken out): the
+largest field of the profile comes out too low by
+
+| Slope across | flat 8 m | flat 13 m | double 8 m | double 13 m |
+|---|---|---|---|---|
+| 5° | 8.1 % | 6.2 % | 5.2 % | 0.8 % |
+| 10° | 15 % | 12 % | 11 % | 3.2 % |
+| 20° | 24 % | 21 % | 23 % | 12 % |
+
+So from 5° on, measured with the terrain from under the line to under the
+outermost phase on each side, a 2D result says **NOT ON THE SAFE SIDE** (since
+2027-01-01; before, only the text beside the method named sloping ground). No
+value is corrected. Safe: the 3D model. A line angle or a structure near a 2D
+profile is not looked for. The magnetic field has no such error: the
+earth plays no part in it.
 
 Tested: one wire over level ground, the field at the ground below it
 \\( q/(\pi\varepsilon_0 h) \\), in 2D and from a long 3D wire with its

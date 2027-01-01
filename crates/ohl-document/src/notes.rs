@@ -892,6 +892,11 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("No surface gradient: the wires lie at the ground or under it"),
     ),
     (
+        "2D on ground that rises across the line",
+        Some(About::Ground),
+        Some("The 2D method takes ground that rises across the line level: the field is too low"),
+    ),
+    (
         "the ground rises across the line by",
         Some(About::Ground),
         Some(

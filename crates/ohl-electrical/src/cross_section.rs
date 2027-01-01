@@ -349,6 +349,46 @@ pub(crate) fn without_jumpers(n: usize) -> String {
     )
 }
 
+/// The ground's rise across the line towards an outer phase, degrees, from
+/// which the surface gradient and the electric field's 2D profiles, which take
+/// it level, are said to be not on the safe side.
+pub const STEEP_DEG: f64 = 5.0;
+
+/// The ground is asked for this far beside the line at least, m, for
+/// [`rise_across`]: nearer a stone would be a slope.
+const BESIDE: f64 = 5.0;
+
+/// How steeply the real ground rises from under the axis to under the
+/// outermost phase on either side, the larger of the two, degrees (below zero:
+/// it falls on both sides); none where the terrain has no ground or there is
+/// no phase. On ground that falls away the wires are farther from it than
+/// taken: nothing is too low there.
+pub(crate) fn rise_across(
+    src: &Sources<'_>,
+    axis: &Axis,
+    t: f64,
+    cs: &CrossSection,
+) -> Option<f64> {
+    let ground = src.ground?;
+    let at = |s: f64| {
+        let p = axis.plan(t, s);
+        ground(p[0], p[1])
+    };
+    let (left, right) = (cs.wires.iter().filter(|w| w.phase.is_some()))
+        .map(|w| w.offset)
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), s| {
+            (a.min(s), b.max(s))
+        });
+    let under = at(0.0)?;
+    let sides = [
+        (left <= 0.0).then(|| left.min(-BESIDE)),
+        (right >= 0.0).then(|| right.max(BESIDE)),
+    ];
+    (sides.into_iter().flatten())
+        .filter_map(|s| Some(((at(s)? - under) / s.abs()).atan().to_degrees()))
+        .max_by(f64::total_cmp)
+}
+
 /// What is said without any terrain where it leaves nothing out of the
 /// result.
 pub(crate) const STRAIGHT: &str =

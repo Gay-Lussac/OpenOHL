@@ -1132,6 +1132,21 @@ pub fn run_keeping(
     Ok((field, kept))
 }
 
+/// What is said of 2D profiles and points on ground that rises across the
+/// line: `steep` of `all` places, each its rise and its place.
+fn steep_note(steep: &[(f64, String)], all: usize) -> Option<String> {
+    let (most, at) = steep.iter().max_by(|a, b| a.0.total_cmp(&b.0))?;
+    let from = cross_section::STEEP_DEG;
+    Some(format!(
+        "NOT ON THE SAFE SIDE: 2D on ground that rises across the line by {from}° or more towards \
+         an outer phase: {} of {all} places, the most at {at}: {most:.0}°. The 2D method takes \
+         the ground level, at its height under the line, and the largest field comes out too \
+         low: on examples by 1 to 8 % at 5°, 3 to 15 % at 10° and 12 to 24 % at 20°. Safe: the \
+         3D method",
+        steep.len()
+    ))
+}
+
 /// Why the electric field on the ground taken straight is not on the safe
 /// side, and the gradient at the wires over it ([`crate::surface_gradient`]:
 /// the same words, since one window shows both), and how far a terrain has
@@ -1392,6 +1407,15 @@ fn run_on(
             profile_floors[k] = Some(r?);
         }
     }
+    // The 2D method's places where the ground rises across the line.
+    let mut steep: Vec<(f64, String)> = Vec::new();
+    let mut rises = |axis: &Axis, t: f64, cs: &CrossSection, at: String| {
+        let rise = cross_section::rise_across(src, axis, t, cs);
+        steep.extend(
+            rise.filter(|r| *r >= cross_section::STEEP_DEG)
+                .map(|r| (r, at)),
+        );
+    };
     let mut profiles = Vec::new();
     for (k, &(i, t)) in stations.iter().enumerate() {
         magnetic::check_cancel(progress)?;
@@ -1424,6 +1448,7 @@ fn run_on(
             (None, _) => {
                 let cs =
                     cross_section::cross_section(src, span, StationAt::Fraction(t / axis.length))?;
+                rises(axis, t, &cs, format!("{}–{} {t:.1} m", span.from, span.to));
                 let lines = own_charges_2d(&cs, &settings.voltages);
                 let g0 = cs.ground.elevation;
                 if let Some(pr) = progress {
@@ -1568,6 +1593,7 @@ fn run_on(
                     &spans[i],
                     StationAt::Fraction(t / a.length),
                 )?;
+                rises(a, t, &cs, format!("point {}", gp.name));
                 field_2d(
                     &own_charges_2d(&cs, &settings.voltages),
                     -s,
@@ -1586,6 +1612,7 @@ fn run_on(
             margin_kv_m: limit.map(|l| l - e / 1e3),
         });
     }
+    notes.extend(steep_note(&steep, stations.len() + settings.points.len()));
     // Cuts and volumes (3D).
     let mut cuts = Vec::new();
     let mut volumes = Vec::new();

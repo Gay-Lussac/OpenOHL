@@ -1059,6 +1059,7 @@ impl MagneticFieldWindow {
                                     &mut self.common.two_d,
                                     &PROFILES_3D,
                                     &PROFILES_2D,
+                                    field_common::TWO_D_ASSUMES,
                                 );
                                 if self.common.two_d {
                                     ui.checkbox(
