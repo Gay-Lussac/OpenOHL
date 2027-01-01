@@ -193,31 +193,8 @@ where the reader keeps the worst: the structure loads (each other set's
 variant, the larger usage kept, as for the parameters), the wire
 clearances (each set checked), the fields (each set's variant), the
 circuits' thermal currents (the least rating, as for the sections below), the
-bimetallic notes (every version) and the thermal ratings of the sections.
-
-**A section's thermal rating** (C3's question 33; the library sets built
-2026-12-26, the default values 2026-12-31; in active development, not approved
-yet): a section is rated with the emissivity, the solar absorptivity, the
-ground's albedo and the surface roughness of **its own routes** (Default values;
-used where the wire type and the ambient case give none) and with their version
-of its wire. On routes that differ in these it is rated as **each** of them, and
-the worst is kept: per ambient case the hottest temperature, the least ampacity,
-the lowest temperature limited by the clearances, the least margin of the
-clearance at the current. The row names whose it is, the notes name every one.
-One that cannot be rated (a wire type not in the library, a value missing)
-leaves the section without a result, with why: the other's would not hold for
-it. A section rated in one way is rated once.
-
-- For the clearances the wires are solved once per **version of the wire**, with
-  the other parameters of the set they are drawn with; the result says so, **NOT
-  ON THE SAFE SIDE** ([below](#sections-on-routes-of-different-parameters-the-worst-kept)).
-
-- **Conservative:** the ampacity at the limit is the least of the versions' at
-  the section's **lowest** limit. Each version has a limit of its own that is
-  higher or the same, so none is allowed more than its own rating.
-- **Conservative:** the clearance at the current is checked for every version
-  at the **hottest** version's temperature. The others are colder at the same
-  current and sag less than computed.
+bimetallic notes (every version) and the thermal ratings of the sections
+([below](#the-thermal-rating-under-every-set)).
 
 **Structures** take their type and their strings' insulator assemblies
 from the set of the first of their routes (in the line's order) whose
@@ -610,13 +587,59 @@ modelled for), the envelope may miss the mixed state.
   > same time; *why it can be unsafe:* what joins them then weighs or moves
   > otherwise and can pull a string harder or swing it further than in any of the
   > solves; *what makes it safe:* the same parameters on the routes that meet.
+- **The thermal rating** (since 2027-01-01; before, the default values and the
+  library sets alone): under each set, the worst kept
+  ([below](#the-thermal-rating-under-every-set)).
 - **Every other result** (the drawn wires, the tables, the profile,
   the internal clearances, the clearance zones
-  and the vegetation, the thermal rating) takes each section's governing
+  and the vegetation) takes each section's governing
   set's solve. A check says so, **NOT ON THE SAFE SIDE**, with the sections
   it concerns: *what is left out:* the other sets of their routes; *why it
   can be unsafe:* the check can fail under one of them; *what makes it
   safe:* the same parameters on the routes sharing the section.
+
+### The thermal rating under every set
+
+*C3's question 33; the library sets built 2026-12-26, the parameters 2027-01-01;
+in active development, not approved yet.*
+
+A section whose own routes give several sets \( P_s \) is rated under **each**
+of them (`ohl_thermal::sections::rated_as`): with that set's version of its
+wire, with its default emissivity, absorptivity, albedo and roughness (used
+where the wire type and the ambient case give none), and, for the clearances,
+with the wires solved as that set solves them (the wind law, the stiffness of
+the strings, the creep and the calculation options). The worst is kept, and the
+row names whose it is:
+
+- per ambient case the **hottest** temperature at the current,
+  \( \vartheta = \max_{p \in P_s} \vartheta^{(p)} \), and the **least**
+  ampacity at a temperature;
+- the **lowest** temperature limited by the clearances,
+  \( \vartheta_{\text{limit}} = \min_{p \in P_s} \vartheta_{\text{limit}}^{(p)} \);
+- the **least margin** of the clearance at the current.
+
+A way that cannot be rated (a wire type not in the library, a value missing, a
+solve that fails) leaves the section **without a result**, with the set and why:
+the others' would not hold for it. A section of one set is rated once.
+
+- **Conservative:** the solve the wires are drawn with is among them.
+- **Conservative:** the ampacity at the limit is the least of the sets' at the
+  section's **lowest** limit. Each has a limit of its own that is higher or the
+  same, so none is allowed more than its own rating.
+- **Conservative:** the clearance at the current is checked under every set at
+  the **hottest** set's temperature. The others are colder at the same current
+  and sag less than computed.
+
+> **NOT ON THE SAFE SIDE** (where a section is joined to another one by an
+> assembly, a spacer or a jumper, and the two can be under different sets) —
+> *what is left out:* the two each under its own route's set at the same time:
+> each solve has both under one; *why it can be unsafe:* what joins them then
+> weighs or moves otherwise and can let a wire hang lower than in any of the
+> solves; *what makes it safe:* the same parameters on the routes that meet.
+
+**Corrected 2027-01-01: every set solved.** Until then the wires were solved
+under the first route's set alone for the thermal rating, said as not on the
+safe side.
 
 **Corrected 2026-12-31: a route's own values for the thermal rating.** Until
 then every section was rated with the **line's** emissivity, absorptivity,

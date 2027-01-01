@@ -72,7 +72,7 @@ pub fn drawn(
     let at: Vec<(&SectionLimit, f64)> = (taken.iter())
         .filter_map(|&k| Some((&limits[k], limits[k].governing.as_ref()?.temperature)))
         .collect();
-    // (Each as the version of its wire the limit is of.)
+    // (Each in the way its limit is of.)
     let wires = ohl_thermal::limit::wires_of_limits(line, library, base, &at, budget)?;
     let of: std::collections::HashMap<(&str, usize), &ohl_clearance::Wire> = (wires.iter())
         .map(|w| ((w.section.as_str(), w.span), w))
@@ -409,9 +409,9 @@ pub fn definitions(inp: &Inputs<'_>) -> Vec<String> {
     }
     if inp.limits.iter().any(|l| l.wires.len() > 1) {
         out.push(
-            "Sections on routes of different parameters or library sets (Criteria › Parameters \
-             per route): the limit is the lowest of the versions of their wire, the ampacity at \
-             it the least with the default values and the version of each."
+            "Under … parameters (or library set): the section is on routes of different ones \
+             (Criteria › Parameters per route) and was searched under each; the limit is the \
+             lowest of them, the ampacity at it the least of them."
                 .into(),
         );
     }

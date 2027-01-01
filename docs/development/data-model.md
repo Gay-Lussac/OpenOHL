@@ -1136,8 +1136,7 @@ clearance_m, required_m, margin_m`). Since 2026-12-24 `SectionLimit` and
 `NotChecked` (nothing of the section checked) and the CSVs the status
 `not_checked`. Since 2026-12-31 `SectionHeat` and `SectionLimit` carry `wires`
 ([`RatedAs` {`wire`, `set`, `under`}]: every way the section is rated, one per
-parameter set of its own routes with another version of its wire or other default
-values) and the three `under` (whose the values are, "route B's parameters";
+parameter set of its own routes) and the three `under` (whose the values are, "route B's parameters";
 none where there is one way); `sections::rated_as(line)` gives the ways,
 `conductors_of(library, ways)` their conductors.
 

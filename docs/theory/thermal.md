@@ -321,10 +321,9 @@ checks per section — milliseconds for a short section, about a second for a
 long one with LiDAR points; the budget counts every solution
 (`limit::default_budget`) and stops after 30 minutes; the desktop app can
 cancel. The ampacity at the limit then follows per ambient case. A section
-on routes that hold different versions of its wire is searched as each, the
-lowest limit kept, and the ampacity at it is the least with each route's default
-values ([Library sets per
-route](route-parameters.md#library-sets-per-route)).
+on routes of different parameters or library sets is searched under each, the
+lowest limit kept ([The thermal rating under every
+set](route-parameters.md#the-thermal-rating-under-every-set)).
 
 **The clearance at a current** (`limit::clearance_at`) is the
 same solve and check at one temperature per section: the steady

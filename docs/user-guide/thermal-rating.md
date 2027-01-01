@@ -73,14 +73,14 @@ a row clicked selects the section's spans. Nothing in the model changes.
 
 ### A section on routes of different parameters
 
-*Built 2026-12-26 for the library sets, 2026-12-31 for the default values; in
-active development, not approved yet.* A route may have
-[parameters of its own](route-parameters.md), among them the default emissivity,
-absorptivity, albedo and roughness, and may be [pinned to releases of its
-own](library-editors.md) of the wire types. A section is rated with those of its
-own route. One that lies on two routes that differ in them is rated with each,
-and the worst is kept: the least ampacity, the hottest temperature, the lowest
-clearance limit, the least margin.
+*Built 2026-12-26 for the library sets, 2027-01-01 for the parameters; in active
+development, not approved yet.* A route may have
+[parameters of its own](route-parameters.md) (the wind law, the stiffness of the
+strings, the default emissivity, absorptivity, albedo and roughness, …) and may
+be [pinned to releases of its own](library-editors.md) of the wire types. A
+section is rated under those of its own route. One that lies on two routes that
+differ is rated under each of them, and the worst is kept: the least ampacity,
+the hottest temperature, the lowest clearance limit, the least margin.
 
 - **Wire type** names whose values the row has: *AL1 under route B's
   parameters*. The ampacity's cells name it on hover.
@@ -91,9 +91,12 @@ clearance limit, the least margin.
 - `ohl thermal` and the report *Temperatures limited by the clearances* name it
   in their tables too.
 
+The wires are solved once more for each further set, so a search takes about
+twice as long on sections of two routes.
+
 Before 2026-12-31 every section took the line's default values: ratings of
 sections on routes with values of their own have to be made again ([how
-much](../theory/route-parameters.md#sections-on-routes-of-different-parameters-the-worst-kept)).
+much](../theory/route-parameters.md#the-thermal-rating-under-every-set)).
 
 `ohl thermal clearance-limit` and `clearance-check` do the same.
 

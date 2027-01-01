@@ -756,7 +756,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         } else {
             ""
         };
-        // (Whose of several versions of its wire.)
+        // (Whose of several ways it is searched.)
         let wire = ohl_thermal::sections::named(&s.cable, s.under.as_deref());
         let head = format!(
             "  {:<12} {wire:<20} {status:<18} {governing}{part}",

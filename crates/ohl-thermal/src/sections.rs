@@ -13,16 +13,15 @@
 //! the current per subconductor is found here.
 //!
 //! **A section on routes of different parameters** (Criteria › Parameters per
-//! route: the wire's default emissivity, absorptivity and roughness, the
-//! ground's albedo) **or of different library sets** (another version of its
-//! wire) is rated with the values of each of them ([`rated_as`], 2026-12-31; before,
-//! a route's own default values were not read): the hottest temperature, the
-//! lowest limit and the least ampacity are kept, named with the parameters
-//! they are under. Where one of them gives no value the section has none: the
-//! others' would not hold for it.
+//! route: the wire's default emissivity and absorptivity, the calculation
+//! options, …) **or of different library sets** (another version of its wire)
+//! is rated under each of them ([`rated_as`], 2027-01-01): the hottest
+//! temperature, the lowest limit and the least ampacity are kept, named with
+//! the parameters they are under. Where one of them gives no value the section
+//! has none: the others' would not hold for it.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use ohl_cables::Library;
 use ohl_line::{Defaults, Line};
@@ -109,17 +108,6 @@ impl RatedAs {
         named(&self.wire, self.under.as_deref())
     }
 
-    /// What of the wire's surface it is rated with.
-    fn surface(&self) -> [f64; 4] {
-        let d = &self.defaults;
-        [
-            d.thermal_emissivity,
-            d.thermal_absorptivity,
-            d.thermal_albedo,
-            d.thermal_roughness,
-        ]
-    }
-
     /// `e`, why there is no value, with the way it is of where there are
     /// several.
     pub(crate) fn said(&self, e: String) -> String {
@@ -150,8 +138,7 @@ pub fn named(wire: &str, under: Option<&str>) -> String {
 }
 
 /// The ways each section of `line` is rated, in the line's order: under each
-/// parameter set its own routes give, the one it is drawn with first; sets that
-/// give the same wire and the same default values for its rating are one.
+/// parameter set its own routes give, the one it is drawn with first.
 ///
 /// Expected cost: a pass over the sections; the line's parameter sets once
 /// where its routes carry some.
@@ -184,24 +171,14 @@ pub fn rated_as(line: &Line) -> Vec<Vec<RatedAs>> {
                     defaults: of.defaults,
                 }
             };
-            let mut each: Vec<RatedAs> = Vec::with_capacity(own.len());
-            for way in own.iter().map(way) {
-                let same = |r: &RatedAs| r.wire == way.wire && r.surface() == way.surface();
-                if !each.iter().any(same) {
-                    each.push(way);
-                }
-            }
-            if let [one] = each.as_mut_slice() {
-                one.under = None;
-            }
-            each
+            own.iter().map(way).collect()
         })
         .collect()
 }
 
-/// `line` as sections of it are read: `set` none, every one with its wire as
-/// the set it is drawn with has it; else those of `on` with that set's version
-/// of their wire. (Solved with the parameters they are drawn with either way.)
+/// `line` as sections of it are solved: `set` none, every one under the set it
+/// is drawn with; else those of `on` under that set of the line, which their
+/// routes give as well.
 pub(crate) struct Reading<'a> {
     pub line: Cow<'a, Line>,
     pub set: Option<usize>,
@@ -223,65 +200,40 @@ impl Reading<'_> {
     }
 }
 
-/// Of the ways `each` a section is rated, those with a version of its wire that
-/// none before them has: each is a solve of its own.
-fn of_other_wires(each: &[RatedAs]) -> impl Iterator<Item = &RatedAs> {
-    let new = |k: &usize| each[..*k].iter().all(|r| r.wire != each[*k].wire);
-    (1..each.len()).filter(new).map(|k| &each[k])
-}
-
 /// The lines the sections of `line` (those in `only`; none: every one) are
-/// solved on: one, borrowed, for a line whose routes hold one version of each
-/// wire; else one more per set that has another.
+/// solved on for their ways ([`rated_as`]). One reading, borrowed, for a line
+/// of one set. Each further set is on the part of the line its sections read
+/// ([`ohl_clearance::parameter_sets::solves_again`]).
 pub(crate) fn readings<'a>(line: &'a Line, only: Option<&BTreeSet<String>>) -> Vec<Reading<'a>> {
-    let mut wires: BTreeMap<usize, BTreeMap<String, String>> = BTreeMap::new();
-    for (s, each) in line.sections.iter().zip(rated_as(line)) {
-        if only.is_none_or(|o| o.contains(&s.id)) {
-            for way in of_other_wires(&each) {
-                let of = wires.entry(way.set).or_default();
-                of.insert(s.id.clone(), way.wire.clone());
-            }
-        }
-    }
-    let first = line.reading_wires();
-    let others = wires.into_iter().map(|(set, of)| {
-        let mut read = Line::clone(&first);
-        for s in &mut read.sections {
-            if let Some(w) = of.get(&s.id) {
-                s.cable.clone_from(w);
-            }
-        }
-        Reading {
-            line: Cow::Owned(read),
-            set: Some(set),
-            on: of.into_keys().collect(),
-        }
-    });
-    let mut out: Vec<Reading<'a>> = others.collect();
-    out.insert(
-        0,
-        Reading {
-            line: first,
-            set: None,
-            on: BTreeSet::new(),
-        },
-    );
+    let on = |s: &ohl_line::Section| only.is_none_or(|o| o.contains(&s.id));
+    // (A section is solved alone, on rigid structures.)
+    let others = ohl_clearance::parameter_sets::solves_again(line, &on, false);
+    let mut out = vec![Reading {
+        line: line.reading_wires(),
+        set: None,
+        on: BTreeSet::new(),
+    }];
+    out.extend(others.into_iter().map(|again| Reading {
+        line: Cow::Owned(again.line),
+        set: Some(again.set.set),
+        on: again.set.sections,
+    }));
     out
 }
 
-/// How many times the sections of `line` (of `only` when given) are solved at a
-/// temperature: once, and once more per further version of their wire.
+/// How many times the sections of `line` (of `only` when given) are rated:
+/// once per way ([`rated_as`]).
 pub fn ratings(line: &Line, only: Option<&BTreeSet<String>>) -> usize {
-    let on = |s: &&ohl_line::Section| only.is_none_or(|o| o.contains(&s.id));
-    let more: usize = if line.has_route_parameters() {
-        (line.sections.iter().zip(rated_as(line)))
-            .filter(|(s, _)| on(s))
-            .map(|(_, each)| of_other_wires(&each).count())
-            .sum()
-    } else {
-        0
-    };
-    line.sections.iter().filter(on).count() + more
+    let on = line
+        .sections
+        .iter()
+        .map(|s| only.is_none_or(|o| o.contains(&s.id)));
+    if !line.has_route_parameters() {
+        return on.filter(|on| *on).count();
+    }
+    on.zip(&line.parameter_sets().own)
+        .map(|(on, own)| if on { own.len() } else { 0 })
+        .sum()
 }
 
 /// That sections of `line` are rated in several ways ([`rated_as`]), naming
@@ -306,9 +258,8 @@ fn ways_note(line: &Line) -> Option<String> {
     (!several.is_empty()).then(|| {
         format!(
             "Parameters per route: {} section(s) on routes of different parameters or library \
-             sets are rated with the default values (emissivity, absorptivity, roughness) and the \
-             version of their wire of each; the hottest temperature, the lowest limit and the \
-             least ampacity are kept, with whose they are: {}",
+             sets are rated under each of them; the hottest temperature, the lowest limit and the \
+             least ampacity are kept, with the parameters they are under: {}",
             several.len(),
             named.join("; ")
         )

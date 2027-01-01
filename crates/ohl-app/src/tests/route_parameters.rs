@@ -869,3 +869,81 @@ fn the_thermal_window_takes_a_routes_own_default_values() {
     }
     assert!(rated > 0);
 }
+
+/// **The thermal window** searches and checks a section under each of its
+/// routes' parameters: the lowest limit, the hottest temperature and the
+/// least clearance at it are kept, the row naming whose they are.
+#[test]
+fn the_thermal_window_rates_a_section_under_each_set() {
+    use crate::thermal::ClearanceMode;
+    use ohl_thermal::limit::Limit;
+    let mut m = synthetic();
+    m.line.jumpers.clear();
+    let both: Vec<String> = m.line.routes.iter().map(|r| r.id.clone()).collect();
+    for s in &mut m.line.structures {
+        s.routes.clone_from(&both);
+    }
+    let own = m.line.parameters();
+    let mut p = own.clone();
+    p.defaults.insulator_stiffness *= 1e-4;
+    let run = |m: &model::Model, mode: ClearanceMode| {
+        let mut w = crate::thermal::in_the_sun(600.0);
+        w.mode = mode;
+        let rules = ohl_clearance::RuleSet::ground(6.0).rules;
+        w.start(m, rules, &egui::Context::default());
+        let started = std::time::Instant::now();
+        while w.running() {
+            w.poll();
+            assert!(started.elapsed().as_secs() < 300);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        w
+    };
+    let limits = |m: &model::Model| -> Vec<(f64, Option<String>)> {
+        let found = run(m, ClearanceMode::Limit).limits.unwrap().unwrap();
+        let of = |l: &ohl_thermal::limit::SectionLimit| {
+            let at = match l.result {
+                Ok(Limit::At(t)) => t,
+                Ok(Limit::AboveRange) => f64::INFINITY,
+                Ok(Limit::BelowRange) => f64::NEG_INFINITY,
+                ref other => panic!("{other:?}"),
+            };
+            (at, l.under.clone())
+        };
+        found.iter().map(of).collect()
+    };
+    let checked = |m: &model::Model| -> Vec<(f64, Option<String>)> {
+        let c = run(m, ClearanceMode::AtCurrent).checks.unwrap();
+        let found = c.result.unwrap();
+        let of = |c: &ohl_thermal::limit::SectionCheck| {
+            let margin = c.result.as_ref().unwrap().as_ref().unwrap().margin();
+            (margin, c.under.clone())
+        };
+        found.iter().map(of).collect()
+    };
+    let on = |m: &mut model::Model, p: [&ohl_line::parameters::Parameters; 2]| {
+        for (r, p) in m.line.routes.iter_mut().zip(p) {
+            r.parameters = Some(p.clone());
+        }
+        (limits(m), checked(m))
+    };
+    let (a, b) = (on(&mut m, [&own, &own]), on(&mut m, [&p, &p]));
+    let both_sets = on(&mut m, [&own, &p]);
+    let words = format!("route {}'s parameters", both[1]);
+    let mut second = [0, 0];
+    for (k, (a, b, m)) in [(a.0, b.0, both_sets.0), (a.1, b.1, both_sets.1)]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!((a.len(), b.len()), (m.len(), m.len()));
+        for ((a, b), m) in a.iter().zip(&b).zip(&m) {
+            assert_eq!((&a.1, &b.1), (&None, &None), "one set, nothing named");
+            assert_eq!(m.0, a.0.min(b.0));
+            assert!(m.1.is_some());
+            let theirs = m.1.as_deref() == Some(words.as_str());
+            assert_eq!(theirs, b.0 < a.0, "{m:?}");
+            second[k] += usize::from(theirs);
+        }
+    }
+    assert!(second.iter().all(|n| *n > 0), "{second:?}");
+}

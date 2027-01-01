@@ -36,12 +36,10 @@
 //! the spans without ground under them. A section of which nothing was
 //! checked has no limit ([`Limit::NotChecked`]).
 //!
-//! A section on routes of different library sets is searched with each version
-//! of its wire they hold and the lowest limit kept, with the set it is of; with
-//! a version of which it has none, it has none. The ampacity at the limit is
-//! the least of all the ways the section is rated
-//! ([`crate::sections::rated_as`]). The solve itself is under the parameters
-//! the section is drawn with (said).
+//! A section on routes of different parameters (or library sets) is searched
+//! under each of them ([`crate::sections::rated_as`], 2027-01-01) and the
+//! lowest limit kept, with the parameters it is under. Under parameters of
+//! which it has none, it has none.
 //!
 //! Wire-to-wire rules (same line, other lines, case pairs) are not
 //! checked: heating every section alike hardly changes their distances.
@@ -139,10 +137,20 @@ pub fn line_notes(
             ohl_clearance::solve_notes::Check {
                 sections,
                 finds: ohl_clearance::solve_notes::Computed::TemperatureLimit,
+                every_set: true,
                 ..ohl_clearance::solve_notes::Check::below(&[None])
             },
         ),
     );
+    let checked = (line.sections.iter().map(|s| s.id.as_str()))
+        .filter(|id| sections.is_none_or(|on| on.contains(*id)))
+        .collect();
+    notes.extend(ohl_clearance::parameter_sets::joined_note(
+        line,
+        checked,
+        false,
+        "let a wire hang lower",
+    ));
     if !line.jumpers.is_empty() {
         notes.push(NO_JUMPERS.to_owned());
     }
@@ -156,7 +164,7 @@ const NO_JUMPERS: &str = "NOT ON THE SAFE SIDE: the jumpers are not checked at t
      case";
 
 /// Exit clauses for `sections` sections ([`crate::sections::ratings`]: once
-/// per version of a wire): every solution of the search
+/// per way one is rated): every solution of the search
 /// (plus slack), and 30 minutes.
 pub fn default_budget(options: &LimitOptions, sections: usize) -> Budget {
     Budget::new()
@@ -216,15 +224,14 @@ impl Governing {
 pub struct SectionLimit {
     /// Section id.
     pub section: String,
-    /// Its cable: of several versions, the lowest limit's.
+    /// Its cable: rated in several ways, the lowest limit's.
     pub cable: String,
-    /// The set that version is of, in words ([`RatedAs::under`]); none where
-    /// there is one version.
+    /// The parameters that is under, in words ([`RatedAs::under`]).
     pub under: Option<String>,
-    /// Every way it is rated ([`rated_as`]), the one it is drawn with first.
-    /// The ampacity at the limit is the least of theirs at that one temperature
-    /// ([`crate::sections::conductors_of`]): in no way is it allowed more than
-    /// at that way's own, higher limit.
+    /// Every way it was searched ([`rated_as`]), the one it is drawn with
+    /// first. The ampacity at the limit is the least of theirs at that one
+    /// temperature ([`crate::sections::conductors_of`]): in no way is it
+    /// allowed more than at that way's own, higher limit.
     pub wires: Vec<RatedAs>,
     /// The limit, or why there is none.
     pub result: Result<Limit, String>,
@@ -449,7 +456,7 @@ impl Search<'_, '_> {
     fn section(
         &mut self,
         section: &ohl_line::Section,
-        (way, each): (&RatedAs, &[RatedAs]),
+        way: &RatedAs,
         o: &LimitOptions,
         run: &mut Run,
     ) -> SectionLimit {
@@ -503,13 +510,12 @@ impl Search<'_, '_> {
                 o.scan_step
             ));
         }
-        let several = several_wires(each);
         SectionLimit {
             section: section.id.clone(),
             cable: way.wire.clone(),
-            under: way.under.clone().filter(|_| several),
-            wires: each.to_vec(),
-            result: result.map_err(|e| if several { way.said(e) } else { e }),
+            under: way.under.clone(),
+            wires: vec![way.clone()],
+            result: result.map_err(|e| way.said(e)),
             governing,
             solves,
             notes,
@@ -570,7 +576,7 @@ pub fn clearance_limits_of(
     let mut out: Vec<SectionLimit> = Vec::with_capacity(n);
     let ways = ways_of(line);
     let mut place: HashMap<String, usize> = HashMap::new();
-    // Each section with each version of its wire, the lowest limit kept.
+    // Each section in each way it is rated, the lowest limit kept.
     for reading in &readings(line, only) {
         let read = &*reading.line;
         let mut search = Search::new(read, library, base, rules, targets)?;
@@ -580,14 +586,13 @@ pub fn clearance_limits_of(
                 only.is_none_or(|o| o.contains(&s.id)) && reading.takes(&s.id)
             };
             for section in read.sections.iter().filter(of) {
-                let each = ways.get(&section.id).map_or(&[][..], Vec::as_slice);
-                let Some(way) = reading.way(each) else {
+                let Some(way) = ways.get(&section.id).and_then(|w| reading.way(w)) else {
                     continue;
                 };
                 progress(done, n);
                 done += 1;
                 search.targets.searched(&section.id)?;
-                let limit = search.section(section, (way, each), options, &mut run);
+                let limit = search.section(section, way, options, &mut run);
                 if !search.checked_any && limit.result.is_ok() {
                     return Err(NOTHING_CHECKED.to_owned());
                 }
@@ -612,14 +617,8 @@ fn ways_of(line: &Line) -> HashMap<String, Vec<RatedAs>> {
     ids.zip(rated_as(line)).collect()
 }
 
-/// Whether the ways `each` a section is rated hold several versions of its
-/// wire: one solve each.
-fn several_wires(each: &[RatedAs]) -> bool {
-    each.windows(2).any(|w| w[0].wire != w[1].wire)
-}
-
-/// What of two versions of a section's wire holds for the section, the worse
-/// first: none known, below the range, a temperature, above the range.
+/// What of two ways a section is rated holds for it, the worse first: none
+/// known, below the range, a temperature, above the range.
 fn worse(a: &Result<Limit, String>, b: &Result<Limit, String>) -> std::cmp::Ordering {
     let key = |r: &Result<Limit, String>| match r {
         Err(_) => (0, 0.0),
@@ -633,8 +632,8 @@ fn worse(a: &Result<Limit, String>, b: &Result<Limit, String>) -> std::cmp::Orde
 }
 
 impl SectionLimit {
-    /// This, or `other`, the same section as another version of its wire: the
-    /// lower limit, none where one of them has none; what either left out.
+    /// This, or `other`, the same section rated in another way: the lower
+    /// limit, none where one of them has none; what either left out.
     fn or_lower(&mut self, other: SectionLimit) {
         if worse(&other.result, &self.result).is_lt() {
             self.result = other.result;
@@ -642,6 +641,7 @@ impl SectionLimit {
             self.cable = other.cable;
             self.under = other.under;
         }
+        self.wires.extend(other.wires);
         self.solves += other.solves;
         for n in other.notes {
             if !self.notes.contains(&n) {
@@ -662,10 +662,9 @@ const NOTHING_CHECKED: &str =
 pub struct SectionCheck {
     /// Section id.
     pub section: String,
-    /// Its cable: of several versions, the one with the least margin.
+    /// Its cable: rated in several ways, the one with the least margin.
     pub cable: String,
-    /// The set that version is of, in words ([`RatedAs::under`]); none where
-    /// there is one version.
+    /// The parameters that is under, in words ([`RatedAs::under`]).
     pub under: Option<String>,
     /// The conductor temperature it was solved at, °C (rated in several ways
     /// the hottest's, for each).
@@ -702,11 +701,11 @@ pub fn check_budget(sections: usize) -> Budget {
 
 /// The wires of the sections at `temperatures` (section id, conductor
 /// temperature °C) in weather case `base`, for how far beside the line its
-/// rules look ([`ohl_clearance::reach::read_width`]): those of every version
-/// of a section's wire. A section that has no solution is left out: the check
+/// rules look ([`ohl_clearance::reach::read_width`]): in every way a section is
+/// rated ([`rated_as`]). A section that has no solution is left out: the check
 /// says it.
 ///
-/// Expected cost: a solve per section, version of its wire and temperature.
+/// Expected cost: a solve per section, way it is rated and temperature.
 pub fn wires_at(
     line: &Line,
     library: &Library,
@@ -725,7 +724,7 @@ pub fn wires_at(
 }
 
 /// The wires of the sections of `limits` at the temperatures given, as
-/// [`wires_at`], each as the version of its wire its limit is of.
+/// [`wires_at`], each in the one way its limit is of.
 pub fn wires_of_limits(
     line: &Line,
     library: &Library,
@@ -737,7 +736,7 @@ pub fn wires_of_limits(
     let mut out = Vec::new();
     for reading in readings(line, Some(&only)) {
         let of = limits.iter().filter(|(l, _)| {
-            reading.takes(&l.section) && reading.way(&l.wires).is_some_and(|w| w.wire == l.cable)
+            reading.takes(&l.section) && reading.way(&l.wires).is_some_and(|w| w.under == l.under)
         });
         let of = of.map(|(l, t)| (l.section.as_str(), *t));
         out.extend(wires_read_at(&reading.line, library, base, of, budget)?);
@@ -782,9 +781,9 @@ fn wires_read_at<'a>(
 /// apply to `base` — the very solve and check of the
 /// [clearance-limit search](clearance_limits), at one temperature (the
 /// one a current gives, [`crate::sections::section_temperatures`]). A
-/// section on routes of several versions of its wire is checked as each, all at
-/// that temperature (the hottest of the ways it is rated: more sag than in the
-/// others, **conservative**), and the least margin kept.
+/// section on routes of different parameters or library sets is checked under
+/// each ([`rated_as`]), all at that temperature (the hottest's: more sag than
+/// under the others, **conservative**), and the least margin kept.
 /// `progress` hears (sections done, sections). Fails as the search does.
 #[allow(clippy::too_many_arguments)]
 pub fn clearance_at(
@@ -806,7 +805,7 @@ pub fn clearance_at(
         .sum();
     let mut done = 0;
     let mut out: Vec<SectionCheck> = Vec::with_capacity(temperatures.len());
-    // As [`clearance_limits_of`]: under each version, the least margin kept.
+    // As [`clearance_limits_of`]: in each way, the least margin kept.
     for reading in &readings {
         let read = &*reading.line;
         let mut search = Search::new(read, library, base, rules, targets)?;
@@ -818,9 +817,7 @@ pub fn clearance_at(
                 progress(done, n);
                 done += 1;
                 let section = read.sections.iter().find(|s| &s.id == id);
-                let each = ways.get(id).map_or(&[][..], Vec::as_slice);
-                let way = reading.way(each);
-                let several = several_wires(each);
+                let way = ways.get(id).and_then(|w| reading.way(w));
                 let (Some(section), Some(way)) = (section, way) else {
                     return Err(format!("no section {id}"));
                 };
@@ -838,9 +835,9 @@ pub fn clearance_at(
                 let check = SectionCheck {
                     section: id.clone(),
                     cable: way.wire.clone(),
-                    under: way.under.clone().filter(|_| several),
+                    under: way.under.clone(),
                     temperature: *t,
-                    result: result.map_err(|e| if several { way.said(e) } else { e }),
+                    result: result.map_err(|e| way.said(e)),
                     not_checked: search.left_out(),
                     notes: Vec::new(),
                 };
@@ -858,8 +855,8 @@ pub fn clearance_at(
 }
 
 impl SectionCheck {
-    /// This, or `other`, the same section as another version of its wire: the
-    /// one with the least margin, none where one of them has none.
+    /// This, or `other`, the same section rated in another way: the one with
+    /// the least margin, none where one of them has none.
     fn or_nearer(&mut self, other: SectionCheck) {
         let nearer = match (&self.result, &other.result) {
             (Err(_), _) => false,
@@ -1146,8 +1143,8 @@ mod tests {
             line
         };
         let mixed = with(&other);
-        let of_two = line.sections.iter().filter(|s| s.cable == own).count();
-        assert_eq!(ratings(&mixed, None), line.sections.len() + of_two);
+        // (Every one under both sets: they may differ in more than its wire.)
+        assert_eq!(ratings(&mixed, None), 2 * line.sections.len());
         assert_eq!(ratings(&line, None), line.sections.len());
 
         // The temperatures.
@@ -1221,7 +1218,7 @@ mod tests {
             };
             assert_eq!((&m.result, &m.cable), (&lower.result, &lower.cable));
             assert_eq!(m.governing, lower.governing);
-            assert_eq!(m.wires.len(), if a.cable == own { 2 } else { 1 });
+            assert_eq!(m.wires.len(), 2);
             let t = 70.0;
             let least = |wires: &[RatedAs]| {
                 let of = conductors_of(&library, wires).unwrap();
@@ -1233,7 +1230,7 @@ mod tests {
             let (i, whose) = least(&m.wires);
             let each = m.wires.iter().map(|w| least(std::slice::from_ref(w)).0);
             assert_eq!(i, each.fold(f64::INFINITY, f64::min));
-            assert_eq!(whose.is_some(), m.wires.len() > 1);
+            assert!(whose.is_some());
         }
         let margin = |c: &SectionCheck| c.result.as_ref().unwrap().as_ref().unwrap().margin();
         for ((a, b), m) in a.1.iter().zip(&b.1).zip(&m.1) {
@@ -1260,12 +1257,177 @@ mod tests {
         assert_eq!((l.wires.len(), l.under.is_some()), (2, true));
     }
 
+    /// **A section on routes of different parameters** is searched and checked
+    /// under each: on the example line with every tower on both routes, one of
+    /// them with softer strings and a wire that keeps its heat, every section's
+    /// limit is the lower of the two its line has with either's parameters
+    /// alone, its clearance at a temperature the smaller, its temperature the
+    /// hotter, its ampacity the less, each named with whose it is.
+    #[test]
+    fn a_section_is_limited_under_each_of_its_routes_parameters() {
+        use crate::sections::{Current, SectionHeat, conductors_of, ratings, section_temperatures};
+        let (mut line, library, terrain) = example();
+        line.jumpers.clear();
+        let both: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+        for s in &mut line.structures {
+            s.routes.clone_from(&both);
+        }
+        let own = line.parameters();
+        let mut other = own.clone();
+        other.defaults.insulator_stiffness *= 1e-4;
+        other.defaults.thermal_emissivity = 0.2;
+        line.routes[1].parameters = Some(other.clone());
+        let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
+        let rules = RuleSet::ground(5.0).rules;
+        let options = LimitOptions {
+            tolerance: 0.01,
+            ..LimitOptions::default()
+        };
+        let temps: Vec<(String, f64)> = (line.sections.iter())
+            .map(|s| (s.id.clone(), 80.0))
+            .collect();
+        let run = |l: &Line| {
+            let mut targets = Targets {
+                at_section: None,
+                gaps: None,
+                ground: Some(&terrain),
+                surfaces: &[],
+                point_classes: &[],
+                points: None,
+            };
+            let n = ratings(l, None);
+            let limits = clearance_limits(
+                l,
+                &library,
+                &base,
+                &rules,
+                &mut targets,
+                &options,
+                &default_budget(&options, n),
+                &mut |_, _| {},
+            )
+            .unwrap();
+            let checks = clearance_at(
+                l,
+                &library,
+                &base,
+                &rules,
+                &mut targets,
+                &temps,
+                &check_budget(n),
+                &mut |_, _| {},
+            )
+            .unwrap();
+            (limits, checks)
+        };
+        let words = format!("route {}'s parameters", both[1]);
+        let alone = line.with_parameters(&other);
+        let (a, b, m) = (run(&line.with_parameters(&own)), run(&alone), run(&line));
+        assert_eq!(ratings(&line, None), 2 * line.sections.len());
+        let mut lower = 0;
+        for ((a, b), m) in a.0.iter().zip(&b.0).zip(&m.0) {
+            let theirs = worse(&b.result, &a.result).is_lt();
+            let of = if theirs { b } else { a };
+            assert_eq!((&m.result, &m.governing), (&of.result, &of.governing));
+            assert_eq!(m.under.as_deref() == Some(words.as_str()), theirs, "{m:?}");
+            assert_eq!(m.wires.len(), 2);
+            lower += usize::from(theirs);
+        }
+        assert!(lower > 0, "no section is lower under the second set");
+        let margin = |c: &SectionCheck| c.result.as_ref().unwrap().as_ref().unwrap().margin();
+        for ((a, b), m) in a.1.iter().zip(&b.1).zip(&m.1) {
+            assert_eq!(margin(m), margin(a).min(margin(b)));
+            assert_eq!(
+                m.under.as_deref() == Some(words.as_str()),
+                margin(b) < margin(a)
+            );
+        }
+        // As far as the rules look: under both.
+        let budget = Budget::new();
+        let wires = |l: &Line| wires_at(l, &library, &base, &temps, &budget).unwrap();
+        assert_eq!(wires(&line).len(), 2 * wires(&alone).len());
+        // The limit's own wire is the one drawn.
+        let at: Vec<(&SectionLimit, f64)> = (m.0.iter())
+            .filter_map(|l| Some((l, l.governing.as_ref()?.temperature)))
+            .collect();
+        let drawn = wires_of_limits(&line, &library, &base, &at, &budget).unwrap();
+        for (l, _) in &at {
+            let g = l.governing.as_ref().unwrap();
+            let of: Vec<_> = (drawn.iter())
+                .filter(|w| w.section == l.section && w.span == g.span)
+                .collect();
+            assert_eq!(of.len(), 1);
+            let near = |p: &[f64; 3]| (0..3).map(|k| (p[k] - g.at[k]).powi(2)).sum::<f64>().sqrt();
+            let d = of[0].points.iter().map(near).fold(f64::INFINITY, f64::min);
+            assert!(d < 5.0, "{}: {d} m from the clearance found", l.section);
+        }
+
+        // The temperatures and the ampacity: a wire type without an emissivity
+        // of its own takes that of the parameters it is under.
+        let mut bare = library.clone();
+        let text = "format = \"ohl-wire\"\nversion = 1\n[[cable]]\nid = \"plain\"\n\
+             name = \"plain\"\nkind = \"acsr\"\ndiameter = \"28 mm\"\n\
+             mass_per_length = \"1.6 kg/m\"\nrated_tensile_strength = \"140 kN\"\n\
+             outer = { area = \"400 mm²\", modulus = \"55 GPa\", thermal_expansion = 23.0e-6 }\n\
+             core = { area = \"65 mm²\", modulus = \"190 GPa\", thermal_expansion = 11.5e-6 }\n\
+             [cable.electrical]\nac_resistance = [\n\
+             { temperature = \"25 °C\", resistance = \"0.07 Ω/km\" },\n\
+             { temperature = \"75 °C\", resistance = \"0.085 Ω/km\" },\n]\n";
+        bare.add_toml(Path::new("plain.ohlw"), text).unwrap();
+        let mut plain = line.clone();
+        plain.sections[0].cable = "plain".into();
+        let ambient = [crate::Ambient::still("still", 35.0)];
+        let heat = |l: &Line| {
+            let method = crate::Method::default();
+            section_temperatures(l, &bare, method, &ambient, Current::Given(600.0), None).remove(0)
+        };
+        let (a, b, m) = (
+            heat(&plain.with_parameters(&own)),
+            heat(&plain.with_parameters(&other)),
+            heat(&plain),
+        );
+        assert!(b.in_case(0) > a.in_case(0), "{a:?} {b:?}");
+        assert_eq!(m.in_case(0), b.in_case(0));
+        assert_eq!(m.under.as_deref(), Some(words.as_str()));
+        let least = |h: &SectionHeat| {
+            let c = conductors_of(&bare, &h.wires).unwrap();
+            let method = crate::Method::default();
+            c.ampacity(method, &ambient[0], 70.0).unwrap().0.current
+        };
+        assert_eq!(least(&m), least(&a).min(least(&b)));
+
+        // Two joined by a jumper, each under its own at once: said as left out.
+        let joined = |l: &Line| {
+            let of = |n: &String| n.contains("each solve has both under one set");
+            line_notes(l, &library, None)
+                .iter()
+                .filter(|n| of(n))
+                .count()
+        };
+        let mut jumpered = example().0;
+        jumpered.routes[1].parameters = Some(other.clone());
+        assert_eq!((joined(&line), joined(&jumpered)), (0, 1));
+
+        // Said, and no longer as computed under one set only.
+        let notes = line_notes(&line, &library, None);
+        assert!(
+            !notes
+                .iter()
+                .any(|n| n.contains("under the first route's only"))
+        );
+        assert!(
+            notes
+                .iter()
+                .any(|n| n.contains(&words) && !n.contains("NOT ON THE SAFE SIDE"))
+        );
+    }
+
     /// **The default values a route has of its own** (emissivity, solar
     /// absorptivity, albedo, roughness) rate its sections (2026-12-31; before,
     /// the line's for all of them): on the example line with a wire type without
     /// values of its own, a section's temperature and its ampacity are those its
     /// line has with the route's parameters alone; on two routes the worse of
-    /// the two, named; the solves for the clearances none more.
+    /// the two, named.
     #[test]
     fn a_routes_own_default_values_rate_its_sections() {
         use crate::sections::{Current, SectionHeat, conductors_of, ratings, section_temperatures};
@@ -1342,8 +1504,8 @@ mod tests {
                     assert_eq!(m.under.as_deref() == Some(words.as_str()), hotter);
                 }
             }
-            // The wires hang as before: one solve each, the limit of no set.
-            assert_eq!(ratings(&line, None), line.sections.len());
+            // The clearances under each.
+            assert_eq!(ratings(&line, None), 2 * line.sections.len());
         }
         let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
         let mut targets = Targets {
@@ -1362,7 +1524,7 @@ mod tests {
             &RuleSet::ground(5.0).rules,
             &mut targets,
             &options,
-            &default_budget(&options, line.sections.len()),
+            &default_budget(&options, ratings(&line, None)),
             &mut |_, _| {},
         )
         .unwrap();
@@ -1370,26 +1532,12 @@ mod tests {
         assert!(
             limits
                 .iter()
-                .all(|l| l.under.is_none() && l.wires.len() == 2)
+                .all(|l| l.under.is_some() && l.wires.len() == 2)
         );
-        // Said; sets alike in what rates a wire are one.
+        // Said.
         let notes = line_notes(&line, &library, None);
         assert!(
             notes
-                .iter()
-                .any(|n| n.starts_with("Parameters per route: "))
-        );
-        let mut wind = own.clone();
-        wind.defaults.insulator_stiffness *= 0.5;
-        line.routes[1].parameters = Some(wind);
-        assert!(
-            crate::sections::rated_as(&line)
-                .iter()
-                .all(|w| w.len() == 1)
-        );
-        let notes = line_notes(&line, &library, None);
-        assert!(
-            !notes
                 .iter()
                 .any(|n| n.starts_with("Parameters per route: "))
         );

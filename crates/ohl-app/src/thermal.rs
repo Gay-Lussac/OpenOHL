@@ -2151,8 +2151,7 @@ fn wire_cell(cable: &str, under: Option<&str>, ways: usize) -> Cell {
     match under {
         Some(_) => Cell::text(ohl_thermal::sections::named(cable, under)).tip(format!(
             "The section is on routes of different parameters or library sets (Criteria › \
-             Parameters per route) and was rated with the values of each of the {ways}: the row \
-             is of the worst"
+             Parameters per route) and was rated under each of the {ways}: the row is of the worst"
         )),
         None => Cell::text(cable),
     }
@@ -2869,6 +2868,24 @@ impl ThermalWindow {
     }
 }
 
+/// The window with one weather case, in the sun at 35 °C without wind, and the
+/// circuits at `current` A (tests).
+#[cfg(test)]
+pub fn in_the_sun(current: f64) -> ThermalWindow {
+    let sun = ohl_thermal::Ambient {
+        sun: ohl_thermal::Sun::Flux(1000.0),
+        ..ohl_thermal::Ambient::still("sun", 35.0)
+    };
+    ThermalWindow {
+        current: Some(current),
+        ambient: Some(Ok(AmbientCases {
+            name: String::new(),
+            cases: vec![sun],
+        })),
+        ..ThermalWindow::default()
+    }
+}
+
 /// Per section of `model`, in the sun at 35 °C: its temperature at `current`
 /// A (none: earthed), its ampacity at `t` °C, whose of several ways it is
 /// rated the temperature is (tests).
@@ -2878,20 +2895,9 @@ pub fn rated_for_tests(
     current: f64,
     t: f64,
 ) -> Vec<(Option<f64>, f64, Option<String>)> {
-    let sun = ohl_thermal::Ambient {
-        sun: ohl_thermal::Sun::Flux(1000.0),
-        ..ohl_thermal::Ambient::still("sun", 35.0)
-    };
-    let w = ThermalWindow {
-        current: Some(current),
-        ambient: Some(Ok(AmbientCases {
-            name: String::new(),
-            cases: vec![sun.clone()],
-        })),
-        ..ThermalWindow::default()
-    };
+    let w = in_the_sun(current);
     let ampacity = |c: &Result<Conductors, String>| {
-        let of = c.as_ref().unwrap().ampacity(w.method, &sun, t);
+        let of = (c.as_ref().unwrap()).ampacity(w.method, &w.cases()[0], t);
         of.unwrap().0.current
     };
     let conductors = w.conductors(model);

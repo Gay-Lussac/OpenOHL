@@ -67,6 +67,10 @@ should take the safe side option by default"). It is drawn under its
 **own routes'** set (where its own routes carry several: the line's
 first, then the routes' in their order), and:
 
+- The **thermal rating** rates it under each set and keeps the worst: the
+  hottest temperature, the lowest limit of the clearances, the least ampacity,
+  named with its set (since 2027-01-01;
+  [Thermal rating](thermal-rating.md#a-section-on-routes-of-different-parameters)).
 - **Wire clearances** check it again under each other set, against the
   line's other wires as targets: its findings under each are listed
   ("… (under route B's parameters)"), the worst governs, said in the

@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the thermal rating under every parameter set)
+
+Built, in active development (not approved yet). [Theory](../theory/route-parameters.md#the-thermal-rating-under-every-set).
+
+- **What was wrong:** a section on two routes was rated with the default values and the wire version of each, but its wires were solved under the first route's parameters alone (wind
+  law, stiffness of the strings, creep, calculation options). Said as not on the safe side: under the other route's a wire can hang lower.
+- **Now** the temperature limited by the clearances and the clearance at the current are searched under each of the section's sets, in the window, `ohl thermal` and the report. The
+  lowest limit, the least margin, the hottest temperature and the least ampacity are kept, named with the set they are of.
+- **A set that cannot be solved** leaves the section without a result, with the set and why. The others' would not hold for it.
+- **Left out, and said:** two sections joined by an assembly, a spacer or a jumper, each under its own route's set at the same time.
+- **The time** of a line of one set does not change. A section of two sets takes twice as long.
+
 ## 2027-01-01 (a file of an earlier build: its background images stay in the file)
 
 Built, in active development (not approved yet). [Data model](data-model.md). No calculation and no file format changes.

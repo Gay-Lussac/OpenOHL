@@ -597,7 +597,7 @@ pub(crate) fn joined_to_another_set(line: &Line, flexible: bool) -> BTreeSet<Str
 /// what joins them can then do. None: no such section.
 ///
 /// Expected cost: as [`joined_to_another_set`].
-pub(crate) fn joined_note(
+pub fn joined_note(
     line: &Line,
     mut checked: Vec<&str>,
     flexible: bool,

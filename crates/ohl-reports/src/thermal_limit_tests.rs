@@ -31,7 +31,12 @@ fn limited() -> Run {
 }
 
 fn run(required: f64) -> Run {
-    let (line, library, _) = example();
+    run_on(example().0, required)
+}
+
+/// `line`, the example's changed, searched with `required` m to the ground.
+fn run_on(line: Line, required: f64) -> Run {
+    let library = example().1;
     let ground = survey();
     let rules = ohl_clearance::RuleSet::ground(required).rules;
     let base = WeatherCase::still("still air", Temperature::from_celsius(15.0));
@@ -51,7 +56,7 @@ fn run(required: f64) -> Run {
         &rules,
         &mut targets,
         &options,
-        &default_budget(&options, line.sections.len()),
+        &default_budget(&options, ohl_thermal::sections::ratings(&line, None)),
         &mut |_, _| {},
     )
     .unwrap();
@@ -216,4 +221,53 @@ fn what_fails_or_is_left_out_is_said() {
     assert_eq!(made.document.judgement(), Judgement::NotAllChecked);
     assert!(made.not_safe[0].contains("its limit was not found: stopped"));
     assert!(made.verdict.contains("1 NOT CHECKED"));
+}
+
+/// A section on routes of different parameters: the limit the lowest of them,
+/// the row, the drawing and the ampacity of the one it is of, named.
+#[test]
+fn a_limit_names_the_parameters_it_is_under() {
+    let (mut line, ..) = example();
+    line.jumpers.clear();
+    let both: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+    for s in &mut line.structures {
+        s.routes.clone_from(&both);
+    }
+    let own = line.parameters();
+    let mut other = own.clone();
+    other.defaults.insulator_stiffness *= 1e-4;
+    line.routes[1].parameters = Some(other.clone());
+    let (one, two) = (
+        run_on(line.with_parameters(&own), 6.0),
+        run_on(line.with_parameters(&other), 6.0),
+    );
+    let r = run_on(line, 6.0);
+    let cells = |r: &Run| -> Vec<Vec<String>> {
+        let made = report(&r.inputs(), "Example", "2026-12-31");
+        made.table.rows.into_iter().map(|(c, _)| c).collect()
+    };
+    let at = |l: &SectionLimit| match l.result {
+        Ok(Limit::At(t)) => t,
+        Ok(Limit::AboveRange) => f64::INFINITY,
+        Ok(Limit::BelowRange) => f64::NEG_INFINITY,
+        ref other => panic!("{other:?}"),
+    };
+    let words = format!(" under route {}'s parameters", both[1]);
+    let mut named = 0;
+    for (k, row) in cells(&r).iter().enumerate() {
+        let (a, b) = (&one.limits[k], &two.limits[k]);
+        assert_eq!(at(&r.limits[k]), at(a).min(at(b)), "{}", a.section);
+        if row[4].ends_with(&words) {
+            named += 1;
+            // The row and the cross-section are the second set's.
+            assert_eq!(row[5..], cells(&two)[k][5..]);
+            let cut = |r: &Run| r.drawn[k].as_ref().map(|d| d.finding.distance);
+            assert_eq!(cut(&r), cut(&two));
+        }
+    }
+    assert!(named > 0, "no section is of the second set");
+    let html = report(&r.inputs(), "Example", "2026-12-31").document.html();
+    assert!(html.contains("was searched under each"));
+    let alone = report(&two.inputs(), "Example", "2026-12-31");
+    assert!(!alone.document.html().contains("was searched under each"));
 }
