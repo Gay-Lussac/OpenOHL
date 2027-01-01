@@ -120,6 +120,7 @@ impl LineParametersWindow {
         // solved here first, as the model would solve it.
         let unsolved = !solved.solved_as_shown();
         let mut shapes = solved.shapes.clone();
+        let mut failed = solved.failed.clone();
         let case = solved.case.clone();
         let asked = self.asked(model);
         let source = field_ground::source(model, &self.ground_from);
@@ -127,9 +128,11 @@ impl LineParametersWindow {
         // Every section is taken: any route read without its own library
         // entries is said first (2027-01-01).
         let lost = model.lost_entries_notes(None);
+        let routes = model.routes_of();
         self.job.start_at(ctx, model.revision(), asked, move || {
             if unsolved {
-                shapes = crate::model::Solved::as_shown(&line, &library, case.clone()).shapes;
+                let solved = crate::model::Solved::as_shown(&line, &library, case.clone());
+                (shapes, failed) = (solved.shapes, solved.failed);
             }
             let (terrain, said) = source.read()?;
             let height = |x: f64, y: f64| terrain.as_ref().and_then(|t| t.height(x, y));
@@ -138,16 +141,19 @@ impl LineParametersWindow {
             let mut parameters =
                 ohl_electrical::run(&line, &library, &shapes, case.temperature, ground);
             parameters.notes.extend(said);
-            for id in line
-                .sections
-                .iter()
-                .map(|s| &s.id)
-                .filter(|id| !shapes.iter().any(|s| &s.section == *id))
-            {
-                parameters
-                    .notes
-                    .push(format!("section {id}: not solved in this case, left out"));
-            }
+            use ohl_electrical::unsolved;
+            unsolved::say_in_parameters(
+                &mut parameters.notes,
+                &unsolved::Taken {
+                    line: &line,
+                    shapes: &shapes,
+                    jumpers: None,
+                    failed: &failed,
+                    routes: &routes.sections,
+                    places: &[],
+                    case: &case.name,
+                },
+            );
             parameters.notes.splice(0..0, lost);
             Ok(Answer {
                 parameters,

@@ -912,6 +912,11 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("Wires at or below the ground are left out of the line parameters"),
     ),
     (
+        "wires are missing from the line parameters",
+        Some(About::Wires),
+        Some("The line parameters are short of the sections not solved"),
+    ),
+    (
         "without all its phases left out",
         Some(About::Wires),
         Some("The circuit's totals are short of the spans without all its phases"),

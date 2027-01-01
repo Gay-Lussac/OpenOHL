@@ -8,13 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (line parameters: a section not solved is NOT ALL CHECKED)
+
+Built, in active development (not approved yet). [Guide](../user-guide/line-parameters.md#line-parameters). No parameter is computed otherwise.
+
+- **A section without a solution in the weather case** is not in the line parameters, so a circuit's length, resistance, reactance and susceptance are short of it, and without an earth wire the zero-sequence
+  values are wrong. That was a plain note among the others. It is now NOT ALL CHECKED, first and in red: the sections by name with why each has no solution, what is left out, why it matters and what to correct.
+- **The window and `ohl electrical parameters` say the same,** printed and in the CSV. The command still ends with 0: it gives values and compares them with nothing, as a field without a limit.
+
 ## 2027-01-01 (a usage just over 100 % never reads 100)
 
 Built, in active development (not approved yet). [Guide](../user-guide/analyses.md#usage-digits). No usage is computed otherwise, and no column is added, moved or renamed.
 
 - **The structures' usage,** the wires' tensions and the strings, in their windows, their CSV files and the commands; the usage report and the angles around the structures against their limits: a usage over
   100 % by less than its digits show has as many as show it, and so have the value and the limit beside it in words. Before, a row in red could read *100.0 %* and *wind span 600 m of 600 m*.
-- **The members of a structure** and its poles (`ohl structure`, printed and in its CSV, the climbing load too), and **the heights** of the structures and wires above the aviation limit, in the report and its
+- **The members of a structure** and its poles (`ohl structures fe` and `pole`, printed and in its CSV, the climbing load too), and **the heights** of the structures and wires above the aviation limit, in the report and its
   CSV: the same.
 - **The report of the wind and weight spans** gives them without a limit: nothing to show there.
 - **What holds** is byte for byte as before.

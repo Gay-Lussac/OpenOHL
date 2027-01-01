@@ -84,6 +84,56 @@ fn apart(a: &Place, b: &Place) -> f64 {
 
 /// The note of `taken`; none: every section and jumper has a solution.
 pub fn note(taken: &Taken<'_>) -> Option<String> {
+    let Missing { counted, named } = missing(taken)?;
+    Some(format!(
+        "{MARK}: {counted} of the line not solved in \"{}\": {named}. What is left out: these \
+         wires, wherever they hang. Why it can be unsafe: near them the field is larger than the \
+         values here, which can be far too low. What makes it safe: {SAFE}.",
+        taken.case,
+    ))
+}
+
+/// What the note of the line parameters starts with.
+const PARAMETERS: &str = "NOT ALL CHECKED: wires are missing from the line parameters";
+
+/// What makes it safe.
+const SAFE: &str = "a solution for them — correct what is said of each (its stringing, its wire, \
+                    its attachment points) or take a weather case they are solved in, then run \
+                    again";
+
+/// The note of the line parameters without the sections of `taken` that have
+/// no solution (2027-01-01: before, a plain \"not solved in this case, left
+/// out\" each): the one the window and `ohl electrical parameters` say. None:
+/// every section has one.
+pub fn parameters_note(taken: &Taken<'_>) -> Option<String> {
+    let Missing { counted, named } = missing(taken)?;
+    Some(format!(
+        "{PARAMETERS}: {counted} of the line not solved in \"{}\": {named}. What is left out: \
+         these wires, from the resistance, the reactance and the susceptance of their circuits, \
+         from the couplings, and where they are earth wires from the return path. Why it can be \
+         unsafe: a circuit's length and its totals are short of them, and without an earth wire \
+         the zero-sequence values are wrong. What makes it safe: {SAFE}.",
+        taken.case,
+    ))
+}
+
+/// Puts [`parameters_note`] first among the parameters' `notes`, in the place
+/// of the engine's words of each such section, one per span.
+pub fn say_in_parameters(notes: &mut Vec<String>, taken: &Taken<'_>) {
+    notes.retain(|n| !n.ends_with(": not solved, left out"));
+    notes.splice(0..0, parameters_note(taken));
+}
+
+/// What of a line has no solution, in words.
+struct Missing {
+    /// "2 sections and 1 jumper".
+    counted: String,
+    /// Each with its routes, how far it is and why.
+    named: String,
+}
+
+/// What `taken` has no solution for, the nearest to its places first.
+fn missing(taken: &Taken<'_>) -> Option<Missing> {
     let line = taken.line;
     let solved: HashSet<&str> = taken.shapes.iter().map(|s| s.section.as_str()).collect();
     // How far each is from the places computed, in plan between its
@@ -166,16 +216,10 @@ pub fn note(taken: &Taken<'_>) -> Option<String> {
     if missing.len() > NAMED {
         named.push(format!("{} more", missing.len() - NAMED));
     }
-    Some(format!(
-        "{MARK}: {} of the line not solved in \"{}\": {}. What is left out: these wires, wherever \
-         they hang. Why it can be unsafe: near them the field is larger than the values here, \
-         which can be far too low. What makes it safe: a solution for them — correct what is \
-         said of each (its stringing, its wire, its attachment points) or take a weather case \
-         they are solved in, then run again.",
-        counted.join(" and "),
-        taken.case,
-        named.join(", "),
-    ))
+    Some(Missing {
+        counted: counted.join(" and "),
+        named: named.join(", "),
+    })
 }
 
 /// Whether `n` is such a note.

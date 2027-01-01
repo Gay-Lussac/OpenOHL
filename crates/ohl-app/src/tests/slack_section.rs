@@ -59,6 +59,66 @@ fn the_views_and_the_sections_table_have_it_as_not_solved() {
     assert!(sag > 100.0, "{sag}");
 }
 
+/// The line parameters are short of it: NOT ALL CHECKED, once, with why, in
+/// red (2027-01-01: before, a plain note).
+#[test]
+fn the_line_parameters_are_not_all_checked_without_it() {
+    use crate::tests::field_limits::painted_with;
+    use egui_kittest::kittest::Queryable as _;
+    for (name, blocks, left_out) in [
+        ("slack-parameters", InTheBlocks::Sheaves, true),
+        ("slack-parameters-equal-h", InTheBlocks::EqualH, false),
+    ] {
+        let model = slack(name, blocks);
+        let mut h = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(1600.0, 1400.0))
+            .build_eframe(|_| App::with_model(model, None));
+        h.run();
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        r.line_parameters.show(r.case);
+        r.line_parameters.start(&r.model, &ctx);
+        let started = std::time::Instant::now();
+        loop {
+            h.step();
+            let job = &h.state_mut().ready().unwrap().line_parameters.job;
+            if !job.running() && job.result.is_some() {
+                break;
+            }
+            assert!(started.elapsed().as_secs() < 60, "no answer in 60 s");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        h.run_steps(8);
+        let r = h.state_mut().ready().unwrap();
+        let Some(Ok(a)) = &r.line_parameters.job.result else {
+            panic!("no line parameters")
+        };
+        let notes = &a.parameters.notes;
+        let said: Vec<&String> = (notes.iter())
+            .filter(|n| n.contains("S1") && n.contains("not solved"))
+            .collect();
+        assert_eq!(said.len(), usize::from(left_out), "{notes:?}");
+        if left_out {
+            let first = "NOT ALL CHECKED: wires are missing from the line parameters: 1 section \
+                         of the line not solved in \"";
+            assert!(said[0].starts_with(first), "{said:?}");
+            assert!(said[0].contains("of wire are missing"), "{said:?}");
+        }
+        // In sight under its heading, in red (no ground is the other red
+        // note), and the line once it is open.
+        let red = h.ctx.global_style().visuals.error_fg_color;
+        let heading = painted_with(&h, "Not checked (1)");
+        assert_eq!(!heading.is_empty(), left_out, "{heading:?}");
+        if left_out {
+            h.get_by_label("⏵ Not checked (1)").click();
+            h.run_steps(4);
+        }
+        let line = painted_with(&h, "short of the sections not solved");
+        assert_eq!(!line.is_empty(), left_out, "{line:?}");
+        assert!(heading.iter().chain(&line).all(|(_, c)| *c == red));
+    }
+}
+
 /// A jumper whose length is typed in millimetres (2026-12-31; before, it was
 /// drawn hanging kilometres deep, with its values): not solved for the views,
 /// in each section's own case too, and named with why, as `ohl` does.

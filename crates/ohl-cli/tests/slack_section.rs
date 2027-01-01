@@ -155,6 +155,36 @@ fn its_field_its_shielding_and_its_ice_jump_are_not_checked() {
     }
 }
 
+/// The line parameters without it are NOT ALL CHECKED, in the words of the
+/// window, printed and in the CSV; with it they say nothing of it.
+#[test]
+fn the_line_parameters_say_that_they_are_short_of_it() {
+    let dir = temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-slack-parameters-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let cables = root().join("libraries/cables").display().to_string();
+    let mut line = ohl_line::Line::load(&example("synthetic-line.ohl.json")).unwrap();
+    line.sections[0].stringing = ohl_line::Stringing::tension(2000.0, 15.0);
+    for (blocks, left_out) in [
+        (ohl_line::InTheBlocks::Sheaves, true),
+        (ohl_line::InTheBlocks::EqualH, false),
+    ] {
+        line.solver.blocks = blocks;
+        std::fs::write(dir.join("l.ohl.json"), line.to_json()).unwrap();
+        let given = ["--library", &cables, "--csv", "p.csv"];
+        let args = [&["electrical", "parameters", "l.ohl.json"][..], &given].concat();
+        let said = text(&ohl_in(&dir, &args));
+        let written = std::fs::read_to_string(dir.join("p.csv")).unwrap();
+        for (what, text) in [("printed", said), ("CSV", written)] {
+            let words = "NOT ALL CHECKED: wires are missing from the line parameters: 1 section";
+            let n = text.lines().filter(|l| l.contains(words)).count();
+            assert_eq!(n, usize::from(left_out), "{what}: {text}");
+            assert!(!text.contains(": not solved, left out"), "{what}: {text}");
+        }
+    }
+}
+
 /// The lines printed at calculation level 3 name it, with no change of its
 /// tension and sag (2026-12-30: those of too little wire were printed).
 #[test]

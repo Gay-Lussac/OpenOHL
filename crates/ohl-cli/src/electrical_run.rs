@@ -775,9 +775,10 @@ fn parameters(a: &ParametersArgs) -> Result<(), String> {
         println!("note: {n}");
     }
     let (shapes, not) = crate::solved::sections(&line, &library, &case);
-    for (section, e) in not {
-        println!("  section {section} not solved: {e}");
-    }
+    let failed: Vec<String> = not
+        .into_iter()
+        .map(|(id, e)| format!("{id}: {e}"))
+        .collect();
     let terrain = crate::ground::given_or(
         &a.model.file,
         (a.terrain.as_deref(), a.surface.as_deref()),
@@ -790,7 +791,20 @@ fn parameters(a: &ParametersArgs) -> Result<(), String> {
     let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> = terrain
         .as_ref()
         .map(|_| &height as &(dyn Fn(f64, f64) -> Option<f64> + Sync));
-    let p = ohl_electrical::run(&line, &library, &shapes, case.temperature, ground);
+    let mut p = ohl_electrical::run(&line, &library, &shapes, case.temperature, ground);
+    // (In the words of OHL-Design's window.)
+    ohl_electrical::unsolved::say_in_parameters(
+        &mut p.notes,
+        &ohl_electrical::unsolved::Taken {
+            line: &line,
+            shapes: &shapes,
+            jumpers: None,
+            failed: &failed,
+            routes: &Default::default(),
+            places: &[],
+            case: &case.name,
+        },
+    );
     let (rho, assumed) = line.electrical.soil_resistivity();
     println!(
         "Line parameters of {} in \"{}\" ({:.1} °C)",
