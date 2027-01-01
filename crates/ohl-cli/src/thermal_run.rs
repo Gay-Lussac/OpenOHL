@@ -743,7 +743,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
     for c in &ambient {
         let _ = write!(header, ",{}", csv_field(&format!("ampacity_a {}", c.name)));
     }
-    let mut csv = header + "\n";
+    let mut csv = header + ",reason\n";
     for s in &limits {
         let (limit, status) = match &s.result {
             Ok(Limit::At(t)) => (Some(*t), format!("{t:.1} °C")),
@@ -831,8 +831,14 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
                 }
             }
         }
-        csv.push_str(&row);
-        csv.push('\n');
+        // Why there is no limit, or that it can be lower (2027-01-01).
+        let reason = match &s.result {
+            Err(e) => e.as_str(),
+            Ok(Limit::NotChecked) => "nothing of it checked",
+            Ok(_) if part.is_empty() => "",
+            Ok(_) => "not all checked: it can be lower",
+        };
+        let _ = writeln!(csv, "{row},{}", csv_field(reason));
     }
     if let Some(path) = &a.csv {
         write_csv(path, &csv)?;
@@ -961,7 +967,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         not_checked.other(words.clone());
     }
     print_not_checked(&not_checked);
-    let mut csv = "section,cable,current_a,bundle,temperature_c,ambient_case,status,rule,span,from_structure,to_structure,measure,clearance_m,required_m,margin_m\n".to_owned();
+    let mut csv = "section,cable,current_a,bundle,temperature_c,ambient_case,status,rule,span,from_structure,to_structure,measure,clearance_m,required_m,margin_m,reason\n".to_owned();
     let (mut passed, mut failed) = (0, 0);
     for h in &heats {
         let check = checks.iter().find(|k| k.section == h.section);
@@ -1023,9 +1029,12 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
                 // The governing span's structures (2026-12-02).
                 let [from, to] = line.span_structures(&h.section, g.span);
                 let [cells, margin] = governing_cells(g, [&from, &to]);
-                let _ = writeln!(csv, "{cells},{margin}");
+                let _ = writeln!(csv, "{cells},{margin},");
             }
-            None => csv.push_str(",,,,,,,\n"),
+            // Why there is none (2027-01-01).
+            None => {
+                let _ = writeln!(csv, ",,,,,,,,{}", csv_field(&words));
+            }
         }
     }
     // (An earthed section carries no operating current: nothing to check.)

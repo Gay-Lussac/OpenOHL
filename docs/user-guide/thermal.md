@@ -152,7 +152,9 @@ and the ampacity at the limit for every ambient case (`--ambient`,
 `--ambient-case`). `--step` (10 °C) sets the scan before the bisection. The
 CSV has one row per section: limit, status, governing rule, span (and
 its `from_structure` and `to_structure`, 2026-12-02), measure,
-clearance, requirement, then one ampacity column per ambient case (A per phase, a bundle's subconductors together).
+clearance, requirement, then one ampacity column per ambient case (A per phase, a bundle's subconductors together),
+and last the `reason` (2027-01-01): why a section has no limit, for example why it does not solve, or that it
+can be lower because not all of it was checked.
 
 **What was not checked** (2026-12-24): a section with no ground under a
 span has no limit found there. A section of which nothing was checked
@@ -210,7 +212,9 @@ left out. The CSV has one row per section: current, bundle, temperature,
 the ambient case, `pass` / `fail` (or `no_current`, `not_checked`,
 `error`), the rule, span (and its `from_structure` and
 `to_structure`, 2026-12-02) and measure of the least clearance, the
-clearance, the requirement and the margin (clearance − requirement).
+clearance, the requirement and the margin (clearance − requirement), and last
+the `reason` of a section without a clearance (2027-01-01), for example why it
+does not solve.
 The window's two clearance tables' *Export CSV…* give the governing
 span's **From structure** and **To structure** after Governing (only in
 the file).

@@ -436,3 +436,58 @@ fn a_section_that_lost_wire_is_named_by_the_line_and_its_reports() {
         assert_eq!(page.contains(not_made), kind == "summary", "{kind}");
     }
 }
+
+/// `ohl thermal`: the written limits and clearances say why a section has
+/// none, in their last column; the others' rows leave it empty.
+#[test]
+fn the_written_temperature_limits_say_why_there_is_none() {
+    let (dir, line) = bad_line("thermal");
+    let csv = dir.join("t.csv");
+    let file = csv.display().to_string();
+    let ambient = example("thermal-ambient.ohlta").display().to_string();
+    for (of, more) in [
+        ("clearance-limit", &[][..]),
+        ("clearance-check", &["--current", "900"]),
+    ] {
+        let args = [
+            "thermal",
+            of,
+            &line,
+            "--clearance",
+            "5",
+            "--case",
+            "max temperature",
+            "--ambient",
+            &ambient,
+            "--csv",
+            &file,
+        ];
+        let given = [
+            "--library".to_owned(),
+            root().join("libraries/cables").display().to_string(),
+            "--weather".to_owned(),
+            example("weather-cases.ohlwc").display().to_string(),
+            "--terrain".to_owned(),
+            example("synthetic-survey.csv").display().to_string(),
+        ];
+        let given: Vec<&str> = given.iter().map(String::as_str).collect();
+        let said = text(&ohl(&[&args[..], more, &given].concat()));
+        let rows = std::fs::read_to_string(&csv).unwrap();
+        let mut rows = rows.lines();
+        let columns = rows.next().unwrap();
+        assert!(columns.ends_with(",reason"), "{columns}");
+        let mut seen = 0;
+        for row in rows {
+            if row.starts_with("S1,") {
+                assert!(row.contains(",error,"), "{row}");
+                let why = row.rsplit_once(",,").unwrap().1;
+                assert!(why.contains("rolling"), "{row}\n{said}");
+                seen += 1;
+            } else {
+                assert!(row.ends_with(','), "{row}");
+                assert_eq!(row.split(',').count(), columns.split(',').count());
+            }
+        }
+        assert_eq!(seen, 1, "{said}");
+    }
+}
