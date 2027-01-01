@@ -62,6 +62,7 @@ pub(crate) mod names_taken;
 mod navigation;
 mod network;
 mod network_branches;
+mod network_limits;
 mod network_lost_entries;
 mod network_windows;
 pub(crate) mod note_colours;

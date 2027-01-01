@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-31 (a field's limit on a network: judged as in the windows)
+
+Built, in active development (not approved yet). [Theory](../theory/scoped-checks.md#a-field-against-its-limit). No field is computed otherwise; the messages between
+server and programs keep their form.
+
+- **What was wrong:** the network's field checks, and the same checks on an offline file, counted a value **exactly at the limit** as over it; the windows and `ohl electrical` do
+  not. And they gave the number of points alone.
+- **Now** they judge by the same code (`ohl_electrical::limit`) and say in their notes what the windows say: how many spans of how many are over the limit, which and by how much;
+  that a span is compared at one station only (NOT ON THE SAFE SIDE); and NOT ALL CHECKED where a wire is left out.
+- **The counts stay points** (`results`, `violations`), as scripts read them; the notes count spans.
+- **OHL-Design** says *over the limit* for a field, not *below what is required*, shows as many digits as keep a value over the limit from reading as the limit, and says both where
+  something is over and not every part was checked.
+- **Scripts:** `ohl network check-offline` with a largest value exactly at the limit now ends with 0 where it ended with 1.
+
 ## 2027-01-01 (a branch beside: its own poles, members and equipment)
 
 Built, in active development (not approved yet). [Guide](../user-guide/project-lines.md). No calculation and no file format changes.

@@ -79,6 +79,12 @@ pub struct Judged {
     pub no_ground: Vec<String>,
     /// How many volumes are drawn, not compared.
     pub volumes: usize,
+    /// Why else not every place asked could be compared.
+    pub open: Vec<String>,
+    /// A check on a network (or on its offline file): one profile per span
+    /// alone, its points so far apart, m. Its reader cannot ask for more
+    /// places there.
+    pub network_step: Option<f64>,
 }
 
 impl Judged {
@@ -142,7 +148,7 @@ impl Judged {
     }
 
     /// What is said of the comparison; `notes`: the run's own.
-    fn notes(&self, notes: &[String]) -> Vec<String> {
+    pub fn notes(&self, notes: &[String]) -> Vec<String> {
         let (l, unit, h) = (self.limit, self.unit, self.height);
         let mut out = Vec::new();
         let over = self.all_over();
@@ -176,7 +182,7 @@ impl Judged {
                  are the 2D profiles, the 2D cuts (with a ground) and given points"
             ));
         }
-        let mut open = Vec::new();
+        let mut open = self.open.clone();
         if notes.iter().any(|n| crate::unsolved::is(n)) {
             open.push("wires are missing from the field, so it can be larger there".to_owned());
         }
@@ -193,13 +199,22 @@ impl Judged {
             out.push(format!("{OPEN} of {l} {unit}: {}", open.join("; ")));
         }
         if self.places.keys().any(|(k, _)| *k != Kind::Point) {
+            let (at, safe) = match self.network_step {
+                None => (
+                    "one station per profile or cut, the points of a grid from above".to_owned(),
+                    "",
+                ),
+                Some(step) => (
+                    format!("one station per span, a point every {step} m across the line"),
+                    "in the field windows or with `ohl electrical`, ",
+                ),
+            };
             out.push(format!(
-                "{PLACES}: one station per profile or cut, the points of a grid from above, {h} m \
-                 above the ground. Left out: the rest of the span and what lies between the \
-                 points; where the ground rises towards the wires, beside another line or higher \
-                 above the ground (a balcony, a roof, a vehicle) the field can be larger than the \
-                 largest shown. Safe: profiles, cuts and points at those places too, a smaller \
-                 step, and a margin on the limit"
+                "{PLACES}: {at}, {h} m above the ground. Left out: the rest of the span and what \
+                 lies between the points; where the ground rises towards the wires, beside another \
+                 line or higher above the ground (a balcony, a roof, a vehicle) the field can be \
+                 larger than the largest shown. Safe: {safe}profiles, cuts and points at those \
+                 places too, a smaller step, and a margin on the limit"
             ));
         }
         out
@@ -292,6 +307,8 @@ fn begin(limit: f64, unit: &'static str, height: f64, cuts: &[FieldCut], volumes
         places: BTreeMap::new(),
         no_ground: Vec::new(),
         volumes,
+        open: Vec::new(),
+        network_step: None,
     };
     for (k, c) in cuts.iter().enumerate() {
         let label = c.label.as_ref().map_or(String::new(), |l| format!(" {l}"));

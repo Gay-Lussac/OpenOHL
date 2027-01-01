@@ -32,14 +32,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use ohl_document::limit::over;
 use ohl_electrical::Sources;
 pub use ohl_electrical::electric::CircuitVoltage;
 use ohl_electrical::electric::{self, GroundModel};
 use ohl_electrical::joint::{self, JointSettings, JointWire};
+use ohl_electrical::limit::Limited;
 use ohl_weather::WeatherCase;
 use serde::{Deserialize, Serialize};
 
-use crate::fields::{near_sections, solved, stations_of};
+use crate::fields::{limit_notes, near_sections, solved, stations_of};
 use crate::{Neighbour, NeighbourKind, Neighbourhood, PulledIn, Reach, WorkingSet};
 
 /// What an electric field check computes.
@@ -112,8 +114,13 @@ pub struct ElectricResult {
     pub max_kv_m: f64,
     /// The limit, kV/m (none: none checked).
     pub limit_kv_m: Option<f64>,
-    /// Points at or above the limit.
+    /// Points over the limit (exactly at it holds).
     pub above_limit: usize,
+    /// What is said of the comparison with the limit, in the field windows'
+    /// words ([`ohl_electrical::limit::Judged::notes`]); empty without a
+    /// limit.
+    #[serde(default)]
+    pub limit_notes: Vec<String>,
     /// What the joint system took in (this line's sections, each other
     /// line's).
     pub taken_in: Vec<String>,
@@ -601,7 +608,7 @@ pub fn electric_field(
         ground_model: GroundModel::Plane,
         ..electric::Settings::default()
     };
-    let own = electric::run(&src, &settings, None)?;
+    let mut own = electric::run(&src, &settings, None)?;
     notes.extend(own.notes.iter().cloned());
     let with_others = !lines.lines.is_empty();
     let at: Vec<ProfileAt> = own
@@ -654,7 +661,7 @@ pub fn electric_field(
         let m = points.iter().map(|q| q.e_kv_m).fold(0.0, f64::max);
         max = max.max(m);
         if let Some(l) = spec.limit_kv_m {
-            above += points.iter().filter(|q| q.e_kv_m >= l).count();
+            above += points.iter().filter(|q| over(q.e_kv_m, l)).count();
         }
         profiles.push(Profile {
             from: p.from.clone(),
@@ -664,6 +671,10 @@ pub fn electric_field(
             pieces: j.map_or(0, |j| j.pieces),
         });
     }
+    for (p, with) in own.profiles.iter_mut().zip(&profiles) {
+        p.max_kv_m = with.max_kv_m;
+    }
+    let limit_notes = limit_notes(own.judged(), spec.step, &notes, &not_all);
     notes.sort();
     notes.dedup();
     Ok(ElectricResult {
@@ -674,6 +685,7 @@ pub fn electric_field(
         max_kv_m: max,
         limit_kv_m: spec.limit_kv_m,
         above_limit: above,
+        limit_notes,
         taken_in: lines.taken_in(&ws.model),
         method: if with_others {
             joint::method_words(lines.parts.len())

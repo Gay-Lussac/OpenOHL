@@ -98,8 +98,10 @@ press the button.
   ![Step 1 with a stale export: the red STALE line above the export's report](../images/user-guide/offline-working-set-stale.png)
 
 - **2**: the check's status first — *every part checked* in green only
-  when nothing is below what is required; in red with how many results
-  are below it; **NOT ALL CHECKED** in red with each reason (neighbours
+  when nothing is below what is required and no field over its limit; in red
+  with how many results are not kept (a field exactly at its limit holds;
+  [by how much and where](../theory/scoped-checks.md#a-field-against-its-limit)
+  stands in the notes); **NOT ALL CHECKED** in red with each reason (neighbours
   left out, a check reaching beyond what was exported) and with every note
   that says NOT CHECKED (the usage of a shared tower without a structure
   type) — then the notes

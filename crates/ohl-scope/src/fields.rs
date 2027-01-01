@@ -24,7 +24,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use ohl_document::limit::over;
 use ohl_electrical::Sources;
+use ohl_electrical::limit::{Judged, Limited};
 use ohl_electrical::magnetic::{self, CircuitCurrent, StationSpec};
 use ohl_line::Line;
 use ohl_weather::WeatherCase;
@@ -105,8 +107,12 @@ pub struct FieldResult {
     pub max_ut: f64,
     /// The limit, µT (none: none checked).
     pub limit_ut: Option<f64>,
-    /// Points at or above the limit.
+    /// Points over the limit (exactly at it holds).
     pub above_limit: usize,
+    /// What is said of the comparison with the limit, in the field windows'
+    /// words ([`Judged::notes`]); empty without a limit.
+    #[serde(default)]
+    pub limit_notes: Vec<String>,
     /// What it pulled in.
     pub pulled: PulledIn,
     /// What it could not do: each makes it *not all checked*.
@@ -218,6 +224,26 @@ pub fn stations_of(line: &Line, sections: &BTreeSet<String>) -> Vec<StationSpec>
     out
 }
 
+/// What is said of a check's comparison with its limit, as the field windows
+/// say it ([`Judged::notes`]): `judged` its profiles, `step` m between their
+/// points; `notes` and `not_all` what the check says itself.
+pub(crate) fn limit_notes(
+    judged: Option<Judged>,
+    step: f64,
+    notes: &[String],
+    not_all: &[String],
+) -> Vec<String> {
+    let Some(mut judged) = judged else {
+        return Vec::new();
+    };
+    judged.network_step = Some(step);
+    if !not_all.is_empty() && !notes.iter().any(|n| ohl_electrical::unsolved::is(n)) {
+        let why = "parts of the check could not be done, so the field can be larger there";
+        judged.open.push(why.to_owned());
+    }
+    judged.notes(notes)
+}
+
 /// The profiles' points with the other lines' fields added (µT, by size).
 pub fn add_by_size(
     own: &magnetic::MagneticField,
@@ -250,7 +276,7 @@ pub fn add_by_size(
         let m = points.iter().map(|q| q.b_ut).fold(0.0, f64::max);
         max = max.max(m);
         if let Some(l) = limit {
-            above += points.iter().filter(|q| q.b_ut >= l).count();
+            above += points.iter().filter(|q| over(q.b_ut, l)).count();
         }
         profiles.push(Profile {
             from: p.from.clone(),
@@ -494,7 +520,7 @@ pub fn fields(
     let own_part = net.part(&ws.model, &[], &list)?;
     notes.extend(local_note(&ws.model, &own_part, case));
     let stations = stations_of(&own_part, &ws_sections);
-    let (own, _, failed) = line_field(&own_part, &library, case, spec, stations)?;
+    let (mut own, _, failed) = line_field(&own_part, &library, case, spec, stations)?;
     not_all.extend(
         failed
             .into_iter()
@@ -510,6 +536,10 @@ pub fn fields(
     }
     let refs: Vec<&magnetic::Wires3d> = others.lines.iter().map(|l| &l.wires).collect();
     let (profiles, max_ut, above_limit) = add_by_size(&own, &refs, spec.limit_ut);
+    for (p, with) in own.profiles.iter_mut().zip(&profiles) {
+        p.max_ut = with.max_ut;
+    }
+    let limit_notes = limit_notes(own.judged(), spec.step, &notes, &not_all);
     notes.sort();
     notes.dedup();
     Ok(FieldResult {
@@ -520,6 +550,7 @@ pub fn fields(
         max_ut,
         limit_ut: spec.limit_ut,
         above_limit,
+        limit_notes,
         pulled,
         not_all_checked: not_all,
         notes,

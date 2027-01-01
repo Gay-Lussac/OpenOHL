@@ -237,6 +237,26 @@ bound for the electric field. The method, its derivation and its sources:
   larger. The cuts and the volumes' surfaces stay this line's field alone
   (NOT ALL CHECKED, said); a given point far from the spans computed may lie nearer another line than the distance (NOT ON THE SAFE SIDE, said: that line's field is missing there, so the real field at the point can be higher; compute a span near the point too, else check the point by hand).
 
+## A field against its limit
+
+Since 2026-12-31 (built, in active development, not approved yet) a limit given to
+the magnetic or the electric field check is judged as in the field windows
+(`ohl_electrical::limit`), on the network and on an offline file alike:
+
+- **Larger than the limit is over it, exactly at it holds**; the value as
+  computed decides. Before, a value exactly at the limit counted as over.
+- The notes say how many of the spans are over it, which, and by how much.
+  The number of results over the limit counts points of the profiles.
+- OHL-Design's field windows solve the wires themselves: on the same file their
+  largest value was a few millionths off the check's (synthetic country), and
+  each is judged by its own. A limit exactly at the one can be over at the other.
+- **NOT ON THE SAFE SIDE, said with every limit:** a span is compared only at
+  the points of its one profile. Elsewhere in the span the field can be larger.
+  Safe: profiles, cuts and points at other places too (the field windows, `ohl
+  electrical`), a smaller step, and a margin on the limit.
+- **NOT ALL CHECKED** where a wire has no solution: its field is missing, so
+  what is within the limit may be over it.
+
 ## Loads on shared towers
 
 A tower carrying wires of several lines is, on a network, one structure in

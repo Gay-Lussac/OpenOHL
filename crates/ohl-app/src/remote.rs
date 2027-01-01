@@ -512,12 +512,11 @@ impl Model {
             ServerMsg::CheckResult { result, .. } => {
                 let text = match &result {
                     Ok(r) => format!(
-                        "{} on the network: {} — {} result(s), {} below what is required; \
+                        "{} on the network: {} — {}; \
                          pulled in {} object(s) of {} line(s){}{}",
                         r.check,
                         r.status,
-                        r.results,
-                        r.violations,
+                        r.counted(),
                         r.pulled.objects.len() + r.pulled.hidden,
                         r.pulled.lines.len(),
                         if r.pulled.hidden > 0 {

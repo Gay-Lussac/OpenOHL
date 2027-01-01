@@ -11,6 +11,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use ohl_document::limit::{over, shown};
 use ohl_scope::clearance::{ClearanceResult, Outcome, WireId};
 use ohl_scope::electric::{ElectricResult, ElectricSpec};
 use ohl_scope::fields::{FieldResult, FieldSpec};
@@ -283,7 +284,7 @@ pub(crate) fn report(
                         measure: "B (µT)".into(),
                         value: t.b_ut,
                         required: r.limit_ut,
-                        violates: r.limit_ut.is_some_and(|l| t.b_ut >= l),
+                        violates: r.limit_ut.is_some_and(|l| over(t.b_ut, l)),
                         at: Some(t.at),
                         hidden: false,
                     });
@@ -313,7 +314,7 @@ pub(crate) fn report(
                         measure: "E (kV/m)".into(),
                         value: t.e_kv_m,
                         required: r.limit_kv_m,
-                        violates: r.limit_kv_m.is_some_and(|l| t.e_kv_m >= l),
+                        violates: r.limit_kv_m.is_some_and(|l| over(t.e_kv_m, l)),
                         at: Some(t.at),
                         hidden: false,
                     });
@@ -405,6 +406,14 @@ pub(crate) fn report(
     // check windows, one about what the reader may not see too: looked for
     // before its words are replaced.
     let all_checked = not_all.is_empty() && !notes.iter().any(|n| ohl_document::is_open(n));
+    // What is said of a field's limit names the working set's own spans, as the
+    // findings do: not looked through for what the reader may not see (a tower
+    // of another line can have the same name).
+    let of_limit: Vec<String> = match raw {
+        Raw::Fields(r) => r.limit_notes.clone(),
+        Raw::Electric(r) => r.limit_notes.clone(),
+        Raw::Clearances(_) | Raw::Loads(_) => Vec::new(),
+    };
     // Texts naming what the reader may not see: replaced.
     let not_all: Vec<String> = not_all
         .into_iter()
@@ -447,6 +456,7 @@ pub(crate) fn report(
         let said = said.map(|w| format!("{model}: {w}"));
         notes.extend(said.filter(|n| !v.names_hidden(n)));
     }
+    notes.splice(0..0, of_limit);
     let mut not_all = not_all;
     not_all.dedup();
     ScopedReport {
@@ -628,6 +638,48 @@ fn wire_findings(
     out
 }
 
+impl ScopedReport {
+    /// Whether it looks for the largest value (a field, against its limit)
+    /// and not for the smallest (against what is required).
+    fn largest(&self) -> bool {
+        matches!(self.check.as_str(), "magnetic field" | "electric field")
+    }
+
+    /// What is not kept, counted: "3 point(s) over the limit", "2 result(s)
+    /// below what is required" (none: nothing).
+    pub fn failing(&self) -> Option<String> {
+        let n = self.violations;
+        (n > 0).then(|| match self.largest() {
+            true => format!("{n} point(s) over the limit"),
+            false => format!("{n} result(s) below what is required"),
+        })
+    }
+
+    /// Its results counted, and what of them is not kept.
+    pub fn counted(&self) -> String {
+        let (n, bad) = (self.results, self.violations);
+        if !self.largest() {
+            return format!("{n} result(s), {bad} below what is required");
+        }
+        match self.findings.iter().any(|f| f.required.is_some()) {
+            true => format!("{n} point(s), {bad} over the limit"),
+            false => format!("{n} point(s), no limit given"),
+        }
+    }
+
+    /// The value of `f`, one of its findings, with what is required: a field
+    /// over its limit with as many digits as show it.
+    pub fn value_words(&self, f: &Finding) -> String {
+        match f.required {
+            Some(l) if self.largest() => {
+                format!("{} (limit {l})", shown(f.value, Some(l), 2))
+            }
+            Some(q) => format!("{:.2} (required {q:.2})", f.value),
+            None => format!("{:.2}", f.value),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -689,5 +741,46 @@ mod tests {
         }
         let name = "ice, under the line's parameters (S1) and route A's parameters (S2)";
         assert_eq!(seen(name), name);
+    }
+
+    /// A field looks for the largest value, against its limit, the other
+    /// checks for the smallest (2026-12-31): each said in its own words, a
+    /// value over the limit never as the limit.
+    #[test]
+    fn a_field_is_over_its_limit_not_below_what_is_required() {
+        let report = |check: &str, value: f64, required: Option<f64>, bad: usize| {
+            let text = serde_json::json!({
+                "check": check, "model": "A", "reach": "r", "status": "every part checked",
+                "findings": [{
+                    "what": check, "on": "span T1–T2", "measure": "m", "value": value,
+                    "required": required, "violates": bad > 0,
+                }],
+                "results": 21, "violations": bad, "not_all_checked": [], "notes": [],
+                "pulled": {"lines": [], "routes": [], "objects": [], "hidden": 0, "read": 0},
+                "seconds": 0.1,
+            });
+            serde_json::from_value::<ScopedReport>(text).unwrap()
+        };
+        let said = |r: &ScopedReport| (r.counted(), r.failing(), r.value_words(&r.findings[0]));
+        assert_eq!(
+            said(&report("electric field", 5.0004, Some(5.0), 1)),
+            (
+                "21 point(s), 1 over the limit".into(),
+                Some("1 point(s) over the limit".into()),
+                "5.0004 (limit 5)".into()
+            )
+        );
+        assert_eq!(
+            said(&report("magnetic field", 1.0, None, 0)),
+            ("21 point(s), no limit given".into(), None, "1.00".into())
+        );
+        assert_eq!(
+            said(&report("clearances", 3.2, Some(4.0), 2)),
+            (
+                "21 result(s), 2 below what is required".into(),
+                Some("2 result(s) below what is required".into()),
+                "3.20 (required 4.00)".into()
+            )
+        );
     }
 }

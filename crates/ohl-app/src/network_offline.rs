@@ -519,8 +519,12 @@ pub fn report_notes(r: &ScopedReport) -> Vec<String> {
 /// after it (its notes: [`report_notes`]).
 pub fn report_text(r: &ScopedReport) -> String {
     let mut out = format!(
-        "{} of line {}: {} result(s), {} below what is required; {}. {:.1} s.",
-        r.check, r.model, r.results, r.violations, r.reach, r.seconds
+        "{} of line {}: {}; {}. {:.1} s.",
+        r.check,
+        r.model,
+        r.counted(),
+        r.reach,
+        r.seconds
     );
     let shown = 200;
     for f in r.findings.iter().take(shown) {
@@ -528,18 +532,14 @@ pub fn report_text(r: &ScopedReport) -> String {
             .against
             .as_deref()
             .map_or(String::new(), |a| format!(" against {a}"));
-        let required = f
-            .required
-            .map_or(String::new(), |q| format!(" (required {q:.2})"));
         out.push_str(&format!(
-            "\n{}{}: {} on {}{}: {:.2}{}",
+            "\n{}{}: {} on {}{}: {}",
             if f.violates { "VIOLATED " } else { "" },
             f.what,
             f.measure,
             f.on,
             against,
-            f.value,
-            required
+            r.value_words(f)
         ));
     }
     if r.findings.len() > shown {
@@ -1330,17 +1330,13 @@ fn check_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) {
             ui.separator();
             // Green only when every part was checked and nothing is
             // below what is required.
-            if !report.all_checked() {
+            // Both said where both are: what is not kept, and that not every
+            // part was checked.
+            if let Some(failing) = report.failing() {
+                let text = format!("{}: {failing}", report.status);
+                crate::menu::error_label(ui, egui::RichText::new(text).strong());
+            } else if !report.all_checked() {
                 crate::menu::error_label(ui, egui::RichText::new(&report.status).strong());
-            } else if report.violations > 0 {
-                crate::menu::error_label(
-                    ui,
-                    egui::RichText::new(format!(
-                        "{}: {} result(s) below what is required",
-                        report.status, report.violations
-                    ))
-                    .strong(),
-                );
             } else {
                 ui.colored_label(crate::menu::ok_color(ui), &report.status);
             }
