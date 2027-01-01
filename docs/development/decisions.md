@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the ground of the line parameters)
+
+Built, in active development (not approved yet). [Guide](../user-guide/line-parameters.md#what-is-assumed). **The window's values change on a project that has a terrain**; no file format does.
+
+- **The Line parameters window takes the ground**, chosen as in the Electric field window: the surface of the checks at first, another terrain surface, or the survey's ground points.
+  Before, it always took the ground straight between the structures' feet, whatever the project held, while `ohl electrical parameters` already took the project's. The results name it.
+- **An example**: the double circuit of `examples/electrical` at 40 °C, its two 300 m spans over ground that bulges 5 m up at mid-span: B0 1.766 instead of 1.729 µS/km (+2.1 %),
+  B1 2.904 instead of 2.900 (+0.1 %); over a hollow 5 m deep B0 1.701 (−1.6 %), B1 2.898. X1 and R1 do not change, X0 by less than 0.1 %. Lower wires and deeper valleys change more.
+- **Without any terrain the result is NOT ON THE SAFE SIDE for the capacitances** (real ground higher than the straight line makes them higher), in the window, the report and `ohl`.
+  Before, a plain note. The impedances hardly depend on the height, which the note says.
+
 ## 2027-01-01 (the surface gradient on ground that rises across the line)
 
 Built, in active development (not approved yet). [Guide](../user-guide/electric-field.md#what-is-conservative-and-what-is-not). No value and no file format changes.

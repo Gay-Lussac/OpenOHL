@@ -215,7 +215,17 @@ fn a_setting_changed_after_a_run_is_said() {
             },
             done: job!(line_parameters),
             stale: stale!(line_parameters),
-            asked: &[("the weather case", |r| r.line_parameters.case ^= 1)],
+            asked: &[
+                ("the weather case", |r| r.line_parameters.case ^= 1),
+                ("the ground chosen", |r| {
+                    use crate::field_ground::FieldGround;
+                    let g = &mut r.line_parameters.ground_from;
+                    *g = match g {
+                        FieldGround::Checks => FieldGround::Survey(100.0),
+                        _ => FieldGround::Checks,
+                    };
+                }),
+            ],
             shown: &[],
         },
         Window {

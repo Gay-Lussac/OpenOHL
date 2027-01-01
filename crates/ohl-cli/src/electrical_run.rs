@@ -470,8 +470,9 @@ pub struct FieldPluginArgs {
 const CLOSE_UNDER: &str = "Across a valley it passes close under the wires: far too high values; \
                            over ground that rises between the feet the values are too low";
 /// What the straight ground means for the line parameters.
-const OVER_THE_WIRES: &str = "Across a valley it lies above the wires: such a span's wires are \
-                              left out, the circuit's totals short of it";
+const OVER_THE_WIRES: &str = "Over ground that rises between the feet the capacitances are too \
+                              low; across a valley they are too high, and where it lies above \
+                              the wires these are left out, the circuit's totals short of it";
 
 /// `ohl electrical parameters`.
 #[derive(Args)]

@@ -10,7 +10,8 @@
 //! per metre within a corridor along the spans) made into a surface for
 //! the run. It gives the tiled floor's tiles their elevations, the
 //! profiles their height above the ground and the cuts and volumes their
-//! bottom. Shared by the Magnetic and the Electric field windows.
+//! bottom. Shared by the Magnetic and the Electric field windows and by the
+//! Line parameters (2027-01-01), whose wires have their heights above it.
 
 use std::sync::Arc;
 
@@ -52,7 +53,7 @@ pub enum Source {
 }
 
 /// The choice in words.
-fn words(g: &FieldGround, model: &Model) -> String {
+pub(crate) fn words(g: &FieldGround, model: &Model) -> String {
     match g {
         FieldGround::Checks => match &model.check_surface {
             Some(n) => format!("the surface of the checks ({n})"),
@@ -66,6 +67,15 @@ fn words(g: &FieldGround, model: &Model) -> String {
 /// The choice: the surface of the checks, a terrain surface (none in the
 /// project: said), the survey (no point cloud: said).
 pub fn ui(ui: &mut egui::Ui, id: &str, model: &Model, g: &mut FieldGround) {
+    choice(ui, id, model, g, FIELDS);
+}
+
+/// What the ground is to a field.
+const FIELDS: &str = "The ground under the profiles, cuts and volumes and, in the electric field, \
+                      the tiled floor's tiles";
+
+/// [`ui`], `what` the ground is to the window.
+pub fn choice(ui: &mut egui::Ui, id: &str, model: &Model, g: &mut FieldGround, what: &str) {
     let names = crate::surfaces::names(model);
     ui.horizontal_wrapped(|ui| {
         ui.label("Ground from");
@@ -112,11 +122,10 @@ pub fn ui(ui: &mut egui::Ui, id: &str, model: &Model, g: &mut FieldGround) {
         }
     })
     .response
-    .on_hover_text(
-        "The ground under the profiles, cuts and volumes and, in the electric field, the tiled \
-         floor's tiles: the surface of the checks, a terrain surface (TIN layer) of the project, \
-         or the survey's ground points made into a surface for the run (the lowest per metre)",
-    );
+    .on_hover_text(format!(
+        "{what}: the surface of the checks, a terrain surface (TIN layer) of the project, or the \
+         survey's ground points made into a surface for the run (the lowest per metre)"
+    ));
 }
 
 /// The ground of the checks, and what is said where it could not be read or

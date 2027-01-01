@@ -28,6 +28,7 @@ use ohl_line::electrical::{
 
 use crate::check_help as help;
 use crate::check_ui;
+use crate::field_ground::{self, FieldGround};
 use crate::job::Job;
 
 use crate::model::Model;
@@ -36,7 +37,11 @@ use crate::model::Model;
 const WINDOW: &str = "line-parameters-window";
 
 /// What its results are computed from ([`crate::revision`]).
-pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
+pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE_GROUND;
+
+/// What the ground is to the line parameters.
+const GROUND: &str = "The wires' heights are taken above it: the capacitances depend on them, the \
+                      impedances hardly";
 
 /// The window's page and section of the manual, opened by its **Line parameters:
 /// user guide ↗** (help pages' pattern § 1).
@@ -59,6 +64,8 @@ pub struct Answer {
     pub parameters: LineParameters,
     /// The weather case's name.
     pub case: String,
+    /// The ground the heights are above, in words.
+    pub ground: String,
 }
 
 /// The Line parameters window.
@@ -68,6 +75,9 @@ pub struct LineParametersWindow {
     pub open: bool,
     /// The weather case (index into the model's cases).
     pub case: usize,
+    /// Where the ground comes from (2027-01-01; before, always straight
+    /// between the structures' feet).
+    pub ground_from: FieldGround,
     /// The run.
     pub(crate) job: Job<Answer>,
 }
@@ -84,10 +94,12 @@ impl LineParametersWindow {
     /// What a run is asked, besides the model
     /// ([`crate::revision::Asked`]).
     fn asked(&self, model: &Model) -> crate::revision::Asked {
-        crate::revision::Asked::nothing().the(
-            "the weather case",
-            &crate::revision::case_names(model, [self.case]),
-        )
+        crate::revision::Asked::nothing()
+            .the(
+                "the weather case",
+                &crate::revision::case_names(model, [self.case]),
+            )
+            .the("the ground chosen", &self.ground_from)
     }
 
     /// What the last run was computed from that changed since, in words
@@ -110,12 +122,19 @@ impl LineParametersWindow {
         let mut shapes = solved.shapes.clone();
         let case = solved.case.clone();
         let asked = self.asked(model);
+        let source = field_ground::source(model, &self.ground_from);
+        let chosen = field_ground::words(&self.ground_from, model);
         self.job.start_at(ctx, model.revision(), asked, move || {
             if unsolved {
                 shapes = crate::model::Solved::as_shown(&line, &library, case.clone()).shapes;
             }
+            let (terrain, said) = source.read()?;
+            let height = |x: f64, y: f64| terrain.as_ref().and_then(|t| t.height(x, y));
+            let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> =
+                terrain.as_ref().map(|_| &height as _);
             let mut parameters =
-                ohl_electrical::run(&line, &library, &shapes, case.temperature, None);
+                ohl_electrical::run(&line, &library, &shapes, case.temperature, ground);
+            parameters.notes.extend(said);
             for id in line
                 .sections
                 .iter()
@@ -129,6 +148,10 @@ impl LineParametersWindow {
             Ok(Answer {
                 parameters,
                 case: case.name.clone(),
+                ground: match terrain {
+                    Some(_) => chosen,
+                    None => "straight between the structures' feet".into(),
+                },
             })
         });
     }
@@ -195,6 +218,7 @@ impl LineParametersWindow {
                             .route_of(model, check_ui::Others::Taken)
                             .cases(check_ui::Cases::One(&names, &mut self.case))
                             .ui(ui);
+                        field_ground::choice(ui, WINDOW, model, &mut self.ground_from, GROUND);
                         ui.separator();
                         // The line's electrical settings (they change the
                         // results): folded, as every window's model.
@@ -260,9 +284,10 @@ impl LineParametersWindow {
         }
         let p = &answer.parameters;
         ui.label(format!(
-            "In \"{}\"; earth return: {}",
+            "In \"{}\"; earth return: {}; ground: {}",
             answer.case,
-            p.method.describe()
+            p.method.describe(),
+            answer.ground
         ));
         ui.label(
             egui::RichText::new(format!(
@@ -561,4 +586,44 @@ fn settings_ui(ui: &mut egui::Ui, model: &Model) -> Option<ElectricalSettings> {
         );
     }
     (s != current).then_some(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The heights are above the ground chosen, the surface of the checks at
+    /// first, and the result names it; without any NOT ON THE SAFE SIDE
+    /// (2027-01-01; before, always straight between the feet).
+    #[test]
+    fn the_ground_is_the_one_chosen() {
+        let ctx = egui::Context::default();
+        let mut model = crate::tests::synthetic();
+        assert!(model.ground.is_some());
+        let mut w = LineParametersWindow::default();
+        let mut run = |model: &Model| {
+            w.start(model, &ctx);
+            while w.job.running() {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                w.job.poll();
+            }
+            let a = w.job.result.clone().expect("run").expect("an answer");
+            let mark = "NOT ON THE SAFE SIDE: no terrain is given";
+            let said = a.parameters.notes.iter().any(|n| n.starts_with(mark));
+            let heights: Vec<f64> = (a.parameters.spans.iter())
+                .flat_map(|(_, cs, _)| cs.wires.iter().map(|w| w.height))
+                .collect();
+            (a.ground, said, heights)
+        };
+        let (on, said, real) = run(&model);
+        assert!(on.starts_with("the surface of the checks"), "{on}");
+        assert!(!said);
+        model.ground = None;
+        let (on, said, straight) = run(&model);
+        assert_eq!(on, "straight between the structures' feet");
+        assert!(said);
+        assert_eq!(real.len(), straight.len());
+        let off = (real.iter().zip(&straight)).map(|(a, b)| (a - b).abs());
+        assert!(off.fold(0.0, f64::max) > 0.1, "the same heights");
+    }
 }

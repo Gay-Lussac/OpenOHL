@@ -23,7 +23,7 @@ sequences couple as built.
 *One span's cross-section: what the matrices per unit length are computed
 from ([theory › Cross-sections](../theory/line-parameters.md#cross-sections)).*
 
-![The Line parameters window, Setup tab, on the electrical example's double circuit: 1 What it checks with the earth return drawing, 2 Scope with the circuits, routes and the weather case, 3 Model folded, the Run footer](../images/analyses/line-parameters-setup.png)
+![The Line parameters window, Setup tab, on the electrical example's double circuit: 1 What it checks with the earth return drawing, 2 Scope with the weather case and Ground from, 3 Model folded, the Run footer](../images/analyses/line-parameters-setup.png)
 
 *The window as it opens (Setup tab), on the electrical example's double
 circuit (`examples/electrical`).*
@@ -53,6 +53,16 @@ temperature is the conductors' for the resistances. A case not solved yet
 is solved for the run. Another case: other sags (heights) and other
 resistances — a hot case gives a larger R.
 
+**Ground from** (since 2027-01-01), as in the [Electric field](electric-field.md)
+window: the surface of the checks (the default), a terrain surface of the
+project, or the survey's ground points. The wires' heights are taken above
+it. Ground that rises under the span gives larger capacitances (B1, B0), a
+valley smaller ones; the impedances hardly change
+([how much](../theory/line-parameters.md#shunt-capacitance)). Without
+any ground it is taken straight between the structures' feet and the result
+says **NOT ON THE SAFE SIDE** for the capacitances. The results name the
+ground under the weather case.
+
 ### 3 Model (folded)
 
 The **line's electrical settings** — each change one undoable command,
@@ -75,12 +85,12 @@ per circuit*), **Run** and **Stop**
 
 ## The results
 
-![The Line parameters window, Results tab after a run on the electrical example: the case and the earth return, the notes folded, the table of the two circuits, their stretches and the zero sequence mutual coupling with R1, X1, B1, R0, X0, B0 and the totals](../images/analyses/line-parameters-results.png)
+![The Line parameters window, Results tab after a run on the electrical example: the case, the earth return and the ground, the red line that no terrain is given, the notes folded, the table of the two circuits, their stretches and the zero sequence mutual coupling with R1, X1, B1, R0, X0, B0 and the totals](../images/analyses/line-parameters-results.png)
 
 *The Results tab after a run on the electrical example's double circuit.*
 
 Above the table: the weather case and the earth return method, the count
-of circuits and spans, a warning for a circuit without three phases (no
+of circuits and spans, the ground, a warning for a circuit without three phases (no
 sequence values: they need three), the **notes** folded (what was
 assumed: the soil resistivity, a span or section left out). One table
 (the shared one: [The results table everywhere](desktop-app.md#the-results-table-everywhere)),
@@ -119,8 +129,9 @@ none), none conservative or unconservative in a design sense
 soil resistivity homogeneous (100 Ω·m when not given, said with every
 result); the earth wires continuously earthed; the subconductors of a
 bundle carrying equal currents; each span's wires parallel at their mean
-height; the ground straight between the structures' feet in the window
-(the command line takes a terrain); the jumpers' loads on clamps that hang on
+height; without a terrain the ground straight between the structures' feet
+(**NOT ON THE SAFE SIDE** for the capacitances where the ground rises between
+them); the jumpers' loads on clamps that hang on
 strings estimated (the default; the notes name the clamps, less than 0.1 %, on a
 slack span 0.3 %; [Calculation
 options](calculation-options.md#jumpers-on-the-clamps)).
@@ -164,5 +175,5 @@ The settings in the line file (`electrical`): `soil_resistivity_ohm_m`,
 ([line file](line-file.md)).
 
 Not yet: other lines in the corridor, soil resistivity along the route
-beyond the structures' own values, a transposition plan, the terrain in
-the window, audible noise (roadmap O18).
+beyond the structures' own values, a transposition plan, audible noise
+(roadmap O18).

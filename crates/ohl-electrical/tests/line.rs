@@ -453,3 +453,51 @@ fn the_clamps_with_an_estimated_jumper_are_said() {
     line.solver.jumper_loads = ohl_line::JumperLoads::Pull;
     assert_eq!(said(&line, &solved), None);
 }
+
+/// The ground under the span counts for the capacitances, hardly for the
+/// impedances: 5 m higher at mid-span B1 and B0 are higher than over the ground
+/// straight between the feet, 5 m lower lower. Without a terrain the result
+/// says so, NOT ON THE SAFE SIDE (2027-01-01).
+#[test]
+fn the_ground_counts_for_the_capacitances() {
+    let (line, library) = example();
+    let solved = shapes(&line, &library, 40.0);
+    let at = Temperature::from_celsius(40.0);
+    let feet = ohl_electrical::electric::feet_ground(&line);
+    let said = |p: &ohl_electrical::LineParameters| {
+        let mark = "NOT ON THE SAFE SIDE: no terrain is given: the ground is taken straight";
+        let n: Vec<_> = p.notes.iter().filter(|n| n.starts_with(mark)).collect();
+        assert!(n.iter().all(|n| n.contains("capacitances")), "{n:?}");
+        n.len()
+    };
+    let values = |p: &ohl_electrical::LineParameters| {
+        let rows = ohl_electrical::report::rows(p, &[]);
+        let r = rows.iter().find(|r| r.kind == "circuit").unwrap();
+        (r.positive.unwrap(), r.zero.unwrap())
+    };
+    let straight = ohl_electrical::run(&line, &library, &solved, at, None);
+    assert_eq!(said(&straight), 1, "{:?}", straight.notes);
+    let (p0, z0) = values(&straight);
+    for h in [5.0, -5.0] {
+        // (Spans of 300 m along x.)
+        let ground = |x: f64, y: f64| {
+            let t = (x / 300.0).rem_euclid(1.0);
+            Some(feet(x, y) + h * (std::f64::consts::PI * t).sin())
+        };
+        let real = ohl_electrical::run(&line, &library, &solved, at, Some(&ground));
+        assert_eq!(said(&real), 0, "{:?}", real.notes);
+        let (p, z) = values(&real);
+        let more = |a: f64, b: f64| 100.0 * (a / b - 1.0);
+        eprintln!(
+            "ground {h} m: B1 {:+.2} %, B0 {:+.2} %, X1 {:+.3} %, X0 {:+.3} %",
+            more(p[2], p0[2]),
+            more(z[2], z0[2]),
+            more(p[1], p0[1]),
+            more(z[1], z0[1])
+        );
+        assert_eq!(p[2] > p0[2], h > 0.0);
+        assert_eq!(z[2] > z0[2], h > 0.0);
+        assert!(more(z[2], z0[2]).abs() > 1.0);
+        assert!(more(p[1], p0[1]).abs() < 0.01 && more(z[1], z0[1]).abs() < 0.2);
+    }
+}

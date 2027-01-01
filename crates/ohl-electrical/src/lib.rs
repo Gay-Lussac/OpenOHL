@@ -79,12 +79,14 @@ pub fn run(
     temperature: ohl_core::units::Temperature,
     ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)>,
 ) -> LineParameters {
+    let asked = cross_section::Asked::new(ground);
+    let height = |x: f64, y: f64| asked.height(x, y);
     let src = Sources {
         line,
         library,
         shapes,
         temperature,
-        ground,
+        ground: asked.given().then_some(&height as _),
         jumpers: &[],
     };
     let settings = line.electrical;
@@ -127,8 +129,7 @@ pub fn run(
         ohl_clearance::solve_notes::Computed::Parameters,
         &|section, _| solved.contains(section),
     ));
-    if ground.is_none() {
-        notes.push(cross_section::STRAIGHT.into());
-    }
+    let (higher, width) = parameters::HIGHER_GROUND;
+    notes.extend((asked.straight(higher, width)).or_else(|| asked.note(higher, width)));
     parameters::line_parameters(spans, settings.earth_return, notes)
 }

@@ -238,6 +238,15 @@ pub fn span_matrices(
     out
 }
 
+/// Why the capacitances over the ground taken straight are not on the safe
+/// side, and how far a terrain has to reach. (The impedances hardly depend on
+/// the height: the current returns hundreds of metres deep.)
+pub(crate) const HIGHER_GROUND: (&str, &str) = (
+    "Real ground higher than that is nearer to the wires, and the capacitances (B1, B0) are \
+     higher than computed; lower over a hollow. The impedances hardly change.",
+    "as wide as the wires",
+);
+
 /// What every result says of its totals (2026-11-11).
 pub const WIRE_LENGTH_NOTE: &str = "totals over the wires' length as solved (their sag and \
      slope in; each row gives it beside the horizontal length), not over the horizontal \
