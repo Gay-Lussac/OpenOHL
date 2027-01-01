@@ -96,6 +96,7 @@ pub mod ice_shedding;
 pub mod implausible;
 pub mod internal;
 pub mod internal_equipment;
+pub mod internal_sets;
 pub mod internal_shapes;
 pub mod internal_view;
 pub mod isoclearance;

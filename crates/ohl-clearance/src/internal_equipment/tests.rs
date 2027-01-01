@@ -80,6 +80,7 @@ fn run(line: &Line, types: &StructureLibrary, shapes: &[SectionShape]) -> Intern
         wind: false,
         sections: shapes,
         jumpers: &[],
+        sets: None,
     };
     let budget = ohl_core::budget::Budget::new().max_iterations(1000);
     let mut r = check(
@@ -429,6 +430,7 @@ fn equipment_benchmark() {
                     wind: false,
                     sections: &shapes,
                     jumpers: &[],
+                    sets: None,
                 };
                 let rule = InternalRule::blank("invented");
                 let budget = ohl_core::budget::Budget::new().max_iterations(1_000_000);

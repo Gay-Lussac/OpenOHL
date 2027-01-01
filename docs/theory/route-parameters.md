@@ -590,8 +590,11 @@ modelled for), the envelope may miss the mixed state.
 - **The thermal rating** (since 2027-01-01; before, the default values and the
   library sets alone): under each set, the worst kept
   ([below](#the-thermal-rating-under-every-set)).
+- **The internal clearances** (since 2027-01-01; before, each section under its
+  first route's set alone, said as not on the safe side): under each set, the
+  worst kept ([below](#the-internal-clearances-under-every-set)).
 - **Every other result** (the drawn wires, the tables, the profile,
-  the internal clearances, the clearance zones
+  the clearance zones
   and the vegetation) takes each section's governing
   set's solve. A check says so, **NOT ON THE SAFE SIDE**, with the sections
   it concerns: *what is left out:* the other sets of their routes; *why it
@@ -686,3 +689,51 @@ with 5.3 kN under the first and 7.5 kN under the second; the command line
 gave 5.3 kN. Until 2026-12-25 no front end checked two wires each under a set
 of its own (said in the results of 2026-12-24 only). Results of lines whose sections are on routes of different
 parameters have to be made again there; every other line keeps its results.
+
+### The internal clearances under every set
+
+*Built 2027-01-01, in active development, not approved yet
+(`ohl_clearance::internal_sets`, `ohl_loads::jumper_ways`).*
+
+A live part is measured to the structure's body, which stands, and to the
+grounded fittings on the strings there, which hang with the section each string
+holds. Write \( P_s \) for the sets the own routes of section \( s \) give. Then
+of each part, weather case and rule the smallest margin is kept over:
+
+- **a conductor, a string's live end or a live shape** of section \( s \): every
+  \( p \in P_s \) against the body and the fittings of \( s \) under the same
+  \( p \), and against the fittings of every other section \( t \) there under
+  every \( q \in P_t \). All pairs \( (s, p), (t, q) \) are taken, without a
+  limit; the two are never one section under two sets, which cannot be;
+- **a jumper** between sections \( a \) and \( b \): every combination
+  \( (p, q) \in P_a \times P_b \), each end at its own section's clamp, with the
+  jumper's own values (the stiffness of its strings, its exit angles, the wind
+  law) of \( p \) and of \( q \). Two sections of two sets each: 2 with one set for
+  all and 2 · 2 with two. Jumpers solved together (one hangs on another, several
+  on a post that gives way or a hinged one) take the combinations of all their
+  ends.
+
+Each row names the sets of the worst: "under route B's parameters"; for a jumper
+each section's and its own; "the fitting under …" where that is another
+section's. Nothing is added up from two solves: every state measured is one that
+can exist, except that a string shared by two sections is measured with both
+whatever they are under (*conservative*).
+
+Of the jumpers solved together at most **64** combinations are taken per weather
+case, those with every section under one set first. Where there are more, the
+result says **NOT ALL CHECKED, NOT ON THE SAFE SIDE** with the jumpers and the
+number. A section or a jumper that cannot be solved under a set is **NOT
+CHECKED**, with the set and why.
+
+> **NOT ON THE SAFE SIDE** (each said where it happens):
+> - *Left out:* two sections joined by an assembly, a spacer or a jumper that
+>   pulls on them, each under its own route's set at the same time in the solve of
+>   the **wires**. *Why it can be unsafe:* what joins them then hangs otherwise and
+>   can bring a live part nearer to the structure than in any of the solves.
+>   *Safe:* the same parameters on the routes that meet.
+> - *Left out:* of a structure on routes whose library sets hold several versions
+>   of its type, the bodies but the one it is drawn with. *Why it can be unsafe:* a
+>   member of another version can lie nearer. *Safe:* one version for these
+>   routes, or the check once with each.
+
+**Time.** A line of one set is checked as before. Measured on a synthetic country with invented bodies and volumes (one route: 153 structures, 8 370 parts, one weather case; medians on a busy computer): with one set 1.4 s before and after, with two sets 1.8 s before and 2.3 s after.

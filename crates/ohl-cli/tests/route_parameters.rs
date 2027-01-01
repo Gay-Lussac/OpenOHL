@@ -348,6 +348,86 @@ fn the_string_check_keeps_the_worst_set() {
     }
 }
 
+/// `ohl internal`: every part under each of its section's sets (2027-01-01;
+/// before, under the first route's alone): as near to the structure as under
+/// the one that swings it nearer, its set named.
+#[test]
+fn the_internal_clearances_keep_the_worst_set() {
+    let dir = folder("internal-worst");
+    std::fs::write(
+        dir.join("rules.ohlr"),
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"invented\"\n\
+         [[internal_rule]]\nname = \"steel\"\ndistance = \"1 m\"\njumpers = false\n",
+    )
+    .unwrap();
+    let types = root().join("examples/synthetic-line");
+    let typed = std::fs::read_to_string(types.join("synthetic-line-typed.ohl.json")).unwrap();
+    let typed = ohl_line::Line::from_json(&typed).unwrap();
+    let run = |name: &str, law: ObliqueLaw, main: Option<ObliqueLaw>| {
+        let mut l = typed.clone();
+        let both: Vec<String> = l.routes.iter().map(|r| r.id.clone()).collect();
+        for s in &mut l.structures {
+            s.routes.clone_from(&both);
+        }
+        l.solver.wind.law = law;
+        if let Some(law) = main {
+            let mut p = l.parameters();
+            p.solver.wind.law = law;
+            (l.routes.iter_mut().find(|r| r.id == "main").unwrap()).parameters = Some(p);
+        }
+        let file = dir.join(format!("{name}.ohl.json"));
+        std::fs::write(&file, l.to_json()).unwrap();
+        let csv = dir.join(format!("{name}.csv"));
+        let (_, out, err) = common::ohl_status(&[
+            "internal".as_ref(),
+            file.as_os_str(),
+            "--structures".as_ref(),
+            types.join("Structures").as_os_str(),
+            "--weather".as_ref(),
+            dir.join("cases.ohlwc").as_os_str(),
+            "--rules".as_ref(),
+            dir.join("rules.ohlr").as_os_str(),
+            "--csv".as_ref(),
+            csv.as_os_str(),
+        ]);
+        assert!(!err.contains("error:"), "{out}{err}");
+        let table = std::fs::read_to_string(&csv).unwrap();
+        // By structure and part.
+        let of: std::collections::BTreeMap<(String, String), f64> = (table.lines().skip(1))
+            .map(|l| {
+                let r: Vec<&str> = l.split(',').collect();
+                ((r[2].into(), r[3].into()), r[5].parse().unwrap())
+            })
+            .collect();
+        (of, table, out)
+    };
+    let (projected, ..) = run("projected", Projected, None);
+    let (cross, _, said) = run("cross", CrossFlow, None);
+    assert!(!said.contains("Parameters per route"), "{said}");
+    let apart = |a: &f64, b: &f64| (a - b).abs() > 0.05;
+    let differing = projected.iter().filter(|(k, d)| apart(d, &cross[*k]));
+    assert!(differing.count() > 3, "{projected:?} {cross:?}");
+    for (name, line, main) in [
+        ("both", Projected, CrossFlow),
+        ("round", CrossFlow, Projected),
+    ] {
+        let (both, table, said) = run(name, line, Some(main));
+        assert_eq!(both.len(), projected.len(), "{name}: {table}");
+        for (k, d) in &both {
+            let least = projected[k].min(cross[k]);
+            assert!((d - least).abs() < 0.0011, "{name} {k:?}: {d}, not {least}");
+        }
+        for of in [
+            "under the line's parameters",
+            "under route main's parameters",
+        ] {
+            assert!(table.lines().any(|l| l.ends_with(of)), "{table}");
+            assert!(said.contains(&format!("oblique, {of}")), "{said}");
+        }
+        assert!(!said.contains("the first route's only"), "{said}");
+    }
+}
+
 /// Two wires each under its own route's set (2026-12-25; before, only said to
 /// be left out): S1 and S2 beside each other on the same towers, the wind from
 /// 45° swinging the one more under the projected area than the other under the

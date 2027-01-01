@@ -706,6 +706,16 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         ),
     ),
     (
+        "of the sets at the ends of a jumper and of those solved with it",
+        Some(About::Jumpers),
+        Some("Parameters per route: not every combination of the sets at a jumper's ends is taken"),
+    ),
+    (
+        "each is measured to the body of one version",
+        Some(About::Structures),
+        Some("Structures of several library versions: measured to the body of one of them only"),
+    ),
+    (
         "the broken ones hanging in the spacers of the wires left",
         Some(About::Wires),
         Some("Broken wires taken as gone, not as hanging in the spacers of the wires left"),

@@ -67,7 +67,7 @@
 //! distance to the body and the grounded shapes, the nearest member or
 //! shape and the required distance; the worst first.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use ohl_line::index::LineIndex;
 use ohl_line::jumper::JumperShape;
@@ -75,6 +75,7 @@ use ohl_line::solve::SectionShape;
 use ohl_line::{Jumper, Line, Section};
 
 use crate::geometry::{P3, closest_between_segments, closest_segment_triangle, distance as dist};
+use crate::internal_sets::{CaseSets, Sets, State, Under};
 use crate::rules::Requirement;
 use crate::solve_notes::Own;
 use crate::volumes::{Convex, StringAt, separation};
@@ -572,9 +573,21 @@ pub struct InternalRow {
     pub at: [f64; 3],
     /// The point of the member nearest it, m.
     pub on_member: [f64; 3],
+    /// The parameter sets it is under, where the part or what it is nearest
+    /// can be under several: the worst of them (2027-01-01). None: one set.
+    pub under: Option<Under>,
 }
 
 impl InternalRow {
+    /// The weather case, with the parameters the row is under: "ice, under
+    /// route B's parameters".
+    pub fn case_words(&self) -> String {
+        match &self.under {
+            Some(u) => format!("{}, {}", self.case, u.words),
+            None => self.case.clone(),
+        }
+    }
+
     /// Whether the distance is at least the required one.
     pub fn pass(&self) -> bool {
         self.distance >= self.required
@@ -621,13 +634,13 @@ impl InternalReport {
         use std::fmt::Write;
         let q = ohl_core::text::csv_field;
         let mut out = String::from(
-            "rule,case,structure,part,member,distance_m,required_m,margin_m,to,status,x,y,z,member_x,member_y,member_z\n",
+            "rule,case,structure,part,member,distance_m,required_m,margin_m,to,status,x,y,z,member_x,member_y,member_z,parameters\n",
         );
         for r in &self.rows {
             let [distance, required, margin] = crate::written::cells(r.distance, Some(r.required));
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{distance},{required},{margin},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+                "{},{},{},{},{},{distance},{required},{margin},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
                 q(&rules[r.rule].label()),
                 q(&r.case),
                 q(&r.structure),
@@ -645,6 +658,7 @@ impl InternalReport {
                 r.on_member[0],
                 r.on_member[1],
                 r.on_member[2],
+                q(r.under.as_ref().map_or("", |u| &u.words)),
             );
         }
         out
@@ -923,6 +937,10 @@ pub struct SolvedCase<'a> {
     pub sections: &'a [SectionShape],
     /// Its jumpers solved in it.
     pub jumpers: &'a [JumperShape],
+    /// The sections and jumpers that can be under other parameter sets, solved
+    /// under those too ([`crate::internal_sets::Sets::solve`]); none: a line of
+    /// one set (else the check says that it took one alone).
+    pub sets: Option<&'a CaseSets<'a>>,
 }
 
 /// The volumes of a string of the line: its assembly's freedoms and
@@ -1028,6 +1046,7 @@ struct Piece {
     /// apart, m ([`JumperShape::still_apart`]) — the wind from the other one
     /// is not solved.
     unseen: Option<f64>,
+    state: State,
 }
 
 /// A jumper measured in both its stable shapes in still air: where it comes
@@ -1109,6 +1128,7 @@ struct Grounded {
     name: String,
     convex: Convex,
     bounds: Aabb,
+    state: State,
 }
 
 /// What a part is nearest.
@@ -1144,7 +1164,7 @@ fn limit(best: &Best) -> f64 {
 /// grounded shapes: (distance between their surfaces — a member without
 /// a solid: to its centre line —, the point on the solid, the point on
 /// the target, the target).
-fn nearest_solid(solids: &[Convex], members: &[Prepared], grounded: &[Grounded]) -> Best {
+fn nearest_solid(solids: &[Convex], members: &[Prepared], grounded: &[&Grounded]) -> Best {
     let mut best: Best = None;
     for c in solids {
         let cb = aabb(c);
@@ -1201,7 +1221,7 @@ fn nearest_solid(solids: &[Convex], members: &[Prepared], grounded: &[Grounded])
 /// The nearest approach of the polylines `wires` to the grounded shapes:
 /// (distance from the wire's axis to the shape's surface, the point on
 /// the wire, on the shape, the shape).
-fn nearest_grounded(wires: &[Vec<P3>], grounded: &[Grounded]) -> Best {
+fn nearest_grounded(wires: &[Vec<P3>], grounded: &[&Grounded]) -> Best {
     let mut best: Best = None;
     for w in wires {
         let segs: Vec<Convex> = if w.len() == 1 {
@@ -1232,7 +1252,9 @@ fn nearest_grounded(wires: &[Vec<P3>], grounded: &[Grounded]) -> Best {
 /// Expected cost: per structure and case, the parts near it against its
 /// members and shapes, pruned by boxes — milliseconds per structure (a
 /// shape against a triangle: a few dozen steps at most); one budget step
-/// per structure in each case and rule (`budget`: the exit clause).
+/// per structure in each case and rule (`budget`: the exit clause). Of a line
+/// whose routes carry parameters, each part once per state it is solved in
+/// ([`crate::internal_sets`]).
 pub fn check(
     line: &Line,
     solved: &[SolvedCase],
@@ -1243,6 +1265,7 @@ pub fn check(
     budget: &ohl_core::budget::Budget,
 ) -> Result<InternalReport, String> {
     let at = bodies.iter().map(|b| b.structure.clone()).collect();
+    let sets: Option<&Sets> = solved.iter().find_map(|c| c.sets).map(|s| s.of);
     let mut report = InternalReport {
         notes: crate::solve_notes::of(
             line,
@@ -1250,6 +1273,7 @@ pub fn check(
             solved.iter().flat_map(|c| c.sections),
             crate::solve_notes::Check {
                 structures: Some(&at),
+                every_set: sets.is_some(),
                 ..crate::solve_notes::Check::own(Own::StructureBody)
             },
         ),
@@ -1329,10 +1353,7 @@ pub fn check(
     // (By structure, in the line's order, and rule.)
     let mut short_reach: BTreeMap<(usize, usize), (f64, f64)> = BTreeMap::new();
     // The strings with volumes by structure and label.
-    let by_string: FitIndex = fits
-        .iter()
-        .map(|f| ((f.structure.as_str(), f.label.as_str()), f))
-        .collect();
+    let by_string = fit_index(fits);
     if rules.iter().any(|r| r.shapes) && fits.is_empty() {
         report.notes.push(
             "no string carries volumes (shapes of its insulator assembly or its own): none checked"
@@ -1346,10 +1367,25 @@ pub fn check(
     // What each case holds at each structure, found once (2026-12-29: every
     // structure went through every section).
     let index = LineIndex::of(line);
+    // (Those of each other set: its version of the strings.)
+    let again_fits: Vec<FitIndex> = (sets.into_iter())
+        .flat_map(Sets::again)
+        .map(|(_, fits)| fit_index(fits))
+        .collect();
+    let drawn_jumpers = sets.map(|s| s.drawn_jumpers(line)).unwrap_or_default();
     let of_cases: Vec<AtStructures> = solved
         .iter()
-        .map(|c| AtStructures::of(line, &index, c))
+        .map(|c| AtStructures::of(line, &index, c, &by_string, &again_fits, &drawn_jumpers))
         .collect();
+    let on_bodies: HashSet<&str> = checked.iter().map(|(id, _)| *id).collect();
+    if let Some(sets) = sets {
+        let of = (line.sections.iter())
+            .filter(|s| kv_of(&s.id).is_some())
+            .filter(|s| (s.points.iter()).any(|p| on_bodies.contains(p.structure.as_str())))
+            .map(|s| s.id.as_str());
+        report.notes.extend(sets.notes(line, of.collect()));
+    }
+    (report.notes).extend(crate::internal_sets::several_bodies_note(line, &on_bodies));
     let mut run = budget.start();
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {
@@ -1378,9 +1414,10 @@ pub fn check(
             for (c, (structure, members)) in checked.iter().enumerate() {
                 run.step()
                     .map_err(|e| format!("internal clearances: {e}"))?;
-                let (pieces, grounded) = pieces_at(
-                    line, structure, case, there, &by_string, rule, filter, &taken,
-                );
+                let (pieces, grounded) =
+                    pieces_at(line, structure, case, there, rule, filter, &taken);
+                // Of a part in several states the row of the worst.
+                let mut row_of: BTreeMap<Part, usize> = BTreeMap::new();
                 // The structure's highest point (its members, its grounded
                 // shapes): with each part's own, the height of the rule's
                 // altitude term — never below what is measured.
@@ -1414,6 +1451,9 @@ pub fn check(
                             *x = (far, required);
                         }
                     }
+                    let grounded: Vec<&Grounded> = (grounded.iter())
+                        .filter(|g| piece.state.beside(&g.state))
+                        .collect();
                     let to_wires = |wires: &[Vec<P3>]| {
                         let mut best = nearest(wires, members)
                             .map(|(d, a, b, m)| (d, a, b, Target::Member(m)));
@@ -1457,6 +1497,11 @@ pub fn check(
                         *x = x.max(apart);
                     }
                     let (d, at, on, target) = found;
+                    let fitting = match target {
+                        Target::Member(_) => None,
+                        Target::Shape(g) => Some(&grounded[g].state),
+                    };
+                    let under = sets.and_then(|s| s.under(&piece.state, fitting));
                     let (member, equipment, shape, to_surface) = match target {
                         Target::Member(m) => {
                             let (m, equipment) = (members[m].member, members[m].equipment);
@@ -1464,7 +1509,7 @@ pub fn check(
                         }
                         Target::Shape(g) => (None, false, Some(grounded[g].name.clone()), true),
                     };
-                    report.rows.push(InternalRow {
+                    let row = InternalRow {
                         rule: k,
                         case: case.name.to_owned(),
                         structure: (*structure).to_owned(),
@@ -1477,7 +1522,27 @@ pub fn check(
                         to_surface,
                         at,
                         on_member: on,
-                    });
+                        under,
+                    };
+                    if sets.is_none() {
+                        report.rows.push(row);
+                        continue;
+                    }
+                    let of_part = match &row.part {
+                        Part::JumperOther(id) => Part::Jumper(id.clone()),
+                        other => other.clone(),
+                    };
+                    match row_of.get(&of_part).map(|&n| &mut report.rows[n]) {
+                        Some(kept) => {
+                            if row.distance - row.required < kept.distance - kept.required {
+                                *kept = row;
+                            }
+                        }
+                        None => {
+                            row_of.insert(of_part, report.rows.len());
+                            report.rows.push(row);
+                        }
+                    }
                 }
             }
         }
@@ -1523,9 +1588,9 @@ pub fn check(
         let mut bare: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
         for there in &of_cases {
             for (structure, _) in &checked {
-                for (shape, _, p) in there.points.get(structure).into_iter().flatten() {
-                    for st in shape.strings.get(*p).into_iter().flatten() {
-                        if !by_string.contains_key(&(*structure, st.label.as_str())) {
+                for held in there.points.get(structure).into_iter().flatten() {
+                    for st in held.shape.strings.get(held.p).into_iter().flatten() {
+                        if !held.fits.contains_key(&(*structure, st.label.as_str())) {
                             bare.entry(structure).or_default().insert(st.label.as_str());
                         }
                     }
@@ -1555,39 +1620,121 @@ pub fn check(
     Ok(report)
 }
 
+/// The strings `fits` by structure and label.
+fn fit_index(fits: &[StringFit]) -> FitIndex<'_> {
+    fits.iter()
+        .map(|f| ((f.structure.as_str(), f.label.as_str()), f))
+        .collect()
+}
+
+/// A section's point at a structure, in one of its states.
+struct Held<'a> {
+    /// The section as solved there.
+    shape: &'a SectionShape,
+    /// Its definition.
+    section: &'a Section,
+    /// The point's place in it.
+    p: usize,
+    /// The strings with volumes as they are in the state.
+    fits: &'a FitIndex<'a>,
+    /// Which solve it is of: 0 the one drawn, then the other sets'.
+    solve: usize,
+    state: State,
+}
+
+/// A jumper at a structure, in one of its states.
+struct HeldJumper<'a> {
+    shape: &'a JumperShape,
+    jumper: &'a Jumper,
+    /// The section it hangs on.
+    section: &'a Section,
+    state: State,
+}
+
 /// What a solved case holds at each structure, in the case's order.
 struct AtStructures<'a> {
-    /// The points of the sections there: the solved section, its
-    /// definition and the point's place in it.
-    points: HashMap<&'a str, Vec<(&'a SectionShape, &'a Section, usize)>>,
-    /// The jumpers with an end there, and the section each hangs on.
-    jumpers: HashMap<&'a str, Vec<(&'a JumperShape, &'a Jumper, &'a Section)>>,
+    /// The points of the sections there.
+    points: HashMap<&'a str, Vec<Held<'a>>>,
+    /// The jumpers with an end there.
+    jumpers: HashMap<&'a str, Vec<HeldJumper<'a>>>,
 }
 
 impl<'a> AtStructures<'a> {
-    /// One pass over the sections and the jumpers of `case`.
-    fn of(line: &'a Line, index: &LineIndex, case: &SolvedCase<'a>) -> Self {
-        let mut points: HashMap<&str, Vec<_>> = HashMap::new();
-        for shape in case.sections {
+    /// One pass over the sections and the jumpers of `case`: as drawn (the
+    /// strings' volumes `fits`), then in their other states (`again`, per set).
+    fn of(
+        line: &'a Line,
+        index: &LineIndex,
+        case: &SolvedCase<'a>,
+        fits: &'a FitIndex<'a>,
+        again: &'a [FitIndex<'a>],
+        drawn_jumpers: &HashMap<String, State>,
+    ) -> Self {
+        let mut points: HashMap<&str, Vec<Held>> = HashMap::new();
+        let mut add = |shape: &'a SectionShape, fits, solve, set: Option<usize>, shared| {
             let Some(section) = index.section(line, &shape.section) else {
-                continue;
+                return;
             };
             for (p, sp) in section.points.iter().enumerate() {
                 let there = points.entry(sp.structure.as_str()).or_default();
-                there.push((shape, section, p));
+                there.push(Held {
+                    shape,
+                    section,
+                    p,
+                    fits,
+                    solve,
+                    state: State {
+                        sections: (set.iter().map(|i| (section.id.clone(), *i))).collect(),
+                        jumper: None,
+                        shared,
+                    },
+                });
+            }
+        };
+        let sets = case.sets;
+        for shape in case.sections {
+            let set = sets.map(|s| s.of.drawn(&shape.section));
+            add(shape, fits, 0, set, false);
+        }
+        if let Some(sets) = sets {
+            let solves = sets.of.again().zip(&sets.sections).zip(again);
+            for (n, (((a, _), shapes), fits)) in solves.enumerate() {
+                for shape in shapes {
+                    let shared = a.only_shared(&shape.section);
+                    add(shape, fits, n + 1, Some(a.set.set), shared);
+                }
             }
         }
-        let mut jumpers: HashMap<&str, Vec<_>> = HashMap::new();
-        for shape in case.jumpers {
-            let Some(j) = index.jumper(line, &shape.jumper) else {
-                continue;
+        let mut jumpers: HashMap<&str, Vec<HeldJumper>> = HashMap::new();
+        let mut add = |shape: &'a JumperShape, state: State| {
+            let Some(jumper) = index.jumper(line, &shape.jumper) else {
+                return;
             };
-            let Some(section) = index.jumper_section(line, j) else {
-                continue;
+            let Some(section) = index.jumper_section(line, jumper) else {
+                return;
             };
-            let (from, to) = (j.from.structure(), j.to.structure());
+            let (from, to) = (jumper.from.structure(), jumper.to.structure());
             for at in from.into_iter().chain(to.filter(|_| to != from)) {
-                jumpers.entry(at).or_default().push((shape, j, section));
+                jumpers.entry(at).or_default().push(HeldJumper {
+                    shape,
+                    jumper,
+                    section,
+                    state: state.clone(),
+                });
+            }
+        };
+        for shape in case.jumpers {
+            let state = drawn_jumpers.get(&shape.jumper);
+            add(shape, state.cloned().unwrap_or_default());
+        }
+        for way in sets.iter().flat_map(|s| &s.jumpers) {
+            if let Ok(shape) = &way.solved {
+                let state = State {
+                    sections: way.sections.clone(),
+                    jumper: Some(way.own),
+                    shared: false,
+                };
+                add(shape, state);
             }
         }
         Self { points, jumpers }
@@ -1597,13 +1744,11 @@ impl<'a> AtStructures<'a> {
 /// The parts at `structure` in `case` that `rule` checks and `filter`
 /// takes, and the grounded shapes there (of every string at the
 /// structure, whatever its section's voltage).
-#[allow(clippy::too_many_arguments)]
 fn pieces_at(
     line: &Line,
     structure: &str,
     case: &SolvedCase,
     there: &AtStructures,
-    fits: &FitIndex,
     rule: &InternalRule,
     filter: &ohl_weather::CaseFilter,
     kv_of: &dyn Fn(&str) -> Option<f64>,
@@ -1611,9 +1756,10 @@ fn pieces_at(
     use ohl_structures::ElectricalState;
     let mut out = Vec::new();
     let mut grounded = Vec::new();
-    let mut labels: BTreeSet<String> = BTreeSet::new();
-    let mut shaped: BTreeSet<String> = BTreeSet::new();
-    for &(shape, section, p) in there.points.get(structure).into_iter().flatten() {
+    let mut labels: BTreeSet<(usize, String)> = BTreeSet::new();
+    let mut shaped: BTreeSet<(usize, String)> = BTreeSet::new();
+    for held in there.points.get(structure).into_iter().flatten() {
+        let (shape, section, p, fits) = (held.shape, held.section, held.p, held.fits);
         // Electrified sections of the rule's voltages that the overrides
         // take.
         let kv = kv_of(&section.id)
@@ -1629,7 +1775,7 @@ fn pieces_at(
                 continue;
             };
             // A string shared by two sections (a TAK's): once.
-            if !shaped.insert(st.label.clone()) {
+            if !shaped.insert((held.solve, st.label.clone())) {
                 continue;
             }
             for placed in placed_shapes(fit, st, shape, p) {
@@ -1641,6 +1787,7 @@ fn pieces_at(
                         ),
                         bounds: aabb(&placed.convex),
                         convex: placed.convex,
+                        state: held.state.clone(),
                     }),
                     (ElectricalState::Electrified, Some(kv)) => out.push(Piece {
                         part: Part::Shape {
@@ -1655,6 +1802,7 @@ fn pieces_at(
                         allowance: 0.0,
                         clamp: None,
                         unseen: None,
+                        state: held.state.clone(),
                     }),
                     _ => {}
                 }
@@ -1663,7 +1811,7 @@ fn pieces_at(
         let Some(kv) = kv else {
             continue;
         };
-        if rule.conductors {
+        if rule.conductors && !held.state.shared {
             // The span ending here (back) and the one starting here.
             let near = [
                 (p.checked_sub(1), false),
@@ -1694,6 +1842,7 @@ fn pieces_at(
                         piece.last().copied()
                     },
                     unseen: None,
+                    state: held.state.clone(),
                 });
             }
         }
@@ -1710,7 +1859,7 @@ fn pieces_at(
                         .any(|x| x.state == ElectricalState::Electrified)
                 });
                 // A string shared by two sections (a TAK's): once.
-                if electrified && labels.insert(st.label.clone()) {
+                if electrified && labels.insert((held.solve, st.label.clone())) {
                     out.push(Piece {
                         part: Part::StringEnd {
                             label: st.label.clone(),
@@ -1722,13 +1871,15 @@ fn pieces_at(
                         allowance: 0.0,
                         clamp: None,
                         unseen: None,
+                        state: held.state.clone(),
                     });
                 }
             }
         }
     }
     if rule.jumpers {
-        for &(js, j, section) in there.jumpers.get(structure).into_iter().flatten() {
+        for held in there.jumpers.get(structure).into_iter().flatten() {
+            let (js, j, section) = (held.shape, held.jumper, held.section);
             let Some(kv) = kv_of(&section.id).filter(|kv| rule.takes_voltage(*kv)) else {
                 continue;
             };
@@ -1748,6 +1899,7 @@ fn pieces_at(
                 allowance: js.surface_radius + js.polyline_error,
                 clamp: None,
                 unseen: js.still_apart.filter(|_| js.other_still.is_none()),
+                state: held.state.clone(),
             });
         }
     }
@@ -1755,7 +1907,7 @@ fn pieces_at(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::rules::{PresetCheck, RuleSet};
     use ohl_core::budget::Budget;
@@ -1777,6 +1929,7 @@ mod tests {
             wind: false,
             sections: shapes,
             jumpers,
+            sets: None,
         }
     }
 
@@ -2417,6 +2570,7 @@ mod tests {
             wind: true,
             sections: &shapes,
             jumpers,
+            sets: None,
         };
         let bodies = post_at(beyond(&jumpers[0].points, other));
         let (r, _) = check_jumpers(&line, &windy(&jumpers), &bodies);
@@ -2581,11 +2735,18 @@ mod tests {
         );
     }
 
+    /// The example's INVENTED insulators with volumes.
+    pub(crate) fn example_insulators() -> ohl_structures::InsulatorLibrary {
+        let root =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line");
+        ohl_structures::InsulatorLibrary::load_dir(&root.join("Insulators")).unwrap()
+    }
+
     /// The typed example line resolved with its structure types and the
     /// example's INVENTED insulators with volumes (examples/synthetic-line/
     /// Insulators); T2's right string S1 labelled with the single string,
     /// its left one S11 with the double string.
-    fn typed_with_volumes() -> (Line, ohl_cables::Library, Vec<StringFit>) {
+    pub(crate) fn typed_with_volumes() -> (Line, ohl_cables::Library, Vec<StringFit>) {
         let root =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line");
         let line = Line::load(&root.join("synthetic-line-typed.ohl.json")).unwrap();
@@ -2786,6 +2947,7 @@ mod tests {
                 wind: true,
                 sections: &blown,
                 jumpers: &jumpers,
+                sets: None,
             }],
         );
         assert!(!r4.rows.is_empty());

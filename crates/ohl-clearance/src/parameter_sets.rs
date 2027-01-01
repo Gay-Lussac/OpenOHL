@@ -394,6 +394,12 @@ impl SolvedAgain {
         self.set.sections.contains(id) || self.shared.contains_key(id)
     }
 
+    /// Of section `id` only the strings it shares with a section of the set are
+    /// taken, the section itself not being under it.
+    pub(crate) fn only_shared(&self, id: &str) -> bool {
+        !self.set.sections.contains(id)
+    }
+
     /// Only what is taken from the solve of [`SolvedAgain::line`].
     pub fn keep(&self, shapes: &mut Vec<SectionShape>) {
         shapes.retain(|s| self.takes(&s.section));

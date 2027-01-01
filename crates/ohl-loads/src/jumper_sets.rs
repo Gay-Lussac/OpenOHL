@@ -39,51 +39,13 @@ pub fn of(line: &Line, sets: &ParameterSets) -> Vec<Vec<usize>> {
     if sets.is_trivial() {
         return vec![vec![0]; line.jumpers.len()];
     }
-    let mut index: HashMap<&str, usize> = HashMap::new();
-    let mut holding: HashMap<&SectionPoint, Vec<usize>> = HashMap::new();
-    for (k, s) in line.sections.iter().enumerate() {
-        index.entry(&s.id).or_insert(k);
-        for p in &s.points {
-            holding.entry(p).or_default().push(k);
-        }
-    }
-    let number: HashMap<&str, usize> = (line.jumpers.iter().enumerate())
-        .map(|(k, j)| (j.id.as_str(), k))
-        .collect();
-    let mut met: Vec<usize> = (0..line.jumpers.len()).collect();
-    let mut first_at: HashMap<&SectionPoint, usize> = HashMap::new();
-    let mut each: Vec<BTreeSet<usize>> = Vec::new();
-    for (k, j) in line.jumpers.iter().enumerate() {
-        let mut own = BTreeSet::new();
-        for end in [&j.from, &j.to] {
-            match end {
-                JumperEnd::Wire(p) => match holding.get(p) {
-                    Some(on) => own.extend(on.iter().flat_map(|&s| &sets.own[s])),
-                    None => join(&mut met, *first_at.entry(p).or_insert(k), k),
-                },
-                JumperEnd::Tap { tap } => {
-                    let section = line.tap_section(tap, 0);
-                    let on = section.and_then(|s| index.get(s.id.as_str()));
-                    own.extend(on.into_iter().flat_map(|&s| &sets.own[s]));
-                    if let Tap::Jumper { jumper, .. } = tap
-                        && let Some(&host) = number.get(jumper.as_str())
-                    {
-                        join(&mut met, host, k);
-                    }
-                }
-            }
-        }
-        each.push(own);
-    }
-    // (On a post that gives way: each moves the others' ends.)
-    for on in ohl_line::post::deflection::sharing(line) {
-        let mut on = on.into_iter();
-        if let Some(first) = on.next() {
-            on.for_each(|k| join(&mut met, first, k));
-        }
-    }
+    let (met, sections) = at_ends(line);
+    let own_of = |at: &BTreeSet<usize>| -> BTreeSet<usize> {
+        at.iter().flat_map(|&s| &sets.own[s]).copied().collect()
+    };
     let mut together: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
-    for (k, own) in each.iter().enumerate() {
+    for (k, at) in sections.iter().enumerate() {
+        let own = own_of(at);
         together.entry(root(&met, k)).or_default().extend(own);
     }
     // On no section at either end: the routes of the structures it ends at.
@@ -108,6 +70,58 @@ pub fn of(line: &Line, sets: &ParameterSets) -> Vec<Vec<usize>> {
             some => some.iter().copied().collect(),
         })
         .collect()
+}
+
+/// The jumpers of `line` that hang on each other, meet at a point where no
+/// section ends or share a post that gives way, as one ([`root`] of their
+/// numbers), and the sections (their places) at the ends of each jumper.
+///
+/// Expected cost: a pass over the line.
+pub(crate) fn at_ends(line: &Line) -> (Vec<usize>, Vec<BTreeSet<usize>>) {
+    let mut index: HashMap<&str, usize> = HashMap::new();
+    let mut holding: HashMap<&SectionPoint, Vec<usize>> = HashMap::new();
+    for (k, s) in line.sections.iter().enumerate() {
+        index.entry(&s.id).or_insert(k);
+        for p in &s.points {
+            holding.entry(p).or_default().push(k);
+        }
+    }
+    let number: HashMap<&str, usize> = (line.jumpers.iter().enumerate())
+        .map(|(k, j)| (j.id.as_str(), k))
+        .collect();
+    let mut met: Vec<usize> = (0..line.jumpers.len()).collect();
+    let mut first_at: HashMap<&SectionPoint, usize> = HashMap::new();
+    let mut each: Vec<BTreeSet<usize>> = Vec::new();
+    for (k, j) in line.jumpers.iter().enumerate() {
+        let mut at = BTreeSet::new();
+        for end in [&j.from, &j.to] {
+            match end {
+                JumperEnd::Wire(p) => match holding.get(p) {
+                    Some(on) => at.extend(on.iter().copied()),
+                    None => join(&mut met, *first_at.entry(p).or_insert(k), k),
+                },
+                JumperEnd::Tap { tap } => {
+                    let section = line.tap_section(tap, 0);
+                    let on = section.and_then(|s| index.get(s.id.as_str()));
+                    at.extend(on.copied());
+                    if let Tap::Jumper { jumper, .. } = tap
+                        && let Some(&host) = number.get(jumper.as_str())
+                    {
+                        join(&mut met, host, k);
+                    }
+                }
+            }
+        }
+        each.push(at);
+    }
+    // (On a post that gives way: each moves the others' ends.)
+    for on in ohl_line::post::deflection::sharing(line) {
+        let mut on = on.into_iter();
+        if let Some(first) = on.next() {
+            on.for_each(|k| join(&mut met, first, k));
+        }
+    }
+    (met, each)
 }
 
 /// The jumpers of `line` by the set their own load is taken under: the line to

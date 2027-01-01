@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the internal clearances under every parameter set)
+
+Built, in active development (not approved yet). [Theory](../theory/route-parameters.md#the-internal-clearances-under-every-set).
+
+- **What was wrong:** of a section on two routes the live parts were measured under the first route's parameters alone. Said as not on the safe side: under the other's a string
+  can swing nearer to the steel.
+- **Now** every conductor, string and live shape is measured under each of its section's sets, beside the grounded fittings of other sections under each of theirs (all pairs, no
+  limit). The jumpers hang in every combination of the sets at their two ends. The worst is kept and named, in the window, `ohl internal` and the report.
+- **The limit of 64** is per weather case and per group of jumpers solved together, nearly always one jumper, and not per structure: twelve jumpers at a tower of two circuits have 72
+  combinations together, 6 each. Beyond it the result says NOT ALL CHECKED with the numbers.
+- **Several versions of a structure's type:** the body it is drawn with is measured; the others are said as not on the safe side.
+- **Sections joined** by an assembly, a spacer or a jumper are solved under one set at a time, said as for the other checks.
+- **The time** of a line of one set does not change. Measured on a synthetic country with invented bodies and volumes (one route: 153 structures, 8 370 parts, one weather case; medians on a busy computer): with one set 1.4 s before and after, with two sets 1.8 s before and 2.3 s after.
+
 ## 2027-01-01 (a `#` in the names, the expected time and the line's notes beside the window)
 
 Built, in active development (not approved yet). [Guide](../user-guide/lidar-points.md#several-point-clouds-in-a-project).

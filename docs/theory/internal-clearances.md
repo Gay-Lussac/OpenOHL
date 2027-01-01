@@ -351,6 +351,13 @@ pressure from the code that holds the line (300 Pa under the source
 above). Before 2026-11-04 a weather case group's `structure_wind` column
 gave it, for the group's cases.
 
+## Routes of different parameters
+
+Since 2027-01-01 a section on several such routes is measured under each of
+their parameter sets, and a jumper in every combination of the sets at its ends;
+the worst is kept:
+[Parameters per route](route-parameters.md#the-internal-clearances-under-every-set).
+
 ## Cost and exit clause
 
 Per structure and case, every part near it is measured against every
@@ -376,5 +383,9 @@ geometry:
 - `the_volumes_on_the_strings`: the volumes placed on a solved string
   (the horns, the yoke of a double string once, its top fittings twice),
   a shape overridden as insulated left out, the distance with wind.
+- `internal_sets::tests`: a line of two parameter sets against the same line
+  under each alone: every part as near as in the nearer of the two; the states
+  of a jumper, its ends at the clamps of each section's set; a fitting of another
+  section under another set, by hand.
 - `internal_rules_in_a_rule_file`: the rule tables read and written
   back, their defaults, bad values refused.

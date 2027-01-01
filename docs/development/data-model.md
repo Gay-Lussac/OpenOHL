@@ -2573,7 +2573,14 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   required, `to_surface`, the two nearest points; the smallest margin
   first), `not_checked` (structure, why: level 1) and `notes`. CSV
   `rule, case, structure, part, member, distance_m, required_m,
-  margin_m, to, status, x, y, z, member_x, member_y, member_z`.
+  margin_m, to, status, x, y, z, member_x, member_y, member_z, parameters`.
+  Since 2027-01-01 a section on routes of several parameter sets is checked under
+  each: `internal_sets::Sets::of(line, insulators, with_body)` (none: a line of
+  one set), `Sets::solve(..)` per weather case a `CaseSets`, given to the check as
+  `SolvedCase::sets`; the jumpers' states from `ohl_loads::jumper_ways::JumperWays`
+  (at most `MAX_STATES`, 64, of jumpers solved together). `InternalRow::under`:
+  the sets of the worst (`Under`: `words`), `case_words()` the case with them, the
+  CSV's last column `parameters`. In memory only: no file changes.
 - **Internal clearances, the insulation condition** (2026-11-11):
   `[[internal_rule]]` takes an optional `insulation = "low"` / `"high"`
   (`InternalRule::insulation`: `ohl_line::electrical::InsulationLevel`?;

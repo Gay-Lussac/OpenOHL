@@ -85,7 +85,7 @@ pub fn run(a: &InternalArgs) -> Result<Verdict, String> {
         println!(
             "{:<20} {:<16} {:<10} {:<28} {:<28} {:>8.d$} m {:>8.d$} m {:<12} {}",
             rules[r.rule].label(),
-            r.case,
+            r.case_words(),
             r.structure,
             r.part.to_string(),
             Some(r.against())
@@ -234,15 +234,6 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
         }
         solved.push((case, shapes, jumpers));
     }
-    let views: Vec<internal::SolvedCase> = solved
-        .iter()
-        .map(|(c, s, j)| internal::SolvedCase {
-            name: &c.name,
-            wind: c.wind_pressure.si() > 0.0,
-            sections: s,
-            jumpers: j,
-        })
-        .collect();
     let reading = ohl_loads::route_types::reading_types(&line);
     let mut placed = internal::structure_bodies(&reading, &bodies);
     // Strings that lost the shapes their type gives them (2026-12-27).
@@ -261,6 +252,30 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
     ));
     drop(reading);
     let fits = internal::string_fits(&line, &insulators);
+    // The sections and jumpers on routes of several parameter sets under each
+    // other one (2027-01-01).
+    let with_body = placed.iter().map(|b| b.structure.as_str()).collect();
+    let sets = ohl_clearance::internal_sets::Sets::of(&line, &insulators, &with_body);
+    drop(with_body);
+    let of_sets = match &sets {
+        Some(sets) => {
+            let solved: Vec<_> = (solved.iter().map(|(c, s, j)| (*c, &**s, &**j))).collect();
+            sets.solve(&line, &library, &solved, &|| false)?
+        }
+        None => Vec::new(),
+    };
+    not_solved.extend(of_sets.iter().flat_map(|s| s.not_solved.iter().cloned()));
+    let views: Vec<internal::SolvedCase> = solved
+        .iter()
+        .enumerate()
+        .map(|(k, (c, s, j))| internal::SolvedCase {
+            name: &c.name,
+            wind: c.wind_pressure.si() > 0.0,
+            sections: s,
+            jumpers: j,
+            sets: of_sets.get(k),
+        })
+        .collect();
     let budget = ohl_core::budget::Budget::new()
         .time_limit(std::time::Duration::from_secs(a.time_limit.max(1)));
     let mut report = internal::check(

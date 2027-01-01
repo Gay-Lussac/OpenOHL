@@ -152,6 +152,7 @@ mod tests {
                     to_surface: true,
                     at: [0.0; 3],
                     on_member: [0.0; 3],
+                    under: None,
                 }],
                 ..InternalReport::default()
             };

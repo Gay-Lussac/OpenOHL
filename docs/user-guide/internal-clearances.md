@@ -293,7 +293,13 @@ On the safe side ([theory](../theory/internal-clearances.md#distances)):
   ring by chords, at most 0.5 mm less than exact);
 - a distance growing with the altitude is taken at the highest point of
   the structure or the part;
-- a wind study below the least pressure is raised to it.
+- a wind study below the least pressure is raised to it;
+- a section on routes of [different
+  parameters](route-parameters.md#which-parameters-a-section-takes) is measured
+  under each of them, a jumper in every combination of those at its two ends, and
+  the worst is kept, named in the column **Case**: "wind, under route B's
+  parameters" (since 2027-01-01; in active development, not approved yet;
+  [theory](../theory/route-parameters.md#the-internal-clearances-under-every-set)).
 
 Not on the safe side, and said in the results each time it applies:
 
@@ -304,6 +310,17 @@ Not on the safe side, and said in the results each time it applies:
   a slack span ([how much](../theory/clearances.md#the-jumpers-loads-estimated)).
   NOT ON THE SAFE SIDE: said in the results, the clamps named. Safe: *The
   jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
+- **Several versions of a structure's type**: a structure on routes whose
+  library sets hold different versions of its type is measured with the body it is
+  drawn with. A member of another version can lie nearer. Give these routes one
+  version, or run the check once with each.
+- **Sections joined** by an assembly, a spacer or a jumper and on routes of
+  different parameters are solved together, both under one set at a time. Each
+  under its own, they can hang nearer. Give the routes that meet the same
+  parameters.
+- **More than 64 combinations** at the ends of jumpers that are solved together:
+  64 are taken, and the results say **NOT ALL CHECKED** with the jumpers and their
+  number.
 - **The structures rigid**: the arms and structures do not give under the
   wires' pull in the solve, whatever calculation level the line asks for; a
   wire, a jumper or a string can come nearer to the body. Said once, with the

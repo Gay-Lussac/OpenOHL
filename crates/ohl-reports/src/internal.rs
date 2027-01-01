@@ -102,7 +102,7 @@ pub fn table(inp: &Inputs<'_>, drawings: &[Option<(usize, &InternalView)>]) -> T
                 inp.rules
                     .get(r.rule)
                     .map_or(String::new(), InternalRule::label),
-                r.case.clone(),
+                r.case_words(),
                 r.structure.clone(),
                 r.part.to_string(),
                 r.against(),
@@ -360,7 +360,7 @@ fn caption(row: &InternalRow) -> String {
          structure point ({}, {}, {}).",
         row.structure,
         row.part,
-        row.case,
+        row.case_words(),
         if row.to_surface {
             "surface"
         } else {
@@ -522,6 +522,7 @@ mod tests {
             to_surface: true,
             at: [10.0, 0.0, 30.0],
             on_member: [10.0, 0.8, 31.0],
+            under: None,
         }
     }
 

@@ -14,6 +14,11 @@
 //! At most [`crate::zone_cut::MAX_CUTS`] rows below their requirement get
 //! one (the worst first) and each rule's lowest that keeps it.
 
+use std::collections::BTreeMap;
+
+use ohl_line::jumper::JumperShape;
+use ohl_line::solve::SectionShape;
+
 use crate::geometry::P3;
 use crate::internal::{InternalReport, InternalRow, Part, SolvedCase, StructureBody};
 use crate::zone_cut::MAX_CUTS;
@@ -178,6 +183,8 @@ pub fn views(
         };
         let case = &solved[c];
         let wires = boxes[c].get_or_insert_with(|| wire_boxes(case));
+        // What hangs in the row's state otherwise than as drawn.
+        let (sections, jumper) = state_of(row, case);
         let half = (row.required.max(row.distance.abs()) + 4.0).clamp(MIN_HALF, MAX_HALF);
         let o = row.at;
         // In plan first: a box holding the view's box however turned.
@@ -201,22 +208,32 @@ pub fn views(
         // Measured in its other stable shape in still air: that drawn too,
         // as the part's own (the one it is solved in beside it).
         let other: Option<&[P3]> = match &row.part {
-            Part::JumperOther(j) => case
-                .jumpers
-                .iter()
-                .find(|x| &x.jumper == j)
+            Part::JumperOther(j) => jumper
+                .or_else(|| case.jumpers.iter().find(|x| &x.jumper == j))
                 .and_then(|x| x.other_still.as_deref()),
             _ => None,
         };
         let mut near: Vec<(&[P3], bool)> = Vec::new();
         let mut along: Option<(f64, [f64; 2])> = None;
+        let instead = |s: usize| match case.sections.get(s) {
+            Some(shape) => sections.contains_key(shape.section.as_str()),
+            None => {
+                jumper.is_some_and(|j| j.jumper == case.jumpers[s - case.sections.len()].jumper)
+            }
+        };
+        let in_state = sections.iter().flat_map(|(id, shape)| {
+            let spans = shape.spans.iter().enumerate();
+            spans.map(|(k, sp)| (&*sp.points, own(id, k)))
+        });
         let drawn_wires = wires
             .iter()
-            .filter(|(b, _, _)| meets(b))
+            .filter(|(b, s, _)| meets(b) && !instead(*s))
             .map(|(_, s, span)| {
                 let (id, points) = points_of(case, *s, *span);
                 (points, own(&id, *span))
             })
+            .chain(in_state)
+            .chain(jumper.map(|j| (&*j.points, true)))
             .chain(other.map(|q| (q, true)));
         for (points, mine) in drawn_wires {
             for w in points.windows(2) {
@@ -263,6 +280,10 @@ pub fn views(
         }
         let mut strings = Vec::new();
         for shape in case.sections {
+            let shape = sections
+                .get(shape.section.as_str())
+                .copied()
+                .unwrap_or(shape);
             for st in shape.strings.iter().flatten() {
                 if let Some(s) = clip_seg(&st.top, &st.bottom) {
                     strings.push(s);
@@ -299,6 +320,29 @@ pub fn views(
         });
     }
     out
+}
+
+/// The sections of `row`'s state solved under another set than they are drawn
+/// with, by id, and its jumper in that state ([`crate::internal_sets`]).
+fn state_of<'a>(
+    row: &InternalRow,
+    case: &SolvedCase<'a>,
+) -> (BTreeMap<&'a str, &'a SectionShape>, Option<&'a JumperShape>) {
+    let (Some(under), Some(sets)) = (&row.under, case.sets) else {
+        return (BTreeMap::new(), None);
+    };
+    let sections = (under.sections.iter())
+        .filter_map(|(id, set)| sets.of.shape(sets, id, *set))
+        .map(|s| (s.section.as_str(), s))
+        .collect();
+    let jumper = match &row.part {
+        Part::Jumper(id) | Part::JumperOther(id) => (sets.jumpers.iter())
+            .filter(|w| w.jumper == *id && Some(w.own) == under.jumper)
+            .find(|w| w.sections.iter().all(|x| under.sections.contains(x)))
+            .and_then(|w| w.solved.as_ref().ok()),
+        _ => None,
+    };
+    (sections, jumper)
 }
 
 /// A cross 0.2 m wide about `p`, square to the axes.

@@ -20,6 +20,7 @@
 use eframe::egui;
 use ohl_clearance::internal::{self, InternalReport, InternalRule, StructureBody};
 use ohl_clearance::internal_equipment;
+use ohl_clearance::internal_sets;
 use ohl_clearance::internal_shapes::{self, Lost, TAKE_BACK};
 use ohl_clearance::rules::{PresetCheck, RuleSet};
 
@@ -557,16 +558,40 @@ type SolvedCases = [(
     Vec<ohl_line::jumper::JumperShape>,
 )];
 
-fn views_of(solved: &SolvedCases) -> Vec<internal::SolvedCase<'_>> {
+fn views_of<'a>(
+    solved: &'a SolvedCases,
+    sets: &'a [internal_sets::CaseSets<'a>],
+) -> Vec<internal::SolvedCase<'a>> {
     solved
         .iter()
-        .map(|(c, s, j)| internal::SolvedCase {
+        .enumerate()
+        .map(|(k, (c, s, j))| internal::SolvedCase {
             name: &c.name,
             wind: c.wind_pressure.si() > 0.0,
             sections: s,
             jumpers: j,
+            sets: sets.get(k),
         })
         .collect()
+}
+
+/// What of `solved`, on `line`, can be under other parameter sets too, solved
+/// under those (`sets`; none: nothing). What was not is added to `notes`.
+fn under_each_set<'a>(
+    sets: Option<&'a internal_sets::Sets>,
+    line: &ohl_line::Line,
+    library: &ohl_cables::Library,
+    solved: &SolvedCases,
+    cancel: &ohl_core::budget::CancelToken,
+    notes: &mut Vec<String>,
+) -> Result<Vec<internal_sets::CaseSets<'a>>, String> {
+    let Some(sets) = sets else {
+        return Ok(Vec::new());
+    };
+    let solved: Vec<_> = solved.iter().map(|(c, s, j)| (c, &**s, &**j)).collect();
+    let out = sets.solve(line, library, &solved, &|| cancel.is_cancelled())?;
+    notes.extend(out.iter().flat_map(|c| c.not_solved.iter().cloned()));
+    Ok(out)
 }
 
 /// Of `report`, made with every wire at the structures of the sections
@@ -737,7 +762,15 @@ impl InternalClearancesWindow {
                 );
                 solved.push((case.clone(), s.shapes, s.jumpers));
             }
-            let views = views_of(&solved);
+            // The sections and jumpers on routes of several parameter sets under
+            // each other one (2027-01-01).
+            let insulators = types.as_ref().map_or(&empty, |(_, i)| i);
+            let with_body = bodies.iter().map(|b| b.structure.as_str()).collect();
+            let sets = internal_sets::Sets::of(line, insulators, &with_body);
+            drop(with_body);
+            let of_sets =
+                under_each_set(sets.as_ref(), line, &library, &solved, &cancel, &mut notes)?;
+            let views = views_of(&solved, &of_sets);
             // Exit clause: ten minutes is far beyond a line's structures.
             let budget = ohl_core::budget::Budget::new()
                 .time_limit(std::time::Duration::from_secs(600))
@@ -771,7 +804,18 @@ impl InternalClearancesWindow {
                     }));
                     solved.push((case, s.shapes, s.jumpers));
                 }
-                let views = views_of(&solved);
+                let on_line = base.as_ref().unwrap_or(line);
+                let with_body = ids.iter().map(String::as_str).collect();
+                let sets = internal_sets::Sets::of(on_line, insulators, &with_body);
+                let of_sets = under_each_set(
+                    sets.as_ref(),
+                    on_line,
+                    &library,
+                    &solved,
+                    &cancel,
+                    &mut notes,
+                )?;
+                let views = views_of(&solved, &of_sets);
                 let these: Vec<StructureBody> = bodies
                     .iter()
                     .filter(|b| ids.contains(&b.structure))
@@ -1335,7 +1379,7 @@ impl InternalClearancesWindow {
                     r.required,
                     r.distance - r.required,
                     report.rules[r.rule].label(),
-                    r.case
+                    r.case_words()
                 )
             }
             Some(r) => format!(
@@ -1460,7 +1504,7 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                         against
                     }),
                     Cell::text(report.rules[r.rule].label()),
-                    Cell::text(&r.case),
+                    Cell::text(r.case_words()),
                     Cell::num(Some(r.distance), d).bad(!r.pass()),
                     Cell::num(Some(r.required), d),
                     Cell::text(if r.to_surface {
@@ -1740,6 +1784,90 @@ mod app_tests {
         h.run();
         let r = h.state_mut().ready().unwrap();
         assert!(r.view3d.marks.is_empty());
+    }
+
+    /// Two routes of different parameters (2027-01-01), the jumper of the typed
+    /// line between them: of every part the window keeps the worst set, named;
+    /// with one route worked on, the rows of its parts are those of the whole
+    /// line, their sets too.
+    #[test]
+    fn the_window_keeps_the_worst_set_on_one_route_too() {
+        let mut m = crate::tests::typed_project("internal-sets");
+        // (A body where the jumper is: its structure's own type has none.)
+        let t3 = m.line.structures.iter_mut().find(|s| s.id == "T3").unwrap();
+        t3.structure_type = Some("type-02".into());
+        let rows = |m: &Model| {
+            let mut rule = InternalRule::blank("invented 50 m");
+            rule.distance = ohl_clearance::Requirement::Fixed(50.0);
+            let mut w: InternalClearancesWindow = crate::check_ui::with_rules(vec![rule]);
+            w.start(m, &egui::Context::default());
+            let started = std::time::Instant::now();
+            while w.job.result.is_none() {
+                w.job.poll();
+                assert!(started.elapsed().as_secs() < 120, "no report in 120 s");
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let r = w.job.result.as_ref().unwrap().as_ref().unwrap();
+            assert!(!r.report.notes.iter().any(|n| n.contains("not solved")));
+            r.report.rows.clone()
+        };
+        let part = |r: &internal::InternalRow| {
+            let part = r.part.to_string().replace(", other shape", "");
+            (r.case.clone(), r.structure.clone(), part)
+        };
+        let own = m.line.parameters();
+        let mut soft = own.clone();
+        soft.defaults.insulator_stiffness *= 1e-4;
+        let routes: Vec<Vec<String>> = m.line.structures.iter().map(|s| s.routes.clone()).collect();
+        let both: Vec<String> = m.line.routes.iter().map(|r| r.id.clone()).collect();
+        let set = |m: &mut Model, p: [&ohl_line::parameters::Parameters; 2]| {
+            for (r, p) in m.line.routes.iter_mut().zip(p) {
+                r.parameters = Some(p.clone());
+            }
+            m.line_version += 1;
+        };
+        for s in &mut m.line.structures {
+            s.routes.clone_from(&both);
+        }
+        set(&mut m, [&own, &own]);
+        let a = rows(&m);
+        assert!(!a.is_empty() && a.iter().all(|r| r.under.is_none()));
+        set(&mut m, [&soft, &soft]);
+        let b = rows(&m);
+        set(&mut m, [&own, &soft]);
+        let worst = rows(&m);
+        assert_eq!((a.len(), b.len()), (worst.len(), worst.len()));
+        let of = |rows: &[internal::InternalRow]| -> std::collections::BTreeMap<_, f64> {
+            rows.iter().map(|r| (part(r), r.distance)).collect()
+        };
+        let (a, b) = (of(&a), of(&b));
+        let mut second = 0;
+        for r in &worst {
+            let (a, b) = (a[&part(r)], b[&part(r)]);
+            assert!(r.distance <= a.min(b) + 1e-6, "{r:?}, not {a} {b}");
+            assert!(r.case_words().contains(" under "), "{r:?}");
+            second += usize::from(b < a - 1e-3);
+        }
+        assert!(second > 0, "no part nearer under the second route's");
+        // Each section on its own route again, the one worked on.
+        for (s, on) in m.line.structures.iter_mut().zip(&routes) {
+            s.routes.clone_from(on);
+        }
+        m.line_version += 1;
+        let whole = rows(&m);
+        let mut jumpers = 0;
+        for route in &both {
+            m.set_work_routes([route.clone()].into());
+            let of_route = rows(&m);
+            assert!(!of_route.is_empty(), "{route}");
+            for r in &of_route {
+                let w = whole.iter().find(|w| part(w) == part(r)).unwrap();
+                assert!((r.distance - w.distance).abs() < 1e-6, "{r:?}\n{w:?}");
+                assert_eq!(r.case_words(), w.case_words());
+                jumpers += usize::from(r.part.to_string().contains("jumper") && r.under.is_some());
+            }
+        }
+        assert!(jumpers > 0, "no jumper between the routes");
     }
 
     /// Every section the window's **user guide ↗** buttons open is a

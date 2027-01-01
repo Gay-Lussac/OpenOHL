@@ -128,6 +128,7 @@ mod feet;
 pub use ohl_implausible as implausible;
 pub mod jumper_notes;
 pub mod jumper_sets;
+pub mod jumper_ways;
 // The structures' stiffness for the line's coupled solve (in active
 // development: the structure loads, and the checks through
 // `check_level`).

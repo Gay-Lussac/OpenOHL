@@ -71,6 +71,11 @@ first, then the routes' in their order), and:
   hottest temperature, the lowest limit of the clearances, the least ampacity,
   named with its set (since 2027-01-01;
   [Thermal rating](thermal-rating.md#a-section-on-routes-of-different-parameters)).
+- The **internal clearances** measure every conductor, string and fitting under
+  each set, and the jumpers in every combination of the sets at their two ends.
+  Of each part the worst is kept, and the weather case says its set (since
+  2027-01-01; before, the first route's alone: **run this check again**;
+  [Internal clearances](internal-clearances.md#what-is-conservative-and-what-is-not)).
 - **Wire clearances** check it again under each other set, against the
   line's other wires as targets: its findings under each are listed
   ("… (under route B's parameters)"), the worst governs, said in the
