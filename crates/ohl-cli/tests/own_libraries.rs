@@ -316,6 +316,55 @@ fn a_command_is_solved_on_the_projects_own_wires() {
     assert!(out.status.success(), "{said}");
     assert!(said.contains("full solve of 3 sections"), "{said}");
     assert!(!said.contains("not solved"), "{said}");
+    // And on the project's own structure types and assemblies.
+    for kind in KINDS {
+        let command = "{\"op\": \"move_structure\", \"id\": \"T4\", \
+                       \"position\": [945.0, 52.1, 510.0]}";
+        let project = format!("{kind}.ohl");
+        let args = [
+            "project", "apply", &project, "--user", "ana", "--solve", command,
+        ];
+        let said = text(&ohl_in(&s.dir, &args));
+        assert!(said.contains("full solve of 3 sections"), "{kind}: {said}");
+        assert!(!said.contains("not solved"), "{kind}: {said}");
+        assert!(!said.contains("fail to solve"), "{kind}: {said}");
+    }
+    // The first structure on a type put by the command itself.
+    let typed = std::fs::read_to_string(example("synthetic-line-typed.ohl.json")).unwrap();
+    let typed = ohl_line::Line::from_json(&typed).unwrap();
+    let plain = s.dir.join("plain.ohl");
+    let mut session = Session::open(&plain).unwrap();
+    session
+        .import(&ohl_line::Line::from_json(&line).unwrap(), "ana")
+        .unwrap();
+    for file in std::fs::read_dir(s.other("structures")).unwrap() {
+        let file = file.unwrap();
+        let name = file.file_name().into_string().unwrap();
+        if name.ends_with(".ohls") {
+            let text = std::fs::read_to_string(file.path()).unwrap();
+            session
+                .put_library_file("ana", "structures", &name, &text)
+                .unwrap();
+        }
+    }
+    drop(session);
+    let command = serde_json::json!({
+        "op": "put", "kind": "structure", "id": "T4",
+        "value": typed.structure("T4").unwrap(),
+    });
+    let args = [
+        "project",
+        "apply",
+        "plain.ohl",
+        "--user",
+        "ana",
+        "--solve",
+        &command.to_string(),
+    ];
+    let said = text(&ohl_in(&s.dir, &args));
+    assert!(said.contains("full solve of 3 sections"), "{said}");
+    assert!(!said.contains("solved without"), "{said}");
+    assert!(!said.contains("not solved"), "{said}");
 }
 
 /// A route on a wire of its own version (the same name, 25 % heavier): the

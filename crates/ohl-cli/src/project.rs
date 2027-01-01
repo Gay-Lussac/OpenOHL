@@ -846,21 +846,31 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
                 cables: library.as_deref(),
                 ..Default::default()
             };
-            // (Its folder is there until the wires are read.)
+            // (Their folder is there until they are read.)
             let libs = Libraries::resolve(&project, given)?;
             let library = crate::wires::load(&libs.cables)?;
+            let mut types =
+                ohl_session::libraries::read(s.line(), &libs.structures, &libs.insulators)?;
+            // (The first structure on a type may be the command's.)
+            if types.0.is_empty() && text.contains("\"type\"") {
+                types.0 = ohl_structures::StructureLibrary::load_dir(&libs.structures)
+                    .map_err(|e| e.to_string())?;
+            }
             drop(libs);
             let case = ohl_weather::WeatherCase::still(
                 "state",
                 ohl_core::units::Temperature::from_celsius(temperature),
             );
             let started = std::time::Instant::now();
-            let mut live = ohl_session::Live::new(s, library, &case);
+            let mut live = ohl_session::Live::with_types(s, library, types, &case);
             let full = started.elapsed();
             let started = std::time::Instant::now();
             let (applied, update) = live.apply(&user, command).map_err(|e| e.to_string())?;
             let incremental = started.elapsed();
             report(&applied);
+            if let Some(why) = live.unread() {
+                println!("  solved without the structure types and insulator assemblies: {why}");
+            }
             let not_solved = live.not_solved();
             let failed = not_solved.len();
             println!(

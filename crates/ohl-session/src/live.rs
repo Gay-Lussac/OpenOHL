@@ -10,7 +10,10 @@
 
 use std::collections::HashMap;
 
+use ohl_line::Line;
 use ohl_line::incremental::{SolvedLine, Update};
+use ohl_line::library::ResolveCache;
+use ohl_structures::{InsulatorLibrary, StructureLibrary};
 use ohl_weather::WeatherCase;
 
 use crate::{Applied, Command, Session, SessionError};
@@ -19,18 +22,62 @@ use crate::{Applied, Command, Session, SessionError};
 pub struct Live {
     session: Session,
     library: ohl_cables::Library,
+    /// What its structures and strings are read from (none: the line as it is
+    /// stored), with those read before.
+    types: Option<(StructureLibrary, InsulatorLibrary, ResolveCache)>,
+    /// The line with them, as it is solved; `Err`: why they do not fit it.
+    line: Option<Result<Line, String>>,
     solved: SolvedLine,
 }
 
 impl Live {
-    /// Solves the session's line fully once.
+    /// Solves the session's line fully once, as it is stored: for a line whose
+    /// structures and strings take nothing from the libraries
+    /// ([`crate::libraries::needed`]).
     pub fn new(session: Session, library: ohl_cables::Library, case: &WeatherCase) -> Self {
-        let solved = SolvedLine::solve(session.line(), &library, case);
+        Self::of(session, library, None, case)
+    }
+
+    /// [`Live::new`] with the structure types and insulator assemblies the
+    /// line's structures and strings name.
+    pub fn with_types(
+        session: Session,
+        library: ohl_cables::Library,
+        (types, insulators): (StructureLibrary, InsulatorLibrary),
+        case: &WeatherCase,
+    ) -> Self {
+        let types = (types, insulators, ResolveCache::default());
+        Self::of(session, library, Some(types), case)
+    }
+
+    fn of(
+        session: Session,
+        library: ohl_cables::Library,
+        types: Option<(StructureLibrary, InsulatorLibrary, ResolveCache)>,
+        case: &WeatherCase,
+    ) -> Self {
+        let line = resolved(&session, types.as_ref());
+        let read = read(&session, line.as_ref());
+        let solved = SolvedLine::solve(read, &library, case);
         Self {
             session,
             library,
+            types,
+            line,
             solved,
         }
+    }
+
+    /// The line as it is solved: with its structure types and assemblies
+    /// ([`Live::with_types`]), or, where they do not fit it, as it is stored.
+    pub fn line(&self) -> &Line {
+        read(&self.session, self.line.as_ref())
+    }
+
+    /// Why the line is solved without its structure types and assemblies, if
+    /// they do not fit it (the sections on them are not solved).
+    pub fn unread(&self) -> Option<&str> {
+        self.line.as_ref()?.as_ref().err().map(String::as_str)
     }
 
     /// The session.
@@ -50,7 +97,7 @@ impl Live {
     /// Expected cost: a pass over the solved points; a section strung very
     /// slack besides a copy of the line and its lengths as strung.
     pub fn not_solved(&self) -> Vec<(String, String)> {
-        let line = self.session.line();
+        let line = self.line();
         let sections: HashMap<&str, &ohl_line::Section> =
             line.sections.iter().map(|s| (s.id.as_str(), s)).collect();
         let (strung, case) = (ohl_implausible::Strung::of(line), self.solved.case());
@@ -64,9 +111,9 @@ impl Live {
     }
 
     fn refresh(&mut self, applied: Applied) -> (Applied, Update) {
-        let update = self
-            .solved
-            .update(self.session.line(), &self.library, &applied.sections);
+        self.line = resolved(&self.session, self.types.as_ref());
+        let line = read(&self.session, self.line.as_ref());
+        let update = self.solved.update(line, &self.library, &applied.sections);
         (applied, update)
     }
 
@@ -111,12 +158,29 @@ impl Live {
     }
 }
 
+/// `session`'s line with its structure types and assemblies.
+fn resolved(
+    session: &Session,
+    types: Option<&(StructureLibrary, InsulatorLibrary, ResolveCache)>,
+) -> Option<Result<Line, String>> {
+    let (types, insulators, cache) = types?;
+    let line = session.line();
+    Some((line.resolve_with(types, insulators, Some(cache))).map_err(|e| e.to_string()))
+}
+
+/// The line solved: `line` where there is one, else `session`'s as stored.
+fn read<'a>(session: &'a Session, line: Option<&'a Result<Line, String>>) -> &'a Line {
+    match line {
+        Some(Ok(line)) => line,
+        _ => session.line(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{Kind, Role};
     use ohl_core::units::Temperature;
-    use ohl_line::Line;
     use ohl_line::jumper::solve_jumpers;
     use ohl_line::solve::solve_line;
     use std::path::Path;
@@ -130,7 +194,7 @@ mod tests {
 
     /// The live solution equals a full solve of the current line.
     fn check(live: &Live) {
-        let line = live.session().line();
+        let line = live.line();
         let lib = library();
         let case = live.solved().case();
         let full: Vec<_> = solve_line(line, &lib, case)
@@ -180,6 +244,53 @@ mod tests {
         );
         live.undo("ana").unwrap();
         assert!(live.not_solved().is_empty());
+    }
+
+    /// A line of structure types is solved with them, after every edit too, a
+    /// changed type of a structure among them (2027-01-01: before, no section
+    /// on a typed structure was solved).
+    #[test]
+    fn a_line_of_structure_types_is_solved_with_them() {
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-live-typed-{}", std::process::id())),
+        );
+        std::fs::create_dir_all(&dir).unwrap();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let ex = root.join("examples/synthetic-line");
+        let line = Line::load(&ex.join("synthetic-line-typed.ohl.json")).unwrap();
+        let types = StructureLibrary::load_dir(&ex.join("Structures")).unwrap();
+        let assemblies = InsulatorLibrary::load_dir(&root.join("libraries/insulators")).unwrap();
+        let mut session = Session::open(&dir.join("p.ohl")).unwrap();
+        session.import(&line, "ana").unwrap();
+        let case = WeatherCase::still("15", Temperature::from_celsius(15.0));
+        let mut live = Live::with_types(session, library(), (types, assemblies), &case);
+        assert_eq!(live.unread(), None);
+        assert_eq!(live.solved().shapes(live.line()).len(), 3);
+        check(&live);
+        let t2 = live.session().line().structure("T2").unwrap().clone();
+        let [x, y, z] = t2.position;
+        let position = [x + 2.0, y, z];
+        let id = t2.id.clone();
+        live.apply("ana", Command::MoveStructure { id, position })
+            .unwrap();
+        check(&live);
+        live.undo("ana").unwrap();
+        check(&live);
+        // A type the library does not hold: said, its sections not solved.
+        let mut of_none = t2;
+        of_none.structure_type = Some("not-there".into());
+        let command = Command::Put {
+            kind: Kind::Structure,
+            id: of_none.id.clone(),
+            value: serde_json::to_value(&of_none).unwrap(),
+            ord: None,
+        };
+        live.apply("ana", command).unwrap();
+        assert!(live.unread().is_some_and(|w| w.contains("not-there")));
+        assert!(!live.not_solved().is_empty());
+        live.undo("ana").unwrap();
+        assert_eq!(live.unread(), None);
+        check(&live);
     }
 
     #[test]

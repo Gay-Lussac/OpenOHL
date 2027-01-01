@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (ohl project apply --solve: with structure types and insulators)
+
+Built, in active development (not approved yet). [Guide](../user-guide/project.md#incremental-solving). No file format changes; no other command changes.
+
+- **What was wrong:** `ohl project apply --solve` solved the line as it is stored. A structure with a type has its points from the type, so every section on one was reported as not solved.
+- **Now** the line is solved with the project's own structure types and insulator assemblies, after every command, undo and rollback again. Where they do not fit the line, the command
+  says why and solves it as stored, its sections on those structures not solved.
+
 ## 2027-01-01 (a branch beside: its strings to its own clamps, never drawn deflected)
 
 Built, in active development (not approved yet). [Guide](../user-guide/project-lines.md). The 3D view only: no calculation and no file format changes.
