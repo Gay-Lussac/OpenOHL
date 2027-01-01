@@ -57,9 +57,18 @@ fn line(dir: &Path, tower: &str, section: &str, across: f64) -> ohl_line::Line {
     ohl_line::Line::load(&file).unwrap()
 }
 
-/// The offline working set of line A with the neighbours of line B, whose
-/// routes read what of it in library versions of their own (`own`).
+/// The offline working set of line A with the neighbours of line B, of whose
+/// objects `own` are on routes of several library versions.
 fn exported(dir: &Path, own: Option<BTreeMap<String, BTreeSet<String>>>) -> PathBuf {
+    exported_on(dir, own, |_| {})
+}
+
+/// [`exported`], line B changed first.
+fn exported_on(
+    dir: &Path,
+    own: Option<BTreeMap<String, BTreeSet<String>>>,
+    change: impl FnOnce(&mut NeighbourLine),
+) -> PathBuf {
     let wires = std::fs::read_to_string(root().join("libraries/cables").join(WIRES)).unwrap();
     let mut whole = Session::open(&dir.join("whole.ohl")).unwrap();
     whole.import(&line(dir, "T", "S1", 4.0), "ana").unwrap();
@@ -71,13 +80,14 @@ fn exported(dir: &Path, own: Option<BTreeMap<String, BTreeSet<String>>>) -> Path
         route: "main".into(),
     }];
     let extent = whole.pick_extent(&picks).unwrap();
-    let neighbours = vec![NeighbourLine {
+    let mut neighbours = vec![NeighbourLine {
         model: "B".into(),
         line: line(dir, "U", "R1", -4.0),
         libraries: BTreeMap::from([("cables".into(), BTreeMap::from([(WIRES.into(), wires)]))]),
         type_versions: BTreeMap::new(),
         own_versions: own,
     }];
+    change(&mut neighbours[0]);
     let meta = OfflineMeta {
         network: "test".into(),
         model: "A".into(),
@@ -157,7 +167,7 @@ fn the_check_of_an_offline_file_ends_with_what_it_found() {
     assert_eq!(run(&["ws.ohl", "--check", "nothing"]).0, 2);
 }
 
-/// A neighbour whose route holds a wire version of its own, and a file of
+/// A neighbour on routes of several versions of its wire, and a file of
 /// before 2026-12-31 that does not tell: every check of it is not all checked,
 /// with why (before, the line's version was taken without a word).
 #[test]
@@ -200,4 +210,59 @@ fn a_neighbours_own_versions_leave_the_check_unfinished() {
             assert_eq!(out.status.code(), Some(3), "{said}");
         }
     }
+}
+
+/// A neighbour's wire of a version of its route's own, under the id and in the
+/// file of its own that an export writes, is read as that wire under the
+/// line's id; a program of before 2026-12-31, which does not read what the
+/// export tells of such versions, reads the same (`None`).
+#[test]
+fn a_neighbours_wire_of_its_routes_own_version_is_read() {
+    const DRAKE: &str = "acsr-drake-26-7";
+    let shipped = std::fs::read_to_string(root().join("libraries/cables").join(WIRES)).unwrap();
+    let heavier = shipped.replace("\"1.094 lbm/ft\"", "\"1.3675 lbm/ft\"");
+    assert_ne!(heavier, shipped);
+    let named = heavier.replace(DRAKE, &format!("{DRAKE}__0123456789ab"));
+    let findings = |name: &str, own, change: &dyn Fn(&mut NeighbourLine)| {
+        let dir = temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-check-{name}-{}", std::process::id())),
+        );
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        exported_on(&dir, own, change);
+        let rule =
+            "[[rule]]\nname = \"other lines\"\ntarget = \"other_lines\"\nradial = \"12 m\"\n";
+        std::fs::write(dir.join("far.ohlr"), rule).unwrap();
+        [
+            &["clearances", "--case", "10 °C", "--rules", "far.ohlr"][..],
+            &["fields", "--case", "10 °C", "--amps", "100"],
+            &["electric", "--case", "10 °C"],
+            &["loads"],
+        ]
+        .map(|check| {
+            let args = [&["network", "check-offline", "ws.ohl", "--check"], check].concat();
+            let out = ohl_in(&dir, &args);
+            let report: Value = serde_json::from_slice(&out.stdout)
+                .unwrap_or_else(|e| panic!("{e}: {}", text(&out)));
+            assert!(!report["findings"].as_array().unwrap().is_empty());
+            report["findings"].clone()
+        })
+    };
+    let files = |n: &mut NeighbourLine, more: &str, text: &str| {
+        let wires = n.libraries.get_mut("cables").unwrap();
+        wires.insert(more.to_owned(), text.to_owned());
+    };
+    let lines = findings("lines-wire", Some(BTreeMap::new()), &|_| {});
+    let truth = findings("as-the-lines", Some(BTreeMap::new()), &|n| {
+        files(n, WIRES, &heavier)
+    });
+    assert!(lines.iter().zip(&truth).all(|(a, b)| a != b));
+    let written = |n: &mut NeighbourLine| {
+        files(n, "acsr-examples__0123456789ab.ohlw", &named);
+        for s in &mut n.line.sections {
+            s.cable = format!("{DRAKE}__0123456789ab");
+        }
+    };
+    assert_eq!(findings("written", Some(BTreeMap::new()), &written), truth);
+    assert_eq!(findings("older-program", None, &written), truth);
 }

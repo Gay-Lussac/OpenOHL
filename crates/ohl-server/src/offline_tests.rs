@@ -1400,11 +1400,12 @@ fn difference(a: &ScopedReport, b: &ScopedReport) -> f64 {
 }
 
 /// **A neighbour whose routes hold a wire of their own** (2026-12-31): the
-/// network computes it with that wire; an offline file holds the line's
-/// version of the wire alone, and says so (before, every check of it differed
-/// from the network's without a word).
+/// network computes it with that wire, and an offline file, which holds it,
+/// gives the same reports (before, others, without a word). To a user who may
+/// not read the entry it is not there: the line as it was before, and what
+/// reads it counted.
 #[test]
-fn a_neighbours_routes_own_wire_is_said_offline() {
+fn a_neighbours_routes_own_wire_goes_out_with_it() {
     let Some(t) = test_network("ownwire", 300) else {
         return;
     };
@@ -1457,8 +1458,9 @@ fn a_neighbours_routes_own_wire_is_said_offline() {
             structures: Vec::new(),
         },
     ];
-    // The network's report of each check, and that of the file exported there.
-    let ask_all = |name: &str| -> Vec<(ScopedReport, ScopedReport)> {
+    // The network's report of each check, and that of the file exported there;
+    // what Dora's file holds of the other line, and how much it left out.
+    let ask_all = |name: &str| {
         let server = Server::start_network(local("abcd2345"), net_options(&t.url)).unwrap();
         let mut log = Vec::new();
         let path = |who: &str| t.dir.join(format!("{name}-{who}.ohl"));
@@ -1468,17 +1470,15 @@ fn a_neighbours_routes_own_wire_is_said_offline() {
         let dora = join(&server, "dora");
         let out = export_via(&dora, &mut log, 2, &spec, &path("dora")).unwrap();
         assert!(out.left_out.other_lines > 0, "{out:?}");
-        // What she may not read is counted, not told.
-        let held = Session::open(&path("dora")).unwrap();
-        for n in held.offline_neighbours().unwrap() {
-            let said = serde_json::to_string(&n).unwrap();
-            assert!(!said.contains("0123456789ab"), "{said}");
-            assert!(
-                n.model != other || !said.contains("own_versions\":{\""),
-                "{said}"
-            );
-        }
-        let both = (checks.iter().enumerate())
+        let of_other = |who: &str| {
+            let held = Session::open(&path(who)).unwrap();
+            let lines = held.offline_neighbours().unwrap();
+            let line = lines.into_iter().find(|n| n.model == other).unwrap();
+            serde_json::to_string(&line).unwrap()
+        };
+        let (bobs, doras) = (of_other("bob"), of_other("dora"));
+        assert_eq!(bobs.contains("__0123456789ab"), name != "none", "{bobs}");
+        let both: Vec<(ScopedReport, ScopedReport)> = (checks.iter().enumerate())
             .map(|(k, c)| {
                 (
                     check(&bob, &mut log, 10 + k as u64, &spec, c),
@@ -1487,18 +1487,12 @@ fn a_neighbours_routes_own_wire_is_said_offline() {
             })
             .collect();
         server.stop();
-        both
+        (both, doras, out.left_out.other_lines)
     };
-    let said = |r: &ScopedReport| {
-        (r.not_all_checked.iter())
-            .filter(|n| n.contains("library versions of their own"))
-            .count()
-    };
-    for (net, file) in ask_all("none") {
-        same_report(&net, &file);
-        assert_eq!((said(&net), said(&file)), (0, 0), "{file:?}");
+    let (plain, doras, left_out) = ask_all("none");
+    for (net, file) in &plain {
+        same_report(net, file);
     }
-    let mut silent = Vec::new();
     for (name, weight) in [("heavier", "1.3675 lbm/ft"), ("lighter", "0.8205 lbm/ft")] {
         let text = shipped.replace("\"1.094 lbm/ft\"", &format!("{weight:?}"));
         assert_ne!(text, shipped);
@@ -1519,13 +1513,13 @@ fn a_neighbours_routes_own_wire_is_said_offline() {
             .unwrap()
             .unwrap();
         drop(s);
-        for (net, file) in ask_all(name) {
-            assert_eq!(said(&net), 0, "{net:?}");
-            assert!(difference(&net, &file) > 0.01, "{name}: {}", net.check);
-            if said(&file) == 0 || file.status != "NOT ALL CHECKED" {
-                silent.push(format!("{name}: {}", net.check));
-            }
+        let (now, hers, counted) = ask_all(name);
+        for ((net, file), (was, _)) in now.iter().zip(&plain) {
+            assert!(difference(net, was) > 0.01, "{name}: {}", net.check);
+            same_report(net, file);
+            assert_eq!(net.not_all_checked, file.not_all_checked);
         }
+        assert_eq!(hers, doras);
+        assert!(counted > left_out, "{counted} {left_out}");
     }
-    assert!(silent.is_empty(), "not said: {silent:?}");
 }

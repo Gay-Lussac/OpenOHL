@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (offline: a neighbour's own wire versions go out with it)
+
+Built, in active development (not approved yet). [Guide](../user-guide/offline-working-set.md#checks-with-the-exports-neighbours),
+[file](data-model.md): fields that exist, no format step. No calculation changes.
+
+- **An export now writes the wire versions the routes of a neighbour hold**, each as a file beside the line's; the sections and jumpers name them as the engine does. The four checks
+  (distances, both fields, structure loads) of the file give the network's report. A program of before reads such a file right too.
+- **What stays NOT ALL CHECKED:** a section, jumper or structure on routes of several versions, of which the file holds one, and every other line of a file exported before.
+- **A version its user may not read** is not in the file, neither its text nor its id: the line keeps the wire's plain id, and what reads the version is counted among what was left out.
+
 ## 2027-01-01 (a jumper given by its sag: cut between spans of its route's wire)
 
 Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). **Results change** for lines whose routes hold a wire version of their own, for jumpers given by

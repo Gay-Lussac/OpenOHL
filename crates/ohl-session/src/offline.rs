@@ -145,12 +145,13 @@ pub struct NeighbourLine {
     /// user may not read the type, or an export of before (2026-12-26).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub type_versions: BTreeMap<String, BTreeSet<String>>,
-    /// Its objects the network computes with library versions of their
-    /// routes' own, by kind (`section`, `jumper`: their wire; `structure`:
-    /// on routes of several versions of its type or strings). `libraries`
-    /// and `line` hold the line's version, or one version, alone. Those a
-    /// user may not read are counted in [`LeftOut`], not here. None: an
-    /// export of before (2026-12-31), which does not tell.
+    /// Its objects on routes of several library versions, by kind
+    /// (`section`, `jumper`: of its wire; `structure`: of its type or strings): the
+    /// network reads each, `line` holds one. (Where there is one
+    /// version, `line` names it as the engine reads it, its file among
+    /// `libraries`.) Those of versions a user may not read are counted in
+    /// [`LeftOut`], not here. None: an export of before (2026-12-31), which
+    /// holds the line's versions and does not tell of others.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_versions: Option<BTreeMap<String, BTreeSet<String>>>,
 }
@@ -182,8 +183,9 @@ impl NeighbourLine {
             .collect();
         (!named.is_empty()).then(|| {
             format!(
-                "line {line}: the routes of {} hold library versions of their own, which this \
-                 file does not hold. Left out: those versions, the line's being taken. {SAFE}",
+                "line {line}: the routes of {} hold library versions of their own, not all in \
+                 this file. Left out: all versions but one for each; another may be worse. \
+                 {SAFE}",
                 named.join(", ")
             )
         })

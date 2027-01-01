@@ -118,40 +118,94 @@ pub(super) struct NeighbourPlan {
     types: Option<(u64, Arc<LibFiles>)>,
     /// [`NeighbourLine::type_versions`].
     type_versions: BTreeMap<String, BTreeSet<String>>,
-    /// Whether the user may read every library entry its routes hold of
-    /// their own: else what reads them is counted, not named
-    /// ([`NeighbourLine::own_versions`]).
-    entries_seen: bool,
+    /// The library entries its routes hold of their own.
+    entries: RouteFiles,
 }
 
-/// What of `line` its routes read in library versions of their own
-/// ([`NeighbourLine::own_versions`]); its structures resolved.
+/// The library entries the routes of a neighbour hold of their own, as far as
+/// an export's user may read them: what of the line reads another is counted,
+/// never named ([`LeftOut`]).
+#[derive(Debug, Default)]
+struct RouteFiles {
+    /// The wires, by the id the engine reads each under: its file's name and
+    /// text ([`ohl_session::country::RouteEntry::engine_file`]).
+    wires: BTreeMap<String, (String, String)>,
+    /// Whether every structure type and insulator assembly among them may be
+    /// read.
+    types_seen: bool,
+}
+
+/// Writes into `line` (its structures resolved) and its wire files `files`
+/// the wires its routes hold of their own: each section and jumper names its
+/// wire as the network solves it, the entry's file beside the line's. Gives
+/// what a file holding one version for each object leaves out
+/// ([`NeighbourLine::own_versions`]: a section or jumper on routes of
+/// several versions of its wire, a structure of its type or strings) and how many objects read
+/// an entry the user may not: these stay as the line names them.
 ///
 /// Expected cost: none without such routes; else a pass over the line.
-fn own_versions(line: &ohl_line::Line) -> BTreeMap<String, BTreeSet<String>> {
-    let libs = &line.route_libraries;
-    let mut out = BTreeMap::<String, BTreeSet<String>>::new();
-    let mut add = |kind: Kind, id: &str| {
-        let of = out.entry(kind.as_str().to_owned()).or_default();
-        of.insert(id.to_owned());
-    };
+fn carry_versions(
+    line: &mut ohl_line::Line,
+    files: &mut BTreeMap<String, String>,
+    entries: &RouteFiles,
+) -> (BTreeMap<String, BTreeSet<String>>, usize) {
+    let mut several = BTreeMap::<String, BTreeSet<String>>::new();
+    let mut hidden = 0;
+    let libs = line.route_libraries.clone();
     if libs.has_wires() {
-        let read = line.route_wires();
-        for (s, wires) in line.sections.iter().zip(&read.section_each) {
-            if wires.iter().any(|w| *w != s.cable) {
-                add(Kind::Section, &s.id);
+        let sections = line.route_wires().section_each;
+        // A jumper's as it is solved: the one it hangs with (its section's),
+        // then those its own load is taken with as well.
+        let sets = line.parameter_sets();
+        let hangs = ohl_loads::jumper_sets::drawn_under(line, &sets);
+        let loads = ohl_loads::jumper_sets::of(line, &sets);
+        let wire = |set: usize, id: &str| {
+            let library = sets.sets.get(set).map_or(libs.own, |(p, _)| p.library);
+            libs.wire_in(library, id).to_owned()
+        };
+        let jumpers: Vec<Vec<String>> = (line.jumpers.iter().zip(hangs).zip(loads))
+            .map(|((j, first), others)| {
+                let mut each = vec![wire(first, &j.cable)];
+                for w in others.into_iter().map(|k| wire(k, &j.cable)) {
+                    if !each.contains(&w) {
+                        each.push(w);
+                    }
+                }
+                each
+            })
+            .collect();
+        // `each`: the versions of its wire, the one the network draws first.
+        let mut carry = |kind: Kind, id: &str, wire: &mut String, each: &[String]| {
+            let own = |w: &&String| *w != &*wire;
+            if !(each.iter().filter(own)).all(|w| entries.wires.contains_key(w)) {
+                hidden += 1;
+                return;
             }
+            if each.len() > 1 {
+                let of = several.entry(kind.as_str().to_owned()).or_default();
+                of.insert(id.to_owned());
+            }
+            if let Some((name, text)) = entries.wires.get(&each[0]) {
+                files.insert(name.clone(), text.clone());
+                wire.clone_from(&each[0]);
+            }
+        };
+        for (s, each) in line.sections.iter_mut().zip(&sections) {
+            carry(Kind::Section, &s.id, &mut s.cable, each);
         }
-        for (j, wire) in line.jumpers.iter().zip(&read.jumpers) {
-            if *wire != j.cable {
-                add(Kind::Jumper, &j.id);
-            }
+        for (j, each) in line.jumpers.iter_mut().zip(&jumpers) {
+            carry(Kind::Jumper, &j.id, &mut j.cable, each);
         }
     }
-    for id in libs.resolved.values().flat_map(BTreeMap::keys) {
-        add(Kind::Structure, id);
+    let structures: BTreeSet<String> = (libs.resolved.values())
+        .flat_map(|of| of.keys().cloned())
+        .collect();
+    if !entries.types_seen {
+        hidden += structures.len();
+    } else if !structures.is_empty() {
+        several.insert(Kind::Structure.as_str().to_owned(), structures);
     }
-    out
+    (several, hidden)
 }
 
 /// What an export's record and report need, decided on the authority.
@@ -286,7 +340,7 @@ pub(super) fn write_export(plan: ExportPlan) -> ExportWritten {
     let lines: Vec<NeighbourLine> = neighbours
         .into_iter()
         .map(|n| {
-            let line = match n.types {
+            let mut line = match n.types {
                 Some((rev, files)) => {
                     let libs =
                         crate::packager::model_libs(&n.model, true, rev, files, &caches, &work);
@@ -294,17 +348,18 @@ pub(super) fn write_export(plan: ExportPlan) -> ExportWritten {
                 }
                 None => n.part,
             };
-            let mut own = own_versions(&line);
-            if !n.entries_seen {
-                let hidden: usize = own.values().map(BTreeSet::len).sum();
-                offline.left_out.other_lines += hidden;
-                head.left_out.other_lines += hidden;
-                own.clear();
+            let mut libraries = n.libraries;
+            let mut wires = libraries.remove("cables").unwrap_or_default();
+            let (own, hidden) = carry_versions(&mut line, &mut wires, &n.entries);
+            if !wires.is_empty() {
+                libraries.insert("cables".to_owned(), wires);
             }
+            offline.left_out.other_lines += hidden;
+            head.left_out.other_lines += hidden;
             NeighbourLine {
                 model: n.model,
                 line,
-                libraries: n.libraries,
+                libraries,
                 type_versions: n.type_versions,
                 own_versions: Some(own),
             }
@@ -790,10 +845,21 @@ impl NetHost {
                     }
                 }
             }
-            let entries = self.models[&model].session.route_library_entries();
-            let entries_seen = (entries.iter())
-                .filter(|e| part.routes.iter().any(|r| e.routes.contains(&r.id)))
-                .all(|e| self.visible(rights, &model, Kind::Library, &e.id()));
+            let mut entries = RouteFiles {
+                wires: BTreeMap::new(),
+                types_seen: true,
+            };
+            for e in self.models[&model].session.route_library_entries() {
+                if !part.routes.iter().any(|r| e.routes.contains(&r.id)) {
+                    continue;
+                }
+                let seen = self.visible(rights, &model, Kind::Library, &e.id());
+                if e.kind != "cables" {
+                    entries.types_seen &= seen;
+                } else if seen {
+                    entries.wires.insert(e.qualified(), e.engine_file()?);
+                }
+            }
             let type_versions = self.twins_types(rights, &code, &extent, &model, &part)?;
             let m = self.models.get_mut(&model).expect("a model");
             let types = m.session.any_typed().then(|| (m.libs_rev, m.libs()));
@@ -803,7 +869,7 @@ impl NetHost {
                 libraries,
                 types,
                 type_versions,
-                entries_seen,
+                entries,
             });
         }
         let number = self.net.next_offline_export().map_err(s)?;
@@ -1345,5 +1411,93 @@ impl NetHost {
             context_changed,
             seconds: started.elapsed().as_secs_f64(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a file that holds one version for each object leaves out is named:
+    /// the sections on routes of several versions of their wire. Of an entry its
+    /// user may not read nothing is told: what reads it is counted, and names its
+    /// wire as before.
+    #[test]
+    fn what_an_offline_neighbour_leaves_out_of_its_routes_versions() {
+        use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+        let example = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/synthetic-line/synthetic-line.ohl.json");
+        let line = ohl_line::Line::load(&example).unwrap();
+        let wire = line.sections[0].cable.clone();
+        let own = format!("{wire}__v2");
+        // A line whose routes `routes` hold the version `own`.
+        let with = |mut line: ohl_line::Line, routes: &[&str]| {
+            line.route_libraries = std::sync::Arc::new(RouteLibraries {
+                sets: vec![RouteLibrary {
+                    routes: routes.iter().map(|r| (*r).to_owned()).collect(),
+                    entries: [("cables".into(), [(wire.clone(), own.clone())].into())].into(),
+                    words: String::new(),
+                }],
+                ..RouteLibraries::default()
+            });
+            line
+        };
+        let seen = || RouteFiles {
+            wires: [(
+                own.clone(),
+                ("w__v2.ohlw".to_owned(), "its text".to_owned()),
+            )]
+            .into(),
+            types_seen: true,
+        };
+        let carried = |mut line: ohl_line::Line, entries: RouteFiles| {
+            let mut files = BTreeMap::new();
+            let (several, hidden) = carry_versions(&mut line, &mut files, &entries);
+            let read: usize = (line.sections.iter().map(|s| &s.cable))
+                .chain(line.jumpers.iter().map(|j| &j.cable))
+                .filter(|c| **c == own)
+                .count();
+            (several, hidden, read, files.len())
+        };
+        let every: Vec<&str> = line.routes.iter().map(|r| r.id.as_str()).collect();
+        let all = with(line.clone(), &every);
+        let on_wire = (line.sections.iter().filter(|s| s.cable == wire)).count()
+            + (line.jumpers.iter().filter(|j| j.cable == wire)).count();
+        // One version for each: carried, nothing left out.
+        let none = BTreeMap::new();
+        assert_eq!(carried(all.clone(), seen()), (none.clone(), 0, on_wire, 1));
+        assert_eq!(carried(line.clone(), seen()), (none.clone(), 0, 0, 0));
+        // Not to be read: counted.
+        let unseen = carried(all, RouteFiles::default());
+        assert_eq!(unseen, (none.clone(), on_wire, 0, 0));
+        // The first route a second time, on a version of its own: its sections are
+        // on both.
+        let mut twice = line.clone();
+        let first = twice.routes[0].clone();
+        let mut alignments: Vec<_> = (twice.alignments.iter())
+            .filter(|a| a.route == first.id)
+            .cloned()
+            .collect();
+        for a in &mut alignments {
+            a.id = format!("{}-again", a.id);
+            a.route = "again".into();
+        }
+        twice.alignments.extend(alignments);
+        twice.routes.push(ohl_line::route::Route {
+            id: "again".into(),
+            ..first
+        });
+        let twice = with(twice, &["again"]);
+        let on_both: BTreeSet<String> = (twice.sections.iter())
+            .zip(&twice.route_wires().section_each)
+            .filter(|(_, each)| each.len() > 1)
+            .map(|(s, _)| s.id.clone())
+            .collect();
+        assert!(!on_both.is_empty());
+        let (several, hidden, _, _) = carried(twice.clone(), seen());
+        assert_eq!((several.get("section"), hidden), (Some(&on_both), 0));
+        let (several, hidden, read, files) = carried(twice, RouteFiles::default());
+        assert_eq!((several, read, files), (none, 0, 0));
+        assert!(hidden >= on_both.len());
     }
 }

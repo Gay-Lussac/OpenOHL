@@ -15,8 +15,8 @@
 //! set moved or grown offline, a reach larger than the export's — says
 //! **NOT ALL CHECKED**, as does an export that left out neighbours its
 //! user may not see (they are computed on the server only), and a
-//! neighbour line whose library file was left out, or whose routes hold
-//! library versions of their own, which the file does not.
+//! neighbour line whose library file was left out, or with objects on
+//! routes of several library versions, of which the file holds one.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

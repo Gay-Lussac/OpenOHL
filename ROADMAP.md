@@ -12230,7 +12230,9 @@ or three, L four or more. The phases, in order:
   base read along what differs from the main line (opening a model with
   branches, a line made from a revision). Measured on the synthetic
   country: a whole route exported in 0.25 s (7.7 MB, 15 other lines near), bundles of 20 / 500 changes brought back in 0.29 / 0.66 s, the country as one model opened with its branches 20.8 → 4.7 s; moves, replicas, joining again and the start as with main's code.
-  Left: ~~OHL-Design's Offline copy menu for a network~~ (built
+  Left: every library version of a neighbour on routes of several (now one of
+  them and NOT ALL CHECKED: a field for its library sets, 2026-12-31);
+  ~~OHL-Design's Offline copy menu for a network~~ (built
   2026-11-21, phase 16); the export on a thread of its own (built with
   phase 14); ~~OHL-Design's
   check windows using a file's neighbours~~ (built 2026-11-23, below);

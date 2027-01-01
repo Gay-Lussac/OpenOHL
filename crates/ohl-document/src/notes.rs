@@ -933,9 +933,9 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("Neighbours from an older export: their routes' own library versions are not known"),
     ),
     (
-        "hold library versions of their own, which this file does not hold",
+        "hold library versions of their own, not all in this file",
         None,
-        Some("Neighbours computed without their routes' own library versions"),
+        Some("Neighbours on routes of several library versions: computed with one of them"),
     ),
     (
         "its project's own libraries cannot be read",
