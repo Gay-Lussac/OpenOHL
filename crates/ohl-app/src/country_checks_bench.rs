@@ -514,7 +514,7 @@ const CHECK_RUNS: &[CheckRun] = &[
         name: "vertical clearances",
         open: |r| {
             r.vertical_clearances.show(&r.model);
-            r.vertical_clearances.rules = vec![bench_ground_rule()];
+            r.vertical_clearances.rules = bench_rules(r);
         },
         start: |r, ctx| r.vertical_clearances.start(&mut r.model, ctx),
         done: |r| matches!(r.vertical_clearances.result(), (Some(_), false)),
@@ -523,12 +523,55 @@ const CHECK_RUNS: &[CheckRun] = &[
         name: "radial clearances",
         open: |r| {
             r.radial_clearances.show(&r.model);
-            r.radial_clearances.rules = vec![bench_ground_rule()];
+            r.radial_clearances.rules = bench_rules(r);
         },
         start: |r, ctx| r.radial_clearances.start(&mut r.model, ctx),
         done: |r| matches!(r.radial_clearances.result(), (Some(_), false)),
     },
+    CheckRun {
+        name: "danger trees",
+        open: |r| r.vegetation.show(0),
+        start: |r, ctx| r.vegetation.start(&r.model, ctx),
+        done: |r| matches!(r.vegetation.result(), (Some(_), false)),
+    },
+    CheckRun {
+        name: "temperature limits",
+        open: |r| {
+            r.thermal.show(&r.model);
+            r.thermal.page = crate::thermal::Page::Clearance;
+        },
+        start: |r, ctx| {
+            let trees = "[[rule]]\nname = \"trees\"\ntarget = \"points\"\n\
+                         roles = [\"vegetation\"]\nvertical = \"9 m\"\n";
+            let mut rules = ohl_clearance::RuleSet::ground(7.0).rules;
+            if with_trees() {
+                rules.extend(ohl_clearance::RuleSet::parse(trees).unwrap().rules);
+            }
+            r.thermal.start(&r.model, rules, ctx);
+        },
+        done: |r| r.thermal.limits.is_some() && !r.thermal.running(),
+    },
 ];
+
+/// Whether the rules to the ground check the trees too (invented 9 m):
+/// `OHL_BENCH_TREES`.
+fn with_trees() -> bool {
+    ohl_core::env::var_os("OHL_BENCH_TREES").is_some()
+}
+
+/// The rules of the vertical and radial clearances.
+fn bench_rules(r: &crate::app::Ready) -> Vec<ohl_clearance::zone::ZoneRule> {
+    let trees = ohl_clearance::zone::ZoneRule {
+        name: "invented 9 m".into(),
+        distance: ohl_clearance::rules::Requirement::Fixed(9.0),
+        classes: r.model.scheme.codes_with_role("vegetation"),
+        ground: false,
+        ..crate::clearance_zones::first_rule()
+    };
+    let mut rules = vec![bench_ground_rule()];
+    rules.extend(with_trees().then_some(trees));
+    rules
+}
 
 /// The checks as the windows run them, one after another on one opening
 /// of a country with one route worked on (`OHL_BENCH_ROUTE`), its LiDAR
@@ -536,7 +579,9 @@ const CHECK_RUNS: &[CheckRun] = &[
 /// ground clearances too: for each, what its start takes on the window's
 /// thread with its phases, the time until its result, the slowest frame
 /// meanwhile, the ground's pieces made. `OHL_BENCH_ONLY`: the checks whose
-/// name holds it.
+/// name holds it, or one of several with commas between, in their order
+/// here. `OHL_BENCH_TREES`: the rules to the ground check the trees too.
+/// `OHL_BENCH_WEATHER`: the weather cases, of a file.
 ///
 /// ```bash
 /// OHL_BENCH_FILE=/path/to/copy.ohl OHL_BENCH_ROUTE=ID cargo test --profile bench-fast -p ohl-app country_checks_window_benchmark -- --ignored --nocapture
@@ -562,6 +607,7 @@ fn country_checks_window_benchmark() {
     let m = model::load(
         Sources {
             file: file.into(),
+            weather: ohl_core::env::var_os("OHL_BENCH_WEATHER").map(Into::into),
             point_budget: 2_000_000,
             corridor: 60.0,
             ground_later: Some(model::SAMPLED_ABOVE),
@@ -633,7 +679,10 @@ fn country_checks_window_benchmark() {
             .map(|g| (g.pieces().len(), g.num_parts()))
     };
     for c in CHECK_RUNS {
-        if only.as_ref().is_some_and(|o| !c.name.contains(o.as_str())) {
+        if only
+            .as_ref()
+            .is_some_and(|o| !o.split(',').any(|o| c.name.contains(o)))
+        {
             continue;
         }
         (c.open)(h.state_mut().ready().unwrap());
@@ -658,10 +707,11 @@ fn country_checks_window_benchmark() {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         println!(
-            "  {}: started in {started:.0} ms ({}), result after {:.2} s, the slowest frame \
+            "  {}: at {:.0} s started in {started:.0} ms ({}), result after {:.2} s, the slowest frame \
              meanwhile {worst:.0} ms; the ground's pieces {before:?} before, {:?} after; memory \
              {:.0} MB; load {}",
             c.name,
+            at.duration_since(t).as_secs_f64(),
             phases
                 .iter()
                 .filter(|p| p.1.as_millis() >= 5)
