@@ -59,14 +59,14 @@ fn vegetation(found: f64, required: f64, rectangle: bool, line: &ohl_line::Line)
     report.csv(line)
 }
 
-fn galloping(found: f64, required: f64, line: &ohl_line::Line) -> String {
+fn galloping(found: f64, required: Option<f64>, line: &ohl_line::Line, notes: &[String]) -> String {
     let example = super::root().join("examples/synthetic-line/galloping-example.ohlg");
     let pair = ohl_reports::galloping::Pair {
         method: "m".into(),
         a: ("S1".into(), 0),
         b: ("S2".into(), 0),
         distance: found,
-        required: Some(required),
+        required,
         at: 0.5,
         axes: [[1.0, 0.4]; 2],
         rest: [[0.0; 3]; 2],
@@ -83,7 +83,7 @@ fn galloping(found: f64, required: f64, line: &ohl_line::Line) -> String {
         case: "ice".into(),
         params: GallopingParams::load(&example).unwrap(),
         rows: vec![pair],
-        notes: Vec::new(),
+        notes: notes.to_vec(),
         safety: Vec::new(),
         unchecked: 0,
         not_solved: 0,
@@ -92,11 +92,12 @@ fn galloping(found: f64, required: f64, line: &ohl_line::Line) -> String {
     crate::galloping::csv(&report, line)
 }
 
-fn phases(found: f64, required: f64) -> String {
+fn phases(found: f64, required: f64, notes: &[String]) -> String {
     let mut row = crate::phase_distance::column_tests::row();
     (row.distance, row.required) = (found, required);
     crate::phase_distance::csv(&crate::phase_distance::Report {
         rows: vec![row],
+        notes: notes.to_vec(),
         ..Default::default()
     })
 }
@@ -105,23 +106,44 @@ fn phases(found: f64, required: f64) -> String {
 fn a_csv_never_writes_a_failure_as_the_limit() {
     let none = r#"{"name": "none", "structures": [], "sections": []}"#;
     let line = &ohl_line::Line::from_json(none).unwrap();
-    for (found, required, d, r, m) in [
-        (3.9996, 4.0, "3.9996", "4.0000", "-0.0004"),
-        (4.0, 4.0, "4.000", "4.000", "0.000"),
-        (3.2, 4.0, "3.200", "4.000", "-0.800"),
+    let left_out = ["NOT CHECKED: section S9 is not solved".to_owned()];
+    for (found, required, d, r, m, status) in [
+        (3.9996, 4.0, "3.9996", "4.0000", "-0.0004", "fail"),
+        (4.0, 4.0, "4.000", "4.000", "0.000", "pass"),
+        (3.2, 4.0, "3.200", "4.000", "-0.800", "fail"),
     ] {
+        // The last column: whether the row holds; no pass where the run
+        // left something out.
+        let part = if status == "pass" {
+            "not all checked"
+        } else {
+            status
+        };
+        for (notes, want) in [(&[][..], status), (&left_out[..], part)] {
+            for text in [
+                galloping(found, Some(required), line, notes),
+                phases(found, required, notes),
+            ] {
+                let mut rows = text.lines();
+                assert!(rows.next().unwrap().ends_with(",status"), "{text}");
+                assert!(
+                    rows.next().unwrap().ends_with(&format!(",{want}")),
+                    "{text}"
+                );
+            }
+        }
         // (A rectangle's vertical cells with as many digits.)
         let up = &format!("{:.*}", d.len() - 2, 1.0);
         let asked = &format!("{:.*}", d.len() - 2, 2.0);
         for (what, text, want) in [
             (
                 "galloping",
-                galloping(found, required, line),
-                format!(",{d},{r},0.500\n"),
+                galloping(found, Some(required), line, &[]),
+                format!(",{d},{r},0.500,{status}\n"),
             ),
             (
                 "phase distances",
-                phases(found, required),
+                phases(found, required, &[]),
                 format!(",380,{d},{r},{m},10.0,"),
             ),
             (
@@ -138,4 +160,7 @@ fn a_csv_never_writes_a_failure_as_the_limit() {
             assert!(text.contains(&want), "{what}: {want} in {text}");
         }
     }
+    // Nothing required: no status.
+    let text = galloping(4.0, None, line, &[]);
+    assert!(text.ends_with(",4.000,,0.500,\n"), "{text}");
 }

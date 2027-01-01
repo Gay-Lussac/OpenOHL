@@ -2932,11 +2932,7 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   attachment) deciding the lowest level, the span's first structure
   deciding, the outermost by the mean offset of both ends; the field
   volumes not reused between runs (needs volumes per span); `ohl drawing
-  --name` (the windows have a name since 2026-11-11); a column that says
-  whether the row holds in the CSV files of galloping (the command's and
-  the window's) and of the distance between conductors, which have none
-  (2027-01-01: a small later step; a distance just short shows it in its
-  digits since); the thermal limit, ice shedding and lightning in the app read a vertical rule without
+  --name` (the windows have a name since 2026-11-11); the thermal limit, ice shedding and lightning in the app read a vertical rule without
   `to_ground` as off, not by the terrain classes' default the clearance
   checks take (to look at); a plugin's own column for the insulation
   level stays until the plugin interface passes the core's value (O23.4).

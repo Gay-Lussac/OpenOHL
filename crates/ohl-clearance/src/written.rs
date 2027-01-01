@@ -36,6 +36,26 @@ pub fn cells(found: f64, required: Option<f64>) -> [String; 3] {
     [found, r, found - r].map(|v| format!("{v:.d$}"))
 }
 
+/// The `status` of a row of the CSV files of a check that may require
+/// nothing, or leave something out (2027-01-01: galloping, the distance
+/// between conductors): `fail` below the required distance, `pass` at it or
+/// above it where the run compared everything (`all`), else
+/// [`NOT_ALL_CHECKED`]; a number that is none is `not checked`; nothing
+/// where nothing is required.
+pub fn status(found: f64, required: Option<f64>, all: bool) -> &'static str {
+    match required {
+        None => "",
+        Some(r) if found < r => "fail",
+        Some(r) if found >= r && all => "pass",
+        Some(r) if found >= r => NOT_ALL_CHECKED,
+        Some(_) => "not checked",
+    }
+}
+
+/// The [`status`] of a row that keeps its distance in a run that left
+/// something out: never a pass.
+pub const NOT_ALL_CHECKED: &str = "not all checked";
+
 /// The digits of the margins to 0 that stand in one row of a CSV, and of the
 /// distances beside them whose required one the row does not give: three, and
 /// where one of `margins` is below 0 as many as show it ([`decimals`]): never
@@ -53,7 +73,7 @@ pub fn margin_cell(margin: Option<f64>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{cells, decimals, margin_cell, margin_digits};
+    use super::{cells, decimals, margin_cell, margin_digits, status};
     use crate::ice_shedding::{IceSheddingReport, IceSheddingRow, IceSheddingRule};
     use crate::internal::{InternalReport, InternalRow, InternalRule, Part};
     use crate::work_sites::{Finding, site_points_csv, sites_csv, work_sites};
@@ -83,6 +103,23 @@ mod tests {
         assert_eq!(margin_cell(Some(-0.0004)), "-0.0004");
         assert_eq!(margin_cell(Some(0.0004)), "0.000");
         assert_eq!(margin_cell(None), "");
+    }
+
+    /// Never a pass where nothing is required, something was left out or a
+    /// number is none; a failure stays one.
+    #[test]
+    fn a_status_passes_only_what_was_compared() {
+        for (found, required, whole, part) in [
+            (4.0, Some(4.0), "pass", "not all checked"),
+            (4.1, Some(4.0), "pass", "not all checked"),
+            (4.0 - 1e-9, Some(4.0), "fail", "fail"),
+            (0.0, None, "", ""),
+            (f64::NAN, Some(4.0), "not checked", "not checked"),
+            (4.0, Some(f64::NAN), "not checked", "not checked"),
+        ] {
+            let said = [true, false].map(|all| status(found, required, all));
+            assert_eq!(said, [whole, part], "{found} {required:?}");
+        }
     }
 
     /// The CSV files that write a distance beside the required one: 0.4 mm

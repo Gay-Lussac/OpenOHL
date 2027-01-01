@@ -229,7 +229,15 @@ fn the_written_results_name_the_section_not_solved() {
             .unwrap_or_else(|| panic!("{args:?}: {written}"));
         assert!(row.contains("section S1 not solved: "), "{row}");
         let (_, rest) = row.rsplit_once('"').unwrap();
-        assert_eq!(rest, ",".repeat(columns), "{row}");
+        // Galloping alone says last whether a row holds: none passes in a
+        // case with a section not solved.
+        let last = if args[1] == "galloping" {
+            assert!(!written.contains(",pass\n"), "{written}");
+            "not checked"
+        } else {
+            ""
+        };
+        assert_eq!(rest, ",".repeat(columns) + last, "{row}");
         if args[1] == "fit-wires" {
             let said = "NOT ALL CHECKED: 1 section(s) not solved, their spans not counted";
             assert!(text(&run).contains(said), "{}", text(&run));

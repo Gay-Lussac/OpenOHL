@@ -93,7 +93,19 @@ along = "sine"                      # or "constant"
 CSV columns: case, method, both spans (each with its `from_structure`
 and `to_structure`, the first and last structure in the line's direction,
 2026-12-02), distance, required, overlap, where (fraction of the span),
-both ellipses' axes, the first wire's position.
+both ellipses' axes, the first wire's position and, last, `status`.
+
+**Whether a row holds, `status`** (the last column since 2027-01-01, in the
+files of galloping, the command's and the window's, and of the distance
+between conductors; built, in active development, not approved yet):
+
+| `status` | The row |
+|---|---|
+| `pass` | keeps the required distance, in a case that compared everything |
+| `fail` | is below it |
+| `not all checked` | keeps it, but the run left something out (a section not solved, a pair beyond the requirement's table …): read its *NOT CHECKED* notes first |
+| `not checked` | is a section not solved (the command's file): nothing was compared |
+| empty | nothing is required of it: a distance only |
 
 **A distance just short, in the CSV files.** Distances are written with three digits. One that is below the required
 one by less than that shows is written with as many digits as it takes to

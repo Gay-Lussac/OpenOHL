@@ -2317,6 +2317,10 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   (the governing span's, after `span`). Since 2026-12-26 those of
   `galloping`, `row` and `fit-wires` have a row for each section not
   solved: `not checked: WHY` in the first column, the others empty.
+  Since 2027-01-01 the last column of `galloping`, of the window's full
+  report and of that of the distance between conductors is `status`
+  (`ohl_clearance::written::status`): `pass`, `fail`, `not all checked`,
+  `not checked` (the row of a section not solved too) or empty.
   The app's full reports (Wire
   tensions, Ice shedding, Galloping ellipses, Vegetation's *Export points
   CSV…*) write the same; the tables' *Export CSV…* add `From structure`,

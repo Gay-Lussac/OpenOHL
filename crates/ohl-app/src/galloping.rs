@@ -519,7 +519,8 @@ impl GallopingWindow {
                         .full_csv(
                             "galloping.csv",
                             "Every pair with the weather case, the spans' 0-based indices and \
-                             structures and where along the span as a fraction",
+                             structures, where along the span as a fraction and whether it \
+                             holds",
                             || csv(report, line),
                         )
                         .ui(ui)
@@ -887,13 +888,16 @@ fn verdict(report: &Report) -> (check_ui::Found, String) {
 }
 
 /// The full report: every pair, with both spans' structures in `line`
-/// (2026-12-02).
+/// (2026-12-02) and last whether it holds
+/// ([`ohl_clearance::written::status`]).
 pub(crate) fn csv(r: &Report, line: &ohl_line::Line) -> String {
     use std::fmt::Write as _;
     let mut out = String::from(
         "case,method,section,span,from_structure,to_structure,other_section,other_span,\
-         other_from_structure,other_to_structure,distance_m,required_m,at_fraction\n",
+         other_from_structure,other_to_structure,distance_m,required_m,at_fraction,status\n",
     );
+    let all = !r.incomplete()
+        && [&r.safety, &r.notes].map(|n| ohl_clearance::not_checked::left_out(n)) == [0, 0];
     let q = ohl_core::text::csv_field;
     for row in &r.rows {
         let [a_from, a_to] = line.span_structures(&row.a.0, row.a.1);
@@ -901,7 +905,7 @@ pub(crate) fn csv(r: &Report, line: &ohl_line::Line) -> String {
         let [distance, required, _] = ohl_clearance::written::cells(row.distance, row.required);
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},{},{},{},{},{distance},{required},{:.3}",
+            "{},{},{},{},{},{},{},{},{},{},{distance},{required},{:.3},{}",
             ohl_core::text::csv_field(&r.case),
             ohl_core::text::csv_field(&row.method),
             ohl_core::text::csv_field(&row.a.0),
@@ -912,7 +916,8 @@ pub(crate) fn csv(r: &Report, line: &ohl_line::Line) -> String {
             row.b.1,
             q(&b_from),
             q(&b_to),
-            row.at
+            row.at,
+            ohl_clearance::written::status(row.distance, row.required, all),
         );
     }
     out

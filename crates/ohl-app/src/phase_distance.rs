@@ -3197,7 +3197,7 @@ impl PhaseDistanceWindow {
                 },
                 "Every pair kept with every value (the spans' structures, the sags, k, C \
                  before and after the height correction, the mean height, the winds, the \
-                 points' coordinates)",
+                 points' coordinates) and whether it holds",
                 || csv(report),
             )
             .below(check_ui::FOLDS_BELOW)
@@ -3337,15 +3337,16 @@ pub(crate) fn csv(r: &Report) -> String {
          other_from_structure,other_to_structure,other_circuit,c,kv,distance_m,\
          required_m,margin_m,length_below_m,sag_m,other_sag_m,lk_m,other_lk_m,beta_deg,k,\
          other_k,c_table_m,c_m,mean_height_m,at_clamp,same_span,along_m,other_along_m,x,y,z,\
-         other_x,other_y,other_z,wind_pa,other_wind_pa,wind_from\n",
+         other_x,other_y,other_z,wind_pa,other_wind_pa,wind_from,status\n",
     );
+    let all = ohl_clearance::not_checked::left_out(&r.notes) == 0;
     for row in &r.rows {
         let [distance, required, margin] =
             ohl_clearance::written::cells(row.distance, Some(row.required));
         let _ = writeln!(
             out,
             "{},{},{},{},{},{},{},{},{},{},{},{},{},{distance},{required},{margin},{:.1},{},{},{},{},{},\
-             {},{},{},{},{},{},{},{:.1},{:.1},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{},{}",
+             {},{},{},{},{},{},{},{:.1},{:.1},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{},{},{}",
             q(&row.case),
             q(&row.span[0].0),
             row.span[0].1 + 1,
@@ -3385,6 +3386,7 @@ pub(crate) fn csv(r: &Report) -> String {
             row.pressure
                 .map_or(String::new(), |p| format!("{:.1}", p[1])),
             row.side.as_deref().unwrap_or_default(),
+            ohl_clearance::written::status(row.distance, Some(row.required), all),
         );
     }
     out
@@ -3632,5 +3634,6 @@ pub(crate) mod column_tests {
         assert_eq!(at("c_m"), "3.306");
         assert_eq!(at("mean_height_m"), "2000.0");
         assert_eq!(at("distance_m"), "5.000");
+        assert_eq!((head.last(), line.last()), (Some(&"status"), Some(&"fail")));
     }
 }

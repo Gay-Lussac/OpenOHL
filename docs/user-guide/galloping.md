@@ -264,7 +264,8 @@ structure** after Span and **Other from structure** and **Other to
 structure** after Other span — the first and last structure in the
 line's direction, only in the file, 2026-12-02) and **Full report
 (CSV)…** (every pair, with the weather case, the spans' 0-based indices
-and structures and where along the span as a fraction) as in every
+and structures, where along the span as a fraction and last
+[whether it holds](analyses.md#galloping-ellipses-ohlg)) as in every
 check window
 ([Check windows](desktop-app.md#check-windows-one-design)).
 
@@ -389,8 +390,9 @@ ohl clearance galloping synthetic-line.ohl.json \
 
 It prints the *NOT CHECKED* notes and the 20 worst pairs per
 case (spans counted from 0 there, from 1 in the window); `--csv` writes
-every pair (with both spans' structures, the overlap, both ellipses' axes
-and the first wire's position), and a row *not checked: …* for each
+every pair (with both spans' structures, the overlap, both ellipses' axes,
+the first wire's position and last
+[whether it holds](analyses.md#galloping-ellipses-ohlg)), and a row *not checked: …* for each
 section that did not solve in a case. With `--local` it takes the structures'
 [local conditions](weather.md#local-conditions) as **Use local conditions**
 does. It does not apply the window's scope.

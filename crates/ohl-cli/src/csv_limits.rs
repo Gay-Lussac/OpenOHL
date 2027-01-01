@@ -136,13 +136,13 @@ fn zones(found: f64, required: f64, screen: bool) -> String {
     crate::zones_run::csv(&result, &ohl_lidar::ClassScheme::asprs(), &line())
 }
 
-fn galloping(found: f64, required: f64) -> String {
+fn galloping(found: f64, required: Option<f64>, all: bool) -> String {
     let pair = ohl_reports::galloping::Pair {
         method: "m".into(),
         a: ("S1".into(), 0),
         b: ("S2".into(), 0),
         distance: found,
-        required: Some(required),
+        required,
         at: 0.5,
         axes: [[1.0, 0.4]; 2],
         rest: [[0.0; 3]; 2],
@@ -156,7 +156,7 @@ fn galloping(found: f64, required: f64) -> String {
         cut: None,
     };
     let mut rows = String::new();
-    crate::analysis_run::galloping_row(&mut rows, "ice", &pair, &line());
+    crate::analysis_run::galloping_row(&mut rows, "ice", &pair, &line(), all);
     rows
 }
 
@@ -185,7 +185,7 @@ fn a_csv_never_writes_a_failure_as_the_limit() {
             ("zones", zones(found, required, false), ",", ",1,0.000,"),
             (
                 "galloping",
-                galloping(found, required),
+                galloping(found, Some(required), true),
                 ",",
                 ",false,0.500,1.000,",
             ),
@@ -193,7 +193,23 @@ fn a_csv_never_writes_a_failure_as_the_limit() {
             let row = format!("{before}{cells}{after}");
             assert!(text.contains(&row), "{what}: {row} in {text}");
         }
+        // Galloping's last column: whether the row holds; no pass where the
+        // case left something out.
+        let status = match found < required {
+            true => ["fail", "fail"],
+            false => ["pass", "not all checked"],
+        };
+        for (all, status) in [true, false].into_iter().zip(status) {
+            let text = galloping(found, Some(required), all);
+            assert!(text.ends_with(&format!(",0.000,{status}\n")), "{text}");
+        }
     }
+    // Nothing required: no status.
+    let text = galloping(4.0, None, true);
+    assert!(
+        text.contains(",4.000,,false,") && text.ends_with(",0.000,\n"),
+        "{text}"
+    );
     // A point just within a screen's band, and one on its edge.
     for (found, cells) in [(3.9996, "3.9996,4.0000"), (4.0, "4.000,4.000")] {
         let text = zones(found, 4.0, true);

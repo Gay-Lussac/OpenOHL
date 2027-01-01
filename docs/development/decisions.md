@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (galloping and the distance between conductors: the CSV files say whether a row holds)
+
+Built, in active development (not approved yet). [Guide](../user-guide/analyses.md#galloping-ellipses-ohlg). No distance is computed otherwise.
+
+- **A column `status`** in `ohl clearance galloping --csv`, in the full report of the Galloping ellipses window and in that of the distance between conductors; the files of the other checks have one.
+  It is the **last** column: a script that reads the others by their place reads them as before.
+- **`pass` and `fail`**, as in the other files. Empty where nothing is required.
+- **Never a pass where something was left out:** a row that keeps its distance in a run that did not compare everything is `not all checked`; the row of a section not solved is `not checked`. A row
+  below its distance is `fail` in any run. So a script that counts the rows that are not `pass` never takes an incomplete run for a good one.
+
 ## 2027-01-01 (a tree just too near, and a finding on a map: as many digits as show it)
 
 Built, in active development (not approved yet). [Guide](../user-guide/analyses.md#galloping-ellipses-ohlg). No distance is computed otherwise, and no column is added, moved or renamed.
@@ -94,7 +104,7 @@ Built, in active development (not approved yet). [Guide](../user-guide/analyses.
 - **Where:** `ohl line` with rules (its rules' rows and its envelope's), the clearance windows and `ohl zones`, the thermal limit and the check at the operating current, galloping (the command and the
   window), the distance between conductors, the vegetation's worst points, the distances inside the structures, and the wires that drop their ice.
 - **The thermal limit's file** names the clearance that fails just above the limit, so almost every limited section now shows it: `4.9998,5.0000` where it read `5.000,5.000`.
-- **Left for later** (ROADMAP, U14): a column that says whether the row holds, in the two galloping files and that of the distance between conductors, which have none.
+- The two galloping files and that of the distance between conductors say since the same day whether a row holds: the entry on their `status` above.
 
 ## 2026-12-31 (a field's limit on a network: judged as in the windows)
 

@@ -726,11 +726,18 @@ fn solve(
 }
 
 /// A row of the CSV `rows` (its first line the columns) for what was not
-/// checked: "not checked: `why`" in the first column, the others empty.
+/// checked: "not checked: `why`" in the first column, the others empty but
+/// for a last one `status` ("not checked").
 fn not_checked_row(rows: &mut String, why: &str) {
-    let columns = rows.lines().next().map_or(0, |l| l.matches(',').count());
+    let head = rows.lines().next().unwrap_or_default();
+    let columns = head.matches(',').count();
+    let status = if head.ends_with(",status") {
+        "not checked"
+    } else {
+        ""
+    };
     let first = csv_field(&format!("not checked: {why}"));
-    let _ = writeln!(rows, "{first}{}", ",".repeat(columns));
+    let _ = writeln!(rows, "{first}{}{status}", ",".repeat(columns));
 }
 
 /// Prints `notes` (the local conditions') and what the wires' solve leaves
@@ -820,19 +827,21 @@ pub(crate) fn galloping_case(
 }
 
 /// The CSV row of pair `p` in `case`, its spans' structures those of `line`
-/// (2026-12-02).
+/// (2026-12-02); `all`: nothing was left out of the case
+/// ([`ohl_clearance::written::status`]).
 pub(crate) fn galloping_row(
     rows: &mut String,
     case: &str,
     p: &ohl_reports::galloping::Pair,
     line: &Line,
+    all: bool,
 ) {
     let [a_from, a_to] = line.span_structures(&p.a.0, p.a.1);
     let [b_from, b_to] = line.span_structures(&p.b.0, p.b.1);
     let [distance, required, _] = ohl_clearance::written::cells(p.distance, p.required);
     let _ = writeln!(
         rows,
-        "{},{},{},{},{},{},{},{},{},{},{distance},{required},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+        "{},{},{},{},{},{},{},{},{},{},{distance},{required},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
         csv_field(case),
         csv_field(&p.method),
         csv_field(&p.a.0),
@@ -852,6 +861,7 @@ pub(crate) fn galloping_row(
         p.rest[0][0],
         p.rest[0][1],
         p.rest[0][2],
+        ohl_clearance::written::status(p.distance, p.required, all),
     );
 }
 
@@ -875,12 +885,13 @@ pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
                 case_args.local,
                 crate::local::TO_TAKE_FLAG,
             );
-            open += say(
+            let of_line = say(
                 &local,
                 &line,
                 &library,
                 ohl_clearance::solve_notes::Check::own(ohl_clearance::solve_notes::Own::Galloping),
             );
+            open += of_line;
             let params = GallopingParams::load(&params)?;
             println!(
                 "galloping: {} — {} methods",
@@ -892,7 +903,7 @@ pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
                 params.methods.len()
             );
             let mut rows = String::from(
-                "case,method,section,span,from_structure,to_structure,other_section,other_span,other_from_structure,other_to_structure,distance_m,required_m,overlap,at_fraction,major_m,minor_m,other_major_m,other_minor_m,x,y,z\n",
+                "case,method,section,span,from_structure,to_structure,other_section,other_span,other_from_structure,other_to_structure,distance_m,required_m,overlap,at_fraction,major_m,minor_m,other_major_m,other_minor_m,x,y,z,status\n",
             );
             for case in galloping_cases(&params, &chosen)? {
                 let started = Instant::now();
@@ -949,8 +960,9 @@ pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
                         p.axes[1][1],
                     );
                 }
+                let all = of_line + left_out == 0 && !c.incomplete();
                 for p in &c.rows {
-                    galloping_row(&mut rows, &c.case, p, &line);
+                    galloping_row(&mut rows, &c.case, p, &line, all);
                 }
             }
             if let Some(path) = csv {
