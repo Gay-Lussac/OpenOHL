@@ -11,6 +11,7 @@
 //! user or a design code's preset), never assumed; none given, nothing is
 //! checked, and the report says so.
 
+use ohl_document::limit::shown;
 use ohl_document::{Column, Document, Flag, Judgement, Table};
 use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Point, Structure};
@@ -725,7 +726,7 @@ pub fn wires_table(h: &Heights) -> Table {
                 fmt(r.point[1], 3),
                 fmt(r.point[2], 2),
                 fmt(r.ground, 2),
-                fmt(r.height, 2),
+                shown(r.height, h.limit, 2),
                 flag_words(r.above).into(),
             ],
             // (Without a limit there is nothing to check.)
@@ -773,7 +774,7 @@ pub fn table(h: &Heights) -> Table {
             fmt(r.position[2], 2),
             opt(r.ground, 2),
             fmt(r.top, 2),
-            fmt(r.height, 2),
+            shown(r.height, h.limit, 2),
             flag_words(r.above).into(),
         ];
         if named {
@@ -932,6 +933,26 @@ mod tests {
                 .count(),
             above
         );
+        // A limit 0.4 mm under the highest: its row shows that it is above;
+        // one at it has no row above.
+        let highest = hs[hs.len() - 1];
+        for (less, above) in [(0.0004, 1), (0.0, 0)] {
+            let limit = highest - less;
+            let h = heights(&line, None, Some(ground), Some(limit), "given");
+            let t = table(&h);
+            let read = |r: &(Vec<String>, Flag)| r.0[8].parse::<f64>().unwrap() > limit;
+            let over: Vec<_> = t.rows.iter().filter(|r| r.1 == Flag::Beyond).collect();
+            assert!(over.len() >= above && over.iter().all(|r| read(r)), "{t:?}");
+            assert_eq!(over.is_empty(), above == 0);
+            let held = t
+                .rows
+                .iter()
+                .zip(&h.rows)
+                .filter(|(r, _)| r.1 != Flag::Beyond);
+            for (r, h) in held {
+                assert_eq!(r.0[8], fmt(h.height, 2));
+            }
+        }
         let html = document(&some, "Example", "2026-12-12").html();
         assert!(html.contains("tr class=\"flag\""));
         assert!(html.contains("NOT ON THE SAFE SIDE — the wires are not in it"));

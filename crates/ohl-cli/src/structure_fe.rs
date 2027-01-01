@@ -9,6 +9,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+use ohl_document::limit::percent;
 use ohl_structures::LibraryItem;
 use ohl_structures_fe::{Loads, Model, NodalLoad, Pole, PoleLoad};
 
@@ -778,9 +779,9 @@ pub fn fe(args: &FeArgs) -> Result<Verdict, String> {
         for u in sorted.iter().take(args.top) {
             let m = &model.members[u.member];
             println!(
-                "  {:<12} {:>7.1} %  {:<6} {}",
+                "  {:<12} {:>7} %  {:<6} {}",
                 m.id,
-                u.usage.unwrap_or(0.0) * 100.0,
+                percent(u.usage.unwrap_or(0.0), 1),
                 m.kind.as_str(),
                 u.governs
             );
@@ -800,8 +801,7 @@ pub fn fe(args: &FeArgs) -> Result<Verdict, String> {
                 m.kind.as_str(),
                 ohl_core::text::csv_field(&model.sections[m.section].id),
                 axial[u.member],
-                u.usage
-                    .map_or(String::new(), |x| format!("{:.1}", x * 100.0)),
+                u.usage.map_or(String::new(), |x| percent(x, 1)),
                 ohl_core::text::csv_field(&u.governs)
             );
             if climbing_on {
@@ -810,7 +810,7 @@ pub fn fe(args: &FeArgs) -> Result<Verdict, String> {
                     ",{}",
                     climbing_of[u.member]
                         .and_then(|c| c.usage)
-                        .map_or(String::new(), |x| format!("{:.1}", x * 100.0))
+                        .map_or(String::new(), |x| percent(x, 1))
                 );
             }
             csv.push('\n');
@@ -839,7 +839,7 @@ pub fn fe(args: &FeArgs) -> Result<Verdict, String> {
                 "  {:<12} {:>7}  {}",
                 model.members[c.member].id,
                 c.usage
-                    .map_or("—".to_owned(), |u| format!("{:.1} %", u * 100.0)),
+                    .map_or("—".to_owned(), |u| format!("{} %", percent(u, 1))),
                 c.words
             );
         }
@@ -1000,8 +1000,8 @@ pub fn pole(args: &PoleArgs) -> Result<Verdict, String> {
         broken += usize::from(c.usage.is_nan() || c.usage > 1.0);
         left_out += ohl_clearance::not_checked::left_out(std::slice::from_ref(&c.governs));
         println!(
-            "{case}: {:.1} %  {}; ground line {:.1} kN m (wind on the pole {:.1})",
-            c.usage * 100.0,
+            "{case}: {} %  {}; ground line {:.1} kN m (wind on the pole {:.1})",
+            percent(c.usage, 1),
             c.governs,
             c.ground_moment / 1000.0,
             c.wind_moment / 1000.0

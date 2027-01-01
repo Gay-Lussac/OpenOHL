@@ -123,8 +123,10 @@ four digits and does the same for what fails; a shapefile always has six.
 never `100.0`, and what governs with it, `wind span 600.3 m of 600.0 m`,
 never `600 m of 600 m`. So it is in the structures' usage (the window, its
 CSV, `ohl line`, a check over a network), the wires' tensions, the strings,
-the usage report and that of the angles around the structures. At 100 %
-or below nothing changes.
+the usage report and that of the angles around the structures, the members
+and the poles that `ohl structure` checks (the climbing load too), and in the
+heights of the structures and wires that are above the aviation limit. At
+100 % or below, and at the limit, nothing changes.
 
 The output starts with the *NOT CHECKED* notes of the case
 (2026-11-15): the pairs beyond the requirement's table, and those with a
