@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the CSV files of the bill of materials carry their notes)
+
+Built, in active development (not approved yet). [Guide](../user-guide/bom-and-cost.md#from-the-command-line-1).
+
+- **Before:** the bill of parts ended its CSV files with its notes; those of the bill of materials, its cost and the drums did not have them. Who ordered from the file did not read that an item has no price, that a length is estimated or that a
+  structure is counted as one of several versions.
+- **The same last lines** in all of them, one cell each beginning with `# `. No row and no column changes. Nothing in the program reads these files back.
+- **The wires' file** leaves out the notes on structures, which it does not list.
+
 ## 2027-01-01 (sheets: the height of ground cut, and numbers worked out)
 
 Built, in active development (not approved yet). [Guide](../user-guide/sheet-templates.md#the-templates-words). Display only.

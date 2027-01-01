@@ -413,4 +413,34 @@ mod tests {
         assert_eq!(several(&b.for_route(&both, "main")).len(), 1);
         assert!(several(&b.for_structures(&["T2".into()])).is_empty());
     }
+
+    /// The tables in CSV carry the bill's notes under their rows, each in one
+    /// cell that begins with `# `: the wires' table not those on structures.
+    #[test]
+    fn the_tables_end_with_their_notes() {
+        let cost = CostData::from_toml(
+            "format = \"ohl-cost\"\nversion = 3\ncurrency = \"X\"\n[[structure]]\n\
+             type = \"type-02\"\nprice = 100.0\n",
+        )
+        .unwrap();
+        let both = line(&["main"], &["main", "branch"], &["branch"]);
+        let e = CostEstimate::new(bom(&both), Some(&cost));
+        let split = |csv: &str| -> (Vec<String>, String) {
+            let (notes, rows): (Vec<&str>, Vec<&str>) =
+                (csv.lines()).partition(|l| l.starts_with("# ") || l.starts_with("\"# "));
+            // (Last: no row under a note.)
+            assert!(csv.ends_with(&format!("{}\n", notes.join("\n"))), "{csv}");
+            (
+                rows.iter().map(|r| (*r).to_owned()).collect(),
+                notes.join("\n"),
+            )
+        };
+        let (rows, notes) = split(&e.csv());
+        assert_eq!(rows.len(), 1 + e.lines.len() + 1);
+        assert!(notes.contains(SEVERAL) && notes.contains(PRICED), "{notes}");
+        assert!(notes.contains("not in the total: ") && notes.contains(crate::CUT_LENGTHS_NOTE));
+        let (rows, notes) = split(&e.bom.wires_csv());
+        assert!(rows.iter().all(|r| r.split(',').count() == 18));
+        assert!(!is_of_structures(&notes) && notes.contains(crate::CUT_LENGTHS_NOTE));
+    }
 }

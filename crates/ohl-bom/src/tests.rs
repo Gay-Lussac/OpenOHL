@@ -28,6 +28,13 @@ fn cost() -> CostData {
     CostData::load(&ex().join("unit-costs.ohlcost")).unwrap()
 }
 
+/// The rows of a table in CSV, its header first, without the notes under it.
+fn rows_of(csv: &str) -> Vec<&str> {
+    (csv.lines())
+        .filter(|l| !l.starts_with("# ") && !l.starts_with("\"# "))
+        .collect()
+}
+
 /// Counts of the synthetic typed line, by hand from the line file: 7
 /// structures of 6 types; 13 attachments strung (S1 and S2 through T1–T5,
 /// S3 through T3 set 2, T6, T7), of which T1, T5 (2 each), T3 set 2 and T7
@@ -251,8 +258,9 @@ fn estimate_prices_and_lists_missing() {
         "{text}"
     );
     let csv = e.csv();
-    assert_eq!(csv.lines().count(), 1 + e.lines.len() + 1);
-    assert!(csv.lines().last().unwrap().starts_with("total,"));
+    let rows = rows_of(&csv);
+    assert_eq!(rows.len(), 1 + e.lines.len() + 1);
+    assert!(rows.last().unwrap().starts_with("total,"));
     let json = serde_json::to_string(&e).unwrap();
     assert!(json.contains("\"currency\":\"EUR\""));
 
@@ -322,7 +330,7 @@ fn lengths_per_section_sum_to_the_totals() {
     assert_eq!(Some(j.from.as_str()), line.jumpers[0].from.structure());
 
     let csv = bom.wires_csv();
-    let mut rows = csv.lines();
+    let mut rows = rows_of(&csv).into_iter();
     assert_eq!(rows.next(), Some(WIRES_CSV_HEADER));
     let rows: Vec<Vec<&str>> = rows.map(|r| r.split(',').collect()).collect();
     assert!(rows.iter().all(|r| r.len() == 18), "{csv}");
@@ -559,7 +567,8 @@ fn drum_proposal_by_hand() {
     assert_eq!(on_drums, 600.0 + 900.0 + 2300.0 + 20.0);
     let csv = p.csv();
     assert_eq!(csv.lines().next(), Some(drums::DRUMS_CSV_HEADER));
-    assert_eq!(csv.lines().count(), 1 + 7);
+    assert_eq!(rows_of(&csv).len(), 1 + 7);
+    assert!(csv.contains("\n\"# joint: section C") || csv.contains("\n# joint: section C"));
     assert!(
         csv.lines()
             .any(|r| r == "3,w,1000,section,C,1,3,3,300,920,80,yes,,"),

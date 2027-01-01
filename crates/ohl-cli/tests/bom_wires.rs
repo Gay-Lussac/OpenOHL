@@ -45,7 +45,13 @@ fn ohl_bom_writes_the_wire_lengths_per_section() {
     let table = std::fs::read_to_string(&wires).unwrap();
     let mut lines = table.lines();
     assert_eq!(lines.next(), Some(ohl_bom_header()));
-    let kinds: Vec<&str> = lines.map(|l| l.split(',').next().unwrap()).collect();
+    // (Under the rows the notes, each beginning with `# `.)
+    let (notes, rows): (Vec<&str>, Vec<&str>) =
+        lines.partition(|l| l.starts_with("# ") || l.starts_with("\"# "));
+    assert!(table.ends_with(&format!("{}\n", notes.join("\n"))) && notes.len() == 2);
+    let kinds: Vec<&str> = (rows.iter())
+        .map(|l| l.split(',').next().unwrap())
+        .collect();
     // S1, S2, S3; the jumper; conductor and jumper totals.
     assert_eq!(
         kinds,

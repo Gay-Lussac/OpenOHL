@@ -943,9 +943,7 @@ source,via,part,description,unit,quantity,mass_kg,missing";
     }
 
     fn notes_csv(&self, out: &mut String) {
-        for n in &self.notes {
-            let _ = writeln!(out, "{}", csv_field(&format!("# {}", n.text)));
-        }
+        crate::notes_csv(out, self.notes.iter().map(|n| n.text.clone()));
     }
 
     /// The comparison part of the exchange file

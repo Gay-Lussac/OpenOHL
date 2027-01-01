@@ -820,13 +820,24 @@ impl Bom {
         out
     }
 
+    /// What the wire lengths are (none: no wire).
+    fn length_notes(&self) -> Vec<&'static str> {
+        if self.sections.is_empty() && self.jumpers.is_empty() {
+            return Vec::new();
+        }
+        let mut out = vec![self.lengths_note()];
+        out.extend(self.jumper_notes());
+        out
+    }
+
     /// The wire lengths per section as CSV ([`WIRES_CSV_HEADER`]): one
     /// `section` row per section (its first and last structure, spans,
     /// wires = subconductors, the cut length per wire and the section's
     /// total, the temperature and how they were found; `estimate` `yes`
     /// for chords), one `jumper` row per jumper, then one `total` row per
     /// cable and role ([`Bom::cables`]: the same totals as the estimate);
-    /// the order lengths last (empty without an allowance).
+    /// the order lengths last (empty without an allowance). Under the table
+    /// the notes, those on the structures not.
     pub fn wires_csv(&self) -> String {
         let mut out = String::from(WIRES_CSV_HEADER);
         out.push('\n');
@@ -897,6 +908,9 @@ impl Bom {
                 opt_m(c.order_length_m)
             );
         }
+        let notes = (self.notes.iter()).filter(|n| !versions::is_of_structures(n));
+        let lengths = self.length_notes().into_iter().map(str::to_owned);
+        notes_csv(&mut out, lengths.chain(notes.cloned()));
         out
     }
 
@@ -1293,7 +1307,8 @@ impl CostEstimate {
     }
 
     /// CSV: `category,item,quantity,unit,unit_price,amount,currency`, a
-    /// total row when priced.
+    /// total row when priced; under the table the items without a price, and
+    /// the notes.
     pub fn csv(&self) -> String {
         let mut out = String::from("category,item,quantity,unit,unit_price,amount,currency\n");
         let opt = |x: Option<f64>| x.map_or(String::new(), |v| format!("{v}"));
@@ -1318,7 +1333,24 @@ impl CostEstimate {
                 csv_field(&self.currency)
             );
         }
+        let without = (self.priced && !self.missing.is_empty()).then(|| {
+            format!(
+                "no price in the cost file, not in the total: {}",
+                self.missing.join("; ")
+            )
+        });
+        let lengths = self.bom.length_notes().into_iter().map(str::to_owned);
+        let notes = without.into_iter().chain(lengths);
+        notes_csv(&mut out, notes.chain(self.bom.notes.iter().cloned()));
         out
+    }
+}
+
+/// `notes` as the last lines of a table in CSV, under its rows: each in one
+/// cell that begins with `# `, which no row's first cell does.
+pub(crate) fn notes_csv(out: &mut String, notes: impl IntoIterator<Item = String>) {
+    for n in notes {
+        let _ = writeln!(out, "{}", csv_field(&format!("# {n}")));
     }
 }
 

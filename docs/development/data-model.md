@@ -1638,6 +1638,9 @@ joints listed; sections may share a drum, never two pieces of one
 section). Serialized only when present (the JSON otherwise as before).
 `Bom::wires_csv` has two more columns (`order_length_per_wire_m,
 order_length_m`), `DrumProposal::csv` its own (`ohl bom --drums-csv`).
+Since 2027-01-01 these two and `CostEstimate::csv` end with the notes, a line
+each, its one cell beginning with `# ` (`ohl_bom::notes_csv`, as the bill of
+parts).
 
 **Equipment in the bill** (2026-12-27, no version of a file raised):
 `Bom::with_equipment(line, on)` adds `Bom::equipment: [EquipmentCount { item,

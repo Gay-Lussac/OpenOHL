@@ -711,7 +711,9 @@ impl DrumProposal {
     /// number, wire type, length, used and spare on each; `joint` `yes`
     /// for a piece of a wire cut into several in a span, `overlap` for a
     /// jumper's half; a chain's last section and the strain structures it
-    /// runs through (`;` between). Lengths in metres, unrounded.
+    /// runs through (`;` between). Lengths in metres, unrounded. Under the
+    /// table what the proposal says of itself, the cuts, the joints and the
+    /// wire types not on drums.
     pub fn csv(&self) -> String {
         let mut out = String::from(DRUMS_CSV_HEADER);
         out.push('\n');
@@ -748,7 +750,20 @@ impl DrumProposal {
                 );
             }
         }
+        let own = std::iter::once(PROPOSAL_NOTE).chain(self.notes());
+        let cuts = self.cuts.iter().map(|c| format!("cut: {c}"));
+        let joints = self.joints.iter().map(|j| format!("joint: {j}"));
+        let notes = own.map(str::to_owned).chain(cuts).chain(joints);
+        crate::notes_csv(&mut out, notes.chain(self.not_on_drums()));
         out
+    }
+
+    /// The wire types not on drums, in words (none: every one is).
+    fn not_on_drums(&self) -> Option<String> {
+        (!self.without_limit.is_empty()).then(|| {
+            let types = self.without_limit.join(", ");
+            format!("no maximum length (not on drums): {types}")
+        })
     }
 
     /// As text: the drum lengths, one line per drum (lengths to the
@@ -781,12 +796,8 @@ impl DrumProposal {
         for j in &self.joints {
             let _ = writeln!(out, "  joint: {j}");
         }
-        if !self.without_limit.is_empty() {
-            let _ = writeln!(
-                out,
-                "  no maximum length (not on drums): {}",
-                self.without_limit.join(", ")
-            );
+        if let Some(n) = self.not_on_drums() {
+            let _ = writeln!(out, "  {n}");
         }
         out
     }
