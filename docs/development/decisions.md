@@ -8,6 +8,13 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the structure window: an extension one of several versions does not have)
+
+Built, in active development (not approved yet). [Guide](../user-guide/structure-picker.md). Display only.
+
+- **A structure on routes of several versions** of its type is resolved with each of them. An extension that one does not have was offered without a word, and refused by Apply.
+- **Still offered, with a red line under the field** that names the version without it and says what to do. Not greyed out: the routes may be about to be pinned to one release.
+
 ## 2027-01-01 (two bills of parts compared: a release taken by a route is another type)
 
 Built, in active development (not approved yet). [Guide](../user-guide/bom-and-cost.md#routes-on-a-library-release-of-their-own). This takes back what the decision on the bills by version left out. No file format changes.

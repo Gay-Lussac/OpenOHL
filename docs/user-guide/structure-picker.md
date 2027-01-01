@@ -35,6 +35,13 @@ release has it: its extensions, its height, its drawing. The structure window sa
 below the type which version is taken, and offers the extensions and the feet of
 that version (since 2027-01-01; built, in active development, not approved yet).
 
+On routes that hold **different versions** of the type, the structure window offers
+the extensions of the version the structure is drawn as. Where another of its
+versions does not have the one chosen, a red line under the field names it (*no +9
+in type-02 (the model's library)*; a click opens the whole text). **Apply** is
+refused while the routes differ: pin those meeting there to one release, or choose
+an extension each version has.
+
 ## The table
 
 | Column | Unit | What |

@@ -16,6 +16,36 @@ impl StructureForm {
         Some(model.type_in_set(set, self.structure_type.as_deref()?))
     }
 
+    /// The versions of its type that do not have the extension chosen, in
+    /// words, where it is on routes of several versions (else none): the line
+    /// is resolved with each, so one without it refuses the structure.
+    pub(super) fn versions_without_extension(&self, model: &Model) -> Vec<String> {
+        let (Some(t), Some(e)) = (&self.structure_type, &self.extension) else {
+            return Vec::new();
+        };
+        let libs = &model.line.route_libraries;
+        let of_line = model.routes_of();
+        let routes = match self.routes.is_empty() {
+            true => of_line.structures.get(&self.id),
+            false => Some(&self.routes),
+        };
+        // (Each version once, by the first set that holds it.)
+        let mut versions = std::collections::BTreeMap::new();
+        for r in routes.into_iter().flatten() {
+            let set = libs.of_route(r);
+            versions.entry(model.type_in_set(set, t)).or_insert(set);
+        }
+        if versions.len() < 2 {
+            return Vec::new();
+        }
+        (versions.into_iter())
+            .filter(|(id, _)| {
+                (model.type_index.get(id)).is_some_and(|t| t.extensions.iter().all(|x| x.0 != *e))
+            })
+            .map(|(id, set)| format!("{id} ({})", libs.words(set)))
+            .collect()
+    }
+
     /// A new structure at `at`: the type and orientation of the nearest
     /// structure, the id after the last one's.
     pub fn new_at(model: &Model, at: [f64; 3]) -> Self {
@@ -494,6 +524,21 @@ pub(super) fn structure_ui(
                                 ui.selectable_value(&mut f.extension, Some(e.clone()), e);
                             }
                         });
+                    ui.end_row();
+                }
+                let without = f.versions_without_extension(model).join(" and ");
+                if !without.is_empty() {
+                    let e = f.extension.as_deref().unwrap_or_default();
+                    let whole = format!(
+                        "The structure is on routes that hold different versions of its type, and \
+                         {without} has no extension {e}: Apply is refused while they do. Pin the \
+                         routes meeting there to one release (Versions, Routes), or choose an \
+                         extension each version has"
+                    );
+                    ui.label("");
+                    let red = ui.visuals().error_fg_color;
+                    let short = format!("no {e} in {without}");
+                    crate::check_help::opening(ui, "extension-without", &short, &[whole], red);
                     ui.end_row();
                 }
                 if f.structure_type.is_some() {

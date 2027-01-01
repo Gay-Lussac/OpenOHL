@@ -466,6 +466,82 @@ fn the_structure_window_offers_the_routes_own_version() {
     }
 }
 
+/// A structure on routes of two versions of its type: an extension one of them
+/// does not have is offered, and a red line under it names that version. The
+/// line with it is refused, as the line says; with the routes on one version
+/// neither.
+#[test]
+fn an_extension_one_version_lacks_is_offered_and_said() {
+    use crate::editors::{Form, StructureForm};
+    use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+    const VERSION: &str = "type-02__aaaabbbbcccc";
+    let mut m = typed_project_edited(
+        "form-extension-lacking",
+        |structures| {
+            let plain = std::fs::read_to_string(structures.join("type-02.ohls")).unwrap();
+            let renamed = plain.replacen("id = \"type-02\"", &format!("id = \"{VERSION}\""), 1);
+            assert_ne!(plain, renamed);
+            let taller = "\n[[extension]]\nname = \"+9\"\ndz = \"9 m\"\n";
+            std::fs::write(structures.join(format!("{VERSION}.ohls")), renamed + taller).unwrap();
+        },
+        |line| {
+            for (id, on) in [("T2", &["branch"][..]), ("T4", &["main", "branch"])] {
+                let s = line.structures.iter_mut().find(|s| s.id == id).unwrap();
+                s.routes = on.iter().map(|r| (*r).to_owned()).collect();
+            }
+        },
+    );
+    m.line.route_libraries = std::sync::Arc::new(RouteLibraries {
+        sets: vec![RouteLibrary {
+            routes: vec!["branch".into()],
+            entries: [(
+                "structures".to_owned(),
+                [("type-02".to_owned(), VERSION.to_owned())].into(),
+            )]
+            .into(),
+            words: String::new(),
+        }],
+        ..RouteLibraries::default()
+    });
+    // The line with the extension, T4 on `routes`, as an edit resolves it.
+    let with = |m: &model::Model, routes: &[&str]| {
+        let mut line = m.line.clone();
+        let s = line.structures.iter_mut().find(|s| s.id == "T4").unwrap();
+        s.extension = Some("+9".into());
+        s.routes = routes.iter().map(|r| (*r).to_owned()).collect();
+        let (types, insulators) = m.types.as_ref().unwrap();
+        (line.resolve(types, insulators).map(|_| ())).map_err(|e| e.to_string())
+    };
+    assert_eq!(with(&m, &["branch"]), Ok(()));
+    let refused = with(&m, &["main", "branch"]).unwrap_err();
+    assert!(refused.contains("no extension \"+9\""), "{refused}");
+
+    let forms = ["T2", "T4"].map(|id| StructureForm::of(&m, id).unwrap());
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1000.0))
+        .build_eframe(|_| App::with_model(m, None));
+    const SAID: &str = "no +9 in type-02 (the model's library)";
+    for (f, lacking) in forms.into_iter().zip([false, true]) {
+        h.state_mut().ready().unwrap().editor = Some(Form::Structure(f));
+        h.run_steps(4);
+        // Offered, whatever the other version has; nothing said of the base.
+        assert!(h.query_by_label("extension").is_some());
+        assert!(h.query_by_label_contains(SAID).is_none());
+        match &mut h.state_mut().ready().unwrap().editor {
+            Some(Form::Structure(f)) => f.extension = Some("+9".into()),
+            _ => panic!("the structure window"),
+        }
+        h.run_steps(4);
+        assert_eq!(h.query_by_label_contains(SAID).is_some(), lacking);
+    }
+    h.get_by_label_contains(SAID).click();
+    h.run_steps(4);
+    assert!(
+        h.query_by_label_contains("Pin the routes meeting there")
+            .is_some()
+    );
+}
+
 /// The report Structure heights counts it: a mast above the tower, on the
 /// turned tower and on the one of an extension 3 m taller.
 #[test]
