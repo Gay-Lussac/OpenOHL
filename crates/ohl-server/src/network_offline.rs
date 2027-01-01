@@ -745,11 +745,12 @@ impl NetHost {
         // check on it asks for (its wires' bounds grown by the reach and
         // twice the margin) lies inside.
         let max_margin = self.network_max_margin();
-        let b = extent
-            .summary
-            .bounds
-            .ok_or("the working set has no structure: nothing to export")?;
-        let area = Bounds::new([b[0], b[1]], [b[2], b[3]]).grown(reach + 3.0 * max_margin + 1.0);
+        // An area for each part of the country it stands in, not one around
+        // everything between them.
+        let areas = (self.areas_of(&code, &extent)).grown_or_one(reach + 3.0 * max_margin + 1.0);
+        if areas.is_empty() {
+            return Err("the working set has no structure: nothing to export".into());
+        }
         let mut left_out = LeftOut {
             this_line: hidden_near,
             ..LeftOut::default()
@@ -758,9 +759,11 @@ impl NetHost {
         // reach, and what solving each alone reads (read-only); left out
         // whole when one of them is hidden.
         let near = {
-            let picks = vec![Pick::Area {
-                polygon: polygon(&area),
-            }];
+            let picks: Vec<Pick> = (areas.iter())
+                .map(|b| Pick::Area {
+                    polygon: polygon(b),
+                })
+                .collect();
             self.models
                 .get_mut(&code)
                 .expect("checked")
@@ -789,7 +792,7 @@ impl NetHost {
         // Other lines' neighbours: their sections in the tiles of the
         // reach, what solving them reads.
         let mut by_model: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        let area_tiles = self.tiles_of(&area);
+        let area_tiles: BTreeSet<TileKey> = areas.iter().flat_map(|b| self.tiles_of(b)).collect();
         for t in &area_tiles {
             if let Some(st) = self.tiles.get(t) {
                 for (m, k, id) in &st.objects {
@@ -896,7 +899,11 @@ impl NetHost {
             spec: spec.clone(),
             routes: routes.clone(),
             reach_m: reach,
-            area: [area.min[0], area.min[1], area.max[0], area.max[1]],
+            area: ohl_session::offline::largest(&areas),
+            areas: match &areas[..] {
+                [_] => Vec::new(),
+                several => several.iter().map(ohl_session::offline::corners).collect(),
+            },
             max_margin,
             library_pins: pins.clone(),
             left_out: left_out.clone(),
@@ -960,7 +967,7 @@ impl NetHost {
                 started,
                 for_client,
             },
-            tiles: area_tiles.into_iter().collect(),
+            tiles: area_tiles,
             replica,
             meta,
             neighbours,

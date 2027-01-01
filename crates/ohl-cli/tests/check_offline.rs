@@ -103,6 +103,7 @@ fn exported_on(
         routes: vec!["main".into()],
         reach_m: 500.0,
         area: [-5000.0, -5000.0, 5000.0, 5000.0],
+        areas: Vec::new(),
         max_margin: 0.0,
         library_pins: BTreeMap::new(),
         left_out: Default::default(),

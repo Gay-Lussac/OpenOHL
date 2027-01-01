@@ -280,7 +280,11 @@ pub fn note_export(model: &Model, file: PathBuf) {
     std::thread::spawn(move || {
         let meta = ohl_session::Session::open(&file).and_then(|s| s.offline_meta());
         match meta {
-            Ok(Some(m)) => exported(folder, &of, &m.export, m.area),
+            Ok(Some(m)) => {
+                let all = m.covers().into_iter().reduce(|a, b| a.union(&b));
+                let all = all.map_or(m.area, |b| ohl_session::offline::corners(&b));
+                exported(folder, &of, &m.export, all);
+            }
             Ok(None) => {}
             Err(e) => log::warn!("the export's area not noted: {e}"),
         }

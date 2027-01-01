@@ -34,7 +34,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::bound::SegmentGrid;
 use crate::{
-    Neighbour, NeighbourKind, Neighbourhood, PulledIn, Reach, WorkingSet, local_note, solve_wires,
+    Neighbour, NeighbourKind, Neighbourhood, PulledIn, Reach, WorkingSet, around_wires, local_note,
+    solve_wires,
 };
 
 /// What a field check computes.
@@ -373,14 +374,15 @@ pub fn near_sections(
     for w in &own_wires {
         grid.add_polyline(&w.points);
     }
-    let bounds = grid
-        .bounds()
-        .ok_or("the working set's wires have no place")?;
+    if grid.bounds().is_none() {
+        return Err("the working set's wires have no place".into());
+    }
     let margin = net.max_margin();
-    let area = bounds.grown(distance + 2.0 * margin);
     let mut by_model: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for (m, s) in net.sections_in(&area) {
-        by_model.entry(m).or_default().push(s);
+    for area in around_wires(net, ws, &own_wires).grown(distance + 2.0 * margin) {
+        for (m, s) in net.sections_in(&area) {
+            by_model.entry(m).or_default().push(s);
+        }
     }
     for (m, secs) in &mut by_model {
         secs.sort();

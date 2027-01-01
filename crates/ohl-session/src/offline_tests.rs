@@ -56,6 +56,7 @@ fn exported(name: &str) -> (PathBuf, Session, OfflineMeta, String) {
         routes: vec!["main".into()],
         reach_m: 500.0,
         area: [0.0; 4],
+        areas: Vec::new(),
         max_margin: 0.0,
         library_pins: Default::default(),
         left_out: Default::default(),

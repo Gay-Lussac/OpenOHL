@@ -93,7 +93,10 @@ press the button.
   are NOT in your file*. The file is your working set as of its base
   revision: export again for the newest state, or work on — the changes
   are then listed when you bring the work back (as conflicts with main,
-  or as neighbours changed since).
+  or as neighbours changed since). **Routes far apart** take the neighbours
+  around each of them, not everything between them (since 2026-12-31, built, in
+  active development, not approved yet); an older OHL-Design says NOT ALL
+  CHECKED for all but the largest area of such a file.
 
   ![Step 1 with a stale export: the red STALE line above the export's report](../images/user-guide/offline-working-set-stale.png)
 

@@ -91,8 +91,7 @@ fn cases_of(
 impl FileNet<'_> {
     /// Whether `area` lies within what the export holds.
     fn covered(&self, area: &Bounds) -> bool {
-        let a = self.meta.area;
-        area.min[0] >= a[0] && area.min[1] >= a[1] && area.max[0] <= a[2] && area.max[1] <= a[3]
+        ohl_scope::areas::covered(area, &self.meta.covers())
     }
 
     /// The files a check of the own line's structures reads, its routes' own

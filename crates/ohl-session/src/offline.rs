@@ -40,6 +40,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use ohl_core::grid::Bounds;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -109,8 +110,14 @@ pub struct OfflineMeta {
     /// What the neighbours cover in plan, x0, y0, x1, y1: the working
     /// set's bounds grown by the reach and three times the network's
     /// largest span margin (a check asking for anything outside says NOT
-    /// ALL CHECKED).
+    /// ALL CHECKED). Of several `areas` the largest: a program that does not
+    /// know them says so of the others.
     pub area: [f64; 4],
+    /// The areas, where they are several: a working set spread over the
+    /// country has one for each part of it (none: `area` alone; since
+    /// 2026-12-31).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub areas: Vec<[f64; 4]>,
     /// The network's largest span margin when exported, m (the scoped
     /// checks' candidate search, as on the server).
     pub max_margin: f64,
@@ -135,6 +142,33 @@ pub struct OfflineMeta {
     /// out; files of before).
     #[serde(default)]
     pub perimeter_m: f64,
+}
+
+/// `b` as x0, y0, x1, y1.
+pub fn corners(b: &Bounds) -> [f64; 4] {
+    [b.min[0], b.min[1], b.max[0], b.max[1]]
+}
+
+/// The largest of `areas` ([`OfflineMeta::area`]).
+pub fn largest(areas: &[Bounds]) -> [f64; 4] {
+    let size = |b: &Bounds| (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]);
+    let of = areas.iter().max_by(|a, b| size(a).total_cmp(&size(b)));
+    of.map_or([0.0; 4], corners)
+}
+
+impl OfflineMeta {
+    /// The areas its neighbours cover ([`Self::area`]).
+    pub fn covers(&self) -> Vec<Bounds> {
+        let one = std::slice::from_ref(&self.area);
+        let of = if self.areas.is_empty() {
+            one
+        } else {
+            &self.areas
+        };
+        (of.iter())
+            .map(|a| Bounds::new([a[0], a[1]], [a[2], a[3]]))
+            .collect()
+    }
 }
 
 /// Another line's neighbours of an offline working set: what solving its

@@ -51,6 +51,7 @@ use std::sync::Arc;
 
 use ohl_core::grid::Bounds;
 use ohl_line::Line;
+use ohl_scope::areas::Areas;
 use ohl_server::OfflineExported;
 use ohl_server::offline_checks::NeighbourWires;
 use ohl_session::Session;
@@ -255,17 +256,19 @@ impl Neighbours {
         )
     }
 
-    /// Whether plan area `b` lies within what the export holds.
-    pub fn covers(&self, b: &Bounds) -> bool {
-        let a = self.meta.area;
-        b.min[0] >= a[0] && b.min[1] >= a[1] && b.max[0] <= a[2] && b.max[1] <= a[3]
+    /// Whether everything within `distance` of `areas` in plan lies within
+    /// what the export holds.
+    pub fn covers(&self, areas: &Areas, distance: f64) -> bool {
+        let held = self.meta.covers();
+        (areas.grown(distance).iter()).all(|b| ohl_scope::areas::covered(b, &held))
     }
 
     /// The neighbour lines and their sections whose structures come
-    /// within `distance` of `area` in plan (the arms and the export's
+    /// within `distance` of `areas` in plan (the arms and the export's
     /// largest span margin added: more, never fewer).
-    pub fn near(&self, area: &Bounds, distance: f64) -> Vec<(&NeighbourWires, Vec<String>)> {
-        let wide = area.grown(distance + ARM_MARGIN + self.meta.max_margin.max(0.0));
+    pub fn near(&self, areas: &Areas, distance: f64) -> Vec<(&NeighbourWires, Vec<String>)> {
+        let wide = areas.grown(distance + ARM_MARGIN + self.meta.max_margin.max(0.0));
+        let near = |b: Bounds| wide.iter().any(|w| b.intersects(w));
         self.lines
             .iter()
             .filter_map(|n| {
@@ -273,7 +276,7 @@ impl Neighbours {
                     .line
                     .sections
                     .iter()
-                    .filter(|s| section_bounds(&n.line, s).is_some_and(|b| b.intersects(&wide)))
+                    .filter(|s| section_bounds(&n.line, s).is_some_and(near))
                     .map(|s| s.id.clone())
                     .collect();
                 (!secs.is_empty()).then_some((n, secs))
@@ -318,14 +321,11 @@ pub fn section_bounds(line: &Line, s: &ohl_line::Section) -> Option<Bounds> {
     )
 }
 
-/// The extent in plan of sections `sections` of `line` (empty: every
+/// The areas in plan sections `sections` of `line` stand in (empty: every
 /// one).
-pub fn sections_bounds(line: &Line, sections: &[String]) -> Option<Bounds> {
-    line.sections
-        .iter()
-        .filter(|s| sections.is_empty() || sections.contains(&s.id))
-        .filter_map(|s| section_bounds(line, s))
-        .reduce(|a, b| a.union(&b))
+pub fn sections_areas(line: &Line, sections: &[String]) -> Option<Areas> {
+    let of = (line.sections.iter()).filter(|s| sections.is_empty() || sections.contains(&s.id));
+    Some(Areas::of(line, of, [])).filter(|a| *a != Areas::default())
 }
 
 /// What a window says of the export's neighbours for a check that does
@@ -399,10 +399,10 @@ pub fn field_notes(model: &crate::model::Model, magnetic: bool) -> Vec<String> {
             )];
         }
     };
-    let Some(area) = sections_bounds(&model.line, &[]) else {
+    let Some(areas) = sections_areas(&model.line, &[]) else {
         return Vec::new();
     };
-    let near = n.near(&area, distance);
+    let near = n.near(&areas, distance);
     let how = if magnetic {
         "Versions › Offline copy › Check the offline working set… › Magnetic field adds their \
          field by size (the safe side)"
@@ -417,7 +417,7 @@ pub fn field_notes(model: &crate::model::Model, magnetic: bool) -> Vec<String> {
         &format!("within {distance:.0} m (the network's field distance)"),
         how,
     );
-    if !n.covers(&area.grown(distance)) {
+    if !n.covers(&areas, distance) {
         out.push(format!(
             "NOT ALL CHECKED: {distance:.0} m around the line in this file (its working set and \
              the read-only parts around it) reaches beyond what the export holds (other lines \
@@ -456,8 +456,8 @@ pub fn plugin_notes(
         | ohl_scope::Reach::Unknown { metres } => *metres,
         ohl_scope::Reach::Towers { tolerance } => *tolerance,
     };
-    let area = sections_bounds(&model.line, &[])?;
-    let near = n.near(&area, metres);
+    let areas = sections_areas(&model.line, &[])?;
+    let near = n.near(&areas, metres);
     Some(not_added_notes(
         n,
         &format!("the plugin's check {check}"),

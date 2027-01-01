@@ -14263,6 +14263,11 @@ or three, L four or more. The phases, in order:
         135 MB, 10.6 s), the area being one bounding box (phase 12).
         **Recommended:** an area per route (each route's bounds grown by
         the reach), measured before it is kept; a later step, not C4's.
+        **Built 2026-12-31**, in active development (not approved yet): an
+        area for each 5 km square the working set stands in, or one where that
+        is no larger; the ten routes take 16 062 read-only objects, 44 MB and
+        3.9 s
+        ([guide](docs/user-guide/offline-working-set.md)).
       - [x] C5 Scoped checks by route (M): `Neighbourhood` by route, the
         loads of a tower on several routes; phase 10's proof again. Built
         2026-12-31, in active development (not approved yet): in one model a

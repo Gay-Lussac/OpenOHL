@@ -1574,3 +1574,126 @@ fn a_neighbours_routes_own_wire_goes_out_with_it() {
         assert!(counted > left_out, "{counted} {left_out}");
     }
 }
+
+/// **Routes far apart** (2026-12-31): their export takes an area for each
+/// part of the country they stand in, not everything between them, and still
+/// holds every section within the reach: the checks on the file give the
+/// server's reports.
+#[test]
+fn routes_far_apart_take_an_area_each() {
+    let Some((cluster, url)) = crate::routes_tests::one_model("far-apart", 300) else {
+        return;
+    };
+    let m = crate::routes_tests::model(&url, "CH");
+    // The two routes whose first towers of their own stand farthest apart.
+    let mut first: BTreeMap<&str, [f64; 3]> = BTreeMap::new();
+    for (routes, p) in m.structures.values() {
+        if let [r] = &routes[..] {
+            first.entry(r).or_insert(*p);
+        }
+    }
+    let apart = |a: &[f64; 3], b: &[f64; 3]| (a[0] - b[0]).hypot(a[1] - b[1]);
+    let (a, b) = (first.iter())
+        .flat_map(|a| first.iter().map(move |b| (a, b)))
+        .max_by(|x, y| apart(x.0.1, x.1.1).total_cmp(&apart(y.0.1, y.1.1)))
+        .map(|(a, b)| (a.0.to_string(), b.0.to_string()))
+        .unwrap();
+    let spec = WorkingSetSpec {
+        name: String::new(),
+        model: "CH".into(),
+        picks: [&a, &b].map(|r| Pick::Route { route: r.clone() }).into(),
+    };
+    let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
+    let admin = join(&server, "admin");
+    let (mut log, path) = (Vec::new(), cluster.scratch().join("far.ohl"));
+    export_via(&admin, &mut log, 1, &spec, &path).unwrap();
+    let file = Session::open(&path).unwrap();
+    let meta = file.offline_meta().unwrap().unwrap();
+    assert!(meta.areas.len() > 1 && meta.areas.contains(&meta.area));
+    let net = Network::connect(&url).unwrap();
+    let whole = Session::open_on(Box::new(net.store("CH").unwrap()), "CH").unwrap();
+    let line = whole.line();
+    let chords = |s: &ohl_line::Section| ohl_scope::bound::chords_of(s, |id| line.structure(id));
+    let mine: Vec<_> = (line.sections.iter())
+        .filter(|s| m.sections[&s.id].iter().any(|r| *r == a || *r == b))
+        .flat_map(chords)
+        .collect();
+    let held: std::collections::BTreeSet<&str> =
+        file.line().sections.iter().map(|s| &*s.id).collect();
+    let near = |s: &&ohl_line::Section| {
+        let of = chords(s);
+        (of.iter()).any(|c| {
+            (mine.iter())
+                .any(|o| ohl_scope::bound::segment_distance(c.a, c.b, o.a, o.b) <= meta.reach_m)
+        })
+    };
+    for s in line.sections.iter().filter(near) {
+        assert!(held.contains(&*s.id), "section {} is near", s.id);
+    }
+    // (One area around them all would take in more.)
+    let all = (meta.areas.iter()).fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |o, a| {
+        [
+            o[0].min(a[0]),
+            o[1].min(a[1]),
+            o[2].max(a[2]),
+            o[3].max(a[3]),
+        ]
+    });
+    let between = (line.sections.iter())
+        .filter(|s| !held.contains(&*s.id))
+        .filter(|s| {
+            let of = chords(s);
+            let inside =
+                |p: [f64; 2]| all[0] <= p[0] && p[0] <= all[2] && all[1] <= p[1] && p[1] <= all[3];
+            of.iter().all(|c| inside(c.a) && inside(c.b))
+        })
+        .count();
+    assert!(between > 0, "{} of {}", held.len(), line.sections.len());
+    drop(file);
+    let checks = [
+        ScopedCheck::Clearances {
+            case: "10 °C".into(),
+            rules: RULES.into(),
+        },
+        ScopedCheck::Fields {
+            case: "10 °C".into(),
+            distance: None,
+            amps: Some(500.0),
+            limit_ut: Some(1.0),
+        },
+        ScopedCheck::StructureLoads {
+            structures: Vec::new(),
+        },
+    ];
+    for (c, id) in checks.iter().zip(10..) {
+        let on_server = check(&admin, &mut log, id, &spec, c);
+        assert!(on_server.results > 0, "{on_server:?}");
+        let offline = crate::offline_checks::check_offline(&path, c).unwrap();
+        same_report(&on_server, &offline);
+        // (The towers of the country have no type: their use is not checked.)
+        let loads = matches!(c, ScopedCheck::StructureLoads { .. });
+        assert!(offline.all_checked() != loads, "{:?}", offline.notes);
+    }
+    // What a program that does not know `areas` reads: the field left out. It
+    // holds the largest area alone, and says that not all was checked.
+    {
+        use ohl_session::store::Store;
+        let key = ohl_session::offline::OFFLINE_KEY;
+        let store = ohl_session::store::sqlite::SqliteStore::open(&path).unwrap();
+        let mut record: serde_json::Value =
+            serde_json::from_str(&store.meta(key).unwrap().unwrap()).unwrap();
+        assert!(record.as_object_mut().unwrap().remove("areas").is_some());
+        store.set_meta(key, &record.to_string()).unwrap();
+    }
+    let older = Session::open(&path).unwrap().offline_meta().unwrap();
+    let of = meta.area;
+    let largest = ohl_core::grid::Bounds::new([of[0], of[1]], [of[2], of[3]]);
+    assert_eq!(older.unwrap().covers(), [largest]);
+    for c in &checks[..2] {
+        let offline = crate::offline_checks::check_offline(&path, c).unwrap();
+        assert!(!offline.all_checked(), "{}", offline.status);
+        assert!(offline.status.contains("NOT ALL CHECKED"));
+    }
+    drop(admin);
+    server.stop();
+}

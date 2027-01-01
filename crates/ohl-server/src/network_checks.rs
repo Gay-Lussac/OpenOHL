@@ -87,7 +87,7 @@ struct SnapModel {
 pub(super) struct Snapshot {
     grid: Grid,
     level: i8,
-    limit: Option<Bounds>,
+    limit: Vec<Bounds>,
     tiles: HashMap<TileKey, Vec<Placed>>,
     models: HashMap<String, SnapModel>,
     max_margin: f64,
@@ -219,7 +219,7 @@ struct SnapNet {
 
 impl SnapNet {
     fn objects_in(&mut self, area: &Bounds, kind: Kind) -> Vec<(String, String)> {
-        if self.clipped || self.snap.limit.is_some_and(|l| !l.contains(area)) {
+        if self.clipped || !ohl_scope::areas::covered(area, &self.snap.limit) {
             self.clipped = true;
             return Vec::new();
         }
@@ -433,14 +433,15 @@ impl NetHost {
         let (ws, extent) = self.check_working_set(client, &rights, spec)?;
         let several = self.on_several_routes(&ws, &check);
         let max_margin = self.network_max_margin();
-        let limit = extent.summary.bounds.map(|b| {
-            Bounds::new([b[0], b[1]], [b[2], b[3]]).grown(MAX_CHECK_REACH + 2.0 * max_margin)
-        });
+        let limit = (self.areas_of(&ws.model, &extent)).grown(MAX_CHECK_REACH + 3.0 * max_margin);
         // The tiles it may read, and the models with something there.
         let mut tiles = HashMap::new();
         let mut codes: BTreeSet<String> = BTreeSet::from([ws.model.clone()]);
-        if let Some(l) = &limit {
+        for l in &limit {
             for t in self.tiles_of(l) {
+                if tiles.contains_key(&t) {
+                    continue;
+                }
                 if let Some(s) = self.tiles.get(&t) {
                     let objects: Vec<Placed> = s
                         .objects

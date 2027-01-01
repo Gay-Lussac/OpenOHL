@@ -793,7 +793,7 @@ fn neighbours_near<'a>(
         .iter()
         .map(|r| r.reach_in_plan(voltages, &all, top))
         .fold(0.0, f64::max);
-    let Some(checked) = crate::offline_neighbours::sections_bounds(line, &input.sections) else {
+    let Some(checked) = crate::offline_neighbours::sections_areas(line, &input.sections) else {
         return (Vec::new(), reach);
     };
     let near = n.near(&checked, reach);
@@ -833,7 +833,7 @@ fn neighbours_near<'a>(
     }
     report.neighbours.push(n.stale_words());
     report.not_all_checked.extend(n.gaps());
-    if reach > n.meta.reach_m || !n.covers(&checked.grown(reach)) {
+    if reach > n.meta.reach_m || !n.covers(&checked, reach) {
         report.not_all_checked.push(format!(
             "NOT ALL CHECKED: the rules to other lines reach {reach:.0} m around the wires \
              checked, beyond what the export holds (other lines within {:.0} m of the working \

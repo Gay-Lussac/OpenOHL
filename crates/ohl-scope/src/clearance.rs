@@ -41,7 +41,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::bound::{SegmentGrid, SpanChord};
 use crate::{
-    Neighbour, NeighbourKind, Neighbourhood, PulledIn, Reach, WorkingSet, local_note, solve_wires,
+    Neighbour, NeighbourKind, Neighbourhood, PulledIn, Reach, WorkingSet, around_wires, local_note,
+    solve_wires,
 };
 
 /// A wire: its model, its section (`jumper:ID` for a jumper) and span.
@@ -590,9 +591,10 @@ fn clearances_under(
         for (_, w) in &own {
             grid.add_polyline(&w.points);
         }
-        let bounds = grid
-            .bounds()
-            .ok_or("the working set's wires have no place")?;
+        if grid.bounds().is_none() {
+            return Err("the working set's wires have no place".into());
+        }
+        let around = around_wires(net, ws, own.iter().map(|(_, w)| w));
         let own_pot = net.potentials(&ws.model);
         let top_own = ohl_clearance::checks::top_of(own.iter().map(|(_, w)| w));
         let margin = net.max_margin();
@@ -600,13 +602,14 @@ fn clearances_under(
         // The reach for the lines found in the area it reaches, again
         // until it holds (it only grows).
         let (candidates, chords) = loop {
-            let area = bounds.grown(r + 2.0 * margin);
             let mut by_model: BTreeMap<String, Vec<String>> = BTreeMap::new();
-            for (m, s) in net.sections_in(&area) {
-                if m == ws.model && ws_sections.contains(&s) {
-                    continue;
+            for area in around.grown(r + 2.0 * margin) {
+                for (m, s) in net.sections_in(&area) {
+                    if m == ws.model && ws_sections.contains(&s) {
+                        continue;
+                    }
+                    by_model.entry(m).or_default().push(s);
                 }
-                by_model.entry(m).or_default().push(s);
             }
             let mut other_pot: Vec<Option<Potential>> = Vec::new();
             let mut top = top_own;

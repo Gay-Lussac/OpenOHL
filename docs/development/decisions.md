@@ -29,6 +29,16 @@ Built, in active development (not approved yet). [Guide](../user-guide/working-s
 - **An ordinary edit** counts nothing. A count takes 5 ms for a route of 1 700 objects and 22 ms for the largest (3 950, 458 of them also on another route), on 12 000 structures with
   one route on a release of its own; nothing where no route has parameters or releases of its own.
 
+## 2026-12-31 (an offline working set of routes far apart)
+
+Built, in active development (not approved yet). [Guide](../user-guide/offline-working-set.md), [performance](performance.md#offline-working-sets-of-routes-far-apart-2026-12-31).
+No protocol or schema changes, no step of the project file's format: its record of an export has one field more.
+
+- **An area for each part of the country** the working set stands in (5 km squares), each grown by the reach, in place of one box around everything between them. One box
+  where the parts together are no smaller.
+- **The checks ask for the same areas**, on the server, on its worker and on the file: the same squares, so what a check asks for lies in what was exported. Same results.
+- **Older versions** of OHL-Design read the largest area alone, and say NOT ALL CHECKED beyond it.
+
 ## 2026-12-31 (checks of a route in one model of many)
 
 Built, in active development (not approved yet). [Guide](../user-guide/server.md#checks-with-their-neighbours-phase-10-in-active-development),

@@ -601,6 +601,7 @@ fn wire_clearances_check_all_four_pairs_of_two_still_shapes() {
             routes: Vec::new(),
             reach_m: 500.0,
             area: [-1e6, -1e6, 1e6, 1e6],
+            areas: Vec::new(),
             max_margin: 50.0,
             library_pins: Default::default(),
             left_out: Default::default(),

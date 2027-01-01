@@ -34,6 +34,7 @@
 //! conservative — tested on the synthetic country (its tests, `tests.rs`). What a
 //! check could not pull in makes it *not all checked*, never a pass.
 
+pub mod areas;
 pub mod bound;
 pub mod clearance;
 pub mod electric;
@@ -301,6 +302,33 @@ pub(crate) struct Solved {
     pub(crate) still: ohl_clearance::positions::StillShapes,
     /// Per section wanted: its suspension strings the wire lifts.
     pub(crate) lifted: BTreeMap<String, ohl_line::solve::LiftedStrings>,
+}
+
+/// The areas around the working set's `wires`, each with its section (a
+/// jumper's by itself).
+pub(crate) fn around_wires<'a>(
+    net: &mut dyn Neighbourhood,
+    ws: &WorkingSet,
+    wires: impl IntoIterator<Item = &'a ohl_clearance::Wire>,
+) -> areas::Areas {
+    let mut of: BTreeMap<&str, Bounds> = BTreeMap::new();
+    for w in wires {
+        if let Some(b) = Bounds::of_points(&w.points) {
+            let at = of.entry(&w.section).or_insert(b);
+            *at = at.union(&b);
+        }
+    }
+    let mut out = areas::Areas::default();
+    for (section, chords) in net.chords(&ws.model, &ws.sections) {
+        let spans = chords.iter().map(|c| Bounds::new(c.a, c.b));
+        if let Some(b) = spans.reduce(|a, b| a.union(&b)) {
+            out.take(&b, of.remove(&*section).as_ref());
+        }
+    }
+    for b in of.values() {
+        out.take(b, None);
+    }
+    out
 }
 
 /// Solves `part` in `case` and gives the wires of `sections` and of every

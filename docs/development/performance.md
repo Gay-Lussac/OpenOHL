@@ -7476,3 +7476,16 @@ differences below some 10 % say nothing.
 - **The first check after the start** takes 0.1 s more there: the line's index is made.
 
 Measured by a test made for it and not kept.
+
+## Offline working sets of routes far apart (2026-12-31)
+
+The same country and the ten largest routes, spread over it, exported as one offline working set (`measured_c4` in
+`crates/ohl-server/src/back_tests.rs`; measured again on 2027-01-01, twice each):
+
+| | One area around all | An area for each part of the country |
+|---|---|---|
+| Read-only objects | 82 325 | 16 062 |
+| Editable objects | 13 513 | 13 513 |
+| The file | 135 MB | 44 MB |
+| Time | 10.9–11.5 s | 3.7–4.0 s |
+| One route: read-only objects, file, time | 1 127, 3 MB, 0.2 s | 622, 2 MB, 0.2 s |

@@ -21,11 +21,12 @@
 //! them sends [`ServerMsg::CheckStale`] (naming only what the user may
 //! see).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
 
 use ohl_core::grid::Bounds;
+use ohl_scope::areas::{Areas, covered};
 use ohl_scope::{Cases, Neighbour, NeighbourKind, Neighbourhood, SpanChord, WorkingSet};
 use ohl_session::Kind;
 use ohl_session::rights::UserRights;
@@ -92,7 +93,7 @@ struct HostNet<'a> {
     /// asked beyond it reads nothing more, and the check is refused after
     /// (`clipped`) — a check's reach comes from what its client sent (the
     /// rules' distances, the field's distance).
-    limit: Option<Bounds>,
+    limit: Option<Vec<Bounds>>,
     clipped: bool,
 }
 
@@ -214,7 +215,7 @@ impl HostNet<'_> {
     fn objects_in(&mut self, area: &Bounds, kind: Kind) -> Vec<(String, String)> {
         // Beyond the limit: nothing more is read (the check is refused
         // after, its little work done on nothing).
-        if self.clipped || self.limit.is_some_and(|l| !l.contains(area)) {
+        if self.clipped || self.limit.as_ref().is_some_and(|l| !covered(area, l)) {
             self.clipped = true;
             return Vec::new();
         }
@@ -428,12 +429,11 @@ impl NetHost {
         check_parameters(&check)?;
         let (mut ws, extent) = self.check_working_set(client, rights, spec)?;
         let several = self.on_several_routes(&ws, &check);
+        let areas = self.areas_of(&ws.model, &extent);
         let raw = {
             let mut net = HostNet::new(self);
             let margin = net.max_margin();
-            net.limit = extent.summary.bounds.map(|b| {
-                Bounds::new([b[0], b[1]], [b[2], b[3]]).grown(MAX_CHECK_REACH + 2.0 * margin)
-            });
+            net.limit = Some(areas.grown(MAX_CHECK_REACH + 3.0 * margin));
             let shared =
                 |n: &mut HostNet<'_>, m: &str, s: &str| several.contains(s) || n.has_twin(m, s);
             let raw = crate::scoped_report::run(&mut net, &mut ws, &check, shared)?;
@@ -507,6 +507,28 @@ impl NetHost {
             structures: of(Kind::Structure),
         };
         Ok((ws, extent))
+    }
+
+    /// The areas `extent`, a working set of `model`, stands in: its
+    /// sections', its structures'.
+    pub(super) fn areas_of(&self, model: &str, extent: &Extent) -> Areas {
+        let Some(m) = self.models.get(model) else {
+            return Areas::default();
+        };
+        let line = m.session.line();
+        let of = |kind: Kind| -> HashSet<&str> {
+            (extent.wanted.iter().filter(|(k, _)| *k == kind))
+                .map(|(_, id)| id.as_str())
+                .collect()
+        };
+        let (sections, structures) = (of(Kind::Section), of(Kind::Structure));
+        Areas::of(
+            line,
+            (line.sections.iter()).filter(|s| sections.contains(s.id.as_str())),
+            (line.structures.iter())
+                .filter(|s| structures.contains(s.id.as_str()))
+                .map(|s| &s.position),
+        )
     }
 
     /// The structures of `ws` on several routes, for a check of loads.
@@ -630,13 +652,9 @@ impl NetHost {
             }
             _ => ohl_scope::reach::TWIN_TOLERANCE,
         };
-        let bounds = extent
-            .summary
-            .bounds
-            .map(|b| Bounds::new([b[0], b[1]], [b[2], b[3]]).grown(grow));
-        let tiles = bounds
-            .map(|b| self.tiles_of(&b).into_iter().collect())
-            .unwrap_or_default();
+        let tiles = (self.areas_of(&ws.model, extent).grown(grow).iter())
+            .flat_map(|b| self.tiles_of(b))
+            .collect();
         // A client keeps its last results watched (at most 32).
         let mine = self
             .scoped
