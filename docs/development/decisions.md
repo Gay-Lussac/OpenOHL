@@ -21,6 +21,10 @@ server and programs keep their form.
 - **OHL-Design** says *over the limit* for a field, not *below what is required*, shows as many digits as keep a value over the limit from reading as the limit, and says both where
   something is over and not every part was checked.
 - **Scripts:** `ohl network check-offline` with a largest value exactly at the limit now ends with 0 where it ended with 1.
+- **What a user may not see stays unnamed.** The notes on the limit name spans of the user's own route, or nothing. A text that speaks of a circuit, a system or a wire type
+  which only wires they may not see carry is replaced, also where those wires are another route of the same line. The parts left out of such neighbours are counted (*3 parts of
+  neighbours you may not see could not be read or solved*); NOT ALL CHECKED stays said. A note that names an own and a hidden circuit together is replaced whole.
+- **A clearance below the required one** is written in the network's results with as many digits as show it, as in the windows (*3.9996 (required 4.0000)*, before *4.00 (required 4.00)*).
 
 ## 2027-01-01 (a branch beside: its own poles, members and equipment)
 

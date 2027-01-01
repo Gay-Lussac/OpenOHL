@@ -248,8 +248,9 @@ the magnetic or the electric field check is judged as in the field windows
 - The notes say how many of the spans are over it, which, and by how much.
   The number of results over the limit counts points of the profiles.
 - OHL-Design's field windows solve the wires themselves: on the same file their
-  largest value was a few millionths off the check's (synthetic country), and
-  each is judged by its own. A limit exactly at the one can be over at the other.
+  largest value differs from the check's by a few millionths (synthetic
+  country). A limit that close to the value is judged by each on its own value:
+  it can hold in the one and be over in the other.
 - **NOT ON THE SAFE SIDE, said with every limit:** a span is compared only at
   the points of its one profile. Elsewhere in the span the field can be larger.
   Safe: profiles, cuts and points at other places too (the field windows, `ohl
@@ -398,7 +399,11 @@ network. Its report says only what the rights allow: a neighbour the user
 may not see is never named nor placed — "a hidden object of another line
 is within 3.41 m", "check result limited by an object you may not see" on
 the user's own span, without the point on it — and is counted in what was
-pulled in. Its texts naming one are replaced. A change of a neighbour
+pulled in. Its texts naming one, or a circuit, system or wire type that
+only wires they may not see carry, are replaced; what could not be read or
+solved of such neighbours is counted ("3 parts of neighbours you may not
+see could not be read or solved"), and the result stays NOT ALL CHECKED.
+A change of a neighbour
 makes the result stale; the notice names it only when the user may see
 it.
 

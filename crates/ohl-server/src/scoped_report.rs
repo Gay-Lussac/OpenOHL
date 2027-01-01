@@ -61,6 +61,21 @@ pub(crate) trait Viewer {
     /// check read it ([`crate::web::wires_left_out`]); none where it was
     /// not read.
     fn wires_left_out(&self, model: &str) -> Vec<String>;
+    /// The names (circuit, system, wire type) that only sections the reader
+    /// may not see carry, of those `pulled` in beside `ws`: no object's id, so
+    /// not found by [`Viewer::names_hidden`].
+    fn unseen_names(&mut self, _ws: &WorkingSet, _pulled: &PulledIn) -> BTreeSet<String> {
+        BTreeSet::new()
+    }
+}
+
+/// Whether `text` speaks of a circuit, a voltage or a wire type and names one
+/// of `names`. (A name can be a mere number: not looked for elsewhere.)
+fn names_circuit(text: &str, names: &BTreeSet<String>) -> bool {
+    ["circuit", "voltage", "wire type"]
+        .iter()
+        .any(|w| text.contains(w))
+        && names.iter().any(|n| ohl_session::rights::names_id(text, n))
 }
 
 /// What is told of a note that names something the reader may not see,
@@ -414,35 +429,39 @@ pub(crate) fn report(
         Raw::Electric(r) => r.limit_notes.clone(),
         Raw::Clearances(_) | Raw::Loads(_) => Vec::new(),
     };
-    // Texts naming what the reader may not see: replaced.
-    let not_all: Vec<String> = not_all
-        .into_iter()
-        .map(|t| crate::packager::told(&t))
-        .map(|t| {
-            if v.names_hidden(&t) {
-                // (One that makes the result unsafe is told as that.)
-                (t.contains("NOT ON THE SAFE SIDE")
-                    .then(|| of_hidden(&t))
-                    .flatten())
-                .unwrap_or_else(|| {
-                    "a neighbour you may not see could not be read or solved: not all checked"
-                        .to_owned()
-                })
-            } else {
-                t
-            }
-        })
-        .collect();
-    let mut notes: Vec<String> = notes
+    // Texts naming what the reader may not see: counted, not named.
+    let names = v.unseen_names(ws, pulled);
+    let hides = |v: &dyn Viewer, t: &str| v.names_hidden(t) || names_circuit(t, &names);
+    let mut unseen: BTreeSet<String> = BTreeSet::new();
+    let mut not_all: Vec<String> = not_all
         .into_iter()
         .map(|t| crate::packager::told(&t))
         .filter_map(|t| {
-            if v.names_hidden(&t) {
-                of_hidden(&t)
-            } else {
-                Some(t)
+            if !hides(v, &t) {
+                return Some(t);
             }
+            // (One that makes the result unsafe is told as that.)
+            if t.contains("NOT ON THE SAFE SIDE") {
+                return of_hidden(&t);
+            }
+            unseen.insert(t);
+            None
         })
+        .collect();
+    not_all.extend(match unseen.len() {
+        0 => None,
+        1 => Some(
+            "a neighbour you may not see could not be read or solved: not all checked".to_owned(),
+        ),
+        n => Some(format!(
+            "{n} parts of neighbours you may not see could not be read or solved (not named): not \
+             all checked"
+        )),
+    });
+    let mut notes: Vec<String> = notes
+        .into_iter()
+        .map(|t| crate::packager::told(&t))
+        .filter_map(|t| if hides(v, &t) { of_hidden(&t) } else { Some(t) })
         .collect();
     notes.dedup();
     // The wire types left out of the lines' wire libraries, under the
@@ -457,7 +476,6 @@ pub(crate) fn report(
         notes.extend(said.filter(|n| !v.names_hidden(n)));
     }
     notes.splice(0..0, of_limit);
-    let mut not_all = not_all;
     not_all.dedup();
     ScopedReport {
         check: name.to_owned(),
@@ -667,14 +685,17 @@ impl ScopedReport {
         }
     }
 
-    /// The value of `f`, one of its findings, with what is required: a field
-    /// over its limit with as many digits as show it.
+    /// The value of `f`, one of its findings, with what is required: one not
+    /// kept with as many digits as show it.
     pub fn value_words(&self, f: &Finding) -> String {
         match f.required {
             Some(l) if self.largest() => {
                 format!("{} (limit {l})", shown(f.value, Some(l), 2))
             }
-            Some(q) => format!("{:.2} (required {q:.2})", f.value),
+            Some(q) => {
+                let d = ohl_clearance::written::decimals(f.value, q, 2);
+                format!("{:.d$} (required {q:.d$})", f.value)
+            }
             None => format!("{:.2}", f.value),
         }
     }
@@ -782,5 +803,7 @@ mod tests {
                 "3.20 (required 4.00)".into()
             )
         );
+        let near = report("clearances", 3.9996, Some(4.0), 1);
+        assert_eq!(said(&near).2, "3.9996 (required 4.0000)");
     }
 }

@@ -790,4 +790,63 @@ impl crate::scoped_report::Viewer for HostViewer<'_> {
             .map(|l| crate::web::wires_left_out(l))
             .unwrap_or_default()
     }
+
+    fn unseen_names(&mut self, ws: &WorkingSet, pulled: &ohl_scope::PulledIn) -> BTreeSet<String> {
+        if self.rights.sees_everything() {
+            return BTreeSet::new();
+        }
+        // The sections beside the working set, by line: may they be seen?
+        let mut by_line: BTreeMap<String, BTreeMap<String, bool>> = BTreeMap::new();
+        let own = by_line.entry(ws.model.clone()).or_default();
+        own.extend(ws.sections.iter().map(|s| (s.clone(), true)));
+        for n in &pulled.read {
+            if matches!(n.kind, ohl_scope::NeighbourKind::Section) {
+                let seen = self.see(n);
+                let of = by_line.entry(n.model.clone()).or_default();
+                of.entry(n.id.clone()).or_insert(seen);
+            }
+        }
+        let carried = |s: &ohl_line::Section| {
+            [s.circuit_name.clone(), s.cable.clone()]
+                .into_iter()
+                .chain(s.system.clone())
+                .filter(|n| !n.is_empty())
+        };
+        let (mut seen, mut unseen) = (BTreeSet::new(), BTreeSet::new());
+        for (model, sections) in &by_line {
+            let Some(m) = self.host.models.get(model) else {
+                continue;
+            };
+            for s in &m.session.line().sections {
+                match sections.get(&s.id) {
+                    Some(true) => seen.extend(carried(s)),
+                    Some(false) => unseen.extend(carried(s)),
+                    None => {}
+                }
+            }
+        }
+        unseen.retain(|n| !seen.contains(n));
+        // One that a section the reader sees elsewhere on these lines carries
+        // is known to them.
+        for model in by_line.keys() {
+            if unseen.is_empty() || !self.rights.sees_some_of_line(model) {
+                continue;
+            }
+            let Some(m) = self.host.models.get(model) else {
+                continue;
+            };
+            let named: Vec<(String, Vec<String>)> = (m.session.line().sections.iter())
+                .map(|s| (s.id.clone(), carried(s).collect::<Vec<_>>()))
+                .filter(|(_, names)| names.iter().any(|n| unseen.contains(n)))
+                .collect();
+            for (id, names) in named {
+                if names.iter().any(|n| unseen.contains(n))
+                    && (self.host).visible(self.rights, model, Kind::Section, &id)
+                {
+                    unseen.retain(|n| !names.contains(n));
+                }
+            }
+        }
+        unseen
+    }
 }

@@ -19,7 +19,7 @@ use ohl_session::working_set::{Pick, WorkingSetSpec};
 use ohl_store_pg::Network;
 
 use crate::client::{NetJoin, join_network};
-use crate::network_tests::{add_user, local, moved, net_options, test_network};
+use crate::network_tests::{add_user, local, moved, net_options, test_network, test_network_of};
 use crate::rights_tests::{hidden_for, no_leak, pump, pump_for};
 use crate::server::Server;
 use crate::{ClientMsg, ScopedCheck, ScopedReport, ServerMsg};
@@ -555,6 +555,174 @@ fn a_shared_tower_is_checked_as_each_line_has_it() {
         ];
         let said = |n: &String| n.contains(told[usize::from(k == 1)]);
         assert!(r.not_all_checked.iter().any(said), "{r:?}");
+    }
+}
+
+/// **A hidden neighbour's wire that does not solve is counted, never named**
+/// (2026-12-31): a user of one route beside another line, and beside another
+/// route of the same line, two of whose wires are of a type the library does
+/// not hold. NOT ALL CHECKED stays said, in the field's limit too; no id, no
+/// circuit, no system and no wire type of the neighbour reaches them.
+#[test]
+fn a_hidden_neighbours_missing_wire_is_counted_not_named() {
+    const WIRE: &str = "hidden-wire-7";
+    const CIRCUIT: &str = "Hidden circuit 7";
+    for one_line in [false, true] {
+        let name = ["hiddenwire", "hiddenroute"][usize::from(one_line)];
+        let Some(t) = test_network_of(name, 150, one_line) else {
+            return;
+        };
+        let open = |code: &str| {
+            let net = Network::connect(&t.url).unwrap();
+            ohl_session::Session::open_on(Box::new(net.store(code).unwrap()), code).unwrap()
+        };
+        let (code, other, at, route) = match one_line {
+            false => {
+                let (code, route, other, _, at) = shared(&t.url, &t.codes);
+                (code, other, at, route)
+            }
+            // A tower that wires of two routes hang on.
+            true => {
+                let code = t.codes[0].clone();
+                let mut s = open(&code);
+                let line = s.line().clone();
+                let keys: Vec<_> = (line.structures.iter())
+                    .map(|x| (ohl_session::Kind::Structure, x.id.clone()))
+                    .collect();
+                let routes = s.object_routes(&keys);
+                let k = routes.iter().position(|r| r.len() > 1).expect("shared");
+                let route = routes[k].iter().next().unwrap().clone();
+                (code.clone(), code, line.structures[k].position, route)
+            }
+        };
+        // The neighbour's wires nearest the tower, two of them broken.
+        let mut s = open(&other);
+        let line = s.line().clone();
+        let keys: Vec<_> = (line.sections.iter())
+            .map(|x| (ohl_session::Kind::Section, x.id.clone()))
+            .collect();
+        let hidden_too = |r: &std::collections::BTreeSet<String>| !one_line || !r.contains(&route);
+        let on_routes = s.object_routes(&keys);
+        // (A system of a section on pat's route is theirs to see.)
+        let known: std::collections::BTreeSet<String> = (on_routes.iter().zip(&line.sections))
+            .filter(|(r, _)| !hidden_too(r))
+            .filter_map(|(_, x)| x.system.clone())
+            .collect();
+        let mut near: Vec<(f64, usize)> = (on_routes.iter().enumerate())
+            .filter(|(k, r)| hidden_too(r) && line.sections[*k].system.is_some())
+            .map(|(k, _)| {
+                let far = |p: &ohl_line::SectionPoint| {
+                    let q = line.structure(&p.structure).unwrap().position;
+                    (q[0] - at[0]).hypot(q[1] - at[1])
+                };
+                let points = line.sections[k].points.iter();
+                (points.map(far).fold(f64::INFINITY, f64::min), k)
+            })
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut broken = Vec::new();
+        let mut systems = std::collections::BTreeSet::new();
+        for (_, k) in &near[..2] {
+            let mut x = line.sections[*k].clone();
+            (x.cable, x.circuit_name) = (WIRE.into(), CIRCUIT.into());
+            systems.extend(x.system.clone().filter(|y| !known.contains(y)));
+            broken.push(x.id.clone());
+            let put = ohl_session::Command::Put {
+                kind: ohl_session::Kind::Section,
+                id: x.id.clone(),
+                value: serde_json::to_value(&x).unwrap(),
+                ord: None,
+            };
+            s.apply("admin", put).unwrap();
+        }
+        drop(s);
+        let on_route = Scope {
+            route: Some(route.clone()),
+            ..Scope::default()
+        };
+        add_user(
+            &Network::connect(&t.url).unwrap(),
+            "pat",
+            "designer",
+            on_route,
+        );
+        let hidden = hidden_for(&t, "pat");
+        let server = Server::start_network(local("abcd2345"), net_options(&t.url)).unwrap();
+        let join = |who: &str| {
+            let inv = server.invitation_for(who);
+            join_network(&inv, who, &NetJoin::default(), &mut |_| {}).unwrap()
+        };
+        let (admin, pat) = (join("admin"), join("pat"));
+        let spec = WorkingSetSpec {
+            name: String::new(),
+            model: code.clone(),
+            picks: vec![Pick::Route {
+                route: route.clone(),
+            }],
+        };
+        let magnetic = |amps| ScopedCheck::Fields {
+            case: "10 °C".into(),
+            distance: None,
+            amps,
+            limit_ut: Some(1000.0),
+        };
+        let checks = [
+            magnetic(None),
+            magnetic(Some(500.0)),
+            ScopedCheck::ElectricField {
+                case: "10 °C".into(),
+                distance: None,
+                limit_kv_m: Some(1000.0),
+            },
+            ScopedCheck::Clearances {
+                case: "10 °C".into(),
+                rules: RULES.into(),
+            },
+        ];
+        let (mut log, mut pat_log) = (Vec::new(), Vec::new());
+        for (k, check) in checks.iter().enumerate() {
+            let what = format!("{name}, {k}: {}", check.name());
+            let id = 1 + k as u64;
+            let all = ask(&admin, &mut log, id, &spec, check.clone()).unwrap();
+            let mine = ask(&pat, &mut pat_log, id, &spec, check.clone()).unwrap();
+            // The admin is told which.
+            let named = (all.not_all_checked.iter())
+                .filter(|n| broken.iter().any(|b| n.contains(b.as_str())))
+                .count();
+            assert!(named >= 2, "{what}: {:?}", all.not_all_checked);
+            // Pat how many, and that not everything was checked.
+            for r in [&all, &mine] {
+                assert_eq!(r.status, "NOT ALL CHECKED", "{what}");
+            }
+            let n = (all.not_all_checked.len()) - (mine.not_all_checked.len() - 1);
+            let counted = format!("{n} parts of neighbours you may not see could not be read");
+            assert!(
+                n >= named && mine.not_all_checked.iter().any(|x| x.starts_with(&counted)),
+                "{what}: {n}, {:?}",
+                mine.not_all_checked
+            );
+            if check.name() != "clearances" {
+                let open = "NOT ALL CHECKED: not every place asked was compared with the limit";
+                for r in [&all, &mine] {
+                    assert!(r.notes.iter().any(|n| n.starts_with(open)), "{:?}", r.notes);
+                }
+            }
+            let text = serde_json::to_string(&mine).unwrap();
+            let names = [WIRE, CIRCUIT]
+                .into_iter()
+                .chain(broken.iter().map(String::as_str));
+            for hidden in names {
+                assert!(!text.contains(hidden), "{what}: {hidden} in {text}");
+            }
+            // (A section's id may begin with its system's.)
+            for y in &systems {
+                let named = ohl_session::rights::names_id(&text, y);
+                assert!(!named, "{what}: system {y} in {text}");
+            }
+        }
+        no_leak(&pat_log, &hidden, &hidden, name);
+        drop((admin, pat));
+        server.stop();
     }
 }
 
