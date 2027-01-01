@@ -16,6 +16,8 @@
 //! # OHL_BENCH_ROUTE=ID         the one (default: the one of middle size)
 //! # OHL_BENCH_SETS=N          the routes take N parameter sets in turn, the
 //! #                            strings' stiffness of each another (default 1)
+//! # OHL_BENCH_BODIES=1        INVENTED bodies and volumes on the strings: the
+//! #                            internal clearances of a country have none
 //! # OHL_BENCH_CLOUD=NAME      the point cloud read, of several
 //! # OHL_BENCH_RUNS=start      the starts alone, how long each holds the
 //! #                            window: right after a change of the line, again
@@ -87,6 +89,44 @@ fn middle_route(m: &Model) -> String {
     n[n.len() / 2].1.clone()
 }
 
+/// An INVENTED body for every structure type of the line (the members of the
+/// tutorial's pylon) and INVENTED volumes on every string: what the internal
+/// clearances measure between.
+fn invented_bodies(m: &mut Model) {
+    let examples = crate::tests::root().join("examples");
+    let pylon =
+        std::fs::read_to_string(examples.join("tutorial-structures/tutorial-pylon.ohls")).unwrap();
+    let insulators = examples.join("synthetic-line/Insulators");
+    let insulators = ohl_structures::InsulatorLibrary::load_dir(&insulators).unwrap();
+    let volumes = insulators
+        .get("invented-i-volumes")
+        .unwrap()
+        .volumes
+        .shapes
+        .clone();
+    let dir = std::env::temp_dir().join(format!("ohl-bench-bodies-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut types = std::collections::BTreeSet::new();
+    for s in &mut m.line.structures {
+        types.insert(s.structure_type.get_or_insert("bench".into()).clone());
+        s.extension = None;
+        s.legs.clear();
+        for x in &mut s.strings {
+            x.shapes.clone_from(&volumes);
+        }
+    }
+    for (k, id) in types.iter().enumerate() {
+        let text = pylon.replacen("id = \"tutorial-pylon\"", &format!("id = {id:?}"), 1);
+        std::fs::write(dir.join(format!("{k}.ohls")), text).unwrap();
+    }
+    let made = ohl_structures::StructureLibrary::load_dir(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    m.bodies = std::sync::Arc::new(ohl_structures_fe::drawn::Bodies::load(
+        &made,
+        &Default::default(),
+    ));
+}
+
 /// The Vegetation window with an invented 8 m in case `case`.
 fn vegetation(case: usize) -> crate::vegetation::VegetationWindow {
     let mut w = crate::vegetation::VegetationWindow::default();
@@ -129,6 +169,9 @@ fn country_checks_benchmark() {
     m.set_check_plugins(vec![
         crate::tests::root().join("plugins/tests/check-distance"),
     ]);
+    if var("OHL_BENCH_BODIES").is_some() {
+        invented_bodies(&mut m);
+    }
     let sets: usize = var("OHL_BENCH_SETS").map_or(1, |n| n.parse().unwrap());
     if sets > 1 {
         let own = m.line.parameters();
@@ -274,9 +317,13 @@ fn country_checks_benchmark() {
                 ..ohl_clearance::internal::InternalRule::blank("invented")
             }]);
         timed!(w, m, |r| format!(
-            "{} rows, {} structures not checked",
+            "{} rows, {} structures not checked{}",
             r.report.rows.len(),
-            r.report.not_checked.len()
+            r.report.not_checked.len(),
+            match r.report.rows.is_empty() {
+                true => format!(": {}", r.report.notes.join(" | ")),
+                false => String::new(),
+            }
         ))
     });
     // The distance between conductors by the test plugin (an invented fixed
