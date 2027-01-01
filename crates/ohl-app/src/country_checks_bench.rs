@@ -449,12 +449,18 @@ fn country_checks_benchmark() {
 }
 
 /// A check of [`country_checks_window_benchmark`]: set up, started as Run starts
-/// it, and whether its result is there.
+/// it, and its result once it is there: that it has one, or why not.
 struct CheckRun {
     name: &'static str,
     open: fn(&mut crate::app::Ready),
     start: fn(&mut crate::app::Ready, &egui::Context),
-    done: fn(&mut crate::app::Ready) -> bool,
+    done: fn(&mut crate::app::Ready) -> Option<Result<(), String>>,
+}
+
+/// What [`CheckRun::done`] gives for a result `of` a window, `running` still.
+fn ended<T>(of: Option<&Result<T, String>>, running: bool) -> Option<Result<(), String>> {
+    of.filter(|_| !running)
+        .map(|r| r.as_ref().map(|_| ()).map_err(Clone::clone))
 }
 
 /// The ground rule of the benchmark: an invented 12 m (not a
@@ -478,13 +484,13 @@ const CHECK_RUNS: &[CheckRun] = &[
             }];
         },
         start: |r, ctx| r.wire_tensions.start(&r.model, ctx),
-        done: |r| r.wire_tensions.job.result.is_some(),
+        done: |r| ended(r.wire_tensions.job.result.as_ref(), false),
     },
     CheckRun {
         name: "string checks",
         open: |r| r.string_checks.show(&r.model),
         start: |r, ctx| r.string_checks.start(&r.model, ctx),
-        done: |r| r.string_checks.job.result.is_some(),
+        done: |r| ended(r.string_checks.job.result.as_ref(), false),
     },
     CheckRun {
         name: "internal clearances",
@@ -496,7 +502,7 @@ const CHECK_RUNS: &[CheckRun] = &[
             }];
         },
         start: |r, ctx| r.internal_clearances.start(&r.model, ctx),
-        done: |r| r.internal_clearances.job.result.is_some(),
+        done: |r| ended(r.internal_clearances.job.result.as_ref(), false),
     },
     CheckRun {
         name: "wire clearances",
@@ -508,7 +514,7 @@ const CHECK_RUNS: &[CheckRun] = &[
             .rules));
         },
         start: |r, ctx| crate::app::start_clearance_check(ctx, r),
-        done: |r| r.clearances.report.is_some() && !r.clearances.running(),
+        done: |r| ended(r.clearances.report.as_ref(), r.clearances.running()),
     },
     CheckRun {
         name: "vertical clearances",
@@ -517,7 +523,10 @@ const CHECK_RUNS: &[CheckRun] = &[
             r.vertical_clearances.rules = bench_rules(r);
         },
         start: |r, ctx| r.vertical_clearances.start(&mut r.model, ctx),
-        done: |r| matches!(r.vertical_clearances.result(), (Some(_), false)),
+        done: |r| {
+            let (of, running) = r.vertical_clearances.result();
+            ended(of, running)
+        },
     },
     CheckRun {
         name: "radial clearances",
@@ -526,13 +535,19 @@ const CHECK_RUNS: &[CheckRun] = &[
             r.radial_clearances.rules = bench_rules(r);
         },
         start: |r, ctx| r.radial_clearances.start(&mut r.model, ctx),
-        done: |r| matches!(r.radial_clearances.result(), (Some(_), false)),
+        done: |r| {
+            let (of, running) = r.radial_clearances.result();
+            ended(of, running)
+        },
     },
     CheckRun {
         name: "danger trees",
         open: |r| r.vegetation.show(0),
         start: |r, ctx| r.vegetation.start(&r.model, ctx),
-        done: |r| matches!(r.vegetation.result(), (Some(_), false)),
+        done: |r| {
+            let (of, running) = r.vegetation.result();
+            ended(of, running)
+        },
     },
     CheckRun {
         name: "temperature limits",
@@ -549,7 +564,7 @@ const CHECK_RUNS: &[CheckRun] = &[
             }
             r.thermal.start(&r.model, rules, ctx);
         },
-        done: |r| r.thermal.limits.is_some() && !r.thermal.running(),
+        done: |r| ended(r.thermal.limits.as_ref(), r.thermal.running()),
     },
 ];
 
@@ -700,14 +715,23 @@ fn country_checks_window_benchmark() {
         let mut phases = crate::perf::take();
         phases.sort_by_key(|p| std::cmp::Reverse(p.1));
         let mut worst = 0f64;
-        while !(c.done)(h.state_mut().ready().unwrap()) && at.elapsed().as_secs() < 1_800 {
+        let end = loop {
+            let end = (c.done)(h.state_mut().ready().unwrap());
+            if end.is_some() || at.elapsed().as_secs() >= 1_800 {
+                break end;
+            }
             let one = Instant::now();
             h.step();
             worst = worst.max(one.elapsed().as_secs_f64() * 1e3);
             std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        };
+        let end = match end {
+            Some(Ok(())) => "result".to_owned(),
+            Some(Err(e)) => format!("NO RESULT ({e})"),
+            None => "NO RESULT (stopped)".to_owned(),
+        };
         println!(
-            "  {}: at {:.0} s started in {started:.0} ms ({}), result after {:.2} s, the slowest frame \
+            "  {}: at {:.0} s started in {started:.0} ms ({}), {end} after {:.2} s, the slowest frame \
              meanwhile {worst:.0} ms; the ground's pieces {before:?} before, {:?} after; memory \
              {:.0} MB; load {}",
             c.name,
