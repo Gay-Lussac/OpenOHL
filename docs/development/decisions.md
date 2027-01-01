@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the zones, the danger trees and the safety volumes under every parameter set)
+
+Built, in active development (not approved yet). [Theory](../theory/route-parameters.md#the-zones-the-trees-and-the-safety-volumes-under-every-set).
+
+- **What was wrong:** of a section on two routes the vertical and radial clearances, the danger trees, the safety volumes and the right of way took the wires under the first route's
+  parameters alone. Said as not on the safe side (by the isoclearance lines not at all). On the example line with two sets a span came up to 4.4 m nearer than shown.
+- **Now** every set's wires are checked, each in every weather case and wind position with a swing band of its own, the jumpers in every combination of the sets at their ends and the
+  unbalanced ice of a span alone. The worst is kept, and its weather case names its parameters, in the windows, on the command line, in the reports and the CSV files.
+- **The union of the sets' positions, not a hull around them:** no point is found that no wire comes near, and none is missed. A point is read and counted once.
+- **A finding clicked** draws the wire as it was found, under those parameters.
+- **Left out, and said:** two sections joined by an assembly, a spacer or a jumper, each under its own route's set at the same time; more than 64 combinations of jumpers solved
+  together; what does not solve under a set (NOT CHECKED).
+- **Still under one set, each saying so:** ice shedding, galloping, the distance between conductors, the lightning protection, the wires' heights, the departure angles, the wind and
+  weight spans.
+- **The CSV** of `ohl zones` and `ohl clearance row` has one column more, `parameters`, on a line whose routes have parameters of their own (the last one; of `row` before its `status`). Every other line's files are as before.
+- A line of one set has the same results to the last bit, and takes the same time.
+
 ## 2027-01-01 (lightning shielding: a phase on long strings is looked at at its clamp)
 
 Built, in active development (not approved yet). [Theory](../theory/lightning-shielding.md#cross-sections), [guide](../user-guide/lightning-shielding.md#3-cross-sections-square-to-the-span). No file format changes.

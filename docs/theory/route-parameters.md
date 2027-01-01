@@ -593,10 +593,15 @@ modelled for), the envelope may miss the mixed state.
 - **The internal clearances** (since 2027-01-01; before, each section under its
   first route's set alone, said as not on the safe side): under each set, the
   worst kept ([below](#the-internal-clearances-under-every-set)).
-- **Every other result** (the drawn wires, the tables, the profile,
-  the clearance zones
-  and the vegetation) takes each section's governing
-  set's solve. A check says so, **NOT ON THE SAFE SIDE**, with the sections
+- **The vertical and radial clearances, the danger trees, the safety volumes,
+  the isoclearance lines and the right of way** (since 2027-01-01; before, each
+  section under its first route's set alone, said as not on the safe side, but
+  for the isoclearance lines, which did not say it):
+  under each set, the worst kept ([below](#the-zones-the-trees-and-the-safety-volumes-under-every-set)).
+- **Every other result** (the drawn wires, the tables, the profile; ice shedding,
+  galloping, the distance between conductors, the lightning protection, the
+  heights of the wires, the departure angles, the wind and weight spans) takes each
+  section's governing set's solve. A check says so, **NOT ON THE SAFE SIDE**, with the sections
   it concerns: *what is left out:* the other sets of their routes; *why it
   can be unsafe:* the check can fail under one of them; *what makes it
   safe:* the same parameters on the routes sharing the section.
@@ -689,6 +694,61 @@ with 5.3 kN under the first and 7.5 kN under the second; the command line
 gave 5.3 kN. Until 2026-12-25 no front end checked two wires each under a set
 of its own (said in the results of 2026-12-24 only). Results of lines whose sections are on routes of different
 parameters have to be made again there; every other line keeps its results.
+
+### The zones, the trees and the safety volumes under every set
+
+*Built 2027-01-01, in active development, not approved yet
+(`ohl_clearance::pass`, `ohl_clearance::zone_run`, `ohl_clearance::positions`).*
+
+These look at one wire at a time, against what does not move: the ground, the
+points of a scan, a tree, the edge of the right of way. So how near a wire comes depends on the set
+it is under and on nothing else. Write \( P_s \) for the sets the own routes of
+section \( s \) give and \( W_p \) for the places of its wire under set \( p \) in every
+weather case and wind position, its swing bands among them. The check takes the
+**union**
+
+\[ W = \bigcup_{p \in P_s} W_p, \qquad d(x) = \min_{p \in P_s} d(x, W_p) \]
+
+and a point \( x \) is too near if it is for one of them.
+
+- **The union itself, not a hull around it.** Every set's wire is a position of
+  its own beside those as drawn, with a swing band of its own (between its
+  own blowouts, at its own pressure levels). Nothing is made wider, so no
+  point is found that no set's wire comes near; none is missed, as every set's
+  positions are there. This is on the safe side: the wires as drawn are among
+  them.
+- **A point is counted once**, and read once from the scan, however many sets'
+  wires it is too near to.
+- **Of each span and rule the worst is kept** and named with its set: "high wind,
+  300 of 600 Pa from the left, under route B's parameters". Of a tree the
+  same: the grow-in and the fall-in each name theirs.
+- **Jumpers** hang in every combination of the sets of the sections at their ends,
+  as for the [internal clearances](#the-internal-clearances-under-every-set): at most
+  64 per weather case of those solved together, said beyond (**NOT ALL CHECKED**).
+- **Unbalanced ice** (the danger trees): the span alone under each of its sets.
+- **A safety volume** is one mesh around every position of every set.
+- **The right of way** (`ohl clearance row`): of each side the largest swing of
+  the sets is kept; the set named is that of the side that reaches farther over its
+  edge.
+- A section or a jumper that cannot be solved under a set is **NOT CHECKED**, with
+  the set and why.
+
+*How much it was:* the example line with both routes on every tower, the one
+route with the cross-flow law for a wind at an angle and the other with the
+projected area and strings a thousand times softer, 900 Pa from 45°. The nearest point of a span
+was up to 4.4 m farther away than under the other set (vertical and radial), and a wire swung up
+to 3.4 m further out than shown.
+
+> **NOT ON THE SAFE SIDE** (where a section is joined to another one by an
+> assembly, a spacer or a jumper, and the two can be under different sets) —
+> *what is left out:* the two each under its own route's set at the same time:
+> each solve has both under one; *why it can be unsafe:* what joins them then
+> weighs or moves otherwise and a wire can hang or swing nearer than in any of the solves;
+> *what makes it safe:* the same parameters on the routes that meet.
+
+**Time.** A line of one set is checked as before, with the same results to the last
+bit. Each further set costs the solve of its sections, and the check looks at the more
+positions.
 
 ### The internal clearances under every set
 

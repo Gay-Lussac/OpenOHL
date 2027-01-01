@@ -106,6 +106,7 @@ mod levels;
 pub mod lightning;
 pub mod not_checked;
 pub mod parameter_sets;
+mod pass;
 pub mod phase_distance;
 mod point_blocks;
 pub mod positions;

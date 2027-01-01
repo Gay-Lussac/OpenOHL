@@ -48,6 +48,7 @@ use crate::checks::{
     wires_of,
 };
 use crate::not_checked::{NotChecked, SpanWithout, Why};
+use crate::pass::Pass;
 use crate::rules::{
     CheckScope, CircuitFilter, DEFAULT_SEARCH_MARGIN, PairVoltage, Requirement, Rule, RuleSet,
     Target, WindSides, WindSteps, Wires, default_band,
@@ -533,12 +534,13 @@ fn ground_of<'a>(
 pub type OtherStill = (String, Vec<[f64; 3]>, f64);
 
 /// The line solves of a run: per line solve, one result per section.
-type LineSolves = Mutex<Vec<Option<Vec<Result<SectionShape, String>>>>>;
+type LineSolves = Mutex<Vec<Option<Vec<Option<Result<SectionShape, String>>>>>>;
 
-/// One state solved: one result per section, then per jumper.
+/// One state solved: one result per section, then per jumper (None: not of
+/// what is solved, [`Pass`]).
 type StateSolve = (
-    Vec<Result<SectionShape, String>>,
-    Vec<Result<JumperShape, String>>,
+    Vec<Option<Result<SectionShape, String>>>,
+    Vec<Option<Result<JumperShape, String>>>,
 );
 
 /// One position of the wires: a weather case with its wind at one
@@ -867,6 +869,19 @@ pub fn solve_states(
         part.jumpers = jumpers;
         &part
     };
+    solve_pass(&Pass::drawn(line), library, states, jumpers, budget, done)
+}
+
+/// [`solve_states`] of the wires of `pass`.
+pub(crate) fn solve_pass(
+    pass: &Pass<'_>,
+    library: &ohl_cables::Library,
+    states: &[WindState],
+    jumpers: bool,
+    budget: &Budget,
+    done: &AtomicUsize,
+) -> Result<Solved, String> {
+    let line = pass.line();
     let run = budget.start();
     // Each distinct solve once (2026-11-16): states of cases differing by
     // their name alone — the steps of cases differing by their pressure
@@ -936,14 +951,12 @@ pub fn solve_states(
     let sections_of: LineSolves = Mutex::new(vec![None; lines.len()]);
     spread(lines.len(), &|k| {
         let state = &states[lines[k]];
-        let solved = ohl_line::solve::solve_line_memo(line, library, &state.case, &fe);
-        let solved = crate::implausible::real_sections(line, library, &state.case, solved);
+        let solved = pass.sections(library, &state.case, &fe);
         sections_of.lock().expect("not poisoned")[k] = Some(solved);
     });
     let sections_of = sections_of.into_inner().expect("not poisoned");
     // The jumpers of each distinct solve on its line solve's sections, each
     // under its route's parameters (2026-12-29; before, the line's own).
-    let drawn = ohl_loads::jumper_sets::Drawn::of(line);
     let (_, threads) = crate::positions::shares(unique.len());
     let results: Mutex<Vec<Option<StateSolve>>> = Mutex::new(vec![None; unique.len()]);
     spread(unique.len(), &|k| {
@@ -952,7 +965,7 @@ pub fn solve_states(
         let solved = sections_of[l].clone().unwrap_or_default();
         let ok: Vec<SectionShape> = solved
             .iter()
-            .filter_map(|r| r.as_ref().ok().cloned())
+            .filter_map(|r| r.as_ref()?.as_ref().ok().cloned())
             .collect();
         let jumpers = if !jumpers || line.jumpers.is_empty() {
             Vec::new()
@@ -961,11 +974,7 @@ pub fn solve_states(
                 falling_from: state.top(),
                 still_shapes: state.top().is_none() && state.pressure == 0.0,
             };
-            drawn
-                .solve(library, &state.case, &ok, path, threads)
-                .into_iter()
-                .map(crate::implausible::real_jumper)
-                .collect()
+            pass.jumpers(library, &state.case, &ok, path, threads)
         };
         results.lock().expect("not poisoned")[k] = Some((solved, jumpers));
         done.fetch_add(shares[k], Ordering::Relaxed);
@@ -986,6 +995,7 @@ pub fn solve_states(
         let fallen_only = state.fallen_only();
         let mut solved_jumpers = Vec::new();
         for (jumper, r) in line.jumpers.iter().zip(jr) {
+            let Some(r) = r else { continue };
             match r {
                 Ok(j) => solved_jumpers.push(j),
                 // Said by the still air's own solve.
@@ -993,7 +1003,8 @@ pub fn solve_states(
                 Err(e) => {
                     let id = format!("jumper {}", jumper.id);
                     if said.insert(id.clone()) {
-                        out.failed.push(format!("{id} ({}): {e}", state.describe()));
+                        let at = pass.case(&state.describe());
+                        out.failed.push(format!("{id} ({at}): {e}"));
                     }
                 }
             }
@@ -1015,12 +1026,13 @@ pub fn solve_states(
         out.jumpers.push(solved_jumpers);
         let mut shapes = Vec::new();
         for (section, r) in line.sections.iter().zip(r) {
+            let Some(r) = r else { continue };
             match r {
                 Ok(s) => shapes.push(s),
                 Err(e) => {
                     if said.insert(section.id.clone()) {
-                        out.failed
-                            .push(format!("{} ({}): {e}", section.id, state.describe()));
+                        let at = pass.case(&state.describe());
+                        out.failed.push(format!("{} ({at}): {e}", section.id));
                     }
                 }
             }
@@ -1028,7 +1040,7 @@ pub fn solve_states(
         out.shapes.push(shapes);
     }
     if jumpers && !line.jumpers.is_empty() {
-        swaps_between_levels(line, &drawn, library, states, &mut out, budget)?;
+        swaps_between_levels(pass, library, states, &mut out, budget)?;
     }
     Ok(out)
 }
@@ -1039,8 +1051,7 @@ pub fn solve_states(
 /// air reached falling from that side ([`WindState::fallen_only`], a level
 /// of the band — checked with the steps), said in `out.notes`.
 fn swaps_between_levels(
-    line: &Line,
-    drawn: &ohl_loads::jumper_sets::Drawn<'_>,
+    pass: &Pass<'_>,
     library: &ohl_cables::Library,
     states: &[WindState],
     out: &mut Solved,
@@ -1106,7 +1117,7 @@ fn swaps_between_levels(
                 jumpers: &out.jumpers[k],
             };
             Ok(crate::jumper_swaps::cross_swaps(
-                drawn,
+                pass,
                 library,
                 side,
                 &at(lo),
@@ -1128,7 +1139,7 @@ fn swaps_between_levels(
             c.wind_pressure = Stress::from_si(p);
             c
         };
-        let more = crate::jumper_swaps::solve_swaps(line, library, &wanted, full, at, budget)?;
+        let more = crate::jumper_swaps::solve_swaps(pass, library, &wanted, full, at, budget)?;
         for m in more {
             let Some(&k) = of
                 .iter()
@@ -1137,6 +1148,7 @@ fn swaps_between_levels(
                 continue;
             };
             for f in &m.failed {
+                let name = pass.case(name);
                 out.notes.push(format!(
                     "\"{name}\" ({:.0} Pa from the {}, a jumper's band): {f}",
                     m.pressure,
@@ -1145,7 +1157,7 @@ fn swaps_between_levels(
             }
             out.jumpers[k].extend(m.jumpers);
         }
-        if let Some(n) = crate::jumper_swaps::swaps_note(name, &wanted) {
+        if let Some(n) = crate::jumper_swaps::swaps_note(&pass.case(name), &wanted) {
             out.notes.push(n);
         }
     }
@@ -1194,6 +1206,11 @@ pub struct ZoneFinding {
     /// finding is a point within it, the required distance no distance
     /// of a code ([`screen_text`]).
     pub band: Option<f64>,
+    /// The parameters its wire is under there, where the routes of its section
+    /// (of the sections at a jumper's ends) give it several sets and another
+    /// one than it is drawn with is the worst
+    /// (`docs/theory/route-parameters.md`). None: as drawn.
+    pub under: Option<crate::internal_sets::Under>,
 }
 
 impl ZoneFinding {
@@ -1214,9 +1231,18 @@ impl ZoneFinding {
     /// "high wind, swing arc at 23° to the right".
     pub fn position(&self, states: &[WindState]) -> String {
         let s = &states[self.state];
-        match self.arc {
+        let at = match self.arc {
             Some(a) => format!("{}, swing arc at {}", s.name, arc_angle(a)),
             None => s.describe(),
+        };
+        self.with_parameters(at)
+    }
+
+    /// `at` with the parameters its wire is under ([`ZoneFinding::under`]).
+    fn with_parameters(&self, at: String) -> String {
+        match &self.under {
+            Some(u) => format!("{at}, {}", u.words),
+            None => at,
         }
     }
 
@@ -1224,12 +1250,13 @@ impl ZoneFinding {
     /// the right".
     pub fn wind(&self, states: &[WindState]) -> String {
         let s = &states[self.state];
-        match (self.arc, s.side) {
+        let at = match (self.arc, s.side) {
             (Some(a), _) => format!("arc {}", arc_angle(a)),
             (None, Some(_)) => format!("{:.0} Pa {}", s.pressure, s.from()),
             (None, None) if s.other_shapes => "no wind, other shape".into(),
             (None, None) => "no wind".into(),
-        }
+        };
+        self.with_parameters(at)
     }
 }
 
@@ -1897,6 +1924,7 @@ pub fn check_zones(
                 state,
                 arc: arc.map(|a| arcs[a].arc.angle_of(hit.wire).to_degrees()),
                 band: bands[g],
+                under: None,
             };
             let low = &mut report.lowest[p.rule];
             if low.as_ref().is_none_or(|l| f.distance < l.distance) {

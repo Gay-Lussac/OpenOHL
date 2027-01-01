@@ -759,16 +759,19 @@ fn say(
 /// A row of `ohl clearance row`: how far the wire of this span (`of`, with
 /// its structures) goes to the right and to the left of the centreline,
 /// whose edges are at `edges`; what goes beyond its edge with as many digits
-/// as show it. `all`: the case compared everything.
+/// as show it. `named`: the column `parameters`, where the file has one: whose
+/// the wire is under. `all`: the case compared everything.
 pub(crate) fn row_row(
     rows: &mut String,
     case: &str,
     of: (&Wire, [String; 2]),
     r: &ohl_clearance::blowout::RowResult,
     edges: [f64; 2],
+    named: Option<&str>,
     all: bool,
 ) {
     let (w, [from, to]) = of;
+    let named = named.map_or(String::new(), |n| format!("{},", csv_field(n)));
     let [right, left] = edges;
     let at = if r.right.0 - right >= r.left.0 - left {
         r.right.1
@@ -777,7 +780,7 @@ pub(crate) fn row_row(
     };
     let _ = writeln!(
         rows,
-        "{},{},{},{},{},{},{},{},{:.3},{:.3},{:.3},{}",
+        "{},{},{},{},{},{},{},{},{:.3},{:.3},{:.3},{named}{}",
         csv_field(case),
         csv_field(&w.section),
         w.span,
@@ -1028,20 +1031,59 @@ pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
                 &local,
                 &line,
                 &library,
-                ohl_clearance::solve_notes::Check::own(ohl_clearance::solve_notes::Own::RightOfWay),
+                ohl_clearance::solve_notes::Check {
+                    every_set: true,
+                    ..ohl_clearance::solve_notes::Check::own(
+                        ohl_clearance::solve_notes::Own::RightOfWay,
+                    )
+                },
             );
+            // Under every set the routes of a section give (2027-01-01).
+            let again = ohl_clearance::parameter_sets::solves_again(&line, &|_| true, false);
+            let of_sets = ohl_clearance::parameter_sets::of_each_wire(
+                &line,
+                line.sections.iter().map(|s| s.id.as_str()).collect(),
+                None,
+                "swing further out",
+            );
+            for n in &of_sets {
+                println!("note: {n}");
+            }
+            let of_line = of_line + ohl_clearance::not_checked::left_out(&of_sets);
             open += of_line;
             let (left, right) = (left.unwrap_or(half_width), right.unwrap_or(half_width));
             let centres = ohl_clearance::blowout::centrelines(&line);
             let mut rows = String::from(
-                "case,section,span,from_structure,to_structure,right_m,left_m,encroachment_m,x,y,z,status\n",
+                "case,section,span,from_structure,to_structure,right_m,left_m,encroachment_m,x,y,z",
             );
+            // (A column more, before the status, on a line whose routes have
+            // parameters of their own, as `ohl zones`.)
+            let sets = line.has_route_parameters();
+            rows.push_str(if sets { ",parameters" } else { "" });
+            rows.push_str(",status\n");
             for case in &chosen {
                 let shapes = solve(&line, &library, case, &mut rows);
                 let wires = wires_of(&line, &shapes, &[]);
                 let mut results = ohl_clearance::blowout::row_check(&wires, &centres, left, right);
-                results.sort_by(|a, b| b.encroachment.total_cmp(&a.encroachment));
-                let beyond = results.iter().filter(|r| over(r.encroachment, 0.0)).count();
+                let (under, failed) = ohl_clearance::blowout::worst_of_sets(
+                    &again,
+                    &library,
+                    case,
+                    &centres,
+                    [left, right],
+                    &wires,
+                    &mut results,
+                );
+                for f in &failed {
+                    println!("  section {f}");
+                    not_checked_row(&mut rows, &format!("section {f}"));
+                }
+                let mut results: Vec<_> = results.into_iter().zip(under).collect();
+                results.sort_by(|a, b| b.0.encroachment.total_cmp(&a.0.encroachment));
+                let beyond = results
+                    .iter()
+                    .filter(|r| over(r.0.encroachment, 0.0))
+                    .count();
                 broken += beyond;
                 let mut left_out = Vec::new();
                 match line.sections.len() - shapes.len() {
@@ -1049,6 +1091,14 @@ pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
                     n => left_out.push(format!(
                         "{n} section(s) not solved: how far their wires swing is not known. Safe: \
                          see above why each does not solve"
+                    )),
+                }
+                match failed.len() {
+                    0 => {}
+                    n => left_out.push(format!(
+                        "{n} solve(s) of a section under another route's parameters failed: how far \
+                         its wires swing under them is not known. Safe: see above why each does not \
+                         solve"
                     )),
                 }
                 match wires.len() - results.len() {
@@ -1068,9 +1118,9 @@ pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
                 for n in &left_out {
                     println!("  {}: {n}", ohl_clearance::not_checked::MARK);
                 }
-                for r in results.iter().take(10) {
+                for (r, under) in results.iter().take(10) {
                     println!(
-                        "  {:<18} right {:>7} m  left {:>7} m  {}",
+                        "  {:<18} right {:>7} m  left {:>7} m  {}{}",
                         wire_name(&wires[r.wire]),
                         shown(r.right.0, Some(right), 2),
                         shown(r.left.0, Some(left), 2),
@@ -1078,15 +1128,17 @@ pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
                             format!("{} m beyond", shown(r.encroachment, Some(0.0), 2))
                         } else {
                             format!("{:.2} m inside", -r.encroachment)
-                        }
+                        },
+                        (under.as_ref()).map_or(String::new(), |u| format!(", {u}"))
                     );
                 }
                 let all = of_line + left_out.len() == 0;
-                for r in &results {
+                for (r, under) in &results {
                     let w = &wires[r.wire];
                     // The span's structures (2026-12-02).
                     let of = (w, line.span_structures(&w.section, w.span));
-                    row_row(&mut rows, &case.name, of, r, [right, left], all);
+                    let named = sets.then(|| under.as_deref().unwrap_or_default());
+                    row_row(&mut rows, &case.name, of, r, [right, left], named, all);
                 }
             }
             if let Some(path) = csv {
@@ -1473,6 +1525,8 @@ pub fn vegetation(a: VegetationArgs) -> Result<Verdict, String> {
     let solve_check = ohl_clearance::solve_notes::Check {
         // (Said by the check itself.)
         rigid: false,
+        // (`solve_positions`: every set's positions.)
+        every_set: true,
         ..ohl_clearance::solve_notes::Check::below(&[None])
     };
     say(&local, &line, &library, solve_check);

@@ -598,6 +598,63 @@ pub(crate) fn joined_to_another_set(line: &Line, flexible: bool) -> BTreeSet<Str
         .collect()
 }
 
+/// What a wire against the ground, the points or the trees can do that is left
+/// out ([`of_each_wire`]).
+pub const NEARER: &str = "hang nearer to the ground, a point or a tree";
+
+/// What a check of each wire by itself (against the ground, the points, the
+/// trees) says of the sections `checked` (ids, in the line's order) on routes of
+/// different parameters, each of which it takes under every set its routes give,
+/// and of the jumpers between them that `ways` holds (none: no jumper checked):
+/// what is kept, what is left out. `worse`: what the wires left out can then do.
+///
+/// Expected cost: none when no route carries parameters; else the sets of the
+/// line once and [`joined_note`].
+pub fn of_each_wire(
+    line: &Line,
+    checked: Vec<&str>,
+    ways: Option<&ohl_loads::jumper_ways::JumperWays>,
+    worse: &str,
+) -> Vec<String> {
+    if !line.has_route_parameters() {
+        return Vec::new();
+    }
+    let sets = line.parameter_sets();
+    let own: BTreeSet<&str> = (line.sections.iter().zip(&sets.own))
+        .filter(|(_, own)| own.len() > 1)
+        .map(|(s, _)| s.id.as_str())
+        .collect();
+    let several: Vec<&str> = (checked.iter().copied())
+        .filter(|id| own.contains(id))
+        .collect();
+    let ways = ways.filter(|w| !w.is_empty());
+    let mut out = Vec::new();
+    if !several.is_empty() || ways.is_some() {
+        let jumpers = match ways {
+            Some(_) => {
+                ", the jumpers between sections of different parameters in every combination of \
+                 the sets at their ends"
+            }
+            None => "",
+        };
+        let sections = match several.is_empty() {
+            true => "Routes of different parameters".to_owned(),
+            false => format!(
+                "Section(s) {} on routes of different parameters",
+                crate::solve_notes::named(&several)
+            ),
+        };
+        out.push(format!(
+            "{sections}: each wire solved and checked under every set its routes give{jumpers}; \
+             the worst governs and its parameters are named (the safe side; Criteria › Parameters \
+             per route)."
+        ));
+    }
+    out.extend(ways.and_then(|w| crate::internal_sets::more_note(w.more(line), worse)));
+    out.extend(joined_note(line, checked, false, worse));
+    out
+}
+
 /// What a check of each section by itself leaves out of its sections `checked`
 /// (ids, in the line's order) that are joined to another one under another set
 /// at the same time; `worse`: what what joins them can then do. None: no such

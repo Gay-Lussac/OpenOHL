@@ -12,18 +12,21 @@
 //! read point clouds (`ohl_pointcloud::visit_around` reads a project's
 //! cloud or a COPC file).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use ohl_core::budget::Budget;
 use ohl_line::Line;
+use ohl_loads::jumper_ways::JumperWays;
 use ohl_terrain::Terrain;
 use ohl_terrain::scan::Gaps;
 
+use crate::internal_sets::Under;
+use crate::pass::Pass;
 use crate::rules::CheckScope;
 use crate::zone::{
     ArcCase, WindState, Zone, ZoneReport, ZoneRule, ZoneTargets, arc_cases, arc_polylines,
-    check_zones, jumpers_needed, sections_needed, solve_states,
+    check_zones, jumpers_needed, sections_needed, solve_pass, solve_states,
 };
 use crate::zone_progress::{Step, ZoneProgress};
 
@@ -287,11 +290,21 @@ pub fn other_still_of(states: &[WindState], solved: &crate::zone::Solved) -> Vec
 /// The note of the suspension strings the wire lifts in the states solved
 /// (2026-12-17, [`ohl_line::solve::LiftedStrings`]): one for the run.
 pub fn lifted_of(states: &[WindState], solved: &crate::zone::Solved) -> Vec<String> {
+    lifted_called(states, solved, &str::to_owned)
+}
+
+/// [`lifted_of`], the weather cases named by `case`.
+fn lifted_called(
+    states: &[WindState],
+    solved: &crate::zone::Solved,
+    case: &dyn Fn(&str) -> String,
+) -> Vec<String> {
+    let names: Vec<String> = states.iter().map(|s| case(&s.name)).collect();
     ohl_line::solve::lifted_notes(
-        states
+        names
             .iter()
             .zip(&solved.shapes)
-            .map(|(s, shapes)| (s.name.as_str(), &shapes[..])),
+            .map(|(name, shapes)| (name.as_str(), &shapes[..])),
     )
 }
 
@@ -570,7 +583,7 @@ pub fn run_zone_check_reading(
                 budget,
                 &progress.solved,
             )?;
-            let solving = started.elapsed();
+            let mut solving = started.elapsed();
             let started = Instant::now();
             let cases = if arc.is_some() {
                 arc_cases(&states)
@@ -584,46 +597,39 @@ pub fn run_zone_check_reading(
             if !cases.is_empty() {
                 progress.begin(Step::Arcs, cases.len() as u64);
             }
-            let (arcs, arc_notes, unheld) = crate::zone_arc::zone_arcs_with(
+            let drawn = with_bands(
                 line,
-                &solved.shapes,
-                &solved.jumpers,
+                library,
+                &states,
+                solved,
                 &cases,
                 margins,
-                true,
                 budget,
                 &|| progress.add(1),
             )?;
-            // The spans the band does not hold: their wind steps, a second
-            // solve pass of their sections alone (2026-12-14).
-            let mut solved = solved;
-            let extra = lifted_steps(line, library, &states, &cases, &unheld, &[], false, budget)?
-                .trimmed();
-            // Both still-air shapes of a jumper checked as positions
-            // (2026-12-14): the other ones in states of their own.
-            let other = crate::zone::other_shape_states(&states, &solved);
-            let mut states = states.clone();
-            for (state, jumpers) in other {
-                states.push(state);
-                solved.shapes.push(Vec::new());
-                solved.jumpers.push(jumpers);
-                solved.fell.push(Vec::new());
-                solved.other_still.push(Vec::new());
-                solved.jumps.push(Vec::new());
-            }
-            for (state, shapes) in extra.states.into_iter().zip(extra.shapes) {
-                states.push(state);
-                solved.shapes.push(shapes);
-                solved.jumpers.push(Vec::new());
-                solved.fell.push(Vec::new());
-                solved.other_still.push(Vec::new());
-                solved.jumps.push(Vec::new());
-            }
-            for f in extra.failed {
-                if !solved.failed.contains(&f) {
-                    solved.failed.push(f);
-                }
-            }
+            let of_drawn = drawn.states.len();
+            let arc_notes = drawn.notes.clone();
+            let mut all = drawn;
+            // The wires under every other set their routes give (2027-01-01):
+            // positions of their own after these.
+            let others = OtherSets::solve(
+                line,
+                library,
+                &states,
+                &all,
+                &sections,
+                arc.map(|m| (&cases[..], m)),
+                budget,
+                progress,
+            )?;
+            let set_notes = others.notes.clone();
+            let under = others.join(&mut all);
+            let Positioned {
+                states,
+                solved,
+                arcs,
+                ..
+            } = all;
             // Points around the wires at every wind position, within reach.
             let looks = rules
                 .iter()
@@ -702,6 +708,7 @@ pub fn run_zone_check_reading(
                 budget,
             )?;
             let mut report = report;
+            under.name(&mut report);
             report.notes.extend(arc_notes);
             // Jumpers on their bands without a margin and no steps between
             // the blowouts: said (decided 2026-11-12: never silent).
@@ -715,48 +722,11 @@ pub fn run_zone_check_reading(
             {
                 report.notes.push(n);
             }
-            // Jumpers that snapped over as the wind rose (2026-11-16):
-            // said, per case.
-            let mut names: Vec<&str> = Vec::new();
-            for s in &states {
-                if !names.contains(&s.name.as_str()) {
-                    names.push(&s.name);
-                }
-            }
-            for name in names {
-                let mut snaps: Vec<(String, f64)> = Vec::new();
-                for (s, jumpers) in states.iter().zip(&solved.jumpers) {
-                    if s.name != name {
-                        continue;
-                    }
-                    for j in jumpers {
-                        let Some(p) = j.snap else { continue };
-                        match snaps.iter_mut().find(|(k, _)| *k == j.jumper) {
-                            Some(x) => x.1 = x.1.min(p),
-                            None => snaps.push((j.jumper.clone(), p)),
-                        }
-                    }
-                }
-                // Held where every state below the snap solved their
-                // falling wind (2026-11-17).
-                let below: Vec<(f64, &Vec<String>, bool)> = states
-                    .iter()
-                    .zip(&solved.fell)
-                    .filter(|(s, _)| s.name == name && s.top().is_some() && !s.lifted_only)
-                    .map(|(s, f)| (s.pressure, f, s.fallen_only()))
-                    .collect();
-                let (held, open) = crate::positions::falling_covers(&snaps, &below);
-                if let Some(n) = crate::positions::jumper_snap_note(name, &open) {
-                    report.notes.push(n);
-                }
-                if let Some(n) = crate::positions::jumper_snap_held_note(name, &held) {
-                    report.notes.push(n);
-                }
-            }
-            // Jumpers with a second stable shape in still air (2026-11-17).
-            report.notes.extend(other_still_of(&states, &solved));
-            report.notes.extend(lifted_of(&states, &solved));
+            report
+                .notes
+                .extend(along_the_wind(&states[..of_drawn], &solved, &str::to_owned));
             report.notes.extend(solved.notes.iter().cloned());
+            crate::solve_notes::add(&mut report.notes, set_notes);
             // Radial to the points scanned only (decided 2026-11-12: "yes
             // add the line to the results").
             if radial_to_points {
@@ -772,10 +742,14 @@ pub fn run_zone_check_reading(
                     line,
                     Some(library),
                     solved.shapes.iter().flatten(),
-                    crate::solve_notes::Check::below(&[None]),
+                    crate::solve_notes::Check {
+                        every_set: true,
+                        ..crate::solve_notes::Check::below(&[None])
+                    },
                 ),
             );
-            let checking = started.elapsed();
+            solving += under.solving;
+            let checking = started.elapsed().saturating_sub(under.solving);
             // The cross-sections at the findings, while the wires are
             // solved (roadmap O24 item 3): read only, no finding changed.
             let started = Instant::now();
@@ -788,6 +762,7 @@ pub fn run_zone_check_reading(
                 ground,
                 surfaces,
                 &crate::zone_cut::wanted(&report),
+                &|state| under.beside(state, base),
             );
             Ok((
                 report,
@@ -879,6 +854,352 @@ pub fn run_zone_check_reading(
         cuts,
         cutting,
     })
+}
+
+/// The wires of a check in its positions, with their swing bands.
+struct Positioned {
+    /// The positions.
+    states: Vec<WindState>,
+    /// The wires in them.
+    solved: crate::zone::Solved,
+    /// The swing bands ([`crate::zone_arc::ZoneArc::state`]: one of `states`).
+    arcs: Vec<crate::zone_arc::ZoneArc>,
+    /// What the bands leave out.
+    notes: Vec<String>,
+}
+
+/// The wires `solved` in `states` of `line` with their swing bands in `cases`
+/// (`arc` none: no bands), and after the states those of their own: the jumpers'
+/// second shapes in still air, the wind steps of the spans a band does not hold.
+#[allow(clippy::too_many_arguments)]
+fn with_bands(
+    line: &Line,
+    library: &ohl_cables::Library,
+    states: &[WindState],
+    mut solved: crate::zone::Solved,
+    cases: &[ArcCase],
+    margins: crate::positions::BandMargins,
+    budget: &Budget,
+    tick: &dyn Fn(),
+) -> Result<Positioned, String> {
+    let (arcs, notes, unheld) = crate::zone_arc::zone_arcs_with(
+        line,
+        &solved.shapes,
+        &solved.jumpers,
+        cases,
+        margins,
+        true,
+        budget,
+        tick,
+    )?;
+    // The spans the band does not hold: their wind steps, a second
+    // solve pass of their sections alone (2026-12-14).
+    let extra = lifted_steps(line, library, states, cases, &unheld, &[], false, budget)?.trimmed();
+    // Both still-air shapes of a jumper checked as positions
+    // (2026-12-14): the other ones in states of their own.
+    let other = crate::zone::other_shape_states(states, &solved);
+    let mut states = states.to_vec();
+    for (state, jumpers) in other {
+        states.push(state);
+        solved.shapes.push(Vec::new());
+        solved.jumpers.push(jumpers);
+        solved.fell.push(Vec::new());
+        solved.other_still.push(Vec::new());
+        solved.jumps.push(Vec::new());
+    }
+    for (state, shapes) in extra.states.into_iter().zip(extra.shapes) {
+        states.push(state);
+        solved.shapes.push(shapes);
+        solved.jumpers.push(Vec::new());
+        solved.fell.push(Vec::new());
+        solved.other_still.push(Vec::new());
+        solved.jumps.push(Vec::new());
+    }
+    for f in extra.failed {
+        if !solved.failed.contains(&f) {
+            solved.failed.push(f);
+        }
+    }
+    Ok(Positioned {
+        states,
+        solved,
+        arcs,
+        notes,
+    })
+}
+
+/// The wires of a check under the sets their routes give besides the one they
+/// are drawn with (`docs/theory/route-parameters.md`, 2027-01-01): the sections
+/// of each set, then the jumpers between them in each combination of the sets at
+/// their ends, every one in every position of the check.
+///
+/// They are positions of the same spans and jumpers after those as drawn, so
+/// the check takes the lowest over all of them in its one pass of the ground and
+/// the points, and counts a point once: what is found is found against every
+/// set's wire itself, not against something around them.
+#[derive(Default)]
+struct OtherSets {
+    /// Per set, then per place in the jumpers' combinations
+    /// ([`ohl_loads::jumper_ways::Way::place`]): the wires, and the parameters of
+    /// each by its section ([`ohl_loads::jumper_ways::Under`]).
+    passes: Vec<(Positioned, HashMap<String, Under>)>,
+    notes: Vec<String>,
+    solving: Duration,
+}
+
+impl OtherSets {
+    /// Of the sections and jumpers of `line` checked as drawn (`drawn`, in
+    /// `states` and those of their own after them), the sections among
+    /// `sections`; `arc`: the bands' cases and margins. Nothing on a line of
+    /// one set.
+    ///
+    /// Expected cost: per set the solves of its sections as those drawn, and per
+    /// combination of the sets at the ends of jumpers solved together theirs.
+    #[allow(clippy::too_many_arguments)]
+    fn solve(
+        line: &Line,
+        library: &ohl_cables::Library,
+        states: &[WindState],
+        drawn: &Positioned,
+        sections: &[String],
+        arc: Option<(&[ArcCase], crate::positions::BandMargins)>,
+        budget: &Budget,
+        progress: &ZoneProgress,
+    ) -> Result<Self, String> {
+        let mut out = Self::default();
+        if !line.has_route_parameters() {
+            return Ok(out);
+        }
+        let started = Instant::now();
+        let on: HashSet<&str> = sections.iter().map(String::as_str).collect();
+        let again =
+            crate::parameter_sets::solves_again(line, &|s| on.contains(s.id.as_str()), false);
+        // (The jumpers solved as drawn: one that is not is said there.)
+        let jumpers: HashSet<&str> = (drawn.solved.jumpers.iter().flatten())
+            .map(|j| j.jumper.as_str())
+            .collect();
+        let ways = JumperWays::of(line, &|j| jumpers.contains(j.id.as_str()));
+        if again.is_empty() && ways.is_empty() {
+            return Ok(out);
+        }
+        let (cases, margins) = arc.unwrap_or_default();
+        progress.begin(
+            Step::Solving,
+            ((again.len() + ways.states()) * states.len()) as u64,
+        );
+        // One pass: its wires in every position, and what it says.
+        let run = |pass: &Pass<'_>, notes: &mut Vec<String>| -> Result<Positioned, String> {
+            let of_jumpers = !pass.checks_sections();
+            let done = &progress.solved;
+            let mut solved = solve_pass(pass, library, states, of_jumpers, budget, done)?;
+            if of_jumpers {
+                solved.shapes.iter_mut().for_each(Vec::clear);
+                // (Another jumper's, solved with those checked.)
+                let keep = |id: &str| jumpers.contains(id);
+                for list in &mut solved.jumpers {
+                    list.retain(|j| keep(&j.jumper));
+                }
+                let id = |f: &String| f.strip_prefix("jumper ")?.split(" (").next().map(keep);
+                solved.failed.retain(|f| id(f) == Some(true));
+            }
+            let named: Vec<ArcCase> = (cases.iter())
+                .map(|c| ArcCase {
+                    name: pass.case(&c.name),
+                    ..c.clone()
+                })
+                .collect();
+            let mut of = with_bands(
+                pass.line(),
+                library,
+                states,
+                solved,
+                &named,
+                margins,
+                budget,
+                &|| {},
+            )?;
+            crate::solve_notes::add(notes, std::mem::take(&mut of.notes));
+            crate::solve_notes::add(notes, std::mem::take(&mut of.solved.notes));
+            crate::solve_notes::add(
+                notes,
+                along_the_wind(&of.states, &of.solved, &|name| pass.case(name)),
+            );
+            Ok(of)
+        };
+        let mut notes = Vec::new();
+        for a in &again {
+            let pass = Pass::set(a);
+            let of = run(&pass, &mut notes)?;
+            let under = (a.set.sections.iter())
+                .filter_map(|id| Some((id.clone(), pass.under(id)?)))
+                .collect();
+            out.passes.push((of, under));
+        }
+        // (The combinations of jumpers that are not solved together side by
+        // side: as many passes as one group has.)
+        let first = out.passes.len();
+        let index = ohl_line::index::LineIndex::of(line);
+        for g in 0..ways.groups() {
+            ways.each(g, line, &index, &mut |way| {
+                let pass = Pass::way(&ways, way);
+                let mut of = run(&pass, &mut notes)?;
+                let ids = way.jumpers().iter().map(|&k| &way.line().jumpers[k].id);
+                let under: HashMap<String, Under> = ids
+                    .filter_map(|id| {
+                        let id = format!("jumper:{id}");
+                        let under = pass.under(&id)?;
+                        Some((id, under))
+                    })
+                    .collect();
+                match out.passes.get_mut(first + way.place()) {
+                    None => out.passes.push((of, under)),
+                    Some((with, all)) => {
+                        with.join(&mut of, states.len());
+                        all.extend(under);
+                    }
+                }
+                Ok::<(), String>(())
+            })?;
+        }
+        let checked = (line.sections.iter().map(|s| s.id.as_str()))
+            .filter(|id| on.contains(id))
+            .collect();
+        out.notes = crate::parameter_sets::of_each_wire(
+            line,
+            checked,
+            Some(&ways),
+            crate::parameter_sets::NEARER,
+        );
+        out.notes.extend(notes);
+        out.solving = started.elapsed();
+        Ok(out)
+    }
+
+    /// Puts them after the wires `drawn`.
+    fn join(self, drawn: &mut Positioned) -> UnderSets {
+        let mut out = UnderSets {
+            solving: self.solving,
+            ..UnderSets::default()
+        };
+        for (mut of, under) in self.passes {
+            out.from.push((drawn.states.len(), under));
+            drawn.join(&mut of, 0);
+        }
+        out
+    }
+}
+
+impl Positioned {
+    /// Adds the wires of `other`: the first `same` of its positions are the
+    /// first of these, the rest come after them.
+    fn join(&mut self, other: &mut Positioned, same: usize) {
+        let shift = self.states.len() - same;
+        self.states.extend(other.states.drain(same..));
+        let (to, from) = (&mut self.solved, &mut other.solved);
+        fn put<T>(to: &mut Vec<Vec<T>>, from: &mut Vec<Vec<T>>, same: usize) {
+            for (k, list) in from.drain(..).enumerate() {
+                match to.get_mut(k).filter(|_| k < same) {
+                    Some(at) => at.extend(list),
+                    None => to.push(list),
+                }
+            }
+        }
+        put(&mut to.shapes, &mut from.shapes, same);
+        put(&mut to.jumpers, &mut from.jumpers, same);
+        put(&mut to.fell, &mut from.fell, same);
+        put(&mut to.other_still, &mut from.other_still, same);
+        put(&mut to.jumps, &mut from.jumps, same);
+        for f in from.failed.drain(..) {
+            if !to.failed.contains(&f) {
+                to.failed.push(f);
+            }
+        }
+        self.arcs.extend(other.arcs.drain(..).map(|mut a| {
+            if a.state >= same {
+                a.state += shift;
+            }
+            a
+        }));
+    }
+}
+
+/// Which positions of a check are of wires under another set than drawn.
+#[derive(Default)]
+struct UnderSets {
+    /// Where each pass starts, and the parameters of its wires.
+    from: Vec<(usize, HashMap<String, Under>)>,
+    solving: Duration,
+}
+
+impl UnderSets {
+    /// The position `state` of a pass as drawn, one of the first `base`: where
+    /// the line's other wires are drawn beside a wire under another set. None:
+    /// one as drawn, or a pass's own.
+    fn beside(&self, state: usize, base: usize) -> Option<usize> {
+        let (from, _) = self.from.iter().rev().find(|(from, _)| state >= *from)?;
+        Some(state - from).filter(|k| *k < base)
+    }
+
+    /// Names the parameters in the findings of `report`.
+    fn name(&self, report: &mut ZoneReport) {
+        let found = report.findings.iter_mut();
+        for f in found.chain(report.lowest.iter_mut().flatten()) {
+            let pass = self.from.iter().rev().find(|(from, _)| f.state >= *from);
+            f.under = pass.and_then(|(_, of)| of.get(&f.section).cloned());
+        }
+    }
+}
+
+/// What the jumpers of `solved` met along the wind in `states`, and the strings
+/// the wires lift; `case`: a weather case as it is named.
+fn along_the_wind(
+    states: &[WindState],
+    solved: &crate::zone::Solved,
+    case: &dyn Fn(&str) -> String,
+) -> Vec<String> {
+    let mut notes = Vec::new();
+    // Jumpers that snapped over as the wind rose (2026-11-16):
+    // said, per case.
+    let mut names: Vec<&str> = Vec::new();
+    for s in states {
+        if !names.contains(&s.name.as_str()) {
+            names.push(&s.name);
+        }
+    }
+    for name in names {
+        let mut snaps: Vec<(String, f64)> = Vec::new();
+        for (s, jumpers) in states.iter().zip(&solved.jumpers) {
+            if s.name != name {
+                continue;
+            }
+            for j in jumpers {
+                let Some(p) = j.snap else { continue };
+                match snaps.iter_mut().find(|(k, _)| *k == j.jumper) {
+                    Some(x) => x.1 = x.1.min(p),
+                    None => snaps.push((j.jumper.clone(), p)),
+                }
+            }
+        }
+        // Held where every state below the snap solved their
+        // falling wind (2026-11-17).
+        let below: Vec<(f64, &Vec<String>, bool)> = states
+            .iter()
+            .zip(&solved.fell)
+            .filter(|(s, _)| s.name == name && s.top().is_some() && !s.lifted_only)
+            .map(|(s, f)| (s.pressure, f, s.fallen_only()))
+            .collect();
+        let (held, open) = crate::positions::falling_covers(&snaps, &below);
+        if let Some(n) = crate::positions::jumper_snap_note(&case(name), &open) {
+            notes.push(n);
+        }
+        if let Some(n) = crate::positions::jumper_snap_held_note(&case(name), &held) {
+            notes.push(n);
+        }
+    }
+    // Jumpers with a second stable shape in still air (2026-11-17).
+    notes.extend(other_still_of(states, solved));
+    notes.extend(lifted_called(states, solved, case));
+    notes
 }
 
 /// The sections (jumpers) of `failed` ("S1 (its state): why") in words for

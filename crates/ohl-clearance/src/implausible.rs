@@ -84,8 +84,10 @@ mod tests {
         assert!(part.sections.iter().any(|s| s.id == id), "beside it");
         let wanted = [(ohl_weather::WindSide::Left, 0.0, vec![j])];
         let at = |_, _| still[0].clone();
+        let bad_drawn = crate::pass::Pass::drawn(&bad);
         let swaps =
-            crate::jumper_swaps::solve_swaps(&bad, &library, &wanted, 0.0, at, &budget).unwrap();
+            crate::jumper_swaps::solve_swaps(&bad_drawn, &library, &wanted, 0.0, at, &budget)
+                .unwrap();
         assert!(
             swaps[0].failed.iter().any(|f| f.starts_with(&named)),
             "{:?}",

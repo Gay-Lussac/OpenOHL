@@ -935,6 +935,8 @@ pub fn run(
             [],
             crate::solve_notes::Check {
                 sections: Some(&sections),
+                // (`solve_positions`: every set's positions.)
+                every_set: true,
                 ..crate::solve_notes::Check::below(&[None])
             },
         ),

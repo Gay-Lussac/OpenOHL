@@ -186,7 +186,11 @@ in active development, not approved yet): `fail` beyond the right of way,
 checked` inside in a case that did not (a section not solved, a wire without
 a centreline), `not checked` the row of a section not solved. A wire beyond
 by less than three digits show is written with as many as show it
-(`20.0004` and `0.0004`). Clearances of the blown-out wires
+(`20.0004` and `0.0004`). On a line whose routes have [parameters of their
+own](route-parameters.md#which-parameters-a-section-takes) each side is the
+largest under the sets of the section's routes, and a column `parameters` before the
+`status` names the one of the side that reaches farther (empty: as drawn; since
+2027-01-01). Clearances of the blown-out wires
 to buildings, trees and other wires are the radial clearances of a rule file
 run in the windy case (`ohl line --rules`, the Wire clearances window).
 
@@ -361,7 +365,9 @@ defaults now give other results.** With `--root-ball 0
 results are those of the check before the danger trees. The table lists the spans
 with findings: grow-in and fall-in counts, the nearest point and the worst
 fall-in margin, each with its case and position (`case`, `left`,
-`right`, `arc`, `ice`, `ice left`, `ice right`). The CSV (`--csv`) holds
+`right`, `arc`, `ice`, `ice left`, `ice right`; on routes of different
+[parameters](route-parameters.md#which-parameters-a-section-takes) also whose:
+`left, under route B's parameters`, since 2027-01-01). The CSV (`--csv`) holds
 per span its counts, its nearest point, its worst falling tree and its
 worst points (10), with the case and position of each:
 `section,span,from_structure,to_structure,circuit,phase,kind,grow_in,fall_in,class,x,y,z,distance_m,grow_case,grow_position,height_m,fall_margin_m,fall_case,fall_position,margin_m`

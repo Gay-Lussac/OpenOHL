@@ -14,16 +14,20 @@
 //! of its pieces, looked for outward from the point's place along the
 //! span ([`WireShape`]); to a swing arc, [`SwingArc::nearest`].
 
-use std::sync::Mutex;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use ohl_core::budget::Budget;
 use ohl_line::Line;
 use ohl_line::solve::SectionShape;
+use ohl_loads::jumper_ways::JumperWays;
 use ohl_weather::{WeatherCase, WindSide};
 
 use crate::checks::{Wire, wires_of};
 use crate::geometry::{P3, closest_on_segment, cross, distance, dot, sub};
+use crate::internal_sets::Under;
+use crate::pass::Pass;
 use ohl_core::geometry::vec3::lerp;
 
 pub mod rectangle;
@@ -1925,6 +1929,22 @@ pub struct Position {
     /// The wind pressure it was solved at when not the case's own (a
     /// step of a stepped wind), Pa.
     pub pressure: Option<f64>,
+    /// The parameters its wire is under, where the routes of its section (of
+    /// the sections at a jumper's ends) give it several sets and it is not the
+    /// one it is drawn with (`docs/theory/route-parameters.md`). None: as
+    /// drawn.
+    pub under: Option<Arc<Under>>,
+}
+
+impl Position {
+    /// `at` (where its wire is, in words) with the parameters the wire is under
+    /// ([`Position::under`]): "left, under route B's parameters".
+    pub fn with_parameters(&self, at: String) -> String {
+        match &self.under {
+            Some(u) => format!("{at}, {}", u.words),
+            None => at,
+        }
+    }
 }
 
 /// A span of a section, with every position checked.
@@ -2092,6 +2112,20 @@ impl Positions {
         shape: Shape,
         pressure: Option<f64>,
     ) {
+        self.add_under(span, case, kind, shape, pressure, None);
+    }
+
+    /// [`Positions::add_at`] of a wire under the parameters `under` (none: as
+    /// drawn).
+    fn add_under(
+        &mut self,
+        span: usize,
+        case: usize,
+        kind: PositionKind,
+        shape: Shape,
+        pressure: Option<f64>,
+        under: Option<Arc<Under>>,
+    ) {
         let axis = self.spans[span].axis;
         let spread = match &shape {
             Shape::Wire(w) => w.spread(&axis),
@@ -2118,6 +2152,7 @@ impl Positions {
             spread,
             bands,
             pressure,
+            under,
         });
     }
 
@@ -2189,10 +2224,11 @@ impl Positions {
             }
             _ => p.kind.name().to_owned(),
         };
-        match p.pressure {
+        let at = match p.pressure {
             Some(q) => format!("{}, {kind} at {q:.0} Pa", self.cases[p.case]),
             None => format!("{}, {kind}", self.cases[p.case]),
-        }
+        };
+        p.with_parameters(at)
     }
 }
 
@@ -2631,17 +2667,17 @@ pub(crate) fn jumper_paths(
 impl Solves {
     /// Solves the jobs whose key was not solved yet (in parallel): the
     /// sections of each line solve once, then the jumpers of each job's
-    /// key on them, as `drawn` has them (`line`'s, each under its route's
-    /// parameters); the solve of each job (index in `made`).
+    /// key on them, all as `pass` has them; the solve of each job (index in
+    /// `made`).
     fn run(
         &mut self,
-        line: &Line,
-        drawn: &ohl_loads::jumper_sets::Drawn<'_>,
+        pass: &Pass<'_>,
         library: &ohl_cables::Library,
         jobs: &[Job],
         jumpers: bool,
         budget: &Budget,
     ) -> Result<Vec<usize>, String> {
+        let line = pass.line();
         let mut of_job = Vec::with_capacity(jobs.len());
         let mut new: Vec<(String, &Job)> = Vec::new();
         for j in jobs {
@@ -2665,13 +2701,17 @@ impl Solves {
         let fe = ohl_wirefe::default_fe_budget();
         let solved = parallel(lines.len(), budget, |k| {
             let case = lines[k].1;
-            let results = ohl_line::solve::solve_line_memo(line, library, case, &fe);
+            let results = pass.sections(library, case, &fe);
             let mut shapes = Vec::new();
             let mut failed = Vec::new();
             for (section, r) in line.sections.iter().zip(results) {
-                match crate::implausible::real_section(line, section, library, case, r) {
-                    Ok(s) => shapes.push(s),
-                    Err(e) => failed.push(format!("section {} not solved: {e}", section.id)),
+                match r {
+                    Some(Ok(s)) => shapes.push(s),
+                    // (Solved for the jumpers alone: said where it is checked.)
+                    Some(Err(e)) if pass.checks_sections() => {
+                        failed.push(format!("section {} not solved: {e}", section.id));
+                    }
+                    _ => {}
                 }
             }
             Ok(SectionSolve { shapes, failed })
@@ -2693,14 +2733,14 @@ impl Solves {
             let mut solved_jumpers = Vec::new();
             if jumpers && !line.jumpers.is_empty() {
                 let path = wind_path(&job.solve, job.top);
-                let results = drawn.solve(library, &job.solve, &sections.shapes, path, threads);
+                let results = pass.jumpers(library, &job.solve, &sections.shapes, path, threads);
                 for (def, r) in line.jumpers.iter().zip(results) {
-                    match crate::implausible::real_jumper(r) {
-                        Ok(j) => solved_jumpers.push(j),
-                        Err(e) if !job.fallen_only => {
+                    match r {
+                        Some(Ok(j)) => solved_jumpers.push(j),
+                        Some(Err(e)) if !job.fallen_only => {
                             failed.push(format!("jumper {} not solved: {e}", def.id));
                         }
-                        Err(_) => {}
+                        _ => {}
                     }
                 }
             }
@@ -2715,7 +2755,11 @@ impl Solves {
                 // are made from them), then the other shapes falling.
                 let mut all = solved_jumpers.clone();
                 all.extend(fallen);
-                wires_of(line, &sections.shapes, &all)
+                let checked = match pass.checks_sections() {
+                    true => &sections.shapes[..],
+                    false => &[],
+                };
+                wires_of(line, checked, &all)
             };
             let (snaps, fell, fallen, other_still, jumps) = jumper_paths(&solved_jumpers);
             let other: Vec<ohl_line::jumper::JumperShape> = solved_jumpers
@@ -2991,7 +3035,7 @@ impl StillShapes {
 /// case's jobs `list` ([`crate::jumper_swaps::cross_swaps`]; still air
 /// below both sides' first pressure), the pairs in parallel.
 fn cross_of<'a>(
-    drawn: &ohl_loads::jumper_sets::Drawn<'_>,
+    pass: &Pass<'_>,
     library: &ohl_cables::Library,
     jobs: &[Job],
     list: &[usize],
@@ -3031,7 +3075,7 @@ fn cross_of<'a>(
             jumpers: &solve_of(i).jumpers,
         };
         Ok(crate::jumper_swaps::cross_swaps(
-            drawn,
+            pass,
             library,
             side,
             &of(lo),
@@ -3196,6 +3240,10 @@ pub fn solve_count(cases: &[WeatherCase], options: &PositionOptions) -> (usize, 
 /// [`BAND_LEVEL_ROUNDING`], 10 Pa, from both sides, solved for its case
 /// when the steps are not; noted).
 ///
+/// A wire whose routes give it several parameter sets has its positions under
+/// each of them, those as drawn first ([`Position::under`], 2027-01-01): the
+/// nearest of all governs.
+///
 /// Cost: one line solve per distinct case, side and pressure, each
 /// typically well under a second; exit clause: `budget` (its time limit,
 /// checked between solves).
@@ -3206,7 +3254,91 @@ pub fn solve_positions(
     options: PositionOptions,
     budget: &Budget,
 ) -> Result<Positions, String> {
-    let jobs = jobs_of(cases, &options);
+    let mut out = Positions {
+        cases: cases.iter().map(|c| c.name.clone()).collect(),
+        directions: cases.iter().map(WeatherCase::oblique).collect(),
+        ..Positions::default()
+    };
+    let mut notes = Vec::new();
+    let add = |pass: &Pass<'_>, out: &mut Positions, notes: &mut Vec<String>| {
+        add_pass(pass, library, cases, &options, budget, out, notes)
+    };
+    // (The jumpers under their routes' parameters since 2026-12-29; before,
+    // under the line's own.)
+    add(&Pass::drawn(line), &mut out, &mut notes)?;
+    out.notes = notes;
+    if !line.has_route_parameters() {
+        return Ok(out);
+    }
+    // Every other set the sections' routes give, each wire's positions under it
+    // beside those as drawn (2027-01-01).
+    let mut more = Vec::new();
+    for again in &crate::parameter_sets::solves_again(line, &|_| true, false) {
+        add(&Pass::set(again), &mut out, &mut more)?;
+    }
+    // The jumpers in every combination of the sets at their ends (one not
+    // solved as drawn is said there).
+    let solved: std::collections::HashSet<String> = (out.spans.iter())
+        .filter_map(|s| s.wire.section.strip_prefix("jumper:").map(str::to_owned))
+        .collect();
+    let ways = JumperWays::of(line, &|j| solved.contains(&j.id));
+    let index = (!ways.is_empty()).then(|| ohl_line::index::LineIndex::of(line));
+    let mut failed: BTreeMap<String, (usize, String)> = BTreeMap::new();
+    for g in 0..ways.groups() {
+        let Some(index) = &index else { break };
+        ways.each(g, line, index, &mut |way| {
+            let mut said = Vec::new();
+            add(&Pass::way(&ways, way), &mut out, &mut said)?;
+            for n in said {
+                match jumper_not_solved(&n) {
+                    Some(id) => failed.entry(id.to_owned()).or_insert((0, n)).0 += 1,
+                    None => more.push(n),
+                }
+            }
+            Ok::<(), String>(())
+        })?;
+    }
+    let checked = line.sections.iter().map(|s| s.id.as_str()).collect();
+    let ways = options.jumpers.then_some(&ways);
+    crate::solve_notes::add(
+        &mut out.notes,
+        crate::parameter_sets::of_each_wire(line, checked, ways, crate::parameter_sets::NEARER),
+    );
+    crate::solve_notes::add(&mut out.notes, more);
+    crate::solve_notes::add(
+        &mut out.notes,
+        failed.into_values().map(|(n, first)| match n {
+            1 => first,
+            n => format!("{first} (and in {} more position(s))", n - 1),
+        }),
+    );
+    Ok(out)
+}
+
+/// The jumper a note of [`add_pass`] says is not solved.
+fn jumper_not_solved(note: &str) -> Option<&str> {
+    let of = note
+        .strip_prefix(crate::not_checked::MARK)?
+        .split("): jumper ");
+    of.last()?.split_once(" not solved: ").map(|(id, _)| id)
+}
+
+/// Adds the positions of the wires of `pass` in every case of `cases` to `out`
+/// ([`solve_positions`]), each to its span there; what there is to say to
+/// `notes`.
+fn add_pass(
+    pass: &Pass<'_>,
+    library: &ohl_cables::Library,
+    cases: &[WeatherCase],
+    options: &PositionOptions,
+    budget: &Budget,
+    out: &mut Positions,
+    notes: &mut Vec<String>,
+) -> Result<(), String> {
+    let line = pass.line();
+    let jumpers = options.jumpers && pass.checks_jumpers();
+    let named = |c: usize| pass.case(&cases[c].name);
+    let jobs = jobs_of(cases, options);
     let job = |case, kind, solve, pressure, band_only| Job {
         case,
         kind,
@@ -3218,28 +3350,33 @@ pub fn solve_positions(
         fallen_only: false,
     };
     let mut solves = Solves::default();
-    // (The jumpers under their routes' parameters since 2026-12-29; before,
-    // under the line's own.)
-    let drawn = ohl_loads::jumper_sets::Drawn::of(line);
-    let of_job = solves.run(line, &drawn, library, &jobs, options.jumpers, budget)?;
-    let mut out = Positions {
-        cases: cases.iter().map(|c| c.name.clone()).collect(),
-        directions: cases.iter().map(WeatherCase::oblique).collect(),
-        ..Positions::default()
-    };
+    let of_job = solves.run(pass, library, &jobs, jumpers, budget)?;
     for (j, job) in jobs.iter().enumerate() {
         for f in &solves.made[of_job[j]].failed {
-            out.notes.push(format!(
+            notes.push(format!(
                 "{}: case \"{}\" ({}): {f}",
                 crate::not_checked::MARK,
-                job.solve.name,
+                pass.case(&job.solve.name),
                 job.kind.name()
             ));
         }
     }
     // The spans by (section, span).
     let mut span_index: std::collections::HashMap<(String, usize), usize> =
+        (out.spans.iter().enumerate())
+            .map(|(k, s)| ((s.wire.section.clone(), s.wire.span), k))
+            .collect();
+    // The parameters of a wire, made once each.
+    let mut under_of: std::collections::HashMap<String, Option<Arc<Under>>> =
         std::collections::HashMap::new();
+    let mut under = |section: &str| -> Option<Arc<Under>> {
+        if let Some(u) = under_of.get(section) {
+            return u.clone();
+        }
+        let u = pass.under(section).map(Arc::new);
+        under_of.insert(section.to_owned(), u.clone());
+        u
+    };
     let mut by_case: Vec<Vec<usize>> = vec![Vec::new(); cases.len()];
     for (j, job) in jobs.iter().enumerate() {
         by_case[job.case].push(j);
@@ -3288,12 +3425,13 @@ pub fn solve_positions(
                     continue;
                 }
                 let axis = out.spans[id].axis;
-                out.add_at(
+                out.add_under(
                     id,
                     c,
                     job.kind,
                     Shape::Wire(WireShape::new(w.clone(), &axis)),
                     job.pressure,
+                    under(&w.section),
                 );
             }
             // A jumper's second stable shape in still air (2026-12-14):
@@ -3303,12 +3441,13 @@ pub fn solve_positions(
                     continue;
                 };
                 let axis = out.spans[id].axis;
-                out.add_at(
+                out.add_under(
                     id,
                     c,
                     PositionKind::OtherStill,
                     Shape::Wire(WireShape::new(w.clone(), &axis)),
                     None,
+                    under(&w.section),
                 );
             }
             span_ids.push(ids);
@@ -3335,7 +3474,7 @@ pub fn solve_positions(
             .wind_steps
             .as_ref()
             .is_some_and(|w| w.step <= crate::jumper_swaps::SWAP_STEP + 1e-9);
-        if options.jumpers && !fine {
+        if jumpers && !fine {
             let full = cases[c].wind_pressure.si();
             let mut solved: Vec<(WindSide, f64)> =
                 vec![(WindSide::Right, 0.0), (WindSide::Left, 0.0)];
@@ -3357,12 +3496,12 @@ pub fn solve_positions(
             }
             // Neighbouring solved pressures whose jumper shapes do not
             // lead to each other.
-            swaps.extend(cross_of(&drawn, library, &jobs, list, &solve_of, budget)?);
+            swaps.extend(cross_of(pass, library, &jobs, list, &solve_of, budget)?);
             let wanted = crate::jumper_swaps::swap_pressures(&solved, &swaps);
             if !wanted.is_empty() {
                 let case = &cases[c];
                 let more = crate::jumper_swaps::solve_swaps(
-                    line,
+                    pass,
                     library,
                     &wanted,
                     full,
@@ -3375,10 +3514,10 @@ pub fn solve_positions(
                 )?;
                 for m in &more {
                     for f in &m.failed {
-                        out.notes.push(format!(
+                        notes.push(format!(
                             "{}: case \"{}\" ({:.0} Pa from the {}, a jumper's band): {f}",
                             crate::not_checked::MARK,
-                            case.name,
+                            named(c),
                             m.pressure,
                             m.side.as_str()
                         ));
@@ -3389,8 +3528,8 @@ pub fn solve_positions(
                         }
                     }
                 }
-                if let Some(n) = crate::jumper_swaps::swaps_note(&case.name, &wanted) {
-                    out.notes.push(n);
+                if let Some(n) = crate::jumper_swaps::swaps_note(&named(c), &wanted) {
+                    notes.push(n);
                 }
             }
         }
@@ -3476,7 +3615,8 @@ pub fn solve_positions(
                     }
                     band_gap =
                         band_gap.max(options.band_levels.largest_gap(cases[c].wind_pressure.si()));
-                    out.add(id, c, PositionKind::Arc, Shape::Arc(arc));
+                    let (shape, under) = (Shape::Arc(arc), under(&w.section));
+                    out.add_under(id, c, PositionKind::Arc, shape, None, under);
                 }
                 None if jumper => {
                     jumpers_out += 1;
@@ -3484,7 +3624,8 @@ pub fn solve_positions(
                         // A solved position: placed along the span's axis
                         // (its bounds' axis).
                         let own = WireShape::new(w.clone(), &out.spans[id].axis);
-                        out.add_at(id, c, PositionKind::Still, Shape::Wire(own), None);
+                        let (shape, under) = (Shape::Wire(own), under(&w.section));
+                        out.add_under(id, c, PositionKind::Still, shape, None, under);
                     }
                 }
                 None => {
@@ -3523,28 +3664,28 @@ pub fn solve_positions(
             })
             .collect();
         let (held, open) = falling_covers(&snaps, &below);
-        if let Some(n) = jumper_snap_note(&cases[c].name, &open) {
-            out.notes.push(n);
+        if let Some(n) = jumper_snap_note(&named(c), &open) {
+            notes.push(n);
         }
-        if let Some(n) = jumper_snap_held_note(&cases[c].name, &held) {
-            out.notes.push(n);
+        if let Some(n) = jumper_snap_held_note(&named(c), &held) {
+            notes.push(n);
         }
         if jumpers_out > 0 {
-            out.notes.push(format!(
+            notes.push(format!(
                 "case \"{}\": {jumpers_out} jumpers without a swing band (not solved blown to both sides, or not running steadily along the line through their ends): taken at their solved positions",
-                cases[c].name
+                named(c)
             ));
         }
         if left_out > 0 {
-            out.notes.push(format!(
+            notes.push(format!(
                 "case \"{}\": {left_out} spans without a swing arc (a wire not solved, or not running steadily along its span): {checked}",
-                cases[c].name
+                named(c)
             ));
         }
         if lifted > 0 {
-            out.notes.push(format!(
+            notes.push(format!(
                 "case \"{}\": {lifted} spans whose wire the wind pulls to or above the line between its clamps (the swing band does not hold such a wire between its levels): {checked}",
-                cases[c].name
+                named(c)
             ));
         }
         if !not_held.is_empty() && !stepped {
@@ -3576,21 +3717,23 @@ pub fn solve_positions(
             }
         }
     }
-    out.notes.extend(other_still_notes(&others));
+    notes.extend(other_still_notes(&others));
     // What the solved sections say of themselves (2026-12-24).
-    out.notes
-        .extend(crate::solve_notes::of_states(by_case.iter().flatten().map(
+    let names: Vec<String> = (0..cases.len()).map(named).collect();
+    if pass.checks_sections() {
+        notes.extend(crate::solve_notes::of_states(by_case.iter().flatten().map(
             |&j| {
                 (
-                    cases[jobs[j].case].name.as_str(),
+                    names[jobs[j].case].as_str(),
                     &solves.made[of_job[j]].sections.shapes[..],
                 )
             },
         )));
+    }
     if options.wind_steps.is_none()
         && let Some(n) = band_levels_note(&options.band_levels, band_gap)
     {
-        out.notes.push(n);
+        notes.push(n);
     }
     // The spans the band does not hold: their wind steps (2026-11-16).
     if !unheld.is_empty() {
@@ -3615,7 +3758,7 @@ pub fn solve_positions(
                 }
             }
         }
-        let of_more = solves.run(line, &drawn, library, &more, options.jumpers, budget)?;
+        let of_more = solves.run(pass, library, &more, jumpers, budget)?;
         for (j, job) in more.iter().enumerate() {
             let Some((_, spans)) = unheld.iter().find(|(c, _)| *c == job.case) else {
                 continue;
@@ -3628,18 +3771,20 @@ pub fn solve_positions(
                     continue;
                 }
                 let axis = out.spans[id].axis;
-                out.add_at(
+                out.add_under(
                     id,
                     job.case,
                     job.kind,
                     Shape::Wire(WireShape::new(w.clone(), &axis)),
                     job.pressure,
+                    under(&w.section),
                 );
             }
         }
     }
-    out.solves = (solves.asked, solves.sections.len());
-    Ok(out)
+    out.solves.0 += solves.asked;
+    out.solves.1 += solves.sections.len();
+    Ok(())
 }
 
 /// Unbalanced ice on a span: what the span checked carries more than its
@@ -3700,6 +3845,9 @@ impl UnbalancedIce {
 /// The span's case is a full weather case: its ice weight, the wind on
 /// its iced diameter, its surface radius the iced one.
 ///
+/// A span whose routes give it several parameter sets is solved under each of
+/// them (2027-01-01; before, under its first route's).
+///
 /// Exit clause: `budget` (its time limit, between solves).
 pub fn add_unbalanced_ice(
     positions: &mut Positions,
@@ -3712,9 +3860,22 @@ pub fn add_unbalanced_ice(
 ) -> Result<usize, String> {
     use ohl_line::legacy::SpanLoad;
     use ohl_line::solve::SpanCases;
-    // Jobs: (span, case, kind, the case solved).
-    let mut jobs: Vec<(usize, usize, PositionKind, WeatherCase)> = Vec::new();
+    let asked: std::collections::BTreeSet<String> = (spans.iter())
+        .map(|id| positions.spans[*id].wire.section.clone())
+        .collect();
+    let again =
+        crate::parameter_sets::solves_again(line, &|s| asked.contains(s.id.as_str()), false);
+    // Jobs: (span, case, kind, the case solved, the set of `again` it is under).
+    let mut jobs: Vec<(usize, usize, PositionKind, WeatherCase, Option<usize>)> = Vec::new();
     for &id in spans {
+        let section = positions.spans[id].wire.section.as_str();
+        let sets: Vec<Option<usize>> = std::iter::once(None)
+            .chain(
+                (0..again.len())
+                    .filter(|&i| again[i].takes(section))
+                    .map(Some),
+            )
+            .collect();
         for (c, case) in cases.iter().enumerate() {
             if mode == UnbalancedIce::CaseIce && !case.has_ice() {
                 continue;
@@ -3725,30 +3886,30 @@ pub fn add_unbalanced_ice(
                         WindSide::Right => PositionKind::IceLeft,
                         WindSide::Left => PositionKind::IceRight,
                     };
-                    jobs.push((id, c, kind, blown(case, side)));
+                    jobs.extend((sets.iter()).map(|&i| (id, c, kind, blown(case, side), i)));
                 }
             } else {
-                jobs.push((id, c, PositionKind::Ice, case.clone()));
+                let kind = PositionKind::Ice;
+                jobs.extend(sets.iter().map(|&i| (id, c, kind, case.clone(), i)));
             }
         }
     }
     let fe = ohl_wirefe::default_fe_budget();
     // Each section under its own routes' parameters (none: as the line).
     let under: std::collections::BTreeMap<&str, _> = ohl_line::lookups::indexed(line, None, || {
-        let asked: std::collections::BTreeSet<&str> = (jobs.iter())
-            .map(|(id, ..)| positions.spans[*id].wire.section.as_str())
-            .collect();
         (line.sections.iter())
             .filter(|s| asked.contains(s.id.as_str()))
             .filter_map(|s| Some((s.id.as_str(), line.for_section_alone(s)?)))
             .collect()
     });
     let solved = parallel(jobs.len(), budget, |k| {
-        let (id, _, _, case) = &jobs[k];
+        let (id, _, _, case, set) = &jobs[k];
         let span = &positions.spans[*id];
-        let line = under
-            .get(span.wire.section.as_str())
-            .map_or(line, |own| &**own);
+        let own = || under.get(span.wire.section.as_str());
+        let line = match set {
+            Some(i) => &again[*i].line,
+            None => own().map_or(line, |own| &**own),
+        };
         let Some(section) = line.sections.iter().find(|s| s.id == span.wire.section) else {
             return Ok(None);
         };
@@ -3777,12 +3938,15 @@ pub fn add_unbalanced_ice(
     })?;
     let mut count = 0;
     let mut failed = Vec::new();
-    for ((id, c, kind, _), r) in jobs.iter().zip(solved) {
+    for ((id, c, kind, _, set), r) in jobs.iter().zip(solved) {
         let span = &positions.spans[*id];
         let shape = match r {
             Some(Ok(shape)) => shape,
             Some(Err(e)) => {
-                failed.push(e);
+                failed.push(match set {
+                    Some(i) => again[*i].set.case(&e),
+                    None => e,
+                });
                 continue;
             }
             None => {
@@ -3807,7 +3971,9 @@ pub fn add_unbalanced_ice(
             ..span.wire.clone()
         };
         let axis = span.axis;
-        positions.add(*id, *c, *kind, Shape::Wire(WireShape::new(wire, &axis)));
+        let under = set.and_then(|i| Some(Arc::new(Pass::set(&again[i]).under(&wire.section)?)));
+        let shape = Shape::Wire(WireShape::new(wire, &axis));
+        positions.add_under(*id, *c, *kind, shape, None, under);
     }
     if !failed.is_empty() {
         failed.sort();

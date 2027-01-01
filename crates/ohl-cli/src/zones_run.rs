@@ -1340,8 +1340,13 @@ pub const CSV_HEADER: &str = "status,rule,section,span,from_structure,to_structu
 /// the part without ground), then each rule's lowest clearance that keeps
 /// its required clearance (`status` ok); each span's
 /// structures taken from `line` (2026-12-02; a jumper: empty).
+///
+/// A line whose routes have parameters of their own has a last column more,
+/// `parameters`: those the finding's wire is under, empty as drawn (2027-01-01).
 pub fn csv(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme, line: &ohl_line::Line) -> String {
-    let mut out = String::from(CSV_HEADER);
+    let sets = line.has_route_parameters();
+    let (named, none) = if sets { (",parameters", ",") } else { ("", "") };
+    let mut out = format!("{}{named}\n", CSV_HEADER.trim_end());
     let mut not_checked = String::new();
     for row in r.zone.not_checked.rows() {
         let (section, span, [from, to], at) = match row.span {
@@ -1363,7 +1368,7 @@ pub fn csv(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme, line: &ohl_line
         };
         let _ = writeln!(
             not_checked,
-            "not checked,{},{},{span},{},{},,,,{},,,,,{},,,,",
+            "not checked,{},{},{span},{},{},,,,{},,,,,{},,,,{none}",
             csv_field(&row.entry.rule),
             csv_field(&section),
             csv_field(&from),
@@ -1401,7 +1406,7 @@ pub fn csv(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme, line: &ohl_line
         };
         let _ = writeln!(
             out,
-            "{status},{},{},{span},{},{},{},{:.0},{},{},{},{distance},{required},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
+            "{status},{},{},{span},{},{},{},{:.0},{},{},{},{distance},{required},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}{}",
             csv_field(&r.rules[f.rule].name),
             csv_field(&section),
             csv_field(&from),
@@ -1422,6 +1427,9 @@ pub fn csv(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme, line: &ohl_line
             f.target[1],
             f.target[2],
             f.arc.map_or(String::new(), |a| format!("{a:.1}")),
+            f.under
+                .as_ref()
+                .map_or_else(|| none.to_owned(), |u| format!(",{}", csv_field(&u.words))),
         );
     }
     out.push_str(&not_checked.unwrap_or_default());

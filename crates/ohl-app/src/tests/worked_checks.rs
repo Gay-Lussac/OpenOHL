@@ -308,8 +308,39 @@ fn a_route_gives_its_rows_of_the_whole_line() {
 /// those of every route.
 #[test]
 fn the_safety_volumes_are_those_of_the_routes_spans() {
+    let plain = volumes_of_the_routes("checks-volumes", &three_routes());
+    // The sections of route main under the softer strings of route branch too:
+    // larger volumes, on one route as on all.
+    let mut line = three_routes();
+    two_sets(&mut line);
+    let sets = volumes_of_the_routes("checks-volumes-sets", &line);
+    assert!(sets.0 != plain.0);
+    assert!(
+        (sets.1.iter()).any(|n| n.contains("checked under every set its routes give")),
+        "{:?}",
+        sets.1
+    );
+}
+
+/// The towers of route main on route branch too, which has softer strings.
+fn two_sets(line: &mut ohl_line::Line) {
+    let mut p = line.parameters();
+    p.defaults.insulator_stiffness *= 1e-4;
+    let branch = line.routes.iter_mut().find(|r| r.id == "branch").unwrap();
+    branch.parameters = Some(p);
+    let on = line.structure_routes();
+    for s in &mut line.structures {
+        s.routes.clone_from(&on[&s.id]);
+        if s.routes.iter().any(|r| r == "main") && !s.routes.iter().any(|r| r == "branch") {
+            s.routes.push("branch".into());
+        }
+    }
+}
+
+/// The comparison on `line`; the volumes of every route and what they say.
+fn volumes_of_the_routes(name: &str, line: &ohl_line::Line) -> (String, Vec<String>) {
     use crate::safety_volume::{SafetyVolumeWindow, Scope as By};
-    let mut m = opened("checks-volumes", &three_routes());
+    let mut m = opened(name, line);
     let ctx = egui::Context::default();
     let case = m
         .cases
@@ -346,10 +377,15 @@ fn the_safety_volumes_are_those_of_the_routes_spans() {
             v.seconds = 0.0;
             v.timings = Default::default();
         }
-        (format!("{volumes:?}"), sections, said)
+        (
+            format!("{volumes:?}"),
+            sections,
+            said,
+            r.volumes.notes.clone(),
+        )
     };
     for route in ["main", "twin"] {
-        let (worked, sections, said) = run(&mut m, &[route], None, false);
+        let (worked, sections, said, _) = run(&mut m, &[route], None, false);
         let checked = m.scope_kept().unwrap().sections.clone();
         assert_eq!(sections, checked, "{route}");
         assert!(
@@ -363,13 +399,14 @@ fn the_safety_volumes_are_those_of_the_routes_spans() {
             .filter(|s| checked.contains(&s.id))
             .flat_map(|s| (1..s.points.len()).map(|k| format!("{}:{k}", s.id)))
             .collect();
-        let (ticked, _, said) = run(&mut m, &[], Some(spans), false);
+        let (ticked, _, said, _) = run(&mut m, &[], Some(spans), false);
         assert_eq!(said, None);
         assert_eq!(worked, ticked, "{route}");
     }
     let every = run(&mut m, &[], None, false);
     assert_eq!(every.1.len(), m.line.sections.len());
     assert_eq!(run(&mut m, &["twin"], None, true), every, "Whole line");
+    (every.0, every.3)
 }
 
 /// Synthetic routes sharing towers, jumpers at every strain tower: each
@@ -592,18 +629,30 @@ fn the_checks_on_points_keep_to_the_route() {
             .collect();
         [vegetation, wires, limits]
     };
-    let whole = run(&mut m, &[]);
-    let mut compared = [0; 3];
-    for route in ["main", "branch"] {
-        let part = run(&mut m, &[route]);
-        let checked = m.scope_kept().unwrap().sections.clone();
-        for (k, (w, p)) in whole.iter().zip(&part).enumerate() {
-            let of: Vec<&Row> = w.iter().filter(|r| checked.contains(&r.0[0])).collect();
-            assert_eq!(of, p.iter().collect::<Vec<_>>(), "{route}, {k}");
-            compared[k] += of.len();
+    // As it is, then with the sections of route main under the parameters of
+    // route branch too.
+    let mut before = Vec::new();
+    for sets in [false, true] {
+        if sets {
+            two_sets(&mut m.line);
+            m.line_version += 1;
         }
+        let whole = run(&mut m, &[]);
+        let mut compared = [0; 3];
+        for route in ["main", "branch"] {
+            let part = run(&mut m, &[route]);
+            let checked = m.scope_kept().unwrap().sections.clone();
+            for (k, (w, p)) in whole.iter().zip(&part).enumerate() {
+                let of: Vec<&Row> = w.iter().filter(|r| checked.contains(&r.0[0])).collect();
+                assert_eq!(of, p.iter().collect::<Vec<_>>(), "{route}, {k}");
+                compared[k] += of.len();
+            }
+        }
+        assert!(compared.iter().all(|n| *n > 0), "{compared:?}");
+        let vegetation = whole[0].clone();
+        assert!(vegetation != before, "the other set's wires are checked");
+        before = vegetation;
     }
-    assert!(compared.iter().all(|n| *n > 0), "{compared:?}");
 }
 
 /// The reports: with a route worked on the same table as with its sections

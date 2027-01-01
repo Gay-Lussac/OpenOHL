@@ -1845,7 +1845,7 @@ pub fn danger_csv(
             let pos = &positions.positions[k];
             (
                 ohl_core::text::csv_field(&positions.cases[pos.case]),
-                pos.kind.name().to_owned(),
+                ohl_core::text::csv_field(&pos.with_parameters(pos.kind.name().to_owned())),
             )
         })
     };

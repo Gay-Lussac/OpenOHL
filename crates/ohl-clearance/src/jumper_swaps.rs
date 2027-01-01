@@ -18,8 +18,9 @@ use std::collections::HashMap;
 use ohl_core::budget::Budget;
 use ohl_line::Line;
 use ohl_line::jumper::JumperShape;
-use ohl_loads::jumper_sets::Drawn;
 use ohl_weather::{WeatherCase, WindSide};
+
+use crate::pass::Pass;
 
 /// The pressure step a jumper whose shape jumps is solved at over the
 /// interval it jumped in, Pa: the band levels' rounding and the finest wind
@@ -99,7 +100,7 @@ pub fn swap_pressures(
     kept
 }
 
-/// One solved pressure of a side for [`cross_swaps`]: the pressure, the
+/// One solved pressure of a side for `cross_swaps`: the pressure, the
 /// case as solved there, its sections, its jumpers as the wind rose (the
 /// first of each id).
 pub struct Solved<'a> {
@@ -130,8 +131,8 @@ pub struct Solved<'a> {
 /// Expected cost: two rod solves from a near shape per stiff jumper and
 /// pair (~1 ms each in release), the jumpers' ends looked up (linear in
 /// the jumpers). Exit clause: none of its own (each solve's).
-pub fn cross_swaps(
-    jumpers: &Drawn<'_>,
+pub(crate) fn cross_swaps(
+    pass: &Pass<'_>,
     library: &ohl_cables::Library,
     side: WindSide,
     lower: &Solved,
@@ -161,7 +162,7 @@ pub fn cross_swaps(
     // open while the jumpers are solved (the jumpers' ends found in them,
     // not searched through the line: the same answers, bit for bit,
     // [`ohl_line::lookups`]).
-    for (line, on) in jumpers.lines() {
+    for (line, on) in pass.lines() {
         ohl_line::lookups::indexed(line, Some(library), || {
             ohl_line::lookups::shapes_indexed(lower.shapes, || {
                 ohl_line::lookups::shapes_indexed(upper.shapes, || {
@@ -288,7 +289,7 @@ pub fn jumpers_part(line: &Line, ids: &[String]) -> Line {
     part
 }
 
-/// The jumpers solved at one pressure of a side ([`solve_swaps`]).
+/// The jumpers solved at one pressure of a side (`solve_swaps`).
 #[derive(Debug, Clone)]
 pub struct SwapSolve {
     /// The side the wind blows from.
@@ -304,15 +305,15 @@ pub struct SwapSolve {
 }
 
 /// Solves the jumpers of `wanted` ([`swap_pressures`]) at their pressures:
-/// for each, the case `at(side, pressure)` on [`jumpers_part`] of the line,
-/// the jumpers also as the wind falls from `full` (the case's own pressure);
+/// for each, the case `at(side, pressure)` on what they read alone
+/// ([`Pass::alone`]), the jumpers also as the wind falls from `full` (the case's own pressure);
 /// in parallel.
 ///
 /// Expected cost: per pressure one solve of the sections at the jumpers'
 /// structures (a few ms) and the jumpers' paths along the wind (~1–10 ms
 /// each). Exit clause: `budget`'s time limit, checked between solves.
-pub fn solve_swaps(
-    line: &Line,
+pub(crate) fn solve_swaps(
+    pass: &Pass<'_>,
     library: &ohl_cables::Library,
     wanted: &[(WindSide, f64, Vec<String>)],
     full: f64,
@@ -323,37 +324,37 @@ pub fn solve_swaps(
     let (_, threads) = crate::positions::shares(wanted.len());
     crate::positions::parallel(wanted.len(), budget, |k| {
         let (side, pressure, ids) = &wanted[k];
-        let part = jumpers_part(line, ids);
         let case = at(*side, *pressure);
         let mut failed = Vec::new();
-        let shapes: Vec<_> = ohl_line::solve::solve_line_memo(&part, library, &case, &fe)
-            .into_iter()
-            .zip(&part.sections)
-            .filter_map(|(r, s)| {
-                crate::implausible::real_section(&part, s, library, &case, r)
-                    .map_err(|e| failed.push(format!("section {} not solved: {e}", s.id)))
-                    .ok()
-            })
-            .collect();
         let path = ohl_line::jumper::WindPath {
             falling_from: Some(full),
             still_shapes: false,
         };
         let mut jumpers = Vec::new();
         let mut fallen = Vec::new();
-        let solved = Drawn::of(&part).solve(library, &case, &shapes, path, threads);
-        for (j, r) in part.jumpers.iter().zip(solved) {
-            if !ids.contains(&j.id) {
-                continue;
-            }
-            match crate::implausible::real_jumper(r) {
-                Ok(s) => {
-                    fallen.extend(s.fallen());
-                    jumpers.push(s);
+        pass.alone(ids, |pass| {
+            let part = pass.line();
+            let shapes: Vec<_> = (pass.sections(library, &case, &fe).into_iter())
+                .zip(&part.sections)
+                .filter_map(|(r, s)| {
+                    r?.map_err(|e| failed.push(format!("section {} not solved: {e}", s.id)))
+                        .ok()
+                })
+                .collect();
+            let solved = pass.jumpers(library, &case, &shapes, path, threads);
+            for (j, r) in part.jumpers.iter().zip(solved) {
+                let Some(r) = r.filter(|_| ids.contains(&j.id)) else {
+                    continue;
+                };
+                match r {
+                    Ok(s) => {
+                        fallen.extend(s.fallen());
+                        jumpers.push(s);
+                    }
+                    Err(e) => failed.push(format!("jumper {} not solved: {e}", j.id)),
                 }
-                Err(e) => failed.push(format!("jumper {} not solved: {e}", j.id)),
             }
-        }
+        });
         jumpers.extend(fallen);
         Ok(SwapSolve {
             side: *side,
@@ -451,7 +452,7 @@ mod tests {
                 jumpers,
             }
         };
-        let drawn = Drawn::of(&line);
+        let drawn = Pass::drawn(&line);
         let found = cross_swaps(
             &drawn,
             &library,

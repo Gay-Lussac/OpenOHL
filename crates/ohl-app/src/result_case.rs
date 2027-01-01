@@ -215,6 +215,22 @@ fn wire_of(solved: &crate::model::Solved, section: &str, span: usize) -> Result<
         .ok_or_else(|| format!("section {section} has no span {}", span + 1))
 }
 
+/// `line` as a finding of `section` was solved: under the parameters `under` of
+/// one of its routes where those are not the ones it is drawn with.
+pub fn line_under<'a>(
+    line: &'a ohl_line::Line,
+    section: &str,
+    under: Option<&ohl_clearance::internal_sets::Under>,
+) -> std::borrow::Cow<'a, ohl_line::Line> {
+    match under.and_then(|u| u.set_of(section)) {
+        None => std::borrow::Cow::Borrowed(line),
+        Some(set) => {
+            let sets = line.parameter_sets();
+            std::borrow::Cow::Owned(line.with_parameters(&sets.sets[set].0))
+        }
+    }
+}
+
 /// `line` with only section `section` and those solved with it (a
 /// common assembly), no jumpers: what its solve needs.
 fn coupled_part(line: &ohl_line::Line, section: &str) -> ohl_line::Line {
@@ -320,6 +336,77 @@ mod tests {
     /// A wire hanging below its ends, turned 30° to the right: its lowest
     /// point 30° from the vertical, on the right looking along it; the
     /// ends kept.
+    /// A finding under another route's parameters than the section is drawn with:
+    /// its wire drawn is the one it was found at.
+    #[test]
+    fn a_wire_found_under_a_routes_parameters_is_drawn_so() {
+        use ohl_clearance::geometry::{closest_on_segment, distance};
+        use ohl_clearance::zone::{Measure, Zone, run_zone_check, wind_states};
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let ex = root.join("examples/synthetic-line");
+        let mut line = ohl_line::Line::load(&ex.join("synthetic-line.ohl.json")).unwrap();
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let ground = ohl_terrain::Terrain::load(&ex.join("synthetic-survey.csv")).unwrap();
+        let both: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+        for s in &mut line.structures {
+            s.routes.clone_from(&both);
+        }
+        let mut p = line.parameters();
+        p.defaults.insulator_stiffness *= 1e-4;
+        line.routes[1].parameters = Some(p);
+        let case = ohl_weather::WeatherCase::still(
+            "still",
+            ohl_core::units::Temperature::from_celsius(40.0),
+        );
+        let rule = ohl_clearance::zone::ZoneRule {
+            name: "ground".into(),
+            distance: ohl_clearance::Requirement::Fixed(60.0),
+            classes: Vec::new(),
+            ground: true,
+            ..crate::clearance_zones::first_rule()
+        };
+        let r = run_zone_check(
+            &line,
+            &library,
+            Zone::new(Measure::Vertical),
+            &Default::default(),
+            vec![rule],
+            wind_states(std::slice::from_ref(&case), |_| true, &Default::default()),
+            None,
+            None,
+            Some(&ground),
+            &[],
+            None,
+            &ohl_core::budget::Budget::new(),
+            &Default::default(),
+            &Default::default(),
+        )
+        .unwrap();
+        let found = (r.zone.findings.iter())
+            .filter(|f| f.under.is_some() && !f.section.starts_with("jumper:"));
+        let mut compared = 0;
+        for f in found {
+            let off = |line: &ohl_line::Line| {
+                let part = coupled_part(line, &f.section);
+                let solved = crate::model::Solved::new_memo(&part, &library, case.clone());
+                let w = wire_of(&solved, &f.section, f.span).unwrap();
+                (w.windows(2))
+                    .map(|p| closest_on_segment(f.wire, p[0], p[1]).0)
+                    .map(|p| distance(p, f.wire))
+                    .fold(f64::INFINITY, f64::min)
+            };
+            let drawn = line_under(&line, &f.section, f.under.as_ref());
+            let (found, as_drawn) = (off(&drawn), off(&line));
+            // (Drawn without the weight of its jumpers to other sections.)
+            assert!(
+                found < 0.1 && as_drawn > 10.0 * found,
+                "{found} {as_drawn} {f:?}"
+            );
+            compared += 1;
+        }
+        assert!(compared > 0);
+    }
+
     #[test]
     fn a_wire_turns_about_its_ends() {
         // Along +x: right is −y.

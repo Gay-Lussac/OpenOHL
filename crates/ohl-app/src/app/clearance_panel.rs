@@ -191,10 +191,13 @@ impl Ready {
         );
         // The case as drawn: still air, or its full wind as the case is
         // given (its other side solved on the span).
-        let drawn = f.arc.is_none() && drawn_as_shown(state);
+        let drawn = f.arc.is_none() && f.under.is_none() && drawn_as_shown(state);
         if !drawn && !jumper {
+            // Under the parameters it was found with, where they are not those
+            // the section is drawn with.
+            let (line, under) = (&self.model.line, f.under.as_ref());
             rc.solve_wire(
-                &self.model.line,
+                &crate::result_case::line_under(line, &f.section, under),
                 &self.model.library,
                 &f.section,
                 f.span,

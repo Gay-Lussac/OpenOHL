@@ -332,7 +332,11 @@ and [The mesh](../theory/safety-volumes.md#the-mesh)):
   each cell's triangles are grown by the largest error found in it,
   doubled; coarsening only ever moves the mesh outward;
 - a mesh failing its final check (closed, no triangle inside the volume,
-  every part held) is not used: the finer mesh is kept.
+  every part held) is not used: the finer mesh is kept;
+- a span on routes of different
+  [parameters](route-parameters.md#which-parameters-a-section-takes): the volume holds its
+  wires under each route's (since 2027-01-01; before, the first route's alone: make
+  the volumes of such a line again).
 
 Not on the safe side, or not included:
 

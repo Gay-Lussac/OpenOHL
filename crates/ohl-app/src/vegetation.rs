@@ -1469,6 +1469,8 @@ impl VegetationWindow {
                     // (Said by the check itself.)
                     rigid: false,
                     sections: on.checked(),
+                    // (`solve_positions`: every set's positions.)
+                    every_set: true,
                     ..ohl_clearance::solve_notes::Check::below(&[None])
                 },
             ));

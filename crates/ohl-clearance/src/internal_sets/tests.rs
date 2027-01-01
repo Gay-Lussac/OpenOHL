@@ -208,7 +208,9 @@ fn every_part_under_each_set_its_section_can_be_under() {
             r.notes
         );
         assert_eq!(r.rows.len(), a.len(), "one row per part");
-        let words: Vec<String> = (0..sets.sets.sets.len()).map(|i| sets.words(i)).collect();
+        let words: Vec<String> = (0..sets.sets.sets.len())
+            .map(|i| format!("under {}", sets.sets.words(i)))
+            .collect();
         let (mut equal, mut from_second) = (0, 0);
         for x in &r.rows {
             let part = x.part.to_string().replace(", other shape", "");

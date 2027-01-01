@@ -178,6 +178,11 @@ impl<'a> StateIndex<'a> {
             .filter(move |w| w.bbox[2] >= b[0] && w.bbox[1] <= b[3] && w.bbox[3] >= b[1])
     }
 
+    /// Holds the section (jumper) of `w`.
+    fn holds(&self, w: &Indexed) -> bool {
+        (self.wires.iter()).any(|x| x.jumper == w.jumper && x.section == w.section)
+    }
+
     /// The finding's own wire.
     fn own(&self, f: &ZoneFinding) -> Option<&Indexed<'a>> {
         let (id, jumper) = match f.section.strip_prefix("jumper:") {
@@ -240,7 +245,10 @@ fn direction(points: &[[f64; 3]]) -> Option<[f64; 2]> {
 /// The cross-sections of `findings` (each with whether it is below its
 /// requirement), from the check's solved wires: `shapes` and `jumpers`
 /// per wind position (as [`crate::zone::solve_states`] gives them),
-/// `arcs` its swing arcs, `ground` and `surfaces` the ground it checked.
+/// `arcs` its swing arcs, `ground` and `surfaces` the ground it checked;
+/// `beside`: the wind position the line's other wires are taken from where a
+/// finding's own holds some of the line's wires only (those under another route's
+/// parameters; none: its own).
 ///
 /// Expected cost: one box per wire and wind position used, then per
 /// finding the wires whose box meets its plane — about 0.2 ms per finding
@@ -255,17 +263,22 @@ pub fn cuts(
     ground: Option<&Terrain>,
     surfaces: &[(String, &Terrain)],
     findings: &[(ZoneFinding, bool)],
+    beside: &dyn Fn(usize) -> Option<usize>,
 ) -> Vec<ZoneCut> {
     let mut index: HashMap<usize, StateIndex> = HashMap::new();
     let no_jumpers: Vec<JumperShape> = Vec::new();
     let mut out = Vec::with_capacity(findings.len());
     for (f, below) in findings {
-        let Some(state_shapes) = shapes.get(f.state) else {
+        if f.state >= shapes.len() {
             continue;
-        };
-        let state = index.entry(f.state).or_insert_with(|| {
-            StateIndex::new(state_shapes, jumpers.get(f.state).unwrap_or(&no_jumpers))
-        });
+        }
+        let others = beside(f.state).filter(|k| *k < shapes.len());
+        for k in std::iter::once(f.state).chain(others) {
+            index.entry(k).or_insert_with(|| {
+                StateIndex::new(&shapes[k], jumpers.get(k).unwrap_or(&no_jumpers))
+            });
+        }
+        let state = &index[&f.state];
         let own = state.own(f);
         // The plane square to the span (the target's direction from the
         // wire when the span stands vertical).
@@ -298,7 +311,9 @@ pub fn cuts(
             a[1].max(b[1]) + 1e-6,
         ];
         let mut wires: Vec<CutWire> = Vec::new();
-        for w in state.meeting(plane) {
+        let others = others.into_iter().flat_map(|k| index[&k].meeting(plane));
+        let others = others.filter(|w| !state.holds(w));
+        for w in state.meeting(plane).chain(others) {
             for at in crossings(w.points, o, along, half_width) {
                 wires.push(CutWire {
                     section: if w.jumper {
@@ -436,6 +451,7 @@ mod tests {
                 state: 0,
                 arc: None,
                 band: None,
+                under: None,
             },
             below: true,
             along: [1.0, 0.0],

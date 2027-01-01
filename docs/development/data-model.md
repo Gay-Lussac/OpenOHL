@@ -2589,6 +2589,17 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   (at most `MAX_STATES`, 64, of jumpers solved together). `InternalRow::under`:
   the sets of the worst (`Under`: `words`), `case_words()` the case with them, the
   CSV's last column `parameters`. In memory only: no file changes.
+- **The zones and the positions under every parameter set** (2027-01-01, in
+  memory only, no file changes): `ohl_clearance::pass::Pass` is the line in one of
+  the states its routes' parameters give (as drawn, the sections of another set,
+  a combination of jumpers: `jumper_ways::Way`, `JumperWays::each`).
+  `zone_run` and `positions::solve_positions` run their solves once per state; the wires of
+  another set are positions after those as drawn. `ZoneFinding::under` and
+  `positions::Position::under` (`internal_sets::Under`; none: as drawn) name the
+  parameters. The CSV of `ohl zones` and of `ohl clearance row` has a column
+  `parameters` (the last, of `row` before its `status`) on a line whose routes have parameters of their own, and is as
+  before on every other; the danger trees' has the words in `grow_position` and
+  `fall_position`. `blowout::worst_of_sets`: the right of way.
 - **Internal clearances, the insulation condition** (2026-11-11):
   `[[internal_rule]]` takes an optional `insulation = "low"` / `"high"`
   (`InternalRule::insulation`: `ohl_line::electrical::InsulationLevel`?;

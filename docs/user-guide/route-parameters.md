@@ -76,6 +76,12 @@ first, then the routes' in their order), and:
   Of each part the worst is kept, and the weather case says its set (since
   2027-01-01; before, the first route's alone: **run this check again**;
   [Internal clearances](internal-clearances.md#what-is-conservative-and-what-is-not)).
+- The **vertical and radial clearances**, the **danger trees**, the **safety
+  volumes**, the isoclearance lines and the right of way (`ohl clearance row`)
+  take its wire under each set, and the jumpers in every combination. The nearest is
+  kept, and its weather case says its set (since 2027-01-01; before, the first
+  route's alone: **run these checks again**;
+  [theory](../theory/route-parameters.md#the-zones-the-trees-and-the-safety-volumes-under-every-set)).
 - **Wire clearances** check it again under each other set, against the
   line's other wires as targets: its findings under each are listed
   ("… (under route B's parameters)"), the worst governs, said in the

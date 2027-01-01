@@ -429,6 +429,128 @@ fn the_internal_clearances_keep_the_worst_set() {
     }
 }
 
+/// `ohl zones`, `ohl lidar vegetation` and `ohl clearance row` (2027-01-01;
+/// before, under the first route's set alone): each span as near to the ground
+/// and to the trees, and each wire as far out, as under the worse of the sets;
+/// a column `parameters` on such a line only.
+#[test]
+fn the_zones_the_trees_and_the_right_of_way_keep_the_worst_set() {
+    let dir = folder("zones-worst");
+    std::fs::write(
+        dir.join("rules.ohlr"),
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"invented\"\n\
+         [[rule]]\nname = \"ground\"\ntarget = \"ground\"\nradial = \"60 m\"\n\n\
+         [wind]\nsteps = false\n",
+    )
+    .unwrap();
+    let survey = root().join("examples/synthetic-line/synthetic-survey.csv");
+    let las = root().join("examples/synthetic-line/synthetic-lidar.las");
+    let run = |name: &str, law: ObliqueLaw, main: Option<ObliqueLaw>| {
+        let file = example(&dir, name, law, main);
+        let one = |what: &str, args: &[&std::ffi::OsStr]| {
+            let csv = dir.join(format!("{name}-{what}.csv"));
+            let (weather, cases) = ("--weather".as_ref(), dir.join("cases.ohlwc"));
+            let to = ["--csv".as_ref(), csv.as_os_str()];
+            let all = [args, &[file.as_os_str(), weather, cases.as_os_str()], &to].concat();
+            let (_, out, err) = common::ohl_status(&all);
+            assert!(!err.contains("error:"), "{what}: {out}{err}");
+            (std::fs::read_to_string(&csv).unwrap(), out)
+        };
+        let zones = one(
+            "zones",
+            &[
+                "zones".as_ref(),
+                "--measure".as_ref(),
+                "radial".as_ref(),
+                "--rules".as_ref(),
+                dir.join("rules.ohlr").as_os_str(),
+                "--terrain".as_ref(),
+                survey.as_os_str(),
+            ],
+        );
+        let trees = one(
+            "trees",
+            &[
+                "lidar".as_ref(),
+                "vegetation".as_ref(),
+                "--lidar".as_ref(),
+                las.as_os_str(),
+                "--clearance".as_ref(),
+                "40".as_ref(),
+            ],
+        );
+        let row = one(
+            "row",
+            &[
+                "clearance".as_ref(),
+                "row".as_ref(),
+                "--half-width".as_ref(),
+                "10".as_ref(),
+            ],
+        );
+        [zones, trees, row]
+    };
+    // By section and span, the worst of column `k`.
+    let by_span = |table: &str, [section, span, k]: [usize; 3], worse: fn(f64, f64) -> f64| {
+        let mut of = std::collections::BTreeMap::<(String, String), f64>::new();
+        for r in (table.lines().skip(1)).map(|l| l.split(',').collect::<Vec<_>>()) {
+            let Ok(v) = r[k].parse::<f64>() else { continue };
+            let at = of.entry((r[section].into(), r[span].into())).or_insert(v);
+            *at = worse(*at, v);
+        }
+        of
+    };
+    let columns = [[2, 3, 11], [0, 1, 13], [1, 2, 7]];
+    let worse = [f64::min, f64::min, f64::max as fn(f64, f64) -> f64];
+    let projected = run("projected", Projected, None);
+    let cross = run("cross", CrossFlow, None);
+    // (The one swings further out, the other hangs nearer to the ground.)
+    let both = run("both", CrossFlow, Some(Projected));
+    let round = run("round", Projected, Some(CrossFlow));
+    let mut second = [0; 3];
+    for (both, line) in [(both, &cross), (round, &projected)] {
+        for k in 0..3 {
+            let of = |t: &[(String, String); 3]| by_span(&t[k].0, columns[k], worse[k]);
+            let (a, b, both_of) = (of(&projected), of(&cross), of(&both));
+            let the_lines = of(line);
+            let (table, said) = &both[k];
+            assert!(!a.is_empty() && a.len() == both_of.len(), "{k}: {table}");
+            for (at, v) in &both_of {
+                let want = worse[k](a[at], b[at]);
+                // (A jumper hangs also between its sections' different sets.)
+                let past = worse[k](*v, want) == *v && at.0.starts_with("jumper");
+                let same = (v - want).abs() < 0.0021;
+                assert!(past || same, "{k} {at:?}: {v}, not {want}");
+                second[k] += usize::from((want - the_lines[at]).abs() > 0.05);
+            }
+            assert!(!said.contains("the first route's only"), "{said}");
+            let before = &line[k].0;
+            assert!(!before.contains("parameters"), "{before}");
+            if k != 1 {
+                let header = table.lines().next().unwrap();
+                // (A column `status` at the end stays there.)
+                let was = before.lines().next().unwrap();
+                let want = match was.strip_suffix(",status") {
+                    Some(was) => format!("{was},parameters,status"),
+                    None => format!("{was},parameters"),
+                };
+                assert_eq!(header, want);
+                let wide = |l: &str| l.split(',').count();
+                assert!(table.lines().all(|l| wide(l) == wide(header)), "{table}");
+            }
+            let other = both_of
+                .iter()
+                .any(|(at, v)| (v - the_lines[at]).abs() > 0.05);
+            let named = table.contains("under route main's parameters");
+            assert!(named || !other, "{k}: {table}");
+        }
+    }
+    assert!(
+        second.iter().all(|n| *n > 0),
+        "no span worse under the other: {second:?}"
+    );
+}
+
 /// Two wires each under its own route's set (2026-12-25; before, only said to
 /// be left out): S1 and S2 beside each other on the same towers, the wind from
 /// 45° swinging the one more under the projected area than the other under the

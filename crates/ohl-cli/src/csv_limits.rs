@@ -88,6 +88,7 @@ fn zones(found: f64, required: f64, screen: bool) -> String {
         state: 0,
         arc: None,
         band: screen.then_some(required),
+        under: None,
     };
     let short = screen || found < required;
     let still =
@@ -188,7 +189,7 @@ fn the_right_of_way_never_writes_a_wire_beyond_as_inside() {
         };
         let mut rows = String::new();
         let of = (&wire, ["T1".to_owned(), "T2".to_owned()]);
-        crate::analysis_run::row_row(&mut rows, "wind", of, &r, [20.0, 15.0], all);
+        crate::analysis_run::row_row(&mut rows, "wind", of, &r, [20.0, 15.0], None, all);
         rows
     };
     let start = "wind,S1,0,T1,T2,";

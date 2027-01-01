@@ -446,7 +446,11 @@ On the safe side (theory, [Danger trees](../theory/lidar-analysis.md#danger-tree
   credited on the band;
 - the questionable trees' list holds every point without a base that a
   tree of the tallest height could reach from (measured in plan, never
-  farther than in space).
+  farther than in space);
+- a span on routes of different
+  [parameters](route-parameters.md#which-parameters-a-section-takes) is taken under each
+  route's, and its nearest point kept: the position names whose (since 2027-01-01;
+  before, the first route's alone: run the check again on such a line).
 
 Not on the safe side, and said in the results each time it applies:
 

@@ -114,6 +114,68 @@ pub fn row_check(
     out
 }
 
+/// The wires under the sets their routes give besides the one they are drawn
+/// with (`again`, [`crate::parameter_sets::solves_again`]; 2027-01-01), in
+/// `case`: each side of `results` ([`row_check`] of `wires`, those as drawn)
+/// takes the largest offset of all, and the encroachment with it. Gives, per
+/// result, the parameters its larger side is under (none: as drawn), and what is
+/// not solved, as "S1 (its case, under route B's parameters): why".
+///
+/// Expected cost: per set a solve of its sections; nothing on a line of one set.
+pub fn worst_of_sets(
+    again: &[crate::parameter_sets::SolvedAgain],
+    library: &ohl_cables::Library,
+    case: &ohl_weather::WeatherCase,
+    centrelines: &[Centreline],
+    [left, right]: [f64; 2],
+    wires: &[Wire],
+    results: &mut [RowResult],
+) -> (Vec<Option<String>>, Vec<String>) {
+    // Per result the parameters of its right and of its left side.
+    let mut under: Vec<[Option<usize>; 2]> = vec![[None; 2]; results.len()];
+    let mut failed = Vec::new();
+    let at: std::collections::HashMap<(&str, usize), usize> = (results.iter().enumerate())
+        .map(|(k, r)| ((wires[r.wire].section.as_str(), wires[r.wire].span), k))
+        .collect();
+    for (i, a) in again.iter().enumerate() {
+        let pass = crate::pass::Pass::set(a);
+        let mut shapes = Vec::new();
+        let solved = pass.sections(library, case, &ohl_wirefe::default_fe_budget());
+        for (section, r) in a.line.sections.iter().zip(solved) {
+            match r {
+                Some(Ok(s)) => shapes.push(s),
+                Some(Err(e)) => {
+                    failed.push(format!("{} ({}): {e}", section.id, pass.case(&case.name)));
+                }
+                None => {}
+            }
+        }
+        let wires = crate::checks::wires_of(&a.line, &shapes, &[]);
+        for more in row_check(&wires, centrelines, left, right) {
+            let w = &wires[more.wire];
+            let Some(&k) = at.get(&(w.section.as_str(), w.span)) else {
+                continue;
+            };
+            let r = &mut results[k];
+            if more.right.0 > r.right.0 {
+                (r.right, under[k][0]) = (more.right, Some(i));
+            }
+            if more.left.0 > r.left.0 {
+                (r.left, under[k][1]) = (more.left, Some(i));
+            }
+            r.encroachment = (r.right.0 - right).max(r.left.0 - left);
+        }
+    }
+    let named = (results.iter().zip(under))
+        .map(|(r, [of_right, of_left])| {
+            let larger = r.right.0 - right >= r.left.0 - left;
+            let of = if larger { of_right } else { of_left };
+            of.map(|i| format!("under {}", again[i].set.words))
+        })
+        .collect();
+    (named, failed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

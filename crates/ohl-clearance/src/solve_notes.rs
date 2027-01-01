@@ -863,9 +863,10 @@ pub fn one_set_only_of(line: &Line, on: &dyn Fn(&str) -> bool) -> Option<String>
         format!(
             "NOT ON THE SAFE SIDE: section(s) {} are on routes of different parameters (Criteria › \
              Parameters per route) and computed here under the first route's only: under another \
-             route's the result can be worse. Safe: the wire clearances, the wire tensions, the \
-             string check, the internal clearances, the thermal rating and the structure loads, which \
-             keep the worst, or the check once per route's parameters",
+             route's the result can be worse. Safe: the wire clearances, the vertical and radial \
+             clearances, the danger trees, the safety volumes, the right of way (`ohl clearance row`), the wire tensions, the string check, \
+             the internal clearances, the thermal rating and the structure loads, which keep the \
+             worst, or the check once per route's parameters",
             named(&several)
         )
     })

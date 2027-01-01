@@ -46,6 +46,53 @@ pub struct Under {
     pub(crate) jumper: Option<usize>,
 }
 
+impl Under {
+    /// The set section `id` is under in it ([`ParameterSets::sets`]).
+    pub fn set_of(&self, id: &str) -> Option<usize> {
+        (self.sections.iter())
+            .find(|(x, _)| x == id)
+            .map(|(_, set)| *set)
+    }
+}
+
+/// The sets of `sections` and of a jumper's own values `own` in words: "under
+/// route B's parameters", or each section's and the jumper's.
+pub(crate) fn words_of(
+    sets: &ParameterSets,
+    sections: &[(String, usize)],
+    own: Option<usize>,
+) -> String {
+    let words = |set: usize| format!("under {}", sets.words(set));
+    let of: BTreeSet<usize> = sections.iter().map(|(_, i)| *i).chain(own).collect();
+    if let (Some(&one), 1) = (of.first(), of.len()) {
+        return words(one);
+    }
+    let mut each: Vec<String> = (sections.iter())
+        .map(|(id, set)| format!("section {id} {}", words(*set)))
+        .collect();
+    each.extend(own.map(|i| format!("the jumper {}", words(i))));
+    each.join(", ")
+}
+
+/// What a check says of the jumpers with more combinations of the sets at their
+/// ends than are taken (`more`, [`JumperWays::more`]); `worse`: what such a
+/// jumper can do in one left out. None: no such jumper.
+pub(crate) fn more_note(more: Vec<(String, usize)>, worse: &str) -> Option<String> {
+    let more: Vec<String> = (more.into_iter())
+        .map(|(id, n)| format!("{id} ({n} combinations)"))
+        .collect();
+    (!more.is_empty()).then(|| {
+        format!(
+            "NOT ALL CHECKED, NOT ON THE SAFE SIDE: Parameters per route: of the sets at the ends \
+             of a jumper and of those solved with it {} combinations are taken (those with every \
+             section under one set first); left out: the others, in one of which the jumper can \
+             {worse}; safe: the same parameters on the routes these jumpers are on: {}",
+            ohl_loads::each_set::MAX_STATES,
+            crate::internal::first_ten(more, ", ")
+        )
+    })
+}
+
 /// The parameter sets a part, or a fitting, is measured under; empty on a line of
 /// one set.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -311,11 +358,6 @@ impl Sets {
         self.again.iter().zip(self.fits.iter().map(Vec::as_slice))
     }
 
-    /// "under route B's parameters".
-    pub(crate) fn words(&self, set: usize) -> String {
-        format!("under {}", self.sets.words(set))
-    }
-
     /// The state of a jumper: "under route B's parameters", or each section's
     /// and the jumper's own.
     fn jumper_words(&self, way: &JumperWay) -> String {
@@ -324,15 +366,7 @@ impl Sets {
 
     /// The state of `sections` (and of a jumper of the set `own`) in words.
     pub(crate) fn state_words(&self, sections: &[(String, usize)], own: Option<usize>) -> String {
-        let sets: BTreeSet<usize> = sections.iter().map(|(_, i)| *i).chain(own).collect();
-        if let (Some(&one), 1) = (sets.first(), sets.len()) {
-            return self.words(one);
-        }
-        let mut of: Vec<String> = (sections.iter())
-            .map(|(id, set)| format!("section {id} {}", self.words(*set)))
-            .collect();
-        of.extend(own.map(|i| format!("the jumper {}", self.words(i))));
-        of.join(", ")
+        words_of(&self.sets, sections, own)
     }
 
     /// What the check says of them: what is kept, what is left out.
@@ -351,20 +385,10 @@ impl Sets {
                 crate::solve_notes::named(&several)
             ));
         }
-        let more: Vec<String> = (self.jumpers.more(line).into_iter())
-            .map(|(id, n)| format!("{id} ({n} combinations)"))
-            .collect();
-        if !more.is_empty() {
-            out.push(format!(
-                "NOT ALL CHECKED, NOT ON THE SAFE SIDE: Parameters per route: of the sets at the \
-                 ends of a jumper and of those solved with it {} combinations are taken (those \
-                 with every section under one set first); left out: the others, in one of which the \
-                 jumper can hang nearer to the structure; safe: the same parameters on the routes \
-                 these jumpers are on: {}",
-                ohl_loads::each_set::MAX_STATES,
-                crate::internal::first_ten(more, ", ")
-            ));
-        }
+        out.extend(more_note(
+            self.jumpers.more(line),
+            "hang nearer to the structure",
+        ));
         out.extend(crate::parameter_sets::joined_note(
             line,
             checked,
