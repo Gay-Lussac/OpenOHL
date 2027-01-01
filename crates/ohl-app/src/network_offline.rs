@@ -409,8 +409,9 @@ pub fn export_text(e: &Exported) -> String {
     }
     if !r.left_out.is_empty() {
         out.push_str(&format!(
-            "\nLeft out because you may not see them: {} object(s) of other lines and {} of this \
-             line within the reach — checks made offline say NOT ALL CHECKED for them.",
+            "\nLeft out because you may not see them, or read without a route that is not in the \
+             file: {} object(s) of other lines and {} of this line within the reach — checks made \
+             offline say NOT ALL CHECKED for them.",
             r.left_out.other_lines, r.left_out.this_line
         ));
     }
@@ -1188,7 +1189,7 @@ fn check_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) {
         "Check offline",
         "A check of the network's run on the open offline file with the neighbours it holds — \
          the server's own code, so the same neighbours give the server's report. Where the file \
-         cannot give it (neighbours you may not see were left out, the check reaches beyond \
+         cannot give it (neighbours are left out or on a route not in it, the check reaches beyond \
          what was exported, the working set moved far) it says NOT ALL CHECKED.",
     );
     match offline_meta(r) {
@@ -1205,8 +1206,8 @@ fn check_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) {
                 crate::menu::error_label(
                     ui,
                     format!(
-                        "{} object(s) you may not see were left out: checks reaching them say \
-                         NOT ALL CHECKED.",
+                        "{} object(s) are left out (not shown to you) or read without a route not in \
+                         the file: checks reaching them say NOT ALL CHECKED.",
                         m.left_out.other_lines + m.left_out.this_line
                     ),
                 );

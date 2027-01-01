@@ -86,6 +86,21 @@ where a jumper joins your wires to theirs, its load and their pull are
 missing, and a clearance can come out too large. Have the checks run on
 the network's server, on the whole line, for such a route.
 
+**Routes not in your working set, with parameters or library releases of
+their own** (2027-01-01, built, in active development, not approved yet):
+a section, a jumper or a structure of yours can also lie on another
+route, on the towers the two share. If that route has other parameters
+or is pinned to other library releases than yours, the network's server
+checks the object under both. A working set with its perimeter does so,
+too. Where the perimeter is left out, it reads the object as your own
+routes have it alone, **not on the safe side** (the other wire may be
+heavier and hang lower). The note says how many objects this is, never
+which route or release. Add the other route to the working set if you may
+see it; else have the checks run on the network's server.
+
+Both notes stand in red under what you picked, and again in the
+[Working set window](#the-working-set-window) when the set opens.
+
 **What is kept, and what can be lost**: the working set is written to a
 file of OHL-Design's own folder of joined projects (one per server
 address, user name and line), **replaced each time a working set of that
@@ -162,7 +177,7 @@ connection is lost. Built, in active development (not approved yet).
 | *context: N tiles kept (x MB)* | How much of the context around the camera is kept in memory. |
 | **Add a route**: *ROUTE (line LINE)*, *, in view*, **Add this route** | The routes of the network not in your working set: those of your line, and those of other lines drawn in the view (*in view*). **Add this route** adds a route of your line: it comes, caught up with everyone's edits, and nothing else of your working set changes. Greyed for another line's route: *A working set is on one line: open that line's own working set (File › Connect to…)*. |
 | **Save as** (a name) and **Save** | Saves the working set as it is now under that name on the server, for you (it is then in **Your saved working sets** of the Pick a working set window). Greyed while the name is empty. |
-| *Not on the safe side: N object(s) taken from your working set …* (2026-12-29) | A change by somebody put objects of your set where you have no access ([what happens then](#working-in-it)): a short line in red; a click on it opens the long text. Several stand under the heading *Not on the safe side*, the newest first, with **Open all** and **Copy all** (the last five are kept until you join again). The same for a perimeter that is gone. |
+| *Not on the safe side: N object(s) taken from your working set …* (2026-12-29) | A change by somebody put objects of your set where you have no access ([what happens then](#working-in-it)): a short line in red; a click on it opens the long text. Several stand under the heading *Not on the safe side*, the newest first, with **Open all** and **Copy all** (the last five are kept until you join again). The same for a perimeter that is gone, and, since 2027-01-01, for what was left out, or is read without a route that is not in the set, when the set opened or a route was added. |
 | A grey or red line | The server's last answer to this window (a refusal in red). |
 
 **What is kept, and what can be lost**:

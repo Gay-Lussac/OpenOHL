@@ -819,7 +819,7 @@ the work back:
    rules.ohlr` runs the network's checks on the file with the neighbours
    it holds — the same report as the server's, or **NOT ALL CHECKED**
    where the file cannot give it (neighbours you may not see were left
-   out; the check reaches beyond what was exported, for example after
+   out, or some are on a route that is not in the file; the check reaches beyond what was exported, for example after
    you moved the working set far) or a note says NOT CHECKED (the usage
    of a shared tower without a type). It ends with the [exit status of a
    check](getting-started.md#what-a-checks-exit-status-says).

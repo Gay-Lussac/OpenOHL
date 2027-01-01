@@ -784,6 +784,8 @@ impl NetHost {
             near: BTreeSet::new(),
             summary: extent.summary.clone(),
         };
+        // What the file reads without a route's own parameters or releases.
+        left_out.this_line += self.read_without(&code, &combined);
         // Other lines' neighbours: their sections in the tiles of the
         // reach, what solving them reads.
         let mut by_model: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();

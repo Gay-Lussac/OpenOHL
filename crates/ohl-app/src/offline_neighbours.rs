@@ -127,6 +127,14 @@ pub struct Twin {
     pub other: String,
 }
 
+/// Said where an export left out `what`.
+fn left_out(what: &str) -> String {
+    format!(
+        "NOT ALL CHECKED: {what}: {}",
+        ohl_session::offline::LEFT_OUT
+    )
+}
+
 impl Neighbours {
     /// The neighbours of `session` when it is an offline working set
     /// (none: it is not one).
@@ -206,17 +214,22 @@ impl Neighbours {
         out
     }
 
+    /// What the export left out of this line: the gap of a check that looks
+    /// at no other line.
+    pub fn own_gap(&self) -> Option<String> {
+        let n = self.meta.left_out.this_line;
+        (n > 0).then(|| left_out(&format!("{n} of this line")))
+    }
+
     /// The export's own gaps, each a NOT ALL CHECKED reason.
     pub fn gaps(&self) -> Vec<String> {
         let mut out = Vec::new();
-        if !self.meta.left_out.is_empty() {
-            out.push(format!(
-                "NOT ALL CHECKED: neighbours you may not see were left out of the export ({} of \
-                 other lines, {} of this line): they are checked on the network's server \
-                 only. NOT ON THE SAFE SIDE where a jumper joins your wires to theirs: its load \
-                 and their pull are missing here, and a clearance may come out too large",
-                self.meta.left_out.other_lines, self.meta.left_out.this_line
-            ));
+        let gone = &self.meta.left_out;
+        if !gone.is_empty() {
+            out.push(left_out(&format!(
+                "{} of other lines, {} of this line",
+                gone.other_lines, gone.this_line
+            )));
         }
         for n in &self.lines {
             for note in &n.notes {

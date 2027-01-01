@@ -770,6 +770,7 @@ fn neighbours_near<'a>(
             n.export_words(),
             n.read_words()
         ));
+        report.not_all_checked.extend(n.own_gap());
         return (Vec::new(), 0.0);
     }
     // The rules' reach for every voltage the neighbours can have, at the

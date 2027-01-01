@@ -711,14 +711,35 @@ fn taken_note(n: usize) -> String {
     )
 }
 
+/// What is left out where a perimeter is, `n` of its objects hidden.
+fn near_text(n: usize) -> String {
+    format!(
+        "The perimeter's sections of other routes are left out: {n} object(s) you have no access \
+         to. A clearance to them is not checked here; where a jumper joins your wires to theirs, \
+         its load and their pull are missing, so a clamp may hang elsewhere and a clearance come \
+         out too large. Have the checks run on the network's server, on the whole line."
+    )
+}
+
 /// Said where a perimeter is left out whole: `n` of its objects hidden.
 fn near_note(n: usize) -> String {
     format!(
-        "the perimeter's sections of other routes left out: {n} object(s) you have no access to \
-         (checks near them are not all checked). NOT ON THE SAFE SIDE where a jumper joins your \
-         wires to theirs: its load and their pull are missing, so a clamp may hang elsewhere and \
-         a clearance come out too large — have the checks run on the network's server, on the \
-         whole line"
+        "NOT ON THE SAFE SIDE: {n} object(s) near your working set, not shown to you\n{}",
+        near_text(n)
+    )
+}
+
+/// Said where `n` objects of a set are read without the parameters or the
+/// library releases of one of their routes ([`Session::read_without`]).
+fn routes_note(n: usize) -> String {
+    format!(
+        "NOT ON THE SAFE SIDE: {n} object(s) also on routes not in your working set\n\
+         These sections, jumpers and structures stand on another route as well, which has \
+         parameters or library releases of its own. They are read here with those of the routes \
+         of your working set alone: a heavier wire, a longer string or a lower cross-arm of the \
+         other route's releases can bring a wire lower or closer, or pull more. Add the other \
+         route to your working set if you may see it; else have the checks run on the \
+         network's server, which reads them under every route."
     )
 }
 
@@ -2412,6 +2433,7 @@ impl NetHost {
         }
         if let Some(code) = holds {
             self.tell_out_of_date(&code, Some(client));
+            self.tell_left_out(client);
         }
         if let Some(since) = o.since {
             self.catch_up(client, since, false)?;
@@ -2479,13 +2501,39 @@ impl NetHost {
         self.check_extent(rights, &spec.model, &extent)
             .map_err(|e| (e, true))?;
         let hidden = self.hidden_near(rights, &spec.model, &extent);
-        if hidden == 0 {
-            return Ok((extent, perimeter));
+        let (mut extent, perimeter) = if hidden == 0 {
+            (extent, perimeter)
+        } else {
+            let m = self.models.get_mut(&spec.model).expect("checked");
+            let mut extent = m.session.extent_within(&spec.picks, 0.0);
+            extent.summary.notes.push(near_note(hidden));
+            (extent, 0.0)
+        };
+        let others = self.read_without(&spec.model, &extent);
+        if others > 0 {
+            extent.summary.notes.push(routes_note(others));
         }
-        let m = self.models.get_mut(&spec.model).expect("checked");
-        let mut extent = m.session.extent_within(&spec.picks, 0.0);
-        extent.summary.notes.push(near_note(hidden));
-        Ok((extent, 0.0))
+        Ok((extent, perimeter))
+    }
+
+    /// How many objects a replica of `extent` (of model `code`) reads without
+    /// the parameters or releases of one of their routes
+    /// ([`Session::read_without`]).
+    fn read_without(&mut self, code: &str, extent: &Extent) -> usize {
+        (self.models.get_mut(code)).map_or(0, |m| m.session.read_without(&extent.keep).len())
+    }
+
+    /// Tells client `client` what its working set leaves out that makes its
+    /// checks unsafe.
+    fn tell_left_out(&mut self, client: u64) {
+        let ws = self.clients.get(&client).and_then(|c| c.ws.as_ref());
+        let notes: Vec<String> = (ws.iter().flat_map(|w| &w.extent.summary.notes))
+            .filter(|n| ohl_document::is_warning(n))
+            .cloned()
+            .collect();
+        for text in notes {
+            self.push(client, None, None, Some(ServerMsg::Notice { text }));
+        }
     }
 
     /// How many objects the perimeter alone takes into `extent` (of model
@@ -2915,7 +2963,7 @@ impl NetHost {
                     // in: left out whole, as for one joining now.
                     notes.push(format!(
                         "NOT ON THE SAFE SIDE: your working set has no perimeter any more\n{}",
-                        near_note(hidden.near)
+                        near_text(hidden.near)
                     ));
                     ws.perimeter = 0.0;
                     let session = &mut self.models.get_mut(code).expect("checked").session;
@@ -3354,6 +3402,7 @@ impl NetHost {
                 ws.rights = rights.clone();
                 ws.spec = spec.clone();
                 ws.note_routes();
+                self.tell_left_out(client);
                 keep(
                     &mut self.stats.replica_ms,
                     started.elapsed().as_secs_f64() * 1e3,

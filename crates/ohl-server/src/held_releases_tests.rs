@@ -5,6 +5,7 @@
 //! A state brought back on a network leaves the routes on the library
 //! releases they are pinned to, and who asked for it is told.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use ohl_session::Session;
@@ -42,6 +43,40 @@ fn ask(j: &Joined, id: &mut u64, model: &str, line: &str, op: Op) -> (String, Ve
             }
             Some(Incoming::Closed(why)) => panic!("closed: {why}"),
             _ => {}
+        }
+    }
+}
+
+/// The notices sent to `j` until now: those before the answer to a question
+/// asked now (a server's heartbeats never leave a silence to wait for).
+fn told_now(j: &Joined, model: &str) -> String {
+    j.link
+        .send(ClientMsg::RouteBranches {
+            model: model.into(),
+        })
+        .unwrap();
+    let started = Instant::now();
+    let (mut told, mut others) = (String::new(), BTreeMap::<String, usize>::new());
+    loop {
+        assert!(
+            started.elapsed() < crate::tests::WAIT,
+            "no answer; came: {others:?}, notices: {told}"
+        );
+        match j.link.recv_timeout(Duration::from_millis(20)) {
+            Some(Incoming::Msg(ServerMsg::RouteBranches { .. })) => return told,
+            Some(Incoming::Msg(ServerMsg::Notice { text })) => {
+                told += &text;
+                told.push('\n');
+            }
+            Some(Incoming::Msg(m)) => {
+                let kind = format!("{m:?}");
+                let kind = kind.split([' ', '(']).next().unwrap_or_default();
+                *others.entry(kind.into()).or_default() += 1;
+            }
+            Some(Incoming::Closed(why)) => {
+                panic!("closed: {why}; came: {others:?}, notices: {told}")
+            }
+            None => {}
         }
     }
 }
@@ -613,6 +648,13 @@ fn the_releases_are_told_to_who_may_see_them() {
         &mut |_| {},
     )
     .unwrap();
+    // (What her set leaves out, said when it opens.)
+    let left_out = told_now(&rita, &a);
+    assert!(left_out.contains("not shown to you"), "{left_out}");
+    assert!(
+        !left_out.contains(&y) && !left_out.contains("P1"),
+        "{left_out}"
+    );
     let of = |s: &Session| -> Vec<Vec<String>> {
         (s.route_entries_kept().into_iter())
             .map(|e| e.routes)
@@ -773,6 +815,288 @@ fn the_releases_are_told_to_who_may_see_them() {
     assert!(!named(&none), "{none}");
     server.probe(Probe::Compare(a.clone())).unwrap();
     drop((boss, rita, dora));
+    server.stop();
+    drop(t);
+}
+
+/// Of sections of a line, and of the wires at them, under every parameter
+/// set they take: the largest force and swings of each string, and the
+/// smallest distance between each two wires; in still air and in wind.
+#[derive(Debug, Default, PartialEq)]
+struct Read {
+    strings: BTreeMap<String, [f64; 3]>,
+    wires: BTreeMap<String, f64>,
+}
+
+/// [`Read`] of `sections`, as project file `s` has them.
+fn read(s: &mut Session, sections: &[String], work: &std::path::Path) -> Read {
+    use ohl_clearance::{CaseTargets, Outcome};
+    let files = crate::packager::LibFiles {
+        files: [(
+            "cables".to_owned(),
+            s.engine_library_files("cables").unwrap(),
+        )]
+        .into(),
+    };
+    let caches = crate::packager::Caches::new(1, 1);
+    let libs = crate::packager::model_libs("A", false, 0, files.into(), &caches, work);
+    let near = ohl_session::interest::SOLVE_NEAR;
+    let part = s.drawing_part(&[], sections, &[], near);
+    let mut lines = vec![part.clone()];
+    lines.extend(
+        (ohl_clearance::parameter_sets::again(&part).iter())
+            .map(|a| part.with_parameters(&a.parameters)),
+    );
+    let rules = ohl_clearance::RuleSet::parse(
+        "[[rule]]\nname = \"wires\"\ntarget = \"same_line\"\nradial = \"25 m\"\n",
+    )
+    .unwrap()
+    .rules;
+    let mut cases = ohl_scope::default_cases().unwrap().weather;
+    cases.retain(|c| ["10 °C", "10 °C + 300 Pa wind"].contains(&c.name.as_str()));
+    assert_eq!(cases.len(), 2);
+    let mut out = Read::default();
+    for (line, case) in (lines.iter()).flat_map(|l| cases.iter().map(move |c| (l, c))) {
+        let budget = ohl_scope::solve_budget();
+        let shapes: Vec<_> = ohl_line::solve::solve_line_with(line, &libs.cables, case, &budget)
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let ours = |id: &str| sections.iter().any(|s| s == id);
+        for x in shapes.iter().filter(|x| ours(&x.section)) {
+            for (k, held) in x.strings.iter().enumerate() {
+                for st in held {
+                    let of = format!("{} {k} {} {}", x.section, st.label, case.name);
+                    let worst = out.strings.entry(of).or_default();
+                    let now = [st.force, st.swing.across_deg, st.swing.along_deg];
+                    for (w, n) in worst.iter_mut().zip(now) {
+                        *w = w.max(n.abs());
+                    }
+                }
+            }
+        }
+        let jumpers: Vec<_> =
+            ohl_loads::jumper_sets::solve_jumpers(line, &libs.cables, case, &shapes)
+                .into_iter()
+                .collect::<Result<_, _>>()
+                .unwrap();
+        let wires = ohl_clearance::wires_of(line, &shapes, &jumpers);
+        let targets = CaseTargets {
+            voltages: &ohl_clearance::voltages_of(line).unwrap(),
+            other_voltages: &[],
+            ground: None,
+            surfaces: &[],
+            point_classes: &[],
+            points: None,
+            other_wires: &[],
+            min_reach: 0.0,
+        };
+        for c in ohl_clearance::check_case(&rules, &case.name, &wires, targets).unwrap() {
+            let Outcome::Pairs(pairs) = &c.outcome else {
+                panic!("{:?}", c.outcome);
+            };
+            for p in pairs {
+                let (a, b) = (&c.wires[p.a], &c.wires[p.b]);
+                let (Some(hit), true) = (p.result.radial, ours(&a.section) && ours(&b.section))
+                else {
+                    continue;
+                };
+                let of = format!(
+                    "{} {} {} {} {}",
+                    a.section, a.span, b.section, b.span, case.name
+                );
+                let least = out.wires.entry(of).or_insert(f64::INFINITY);
+                *least = least.min(hit.distance);
+            }
+        }
+    }
+    out
+}
+
+/// **A user's results beside a route with a wire of its own** (2027-01-01):
+/// the entries of the routes' releases name in their copy the routes they
+/// see alone, and that changes none of its strings' forces and swings nor
+/// its wires' distances. A copy holding the neighbour's route (its
+/// perimeter, or the route picked as well) has the whole line's results; one
+/// without it says that wires are read without that route's releases.
+#[test]
+fn a_limited_users_results_beside_a_route_with_its_own_wire() {
+    use ohl_session::rights::Scope;
+    use ohl_session::working_set::{Pick, Rows, WorkingSetSpec};
+    let Some(t) = test_network_of("beside", 240, true) else {
+        return;
+    };
+    let net = Network::connect(&t.url).unwrap();
+    let a = t.codes[0].clone();
+    let open = || Session::open_on(Box::new(net.store(&a).unwrap()), &a).unwrap();
+    let routes: Vec<String> = open().line().routes.iter().map(|r| r.id.clone()).collect();
+    let [x, y, z] = &routes[..] else {
+        panic!("{routes:?}");
+    };
+    let release = |tag: &str, text: String| {
+        let kind = "cables".to_owned();
+        let put = L::PutFile {
+            kind: kind.clone(),
+            file: "acsr.ohlw".into(),
+            text,
+            emergency: true,
+        };
+        net.library_command("admin", &put).unwrap();
+        let (tag, notes) = (tag.to_owned(), String::new());
+        net.library_command("admin", &L::Release { kind, tag, notes })
+            .unwrap();
+    };
+    let server = Server::start_network(local("abcd2360"), net_options(&t.url)).unwrap();
+    let how = NetJoin::default();
+    let boss = join_network(&server.invitation_for("admin"), "admin", &how, &mut |_| {}).unwrap();
+    let mut id = 0;
+    let mut pin = |route: Option<&str>| {
+        let op = Op::UpdateLibraryPins {
+            kinds: vec!["cables".into()],
+            release: None,
+            route: route.map(str::to_owned),
+        };
+        ask(&boss, &mut id, &a, MAIN, op);
+    };
+    // Two routes on one release, the neighbour's on a heavier wire.
+    release("P0", wires("1.108 in", "1.108 in", 0));
+    pin(None);
+    release("P1", wires("1.120 in", "1.108 in", 0));
+    pin(Some(x));
+    pin(Some(z));
+    let heavy = wires("1.130 in", "1.108 in", 0).replace("1.094 lbm/ft", "1.6 lbm/ft");
+    release("P2", heavy);
+    pin(Some(y));
+    drop(boss);
+
+    // The sections on towers of the two routes alone.
+    let shared: Vec<String> = {
+        let mut s = open();
+        let keys: Vec<_> = (s.line().sections.iter())
+            .map(|w| (ohl_session::Kind::Section, w.id.clone()))
+            .collect();
+        let on = s.object_routes(&keys);
+        let both: std::collections::BTreeSet<String> = [x.clone(), y.clone()].into();
+        (keys.into_iter().zip(on))
+            .filter(|(_, r)| *r == both)
+            .map(|((_, id), _)| id)
+            .collect()
+    };
+    // Vera sees both routes, Rita one.
+    let of = |route: &String| Scope {
+        route: Some(route.clone()),
+        ..Scope::line(&a)
+    };
+    add_user(&net, "rita", "designer", of(x));
+    add_user(&net, "vera", "designer", of(x));
+    let more = ohl_store_pg::rights::RightsCommand::Assign {
+        subject: ohl_session::rights::Subject::User("vera".into()),
+        role: Some("designer".into()),
+        deny: false,
+        scope: of(y),
+        note: String::new(),
+    };
+    net.rights_command("admin", &more).unwrap();
+    let whole = {
+        let mut s = open();
+        let entries: Vec<_> = (s.route_library_entries().iter())
+            .map(|e| (ohl_session::Kind::Library, e.id()))
+            .collect();
+        // (The heavier release changes two wires of the file.)
+        assert_eq!(entries.len(), 3);
+        s.look().rows_of(&entries)
+    };
+    let dir = crate::tests::temp("beside");
+    // What a user's copy gives, what it gives with the entries as the line
+    // holds them, and what the user is told.
+    let of_user = |who: &str, picked: &[&String]| -> (Vec<String>, Read, String) {
+        let file = dir.join(format!("{who}-{}.ohl", picked.len()));
+        let how = NetJoin {
+            working_set: Some(WorkingSetSpec {
+                name: String::new(),
+                model: a.clone(),
+                picks: (picked.iter())
+                    .map(|r| Pick::Route {
+                        route: (*r).clone(),
+                    })
+                    .collect(),
+            }),
+            file: Some(file.clone()),
+            ..NetJoin::default()
+        };
+        let j = join_network(&server.invitation_for(who), who, &how, &mut |_| {}).unwrap();
+        let told = told_now(&j, &a);
+        let mut s = Session::open(&file).unwrap();
+        let has: std::collections::BTreeSet<&str> =
+            s.line().sections.iter().map(|w| w.id.as_str()).collect();
+        let here: Vec<String> = (shared.iter())
+            .filter(|id| has.contains(id.as_str()))
+            .cloned()
+            .collect();
+        let mut named: Vec<String> = (s.route_entries_kept().iter())
+            .flat_map(|e| e.routes.clone())
+            .collect();
+        named.sort();
+        named.dedup();
+        let filtered = read(&mut s, &here, &dir);
+        let rows = Rows {
+            puts: whole.clone(),
+            ..Rows::default()
+        };
+        let changed = s.take_rows(who, rows).unwrap().is_some();
+        assert_eq!(changed, who != "admin", "{who}");
+        let kept: Vec<_> = (s.route_entries_kept().iter())
+            .map(|e| (e.id(), e.routes.clone()))
+            .collect();
+        assert_eq!(kept.len(), 3, "{who}: {kept:?}");
+        assert!(read(&mut s, &here, &dir) == filtered, "{who}: changed");
+        eprintln!(
+            "{who}, {} routes: {} of {} sections, {} strings, {} pairs of wires; entries of {named:?}; told: {told}",
+            picked.len(),
+            here.len(),
+            shared.len(),
+            filtered.strings.len(),
+            filtered.wires.len(),
+        );
+        (named, filtered, told)
+    };
+    let whole_line = read(&mut open(), &shared, &dir);
+    assert!(whole_line.strings.len() > 20 && whole_line.wires.len() > 20);
+    let all = of_user("admin", &[x]);
+    let seen = of_user("vera", &[x]);
+    let both = of_user("vera", &[x, y]);
+    let hidden = of_user("rita", &[x]);
+    assert_eq!(all.0, routes);
+    assert_eq!(seen.0, routes[..2]);
+    assert_eq!(hidden.0, routes[..1]);
+    // The neighbour's route in the copy: nothing differs, nothing is said.
+    let note = "also on routes not in your working set";
+    for (who, of) in [("admin", &all), ("both", &both)] {
+        assert!(of.1 == whole_line, "{who}");
+        assert!(!of.2.contains(note), "{who}: {}", of.2);
+    }
+    // Not in it, hidden or not picked where the perimeter is left out: its
+    // heavier wire is not read, and that is said.
+    for (who, of) in [("vera", &seen), ("rita", &hidden)] {
+        let less = (of.1.strings.iter())
+            .filter(|(k, v)| whole_line.strings[*k][0] > v[0] * 1.01)
+            .count();
+        let farther = (of.1.wires.iter())
+            .filter(|(k, v)| (whole_line.wires.get(*k)).is_some_and(|w| *w < **v - 0.01))
+            .count();
+        let most = (of.1.wires.iter())
+            .filter_map(|(k, v)| Some(v - whole_line.wires.get(k)?))
+            .fold(0.0, f64::max);
+        eprintln!(
+            "{who} without the neighbour's wire: {less} strings pulled less, {farther} pairs \
+             farther by more than 1 cm, {most:.3} m at most"
+        );
+        assert!(less > 0, "the neighbour's wire changes nothing here");
+        assert!(of.2.contains(note), "{who}: {}", of.2);
+    }
+    for hidden_name in [y.as_str(), z, "P2", "acsr", DRAKE] {
+        assert!(!hidden.2.contains(hidden_name), "{}", hidden.2);
+    }
     server.stop();
     drop(t);
 }

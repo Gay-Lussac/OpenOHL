@@ -1074,9 +1074,14 @@ pub fn extent_ui(ui: &mut egui::Ui, e: &ExtentSummary) {
         };
         ui.label(text);
     }
-    for n in &e.notes {
+    for n in e.notes.iter().filter(|n| !ohl_document::is_warning(n)) {
         ui.label(egui::RichText::new(n).small().weak());
     }
+    // Short, in red; the long text opens under it.
+    let red: Vec<_> = (e.notes.iter().filter(|n| ohl_document::is_warning(n)))
+        .map(|n| (crate::check_help::Tone::Red, n.clone()))
+        .collect();
+    crate::check_help::notes(ui, "working-set-left-out", 120.0, &red);
 }
 
 /// File › Working set (on a network): what is held, a route added (it

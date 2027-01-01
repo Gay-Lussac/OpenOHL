@@ -468,3 +468,104 @@ fn the_perimeter_takes_in_other_sections_whole_read_only() {
     let p: BTreeSet<(Kind, String)> = [(Kind::Structure, "P2".to_owned())].into();
     assert!(s.changes_near(&p, grown));
 }
+
+/// What a copy of an extent reads without a set of parameters the whole
+/// line has: the sections named are those whose sets differ, worked out
+/// again in the copy itself.
+#[test]
+fn a_copy_without_a_shared_route_names_what_it_reads_without() {
+    let (d, mut s) = whole("read-without");
+    // Route "twin" along the branch's, on its structures, of parameters of
+    // its own; "far" alike, elsewhere.
+    let line = s.line().clone();
+    let mut p = line.parameters();
+    p.defaults.insulator_stiffness *= 0.25;
+    let mut commands = Vec::new();
+    for (route, dx) in [("twin", 0.5), ("far", 5000.0)] {
+        let mut of = (line.routes.iter().find(|r| r.id == "branch").unwrap()).clone();
+        of.id = route.into();
+        let mut way = (line
+            .alignments
+            .iter()
+            .find(|a| a.route == "branch")
+            .unwrap())
+        .clone();
+        way.id = format!("{route} way");
+        way.route = route.into();
+        let points = std::mem::take(&mut way.points);
+        commands.push((Kind::Route, route.to_owned(), serde_json::to_value(&of)));
+        for (i, q) in points.iter().enumerate() {
+            let mut q = (line.alignment_points.iter().find(|x| x.id == *q).unwrap()).clone();
+            q.id = format!("{route} {i}");
+            q.structure = None;
+            q.position[0] += dx;
+            way.points.push(q.id.clone());
+            commands.push((Kind::AlignmentPoint, q.id.clone(), serde_json::to_value(&q)));
+        }
+        commands.push((Kind::Alignment, way.id.clone(), serde_json::to_value(&way)));
+    }
+    let commands = (commands.into_iter())
+        .map(|(kind, id, value)| Command::Put {
+            kind,
+            id,
+            value: value.unwrap(),
+            ord: None,
+        })
+        .collect();
+    s.apply("ana", Command::Batch { commands }).unwrap();
+    let picks = [Pick::Route {
+        route: "branch".into(),
+    }];
+    let without = |s: &mut Session, perimeter: f64, n: usize| {
+        let e = s.pick_extent_within(&picks, perimeter).unwrap();
+        let named = s.read_without(&e.keep);
+        // The copy itself.
+        let file = d.join(format!("{n}.ohl"));
+        s.write_working_set(&e, &file, "ana", &[]).unwrap();
+        let copy = Session::open(&file).unwrap();
+        let sets = |line: &Line| -> BTreeMap<String, Vec<String>> {
+            let sets = line.parameter_sets();
+            (line.sections.iter().zip(&sets.own))
+                .map(|(w, own)| {
+                    let mut own: Vec<String> = (own.iter())
+                        .map(|&i| serde_json::to_string(&sets.sets[i].0).unwrap())
+                        .collect();
+                    own.sort();
+                    (w.id.clone(), own)
+                })
+                .collect()
+        };
+        let (whole, there) = (sets(s.line()), sets(copy.line()));
+        let differ: Vec<(Kind, String)> = (there.iter())
+            .filter(|(id, own)| whole[*id].iter().any(|x| !own.contains(x)))
+            .map(|(id, _)| (Kind::Section, id.clone()))
+            .collect();
+        let sections: Vec<_> = (named.iter())
+            .filter(|(k, _)| *k == Kind::Section)
+            .cloned()
+            .collect();
+        assert_eq!(sections, differ, "perimeter {perimeter}");
+        named
+    };
+    // No route of parameters of its own: nothing.
+    assert!(without(&mut s, 0.0, 0).is_empty());
+    for route in ["twin", "far"] {
+        let c = s.route_parameters_command(route, Some(p.clone())).unwrap();
+        s.apply("ana", c).unwrap();
+    }
+    // Without a perimeter the twin is not in the copy; with one it is.
+    let named = without(&mut s, 0.0, 1);
+    let of = |kind: Kind| named.iter().filter(|(k, _)| *k == kind).count();
+    assert!(
+        of(Kind::Section) > 0 && of(Kind::Structure) > 0,
+        "{named:?}"
+    );
+    let all = without(&mut s, crate::working_set::PERIMETER_M, 2);
+    assert!(all.is_empty(), "{all:?}");
+    // The branch of those parameters, too: every section has them. Only the
+    // tower shared with the main route still misses that route's.
+    let c = s.route_parameters_command("branch", Some(p)).unwrap();
+    s.apply("ana", c).unwrap();
+    let named = without(&mut s, 0.0, 3);
+    assert_eq!(named, [(Kind::Structure, "T3".to_owned())]);
+}

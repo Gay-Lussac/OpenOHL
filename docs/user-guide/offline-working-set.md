@@ -210,7 +210,10 @@ since.
 
 **NOT ALL CHECKED** (in red, and the verdict never says *every rule
 met* then): neighbours you may not see were left out of the export
-(only counted); a rule reaching farther than the export's reach (export
+(only counted; those of your own line are said for the rules between its
+wires too, since 2027-01-01, and with them the objects also on a route
+that is not in the file and has parameters or library releases of its
+own); a rule reaching farther than the export's reach (export
 again with a larger reach, or check on the network); a neighbour line
 that does not solve; a neighbour's wire library that could not be read;
 a rule to other lines across weather cases (case pairs: not in this

@@ -542,6 +542,16 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         Some("{}"),
     ),
     (
+        "near your working set, not shown to you",
+        Some(About::Values),
+        Some("{}"),
+    ),
+    (
+        "also on routes not in your working set",
+        Some(About::Values),
+        Some("{}"),
+    ),
+    (
         "your working set has no perimeter any more",
         Some(About::Values),
         Some("Your working set has no perimeter any more: checks near its edge can be incomplete"),

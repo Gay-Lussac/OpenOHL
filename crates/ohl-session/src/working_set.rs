@@ -2161,6 +2161,91 @@ impl Session {
         self.extent(picks, false, perimeter).unwrap_or_default()
     }
 
+    /// The sections, jumpers and structures of `keep` (an extent's) that
+    /// take a set of parameters or library releases on the whole line that
+    /// they do not take in a copy holding `keep` alone: one of their routes,
+    /// or the alignment that puts them on it, is not in it. Such a copy
+    /// solves and checks them without that set.
+    ///
+    /// Expected cost: none where no route has parameters or releases of its
+    /// own; else the routes of the objects kept; and where one of them is not
+    /// held whole, what is kept copied and its routes worked out once.
+    pub fn read_without(&mut self, keep: &BTreeSet<(Kind, String)>) -> Vec<(Kind, String)> {
+        if !self.line.has_route_parameters() {
+            return Vec::new();
+        }
+        let has = |kind: Kind, id: &str| keep.contains(&(kind, id.to_owned()));
+        // The routes the copy holds with every alignment of theirs.
+        let mut held: BTreeSet<&str> = (self.line.routes.iter())
+            .map(|r| r.id.as_str())
+            .filter(|id| has(Kind::Route, id))
+            .collect();
+        for a in &self.line.alignments {
+            if held.contains(a.route.as_str()) && !has(Kind::Alignment, &a.id) {
+                held.remove(a.route.as_str());
+            }
+        }
+        let held: BTreeSet<String> = held.into_iter().map(str::to_owned).collect();
+        let keys: Vec<(Kind, String)> = (keep.iter())
+            .filter(|(k, _)| matches!(k, Kind::Section | Kind::Jumper | Kind::Structure))
+            .cloned()
+            .collect();
+        let on = self.object_routes(&keys);
+        let doubtful: Vec<_> = (keys.into_iter().zip(on))
+            .filter(|(_, routes)| routes.iter().any(|r| !held.contains(r)))
+            .collect();
+        if doubtful.is_empty() {
+            return Vec::new();
+        }
+        // What the copy makes of them.
+        let line = &self.line;
+        let mut copy = line.settings_only();
+        let has = |kind: Kind, id: &str| keep.contains(&(kind, id.to_owned()));
+        macro_rules! held {
+            ($of:ident, $kind:expr) => {
+                copy.$of = (line.$of.iter())
+                    .filter(|x| has($kind, &x.id))
+                    .cloned()
+                    .collect();
+            };
+        }
+        held!(routes, Kind::Route);
+        held!(alignments, Kind::Alignment);
+        held!(alignment_points, Kind::AlignmentPoint);
+        held!(structures, Kind::Structure);
+        held!(sections, Kind::Section);
+        held!(jumpers, Kind::Jumper);
+        let index = ohl_line::index::LineIndex::of(&copy);
+        let there = crate::shared::RouteOf::fresh(&copy, &index);
+        // The sets, numbered; on no route: the line's own.
+        let mut sets = vec![line.parameters()];
+        let mut of_route: HashMap<String, usize> = HashMap::new();
+        let mut taken = |routes: &BTreeSet<String>| -> BTreeSet<usize> {
+            let mut out: BTreeSet<usize> = (routes.iter())
+                .map(|r| {
+                    *of_route.entry(r.clone()).or_insert_with(|| {
+                        let p = line.route_parameters(r);
+                        sets.iter().position(|q| *q == p).unwrap_or_else(|| {
+                            sets.push(p);
+                            sets.len() - 1
+                        })
+                    })
+                })
+                .collect();
+            if out.is_empty() {
+                out.insert(0);
+            }
+            out
+        };
+        (doubtful.into_iter())
+            .filter(|((kind, id), routes)| {
+                let whole = taken(routes);
+                !whole.is_subset(&taken(&there.of(*kind, id)))
+            })
+            .map(|(key, _)| key)
+            .collect()
+    }
+
     fn extent(
         &mut self,
         picks: &[Pick],

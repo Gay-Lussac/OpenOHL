@@ -831,7 +831,7 @@ fn work(command: NetworkCommand) -> Result<(), String> {
                     String::new()
                 } else {
                     format!(
-                        "; left out (you may not see them): {} of other lines, {} of this line — \
+                        "; left out (not shown to you), or read without a route not in the file: {} of other lines, {} of this line — \
                          checks offline say NOT ALL CHECKED",
                         r.left_out.other_lines, r.left_out.this_line
                     )
@@ -878,7 +878,7 @@ fn work(command: NetworkCommand) -> Result<(), String> {
                     String::new()
                 } else {
                     format!(
-                        "; left out (you may not see them): {} of other lines, {} of this line \
+                        "; left out (not shown to you), or read without a route not in the file: {} of other lines, {} of this line \
                          — checks offline say NOT ALL CHECKED",
                         r.left_out.other_lines, r.left_out.this_line
                     )

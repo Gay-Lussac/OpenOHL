@@ -649,6 +649,24 @@ fn wire_clearances_check_all_four_pairs_of_two_still_shapes() {
     })
     .unwrap();
     assert_eq!(said.not_all_checked, [left_out]);
+    // Neighbours of this line left out: said of rules between its own wires
+    // too; those of other lines are none of theirs.
+    for (other_lines, this_line) in [(2, 3), (2, 0)] {
+        let mut hidden = neighbours.clone();
+        hidden.meta.left_out = ohl_session::offline::LeftOut {
+            other_lines,
+            this_line,
+        };
+        let said = crate::clearance::run(&crate::clearance::Input {
+            solved: Some(vec![(shapes.clone(), jumpers.clone())]),
+            neighbours: Some(std::sync::Arc::new(Ok(hidden))),
+            ..clearance_input(&m, rules[..1].to_vec())
+        })
+        .unwrap();
+        let told = said.not_all_checked.concat();
+        assert_eq!(told.contains("3 of this line: "), this_line > 0, "{told}");
+        assert_eq!(told.is_empty(), this_line == 0, "{told}");
+    }
     // What the other line's solve leaves out: said with its name (its
     // strings have no wind area).
     let named = format!(

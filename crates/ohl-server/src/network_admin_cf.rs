@@ -118,7 +118,7 @@ fn export_note(r: &crate::OfflineExported) -> String {
     );
     if !r.left_out.is_empty() {
         t.push_str(&format!(
-            "; left out (you may not see them): {} of other models, {} of this one — checks on \
+            "; left out (not shown to you), or read without a route not in the file: {} of other models, {} of this one — checks on \
              the file say NOT ALL CHECKED",
             r.left_out.other_lines, r.left_out.this_line
         ));

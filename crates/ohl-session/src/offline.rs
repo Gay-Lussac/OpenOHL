@@ -57,6 +57,14 @@ pub const OFFLINE_KEY: &str = "network.offline";
 /// working set (JSON, a list of [`NeighbourLine`]).
 pub const NEIGHBOURS_KEY: &str = "network.neighbours";
 
+/// What a check on an offline working set says where neighbours were left
+/// out ([`LeftOut`]), after how many.
+pub const LEFT_OUT: &str = "neighbours are left out of the export, or on a route that is not \
+     in it, whose parameters and library releases are not read: they are checked on the \
+     network's server only. NOT ON THE SAFE SIDE: where a jumper joins your wires to theirs, \
+     its load and their pull are missing here, and another route's wire can be heavier, so a \
+     clearance may come out too large";
+
 /// What was left out of an export because its user may not see it:
 /// counted, never named nor placed.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -64,7 +72,9 @@ pub struct LeftOut {
     /// Sections and jumpers of other lines within the reach.
     pub other_lines: usize,
     /// Objects of this line within the reach (its neighbours beyond the
-    /// working set left out whole when one of them is hidden).
+    /// working set left out whole when one of them is hidden), and those
+    /// of the export read without the parameters or library releases of one
+    /// of their routes, which is not in it ([`Session::read_without`]).
     pub this_line: usize,
 }
 

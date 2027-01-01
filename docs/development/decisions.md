@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (a working set says what it is read without)
+
+Built, in active development (not approved yet). [Guide](../user-guide/working-set.md#picking-a-working-set). No value and no file format changes.
+
+- **A set whose user may not see everything near it says so when it opens**, in red in the Working set window: how many objects near it are left out. It was said where the set is picked
+  only, in small grey letters.
+- **Objects also on a route that is not in the set**, of other parameters or library releases, are counted and said: the server reads them under both, a working set without its
+  perimeter and its export under the set's own routes alone. What is counted is worked out in the copy itself (`Session::read_without`): the sections, jumpers and structures
+  that take a parameter set on the whole line and not in the copy. Measured on the synthetic country with a neighbour's wire half as heavy again: a set with its perimeter, or with both routes picked, has every string's force and swing
+  and every distance between wires of the whole line; one without the neighbour's route 289 of 560 strings with too small a pull and 8285 of 10 566 pairs of wires too far apart, by 8.7 m at most, and is told.
+- **An export counts the same objects** with those left out of it: its checks say *NOT ALL CHECKED*.
+- **The Wire clearances window on an offline file** says that neighbours of your own line were left out where no rule is to other lines, too. Before, only a check with such a rule said it.
+
 ## 2027-01-01 (what an electrical result goes without is marked)
 
 Built, in active development (not approved yet). Guide: [magnetic field](../user-guide/magnetic-field.md#what-is-conservative-and-what-is-not), [electric

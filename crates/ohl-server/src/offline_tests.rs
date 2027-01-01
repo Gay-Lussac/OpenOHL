@@ -20,7 +20,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ohl_session::rights::{Scope, Subject};
 use ohl_session::versions::Bundle;
@@ -349,16 +349,27 @@ fn offline_working_sets_go_out_and_come_back() {
     // answer (the structure types of the usage checks included): none
     // left in the temporary folder.
     let pid = std::process::id();
-    let left: Vec<String> = std::fs::read_dir(std::env::temp_dir())
-        .unwrap()
-        .filter_map(|e| e.ok())
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|n| {
-            n.starts_with(&format!("ohl-offline-check-{pid}-"))
-                || n == &format!("ohl-offline-types-{pid}")
-        })
-        .collect();
-    assert!(left.is_empty(), "left behind: {left:?}");
+    let left = || -> Vec<String> {
+        std::fs::read_dir(std::env::temp_dir())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| {
+                n.starts_with(&format!("ohl-offline-check-{pid}-"))
+                    || n == &format!("ohl-offline-types-{pid}")
+            })
+            .collect()
+    };
+    // (Other tests check offline in this process meanwhile: theirs go.)
+    let mine = left();
+    let started = Instant::now();
+    while left().iter().any(|n| mine.contains(n)) {
+        assert!(
+            started.elapsed() < crate::tests::WAIT,
+            "left behind: {mine:?}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
     // 3. Pat may see only her route: the other line's neighbours left out
     // and counted (never written); her checks offline are not all checked.
     let pat_path = dir.join("pat.ohl");

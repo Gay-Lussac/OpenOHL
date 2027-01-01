@@ -69,14 +69,15 @@ impl User {
         }
     }
 
-    /// Asks for the soft lock `target`; what the server says against it.
+    /// Asks for the soft lock `target`; what the server says against it (not
+    /// what it says of the working set at the start).
     #[track_caller]
     fn lock(&mut self, target: &str) -> Result<(), String> {
         self.send(ClientMsg::Lock {
             target: target.into(),
         });
         let got = pump(&self.joined, &mut self.log, |m| {
-            matches!(m, ServerMsg::Notice { .. })
+            matches!(m, ServerMsg::Notice { text } if !text.starts_with("NOT ON THE SAFE SIDE"))
                 || matches!(m, ServerMsg::Locks { locks } if locks.contains_key(target))
         });
         match got.last() {
