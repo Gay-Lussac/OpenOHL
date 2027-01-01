@@ -86,39 +86,85 @@ fn the_fields_and_the_line_parameters_say_it() {
         if field == Field::Magnetic {
             continue;
         }
-        // The line parameters, on the same line.
+        line_parameters_say_it(&mut h);
+    }
+}
+
+/// The line parameters, on the same line: with no note, with this one alone
+/// (a ground under the line: its short line in red), and with another red one
+/// beside it (no ground: the heading in red with its number, which opens to the
+/// line and that to the long text).
+fn line_parameters_say_it(h: &mut egui_kittest::Harness<'_, App>) {
+    use super::field_limits::painted_with;
+    use crate::check_help::{Tone, tone};
+    use egui_kittest::kittest::Queryable as _;
+    let words = "NOT CHECKED: route branch is pinned to a library release whose entries are \
+                 missing (wires P1)\n";
+    let red = h.ctx.global_style().visuals.error_fg_color;
+    let r = h.state_mut().ready().unwrap();
+    r.electric_field.open = false;
+    r.line_parameters.show(r.case);
+    // Flat and far below the line, and as wide as it.
+    let at = |f: fn(f64, f64) -> f64, k: usize, far: f64| {
+        let of = r.model.line.structures.iter().map(|s| s.position[k]);
+        of.reduce(f).unwrap() + far
+    };
+    let (x, y) = (
+        [at(f64::min, 0, -500.0), at(f64::max, 0, 500.0)],
+        [at(f64::min, 1, -500.0), at(f64::max, 1, 500.0)],
+    );
+    let corners = [[x[0], y[0]], [x[1], y[0]], [x[1], y[1]], [x[0], y[1]]];
+    let corners = corners.map(|[x, y]| [x, y, 0.0]);
+    let flat = ohl_terrain::Terrain::from_xyz(&corners, None).unwrap();
+    for (lost, ground) in [(false, true), (true, true), (false, false), (true, false)] {
+        let ctx = h.ctx.clone();
         let r = h.state_mut().ready().unwrap();
-        r.electric_field.open = false;
-        r.line_parameters.show(r.case);
-        for lost in [false, true] {
-            let ctx = h.ctx.clone();
-            let r = h.state_mut().ready().unwrap();
-            if lost {
-                r.model.read_lost_entries();
+        r.model.ground = ground.then(|| std::sync::Arc::new(flat.clone()));
+        r.model.lost_entries = Default::default();
+        if lost {
+            r.model.read_lost_entries();
+        }
+        r.line_parameters.start(&r.model, &ctx);
+        let started = std::time::Instant::now();
+        loop {
+            h.step();
+            let job = &h.state_mut().ready().unwrap().line_parameters.job;
+            if !job.running() && job.result.is_some() {
+                break;
             }
-            r.line_parameters.start(&r.model, &ctx);
-            let started = std::time::Instant::now();
-            loop {
-                h.step();
-                let job = &h.state_mut().ready().unwrap().line_parameters.job;
-                if !job.running() && job.result.is_some() {
-                    break;
-                }
-                assert!(started.elapsed().as_secs() < 60, "no answer in 60 s");
-                std::thread::sleep(std::time::Duration::from_millis(20));
-            }
-            h.run_steps(8);
-            let r = h.state_mut().ready().unwrap();
-            let Some(Ok(a)) = &r.line_parameters.job.result else {
-                panic!("no line parameters")
-            };
-            let first = a.parameters.notes.first();
-            assert_eq!(first.is_some_and(|n| n.starts_with(words)), lost);
-            // (A single note: its short line in red, without a heading.)
-            let line = painted_with(&h, "branch is pinned");
-            assert_eq!(!line.is_empty(), lost, "{line:?}");
-            let red = h.ctx.global_style().visuals.error_fg_color;
-            assert!(line.iter().all(|(_, c)| *c == red), "{line:?}");
+            assert!(started.elapsed().as_secs() < 60, "no answer in 60 s");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        h.run_steps(8);
+        let r = h.state_mut().ready().unwrap();
+        let Some(Ok(a)) = &r.line_parameters.job.result else {
+            panic!("no line parameters")
+        };
+        let notes = &a.parameters.notes;
+        let first = notes.first();
+        assert_eq!(first.is_some_and(|n| n.starts_with(words)), lost);
+        let reds = notes.iter().filter(|n| tone(n) == Tone::Red).count();
+        assert_eq!(reds, usize::from(lost) + usize::from(!ground), "{notes:?}");
+        // In sight with nothing opened, in red.
+        let (line, heading) = ("branch is pinned", "Not checked (1)");
+        let painted = |h: &egui_kittest::Harness<'_, App>, words: &str| {
+            let found = painted_with(h, words);
+            assert!(found.iter().all(|(_, c)| *c == red), "{found:?}");
+            !found.is_empty()
+        };
+        assert_eq!(painted(h, line), lost && reds == 1, "{reds} red notes");
+        assert_eq!(painted(h, heading), lost && reds > 1, "{reds} red notes");
+        if lost && reds > 1 {
+            h.get_by_label(&format!("⏵ {heading}")).click();
+            h.run_steps(4);
+            assert!(painted(h, line), "the heading opens to no line");
+        }
+        if lost {
+            crate::check_ui::open_notes(h);
+            assert!(painted(
+                h,
+                "route branch is pinned to a library release whose"
+            ));
         }
     }
 }

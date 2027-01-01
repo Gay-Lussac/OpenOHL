@@ -92,9 +92,12 @@ per circuit*), **Run** and **Stop**
 Above the table: the weather case and the earth return method, the count
 of circuits and spans, the ground, a warning for a circuit without three phases (no
 sequence values: they need three), the **notes** folded (what was
-assumed: the soil resistivity, a span or section left out); in red and in
-sight a [route whose library entries are
-missing](ohl-server.md#a-route-whose-entries-are-missing). One table
+assumed: the soil resistivity, a span or section left out); above them,
+in red, what is not checked or not on the safe side: a single note as its
+short line, several under [headings with their
+numbers](desktop-app.md#the-notes-of-a-result) (*Not checked (1)*), which
+open. A [route whose library entries are
+missing](ohl-server.md#a-route-whose-entries-are-missing) stands there. One table
 (the shared one: [The results table everywhere](desktop-app.md#the-results-table-everywhere)),
 **grouped by circuit** at will; a row clicked selects the spans of its
 circuit's sections (a stretch: its own; a coupling: both circuits').
