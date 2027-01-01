@@ -42,6 +42,87 @@ fn told() -> BTreeMap<String, Stale> {
     .into()
 }
 
+/// Both fields and the line's parameters, which take every wire, say it with
+/// their results; a field within its limit is not green. Without such a
+/// route neither says it.
+#[test]
+fn the_fields_and_the_line_parameters_say_it() {
+    use super::field_limits::{Field, painted_with, run_page, window_of};
+    use crate::field_common::FieldPage;
+    let words = "NOT CHECKED: route branch is pinned to a library release whose entries are \
+                 missing (wires P1)\n";
+    for (k, field) in [Field::Electric, Field::Magnetic].into_iter().enumerate() {
+        let mut m = synthetic_project_with(&format!("lost-entries-field-{k}"), |_| {});
+        ohl_server::client::take_out_of_date(m.session().unwrap(), &told()).unwrap();
+        m.read_lost_entries();
+        let mut h = window_of(field, m);
+        for lost in [true, false] {
+            if !lost {
+                let r = h.state_mut().ready().unwrap();
+                r.model.lost_entries = Default::default();
+            }
+            run_page(&mut h, field, FieldPage::Profiles, Some(1e6));
+            let r = h.state_mut().ready().unwrap();
+            let notes = match field {
+                Field::Electric => match &r.electric_field.job.result {
+                    Some(Ok(a)) => a.field.notes.clone(),
+                    _ => panic!("no electric field"),
+                },
+                Field::Magnetic => match &r.magnetic_field.job.result {
+                    Some(Ok(a)) => a.field.notes.clone(),
+                    _ => panic!("no magnetic field"),
+                },
+            };
+            let said = notes.iter().filter(|n| n.starts_with(words)).count();
+            assert_eq!(said, usize::from(lost), "{field:?}: {notes:?}");
+            if lost {
+                let verdict = painted_with(&h, "within the limit of");
+                assert!(!verdict.is_empty(), "{field:?}: no verdict");
+                let open = |t: &str| t.contains("NOT ALL CHECKED") && !t.contains('✔');
+                assert!(verdict.iter().all(|(t, _)| open(t)), "{verdict:?}");
+                assert!(!painted_with(&h, "Not checked (").is_empty(), "{field:?}");
+            }
+        }
+        if field == Field::Magnetic {
+            continue;
+        }
+        // The line parameters, on the same line.
+        let r = h.state_mut().ready().unwrap();
+        r.electric_field.open = false;
+        r.line_parameters.show(r.case);
+        for lost in [false, true] {
+            let ctx = h.ctx.clone();
+            let r = h.state_mut().ready().unwrap();
+            if lost {
+                r.model.read_lost_entries();
+            }
+            r.line_parameters.start(&r.model, &ctx);
+            let started = std::time::Instant::now();
+            loop {
+                h.step();
+                let job = &h.state_mut().ready().unwrap().line_parameters.job;
+                if !job.running() && job.result.is_some() {
+                    break;
+                }
+                assert!(started.elapsed().as_secs() < 60, "no answer in 60 s");
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            h.run_steps(8);
+            let r = h.state_mut().ready().unwrap();
+            let Some(Ok(a)) = &r.line_parameters.job.result else {
+                panic!("no line parameters")
+            };
+            let first = a.parameters.notes.first();
+            assert_eq!(first.is_some_and(|n| n.starts_with(words)), lost);
+            // (A single note: its short line in red, without a heading.)
+            let line = painted_with(&h, "branch is pinned");
+            assert_eq!(!line.is_empty(), lost, "{line:?}");
+            let red = h.ctx.global_style().visuals.error_fg_color;
+            assert!(line.iter().all(|(_, c)| *c == red), "{line:?}");
+        }
+    }
+}
+
 #[test]
 fn a_route_without_its_entries_is_not_checked() {
     // (One section more, on `main` alone: the others pass T3, the tower

@@ -124,6 +124,9 @@ impl LineParametersWindow {
         let asked = self.asked(model);
         let source = field_ground::source(model, &self.ground_from);
         let chosen = field_ground::words(&self.ground_from, model);
+        // Every section is taken: any route read without its own library
+        // entries is said first (2027-01-01).
+        let lost = model.lost_entries_notes(None);
         self.job.start_at(ctx, model.revision(), asked, move || {
             if unsolved {
                 shapes = crate::model::Solved::as_shown(&line, &library, case.clone()).shapes;
@@ -145,6 +148,7 @@ impl LineParametersWindow {
                     .notes
                     .push(format!("section {id}: not solved in this case, left out"));
             }
+            parameters.notes.splice(0..0, lost);
             Ok(Answer {
                 parameters,
                 case: case.name.clone(),

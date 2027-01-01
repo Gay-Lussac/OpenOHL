@@ -248,6 +248,9 @@ impl<A: Send + 'static> FieldShared<A> {
                  distance modelled (4 Model) taken, the other routes' too (read-only): a \
                  circuit's field over its whole length (O17 phase W)",
         ));
+        // Every wire near is taken, whatever its route: any route read
+        // without its own library entries is said (2027-01-01).
+        said.extend(model.lost_entries_notes(None));
         Some(Prepared {
             library: model.library.clone(),
             shapes: solved.shapes.clone(),

@@ -902,7 +902,9 @@ the server says why.
 A route pinned to a release whose entries are the same as the line's is
 never listed: nothing is missing there. In OHL-Design such a route is
 NOT CHECKED too, in *Working on…*, on the Routes table and in the results
-of every check that covers it.
+of every check that covers it; since 2027-01-01 also in those of the
+Electric field, the Magnetic field and the Line parameters window, which
+take the wires of every route.
 
 On an older server **Library pins…** is greyed and says that the server
 must be updated, and no route is listed under its line. On the command

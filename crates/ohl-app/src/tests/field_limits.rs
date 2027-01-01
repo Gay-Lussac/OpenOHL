@@ -16,7 +16,7 @@ use crate::span_pick::CutAt;
 
 /// Which of the two windows.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Field {
+pub(super) enum Field {
     Electric,
     Magnetic,
 }
@@ -45,7 +45,7 @@ fn window(field: Field) -> Harness<'static, App> {
 }
 
 /// [`window`] on `model`.
-fn window_of(field: Field, model: Model) -> Harness<'static, App> {
+pub(super) fn window_of(field: Field, model: Model) -> Harness<'static, App> {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1600.0, 1400.0))
         .build_eframe(|_| App::with_model(model, None));
@@ -70,7 +70,12 @@ fn window_of(field: Field, model: Model) -> Harness<'static, App> {
 }
 
 /// Runs `page` with `limit` and waits for the answer.
-fn run_page(h: &mut Harness<'_, App>, field: Field, page: FieldPage, limit: Option<f64>) {
+pub(super) fn run_page(
+    h: &mut Harness<'_, App>,
+    field: Field,
+    page: FieldPage,
+    limit: Option<f64>,
+) {
     let ctx = h.ctx.clone();
     {
         let r = h.state_mut().ready().unwrap();
@@ -128,7 +133,7 @@ fn profiles(h: &mut Harness<'_, App>, field: Field) -> Vec<f64> {
 }
 
 /// The texts painted that hold `words`, each with its colour.
-fn painted_with(h: &Harness<'_, App>, words: &str) -> Vec<(String, Color32)> {
+pub(super) fn painted_with(h: &Harness<'_, App>, words: &str) -> Vec<(String, Color32)> {
     painted::texts(h.output().shapes.iter().map(|s| &s.shape))
         .into_iter()
         .filter(|(t, _)| t.contains(words))

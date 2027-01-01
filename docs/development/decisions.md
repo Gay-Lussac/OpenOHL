@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (missing library entries: said by the fields and the line parameters too)
+
+Built, in active development (not approved yet). [Guide](../user-guide/ohl-server.md#a-route-whose-entries-are-missing). No calculation changes.
+
+- **Now** the Electric field, the Magnetic field and the Line parameters window say with their results, in red, that a route is pinned to a library release whose entries are missing (*NOT CHECKED: route R …*),
+  in the words of the other checks; a saved run keeps it. A field within its limit is then NOT ALL CHECKED, not green.
+- **Every such route of the line is named,** also one not worked on: these three take the wires of every route.
+
 ## 2027-01-01 (galloping and the distance between conductors: the CSV files say whether a row holds)
 
 Built, in active development (not approved yet). [Guide](../user-guide/analyses.md#galloping-ellipses-ohlg). No distance is computed otherwise.
