@@ -2082,9 +2082,8 @@ const PROFILES_3D: field_common::MethodText = field_common::MethodText {
 const TWO_D_ASSUMES: &str = "2D only assumes infinitely long, straight, parallel conductors at \
      the section's heights over level ground (no sag along the span, no line angle, no jumpers, \
      no structures): NOT ON THE SAFE SIDE near a line angle, between differently arranged \
-     structures and on ground that rises across the line (the notes say where), nor near a \
-     crossing, which is not looked for: the real field can be higher there. Use the 3D method \
-     there.";
+     structures, near a line that crosses or runs beside and on ground that rises across the \
+     line (the notes say where): the real field can be higher there. Use the 3D method there.";
 
 /// The profiles by the 2D-only method.
 const PROFILES_2D: field_common::MethodText = field_common::MethodText {
@@ -2095,8 +2094,9 @@ const PROFILES_2D: field_common::MethodText = field_common::MethodText {
            cross-section method. No sag along the span, no line angle, no jumpers, no \
            structures; of the terrain only the height under the line and the points' own. \
            Under the lowest point close to 3D on a long level span; not valid near a line \
-           angle, between differently arranged structures or on ground that rises across the \
-           line (said in the notes, angles and slopes from 5° on). The width and step change only the points shown; a profile takes a moment.",
+           angle, between differently arranged structures, near wires that cross or run \
+           beside or on ground that rises across the line (said in the notes, angles and \
+           slopes from 5° on). The width and step change only the points shown; a profile takes a moment.",
 };
 
 /// The cuts from the 3D model (the only method the engine has for cuts).

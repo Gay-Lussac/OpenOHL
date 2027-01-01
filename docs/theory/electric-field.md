@@ -644,7 +644,15 @@ structures. So a 2D profile or point within its half width (a point: its own
 offset, if larger) of a line angle over 5°, or in a span where a wire's place
 relative to the others changes by more than 0.5 m, says **NOT ON THE SAFE
 SIDE** (since 2027-01-01): the check of the [magnetic
-field](magnetic-field.md#the-2d-model). Crossings are not looked for.
+field](magnetic-field.md#the-2d-model).
+
+**Near wires of the line's other spans** that cross or run beside, the
+cross-section is without them, and the largest field comes out too low by up to
+73 % under a crossing, 41 % at 10 m from its wires, 10 % at 30 m, 5 % at 50 m and
+1 % at 100 m; the same check and the same measurement as the [magnetic
+field's](magnetic-field.md#the-2d-model). Since 2027-01-01 that is said, **NOT ON
+THE SAFE SIDE**; before, the text beside the method said that crossings are not
+looked for. Lines that are not in the same file are not looked for.
 
 Tested: one wire over level ground, the field at the ground below it
 \\( q/(\pi\varepsilon_0 h) \\), in 2D and from a long 3D wire with its

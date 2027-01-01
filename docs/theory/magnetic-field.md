@@ -300,8 +300,36 @@ The guide says when 2D is not to be used (8.1.4.2); the program warns:
   relative to the others (across and up, relative to the wires' centre)
   differs by more than **0.5 m** between the span's two ends (a choice of
   the program, to confirm);
-- **near crossings** with other lines: not checked — other lines are not
-  in the model yet (said).
+- **near wires of the line's other spans** that cross or run beside (since
+  2027-01-01; before, only a note said that nobody looks): the cross-section
+  holds the wires of its own span only, the 3D model every wire of the line.
+  A wire is said within 100 m of the station in plan (or the distance of the
+  line angle's check, if larger), within 100 m of a given point, or within
+  30 m of any place of the profile. The spans that carry the line on past the
+  structures are not meant: the line angle stands for them. Lines that are not
+  in the same file are not looked for (said).
+
+**How far the missing wires matter.** The program's 2D profiles against its 3D
+model (both fields; spans of 300 m over level ground, three phases 10 m apart,
+16 and 22 m above the ground at the structures; the other line of three phases
+5 m apart, 10, 14 m or 8 m above the line's own height, in every order of its phases;
+profiles of 50 m to either side in the middle of the span). The largest field
+of the profile comes out too low by up to, beyond what 2D and 3D differ by
+without the other line:
+
+| Nearest wire of the other line | electric field | magnetic field |
+|---|---|---|
+| over or under the profile, crossing at a right angle | 73 % | 72 % |
+| crossing 10 m from it | 41 % | 30 % |
+| 30 m | 10 % | 9 % |
+| 50 m | 5 % | 4 % |
+| 100 m | 1 % | 2 % |
+| over the profile's end, running beside | 95 % | 94 % |
+| running beside, 10 m past its end | 5 % | 3 % |
+| 30 m past its end | 2 % | 2 % |
+
+Most where the other line hangs lower than the line itself. (Tested:
+`crossing_2d`.)
 
 Each profile says it, and since 2027-01-01 one note of each kind counts the
 profiles, given points and rows of a grid and names the worst (points and grids
@@ -950,8 +978,8 @@ How the computation is made fast, with its measured times: [Performance](../deve
   structures' earthing* off (earthed everywhere, the larger currents)
   beside the one with it on, and with the earth wires off, the largest
   result taken.
-- **Other lines** (crossings, parallel lines): not in the model yet
-  (said) — except on an offline working set's file, where the export's
+- **Other lines** (crossings, parallel lines) that are not in the line's own
+  file: not in the model yet (said) — except on an offline working set's file, where the export's
   lines within 500 m of the spans computed are added by size (the
   network's code; [checks on a working set](scoped-checks.md#magnetic-field)).
 - **DC systems**: a static field (said) — **NOT ON THE SAFE SIDE** near a

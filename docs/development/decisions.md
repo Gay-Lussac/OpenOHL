@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (2D fields near wires that cross or run beside)
+
+Built, in active development (not approved yet). [Theory](../theory/magnetic-field.md#the-2d-model), guide: [electric field](../user-guide/electric-field.md#what-is-conservative-and-what-is-not),
+[magnetic field](../user-guide/magnetic-field.md#what-is-conservative-and-what-is-not). No value and no file format changes.
+
+- **2D profiles, points and rows of a grid say NOT ON THE SAFE SIDE near wires of the line's other spans**, in one note with how many places and the nearest; the magnetic field's profiles each say it too. A 2D
+  cross-section holds its own span's wires only. The electric field's text said that nobody looks; the magnetic field's guide said such a place is warned of, and it was not.
+- **How far it matters, against the program's own 3D model** (a test, both fields): the largest field comes out too low by up to 73 % under a crossing, 41 % at 10 m from its wires, 10 % at 30 m, 5 % at 50 m and 2 % at 100 m;
+  by up to 95 % where a profile reaches under a line beside.
+- **Said within 100 m of the place in plan, and within 30 m of a profile's ends.** The spans that carry the line on are left to the line angle. Lines that are not in the same file are not looked for (said).
+- **The search is cheap on a long line**: 0.12 s for 6002 profiles, the wires kept by the 200 m squares they touch.
+
 ## 2027-01-01 (`ohl thermal`: the written results say why)
 
 Built, in active development (not approved yet). [Guide](../user-guide/thermal.md). No limit and no clearance changes.

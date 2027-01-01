@@ -2009,8 +2009,9 @@ const PROFILES_2D: field_common::MethodText = field_common::MethodText {
            profile (at the lowest point by default; or at the span's mean height), the \
            classic cross-section formula. No sag along the span, no line angle, no jumpers, no \
            structures. Under the lowest point it is conservative against the 3D model on \
-           sagging spans (theory); near a line angle over 5°, a crossing or a span between \
-           differently arranged structures it is not valid (warned per profile). The width and \
+           sagging spans (theory); near a line angle over 5°, near wires that cross or run \
+           beside or on a span between differently arranged structures it is not valid (warned \
+           per profile). The width and \
            step change only the points shown; a profile takes a moment.",
 };
 

@@ -167,7 +167,7 @@ span's lowest point by default, computed by the method chosen.
 |---|---|---|
 | Assumes | the wires as solved: sag, line angles, the line's ends, jumpers, the earth wires' network | infinitely long, straight, parallel conductors at the height where each wire crosses the profile; no sag along the span, no angle, no jumpers, no structures |
 | Enough when | always (the reference) | long straight spans away from structures, angles and crossings; at the lowest point it is **on the safe side** against 3D on sagging spans; at the span's mean height it is **not** |
-| Not valid | — | near a line angle over 5°, a crossing, or a span between differently arranged structures (warned per profile, and once for the profiles, given points and grids together) |
+| Not valid | — | near a line angle over 5°, near wires that cross or run beside (of the line's other spans: 100 m, and 30 m past the profile's ends), or on a span between differently arranged structures (warned per profile, and once for the profiles, given points and grids together) |
 | Time | seconds per profile (every piece of the whole line at every point; said beside it) | a moment |
 | Its settings | earth wires, jumpers, wire pieces | earth wires, *wires at the span's mean height* |
 
@@ -599,8 +599,16 @@ unsafe and what makes it safe:
   wires; add a profile there, a cut or a volume.
 - **2D only** at the wires' place under the lowest point is on the safe
   side against 3D on sagging spans; at the span's mean height it is not
-  (the wires hang lower than modelled: keep it off); near a line angle, a
-  crossing or a structure it is not valid (warned: use the 3D model).
+  (the wires hang lower than modelled: keep it off); near a line angle or a
+  structure it is not valid (warned: use the 3D model).
+- **2D only, near wires that cross or run beside** (since 2027-01-01; before,
+  not looked for): where wires of the line's other spans pass within 100 m of
+  the profile's place or a given point, or within 30 m of the profile's ends,
+  the result says **NOT ON THE SAFE SIDE** with how many places and the nearest.
+  What is left out: those wires; why it can be unsafe: the field comes out too
+  low, on examples by up to 72 % under a crossing and 4 % at 50 m from it ([how
+  much](../theory/magnetic-field.md#the-2d-model)); what makes it safe: the 3D
+  model. Lines that are not in this file are not looked for.
 - **Jumpers off**: not on the safe side near the structures — their field
   is missing there; keep them on. A jumper on a tap, between different phases
   or not at a section's end has no current of its own: said, with its name.

@@ -1437,18 +1437,22 @@ fn run_on(
         }
     }
     let angles = magnetic::line_angles(line, &spans, &axes);
+    let others = magnetic::OtherSpans::new(src, &spans, &axes);
     // The 2D method's places where it is not valid.
     let mut steep: Vec<(f64, String)> = Vec::new();
     let mut not_2d = magnetic::Not2d::default();
-    let mut look = |i: usize, axis: &Axis, t: f64, within: f64, cs: &CrossSection, at: String| {
-        let rise = cross_section::rise_across(src, axis, t, cs);
-        steep.extend(
-            rise.filter(|r| *r >= cross_section::STEEP_DEG)
-                .map(|r| (r, at.clone())),
-        );
-        let beside = magnetic::beside_2d(src, &spans[i], axis, &angles, t, within);
-        not_2d.look(beside, at);
-    };
+    let mut look =
+        |i: usize, axis: &Axis, t: f64, across: [f64; 2], cs: &CrossSection, at: String| {
+            let within = settings.width.max(across[1].abs());
+            let rise = cross_section::rise_across(src, axis, t, cs);
+            steep.extend(
+                rise.filter(|r| *r >= cross_section::STEEP_DEG)
+                    .map(|r| (r, at.clone())),
+            );
+            let span = &spans[i];
+            let beside = magnetic::beside_2d(src, span, axis, &angles, &others, t, within, across);
+            not_2d.look(beside, at);
+        };
     let mut profiles = Vec::new();
     for (k, &(i, t)) in stations.iter().enumerate() {
         magnetic::check_cancel(progress)?;
@@ -1482,7 +1486,7 @@ fn run_on(
                 let cs =
                     cross_section::cross_section(src, span, StationAt::Fraction(t / axis.length))?;
                 let at = format!("{}–{} {t:.1} m", span.from, span.to);
-                look(i, axis, t, settings.width, &cs, at);
+                look(i, axis, t, [-settings.width, settings.width], &cs, at);
                 let lines = own_charges_2d(&cs, &settings.voltages, &mut notes);
                 let g0 = cs.ground.elevation;
                 if let Some(pr) = progress {
@@ -1627,8 +1631,7 @@ fn run_on(
                     &spans[i],
                     StationAt::Fraction(t / a.length),
                 )?;
-                let within = settings.width.max(s.abs());
-                look(i, a, t, within, &cs, format!("point {}", gp.name));
+                look(i, a, t, [s, s], &cs, format!("point {}", gp.name));
                 field_2d(
                     &own_charges_2d(&cs, &settings.voltages, &mut notes),
                     -s,

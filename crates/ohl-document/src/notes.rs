@@ -1021,6 +1021,11 @@ const KNOWN: &[(&str, Option<About>, Option<&str>)] = &[
         ),
     ),
     (
+        "2D near wires of other spans",
+        Some(About::Wires),
+        Some("The 2D method leaves out wires that cross or run beside: the field can be too low"),
+    ),
+    (
         "the ground rises across the line by",
         Some(About::Ground),
         Some(

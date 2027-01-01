@@ -33,7 +33,8 @@
 //! margin per point and the limit line's extent per profile.
 
 use ohl_core::geometry::cross;
-use std::collections::BTreeMap;
+use ohl_core::grid::{Bounds, Cells};
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 use std::fmt::Write as _;
 use std::sync::atomic::Ordering;
@@ -66,6 +67,16 @@ pub const LINE_ANGLE_2D_DEG: f64 = 5.0;
 /// differently arranged structures (2D not to be used), m. A choice of
 /// the program (awaiting confirmation).
 pub const ARRANGEMENT_TOLERANCE_M: f64 = 0.5;
+
+/// Wires of other spans within this distance of the station of a 2D
+/// cross-section in plan, m (or of the line angle's check, if larger), or of a
+/// given point, are said to be missing from it: farther, the largest field
+/// changes by less than about 2 % on examples (the test `crossing_2d`).
+pub const OTHER_SPANS_2D_M: f64 = 100.0;
+
+/// As [`OTHER_SPANS_2D_M`], of any place of a profile: past its ends, where
+/// its own line's field is small already, a wire counts only from near.
+pub const OTHER_SPANS_ENDS_2D_M: f64 = 30.0;
 
 /// How many times the limit line's reach the wires should be modelled
 /// before and after a station (BAFU 2007, 8.1.4.1: five times).
@@ -2599,17 +2610,25 @@ pub(crate) struct Beside2d {
     /// wire's place relative to the others changes, m (more than
     /// [`ARRANGEMENT_TOLERANCE_M`]).
     pub rearranged: Option<f64>,
+    /// The nearest wire of another span that passes over, under or beside it
+    /// ([`OtherSpans`]): how far from it in plan, m, its span.
+    pub other: Option<(f64, String)>,
 }
 
-/// [`Beside2d`] of the station `t` m along `span`: the line's `angles`
-/// ([`line_angles`]) within `within` m of it, the span's two structures.
+/// [`Beside2d`] of the station `t` m along `span`, its places from `across`.0
+/// to `across`.1 m to the right of the axis: the line's `angles`
+/// ([`line_angles`]) within `within` m of the station, the span's two
+/// structures, the wires of the `others`.
+#[expect(clippy::too_many_arguments)]
 pub(crate) fn beside_2d(
     src: &Sources<'_>,
     span: &LineSpan,
     axis: &Axis,
     angles: &BTreeMap<String, f64>,
+    others: &OtherSpans<'_>,
     t: f64,
     within: f64,
+    across: [f64; 2],
 ) -> Beside2d {
     let at = axis.plan(t, 0.0);
     let near = angles
@@ -2625,7 +2644,172 @@ pub(crate) fn beside_2d(
     Beside2d {
         angles: near,
         rearranged: (change > ARRANGEMENT_TOLERANCE_M).then_some(change),
+        other: others.nearest(span, at, within, across.map(|s| axis.plan(t, s))),
     }
+}
+
+/// The wires of a line's spans by their place in plan, to find those that pass
+/// over, under or beside a 2D cross-section without being in it: it takes the
+/// wires of its own span only, the 3D model every wire of the line
+/// (2027-01-01).
+pub(crate) struct OtherSpans<'a> {
+    spans: &'a [LineSpan],
+    axes: &'a [Option<Axis>],
+    /// Every wire between two structures: its span, its points, their bounds.
+    wires: Vec<(usize, &'a [[f64; 3]], Bounds)>,
+    /// The wires by the cells their bounds touch.
+    cells: BTreeMap<(i64, i64), Vec<usize>>,
+    /// Those of too many cells: looked at everywhere.
+    far: Vec<usize>,
+    /// The spans at every structure.
+    at: std::collections::HashMap<&'a str, Vec<usize>>,
+}
+
+impl<'a> OtherSpans<'a> {
+    /// The side of a cell, m.
+    const CELL: f64 = 200.0;
+    /// The most cells of one wire.
+    const MOST: u64 = 1000;
+
+    pub fn new(src: &Sources<'a>, spans: &'a [LineSpan], axes: &'a [Option<Axis>]) -> Self {
+        let shapes: std::collections::HashMap<&str, &'a ohl_line::solve::SectionShape> =
+            (src.shapes.iter())
+                .map(|s| (s.section.as_str(), s))
+                .collect();
+        let mut out = Self {
+            spans,
+            axes,
+            wires: Vec::new(),
+            cells: BTreeMap::new(),
+            far: Vec::new(),
+            at: std::collections::HashMap::new(),
+        };
+        for (i, span) in spans.iter().enumerate() {
+            for id in [&span.from, &span.to] {
+                out.at.entry(id.as_str()).or_default().push(i);
+            }
+            for &(k, j) in &span.wires {
+                let shape = shapes.get(src.line.sections[k].id.as_str());
+                let Some(wire) = shape.and_then(|s| s.spans.get(j)) else {
+                    continue;
+                };
+                let Some(bounds) = Bounds::of_points(&wire.points) else {
+                    continue;
+                };
+                let n = out.wires.len();
+                match Cells::touched(bounds.min, bounds.max, Self::CELL, Self::MOST) {
+                    Some(cells) => cells
+                        .iter()
+                        .for_each(|c| out.cells.entry(c).or_default().push(n)),
+                    None => out.far.push(n),
+                }
+                out.wires.push((i, &wire.points, bounds));
+            }
+        }
+        out
+    }
+
+    /// The wire nearest in plan to the `places` (from one to the other) of a
+    /// cross-section of `span` at `station`: how far, m, and its span; none
+    /// farther than `within` and [`OTHER_SPANS_2D_M`] from the station and
+    /// than [`OTHER_SPANS_ENDS_2D_M`] from a profile's places. Not looked at:
+    /// the spans that carry the line on ([`OtherSpans::going_on`]).
+    fn nearest(
+        &self,
+        span: &LineSpan,
+        station: [f64; 2],
+        within: f64,
+        places: [[f64; 2]; 2],
+    ) -> Option<(f64, String)> {
+        let within = within.max(OTHER_SPANS_2D_M);
+        let beside = if places[0] == places[1] {
+            OTHER_SPANS_2D_M
+        } else {
+            OTHER_SPANS_ENDS_2D_M
+        };
+        let near = (Bounds::new(station, station).grown(within))
+            .union(&Bounds::new(places[0], places[1]).grown(beside));
+        let cells = Cells::touched(near.min, near.max, Self::CELL, u64::MAX)?;
+        // Of a place across very far, every wire instead of every cell.
+        let found: BTreeSet<usize> = if cells.count() > self.wires.len() as u64 {
+            (0..self.wires.len()).collect()
+        } else {
+            let of = |c| self.cells.get(&c).into_iter().flatten();
+            (cells.iter().flat_map(of))
+                .chain(&self.far)
+                .copied()
+                .collect()
+        };
+        let own = self.going_on(span, within);
+        let mut best: Option<(f64, usize)> = None;
+        for n in found {
+            let (i, points, bounds) = &self.wires[n];
+            if !bounds.intersects(&near) || own.contains(i) {
+                continue;
+            }
+            let apart = |from: [[f64; 2]; 2]| {
+                (points.windows(2))
+                    .map(|w| segments_apart(from, [[w[0][0], w[0][1]], [w[1][0], w[1][1]]]))
+                    .fold(f64::INFINITY, f64::min)
+            };
+            let d = apart(places);
+            if (d <= beside || apart([station; 2]) <= within) && best.is_none_or(|x| d < x.0) {
+                best = Some((d, *i));
+            }
+        }
+        best.map(|(d, i)| (d, format!("{}–{}", self.spans[i].from, self.spans[i].to)))
+    }
+
+    /// `span` and the spans that carry the line on from it, each past a
+    /// structure to its other side, as far as `within` m along them (the line
+    /// angles there say what they change). A span that leaves a
+    /// structure of `span` on its own side runs beside it.
+    fn going_on(&self, span: &LineSpan, within: f64) -> BTreeSet<usize> {
+        let mut out = BTreeSet::new();
+        let at = |id: &str| self.at.get(id).into_iter().flatten().copied();
+        // At a structure, come there this way, this much of the length left.
+        let mut ends: Vec<(&str, [f64; 2], f64)> = Vec::new();
+        for i in at(&span.from) {
+            let s = &self.spans[i];
+            if let Some(axis) = &self.axes[i]
+                && (&s.from, &s.to) == (&span.from, &span.to)
+            {
+                out.insert(i);
+                ends.push((&s.to, axis.u, within));
+                ends.push((&s.from, axis.u.map(|x| -x), within));
+            }
+        }
+        while let Some((id, come, left)) = ends.pop() {
+            for i in at(id) {
+                let s = &self.spans[i];
+                let Some(axis) = &self.axes[i] else { continue };
+                let (far, away) = if s.from == id {
+                    (&s.to, axis.u)
+                } else {
+                    (&s.from, axis.u.map(|x| -x))
+                };
+                if come[0] * away[0] + come[1] * away[1] >= 0.0
+                    && out.insert(i)
+                    && axis.length <= left
+                {
+                    ends.push((far, away, left - axis.length));
+                }
+            }
+        }
+        out
+    }
+}
+
+/// How far two straight pieces are apart in plan, m (0: they cross).
+fn segments_apart([a, b]: [[f64; 2]; 2], [c, d]: [[f64; 2]; 2]) -> f64 {
+    if ohl_core::geometry::segments_cross(a, b, c, d) {
+        return 0.0;
+    }
+    let from = ohl_core::geometry::distance_to_segment;
+    from(a, c, d)
+        .min(from(b, c, d))
+        .min(from(c, a, b))
+        .min(from(d, a, b))
 }
 
 /// The places of a 2D run where the method is not valid ([`beside_2d`]), each
@@ -2639,6 +2823,8 @@ pub(crate) struct Not2d {
     angled: Vec<([f64; 2], String)>,
     /// Between differently arranged structures: m, the place.
     rearranged: Vec<(f64, String)>,
+    /// Near wires of other spans: how near, -m, the place with that span.
+    others: Vec<(f64, String)>,
 }
 
 impl Not2d {
@@ -2650,13 +2836,22 @@ impl Not2d {
             let at = format!("{at}, {d:.0} m from structure {id}");
             self.angled.push(([angle, -d], at));
         }
+        if let Some((d, span)) = beside.other {
+            let how = if d < 0.5 {
+                format!("{at}, where wires of span {span} pass over or under it")
+            } else {
+                format!("{at}, {d:.0} m from wires of span {span}")
+            };
+            self.others.push((-d, how));
+        }
         if let Some(change) = beside.rearranged {
             self.rearranged.push((change, at));
         }
     }
 
     /// One note of each kind; `angle` and `rearranged`: how far it matters,
-    /// where that is known.
+    /// where that is known (the other spans': the most of both fields, the
+    /// test `crossing_2d`).
     pub fn notes(&self, angle: &str, rearranged: &str) -> impl Iterator<Item = String> {
         let all = self.all;
         let worst = (self.angled.iter())
@@ -2680,7 +2875,20 @@ impl Not2d {
                  the place, and the field can come out too low{rearranged}. Safe: the 3D method"
             )
         });
-        [angled, rearranged].into_iter().flatten()
+        let worst = (self.others.iter()).max_by(|a, b| a.0.total_cmp(&b.0));
+        let others = worst.map(|(_, at)| {
+            let n = self.others.len();
+            format!(
+                "NOT ON THE SAFE SIDE: 2D near wires of other spans, crossing or running beside: \
+                 {n} of {all} places, the nearest at {at}. The 2D method takes the wires of its own \
+                 span only, and the field can come out too low: on examples the largest field of a \
+                 profile over or under a crossing line by up to 73 %, 10 m from its wires by up to \
+                 41 %, 30 m by 10 %, 50 m by 5 % and 100 m by 2 %, of one that reaches under a \
+                 line beside by up to 95 %. Safe: the 3D method, which takes every wire of the \
+                 line"
+            )
+        });
+        [angled, rearranged, others].into_iter().flatten()
     }
 }
 
@@ -3112,6 +3320,7 @@ fn run_on(
         Model::TwoD => None,
     };
     let angles = line_angles(line, &spans, &axes);
+    let others = OtherSpans::new(src, &spans, &axes);
     // The 2D method's places where it is not valid: each profile says it too;
     // of the points and the grids' rows only these notes do (2027-01-01).
     let mut not_2d = Not2d::default();
@@ -3311,7 +3520,8 @@ fn run_on(
         }
         if settings.model == Model::TwoD {
             let within = reach.unwrap_or(settings.width).max(settings.width);
-            let beside = beside_2d(src, span, axis, &angles, t, within);
+            let across = [-settings.width, settings.width];
+            let beside = beside_2d(src, span, axis, &angles, &others, t, within, across);
             for (angle, id, d) in &beside.angles {
                 warnings.push(format!(
                     "2D not valid here: line angle of {angle:.1}° at structure {id}, {d:.0} m from the station (within {within:.0} m; more than {LINE_ANGLE_2D_DEG}°) — use 3D"
@@ -3321,6 +3531,16 @@ fn run_on(
                 warnings.push(format!(
                     "2D not valid here: the wires are arranged differently at {} and {} (a wire's place relative to the others changes by {change:.2} m) — use 3D",
                     span.from, span.to
+                ));
+            }
+            if let Some((d, other)) = &beside.other {
+                warnings.push(format!(
+                    "2D not valid here: wires of span {other} {} and are not in this cross-section — use 3D",
+                    if *d < 0.5 {
+                        "pass over or under it".to_owned()
+                    } else {
+                        format!("are {d:.0} m from it")
+                    }
                 ));
             }
             not_2d.look(beside, format!("{}–{} {t:.1} m", span.from, span.to));
@@ -3341,7 +3561,8 @@ fn run_on(
     }
     if settings.model == Model::TwoD {
         notes.push(
-            "2D: crossings with other lines are not checked (other lines are not modelled yet)"
+            "2D: the wires of this line's other spans are looked for near it; lines that are not in \
+             this line's file are not"
                 .into(),
         );
     }
@@ -3444,7 +3665,8 @@ fn run_on(
                             span,
                             StationAt::Fraction((t / axis.length).min(1.0)),
                         )?;
-                        let beside = beside_2d(src, span, axis, &angles, t, settings.width);
+                        let (w, across) = (settings.width, [-settings.width, settings.width]);
+                        let beside = beside_2d(src, span, axis, &angles, &others, t, w, across);
                         not_2d.look(
                             beside,
                             format!("the grid at {}–{} {t:.1} m", span.from, span.to),
@@ -3538,7 +3760,8 @@ fn run_on(
                         StationAt::Fraction(t / axis.length),
                     )?;
                     let within = settings.width.max(s.abs());
-                    let beside = beside_2d(src, &spans[i], axis, &angles, t, within);
+                    let beside =
+                        beside_2d(src, &spans[i], axis, &angles, &others, t, within, [s, s]);
                     not_2d.look(beside, format!("point {}", gp.name));
                     let groups = build_2d(line, &cs, &currents, &earth, settings.earth_wires);
                     out.push(field_2d(&groups, -s, z - cs.ground.elevation));
