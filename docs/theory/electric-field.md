@@ -892,7 +892,10 @@ only this line alone in its own model had them): every line's jumpers,
 as solved in the case, are wires of the system — each held at the
 voltage of the section ending where it starts (else where it ends), a
 bundle of that section's as its equivalent wire with the jumper's own
-conductor (the section's when the library has not the jumper's). A
+conductor (the section's when the library has not the jumper's; where
+[routes take wires of their own](route-parameters.md), the version the
+jumper is solved with: that of the section at its first end, since
+2027-01-01, before that of the structure there). A
 conductor at its phase's voltage is what a jumper is; the line alone
 instead gives it its phase's charge per metre from the section's
 cross-section (above). A jumper ending at no section's end has no known

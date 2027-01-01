@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the electric field of several lines: a jumper's own version of the wire)
+
+Built, in active development (not approved yet). [Theory](../theory/electric-field.md).
+
+- **What was wrong:** at a structure on routes of several versions of a wire, a jumper is solved with the version of the section at its first end; the system of several lines took the version of the
+  structure there for the radius of its conductor. With a radius 10 % larger the jumper's charge is about 1 % larger, so the field near it could come out that much too high or too low.
+- **Now** both are the same version. Only the electric field of several lines solved together reads it; the line alone gives a jumper its phase's charge. Nothing changes without routes of their own wires.
+
 ## 2027-01-01 (every ground point of a long line: the ground made along it)
 
 Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-long-line-every-ground-point), [theory](../theory/terrain.md#the-ground-in-pieces). No clearance changes; no format changes.

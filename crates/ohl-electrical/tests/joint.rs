@@ -196,3 +196,86 @@ fn a_system_solved_once_is_the_solve() {
         assert_eq!(system.field_at(*p, &g), once.parts[k]);
     }
 }
+
+/// A jumper between two routes, one of them on a thicker version of the wire:
+/// its charge is on the conductor it is solved with, that of the section at
+/// its first end, whichever of the routes has the version (before 2027-01-01
+/// that of the first route of the structure there with wires of its own).
+#[test]
+fn a_jumper_between_two_routes_has_the_conductor_it_is_solved_with() {
+    use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+    const WIRE: &str = "acsr-drake-26-7";
+    const OWN: &str = "acsr-drake-26-7__v2";
+    let (mut line, mut library) = synthetic();
+    // The same wire, ten per cent thicker.
+    let shipped = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../libraries/cables")
+        .join("acsr-examples.ohlw");
+    let text = std::fs::read_to_string(shipped).unwrap();
+    let start = text.find(&format!("id = \"{WIRE}\"")).unwrap();
+    let end = text[start..].find("\n[[").map_or(text.len(), |n| start + n);
+    let table = text[..start].rfind("[[").unwrap();
+    let head = &text[..text.find("[[").unwrap()];
+    let entry: Vec<String> = (text[table..end].lines())
+        .map(|l| match l.strip_prefix("diameter = \"") {
+            Some(d) => {
+                let (value, unit) = d.trim_end_matches('"').split_once(' ').unwrap();
+                format!(
+                    "diameter = \"{} {unit}\"",
+                    1.1 * value.parse::<f64>().unwrap()
+                )
+            }
+            None => l.replace(WIRE, OWN),
+        })
+        .collect();
+    let file = format!("{head}{}", entry.join("\n"));
+    library.add_toml(Path::new("v2.ohlw"), &file).unwrap();
+    let radius = |id: &str| 0.5 * library.get(id).unwrap().diameter.si();
+    assert!((radius(OWN) / radius(WIRE) - 1.1).abs() < 1e-9);
+
+    let case = ohl_weather::WeatherCase::still("still", Temperature::from_celsius(40.0));
+    let mut apart = 0;
+    for route in ["main", "branch"] {
+        line.route_libraries = std::sync::Arc::new(RouteLibraries {
+            sets: vec![RouteLibrary {
+                routes: vec![route.into()],
+                entries: [("cables".into(), [(WIRE.into(), OWN.into())].into())].into(),
+                words: String::new(),
+            }],
+            ..RouteLibraries::default()
+        });
+        let shapes: Vec<_> = (ohl_line::solve::solve_line(&line, &library, &case).into_iter())
+            .map(Result::unwrap)
+            .collect();
+        let jumpers: Vec<_> = (ohl_line::jumper::solve_jumpers(&line, &library, &case, &shapes)
+            .into_iter())
+        .filter_map(Result::ok)
+        .collect();
+        let wires = joint::line_wires(
+            &line,
+            &library,
+            &shapes,
+            &jumpers,
+            &[],
+            "line",
+            &mut Vec::new(),
+        );
+        for shape in &jumpers {
+            let j = (line.jumpers.iter().find(|j| j.id == shape.jumper)).unwrap();
+            assert_eq!(j.cable, WIRE);
+            let of = line.jumper_section(j).unwrap();
+            let solved = line.section_wire(&of.id).unwrap();
+            let (_, wire) = (wires.iter().find(|(_, w)| w.points == shape.points)).unwrap();
+            let want = radius(&solved);
+            assert_eq!(of.bundle.max(1), 1);
+            assert!(
+                (wire.radius - want).abs() < 1e-9,
+                "{route}, {}: {} instead of {want}",
+                j.id,
+                wire.radius
+            );
+            apart += usize::from(line.jumper_wire(&j.id).unwrap() != solved);
+        }
+    }
+    assert!(apart > 0, "no jumper where the two rules differ");
+}

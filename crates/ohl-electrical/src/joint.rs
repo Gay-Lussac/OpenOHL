@@ -507,7 +507,9 @@ pub fn method_words(parts: usize) -> String {
 /// starts (else where it ends), a bundle of that section's as its
 /// equivalent wire with the jumper's own conductor (the section's when the
 /// library has not the jumper's), as the line alone gives them its
-/// phase's charge. Gives each wire with its frequency (`None`: earthed),
+/// phase's charge. Where routes take wires of their own that conductor is the
+/// one it is solved with, of the library set of the section at its first end
+/// (2027-01-01; before, the set of the structure there). Gives each wire with its frequency (`None`: earthed),
 /// and adds to `notes` the voltages used (`label` before them: the line's
 /// name) and what was left out.
 pub fn line_wires(
@@ -582,6 +584,15 @@ pub fn line_wires(
     }
     // The jumpers: each at the voltage of the section at one of its ends.
     let mut no_section = Vec::new();
+    let libraries = &line.route_libraries;
+    let sets = (libraries.has_wires() && !jumpers.is_empty()).then(|| line.parameter_sets());
+    let solved_wire = |j: &ohl_line::Jumper| -> Option<String> {
+        let section = line.jumper_section(j)?;
+        let k = line.sections.iter().position(|s| s.id == section.id)?;
+        let sets = sets.as_ref()?;
+        let (set, _) = sets.sets.get(sets.governing(k))?;
+        Some(libraries.wire_in(set.library, &j.cable).to_owned())
+    };
     for js in jumpers {
         let Some(j) = line.jumpers.iter().find(|j| j.id == js.jumper) else {
             continue;
@@ -600,15 +611,13 @@ pub fn line_wires(
             no_section.push(j.id.clone());
             continue;
         };
-        let Some(cable) = library
-            .get(&j.cable)
-            .or_else(|| library.get(&section.cable))
-        else {
+        let wire = solved_wire(j).unwrap_or_else(|| j.cable.clone());
+        let Some(cable) = library.get(&wire).or_else(|| library.get(&section.cable)) else {
             notes.push(format!(
                 "NOT ALL CHECKED: {label}: jumper {}: its wire type {} and its section's, {}, are \
                  not in the wire library, and the field is without it. Safe: one of them in the \
                  library",
-                j.id, j.cable, section.cable
+                j.id, wire, section.cable
             ));
             continue;
         };
