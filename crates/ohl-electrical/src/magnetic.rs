@@ -2684,40 +2684,67 @@ impl Not2d {
     }
 }
 
-/// The line angle at every structure where spans meet, degrees: how far a
-/// span turns from the one that carries it on the straightest; where a line
-/// branches, the largest over the spans there (before 2027-01-01 only
-/// between spans that follow one another in the line's order, and a branch's
-/// angle was not seen). Spans side by side the same way turn nowhere.
-pub(crate) fn line_angles(spans: &[LineSpan], axes: &[Option<Axis>]) -> BTreeMap<String, f64> {
-    let mut away: BTreeMap<&str, Vec<[f64; 2]>> = BTreeMap::new();
+/// The line angle at every structure where spans meet, degrees: the largest
+/// turn of a span there, which is the larger of
+///
+/// - **by the spans' directions**: how far it turns from the one that carries
+///   it on the straightest. Spans side by side with it (under
+///   [`LINE_ANGLE_2D_DEG`] apart, the same way) do not carry it on: they are
+///   not looked at (until 2027-01-01 they counted as no turn, and where two
+///   routes run side by side on both sides of a structure their angle was not
+///   seen); a span with none but such turns nowhere.
+/// - **by its wires**: how far each turns into the span it runs on in, of the
+///   same section, or where the section ends of the same phase. Two routes
+///   that cross at a structure, each with a bend, can look like two straight
+///   ones by their directions alone.
+pub(crate) fn line_angles(
+    line: &ohl_line::Line,
+    spans: &[LineSpan],
+    axes: &[Option<Axis>],
+) -> BTreeMap<String, f64> {
+    let phases = line.section_phases().unwrap_or_default();
+    let phase_of = |k: usize| {
+        let s = &line.sections[k];
+        let at = phases.get(&s.id).copied().flatten()?;
+        Some((at, s.circuit_name.as_str()))
+    };
+    // The spans at each structure: the way each leaves it, and its wires.
+    type Leaving<'a> = ([f64; 2], &'a LineSpan);
+    let mut away: BTreeMap<&str, Vec<Leaving<'_>>> = BTreeMap::new();
     for (s, a) in spans.iter().zip(axes) {
         let Some(a) = a else { continue };
-        away.entry(&s.from).or_default().push(a.u);
-        away.entry(&s.to).or_default().push([-a.u[0], -a.u[1]]);
+        away.entry(&s.from).or_default().push((a.u, s));
+        let back = [-a.u[0], -a.u[1]];
+        away.entry(&s.to).or_default().push((back, s));
     }
-    let between = |a: &[f64; 2], b: &[f64; 2]| {
+    let between = |a: [f64; 2], b: [f64; 2]| {
         let c = (a[0] * b[0] + a[1] * b[1]).clamp(-1.0, 1.0);
         c.acos().to_degrees()
     };
-    let turn = |a: &[f64; 2], b: &[f64; 2]| {
-        if between(a, b) < LINE_ANGLE_2D_DEG {
-            0.0
-        } else {
-            between(&[-a[0], -a[1]], b)
-        }
+    let turn = |of: &[Leaving<'_>], i: usize| -> f64 {
+        let (a, span) = of[i];
+        let others = || (of.iter().enumerate()).filter_map(move |(j, o)| (j != i).then_some(o));
+        // The least turn into the spans which `on` says carry it on.
+        let least = |on: &dyn Fn(&Leaving<'_>) -> bool| {
+            (others().filter(|o| on(o)))
+                .map(|o| between([-a[0], -a[1]], o.0))
+                .reduce(f64::min)
+        };
+        let beside = |o: &Leaving<'_>| between(a, o.0) < LINE_ANGLE_2D_DEG;
+        let by_wire = |k: usize| {
+            least(&|o| o.1.wires.iter().any(|w| w.0 == k)).or_else(|| {
+                let p = phase_of(k)?;
+                least(&|o| !beside(o) && o.1.wires.iter().any(|w| phase_of(w.0) == Some(p)))
+            })
+        };
+        (span.wires.iter().filter_map(|w| by_wire(w.0)))
+            .chain(least(&|o| !beside(o)))
+            .fold(0.0, f64::max)
     };
     (away.into_iter())
         .filter(|(_, of)| of.len() > 1)
         .map(|(id, of)| {
-            let largest = (0..of.len())
-                .map(|i| {
-                    (0..of.len())
-                        .filter(|&j| j != i)
-                        .map(|j| turn(&of[i], &of[j]))
-                        .fold(f64::INFINITY, f64::min)
-                })
-                .fold(0.0, f64::max);
+            let largest = (0..of.len()).map(|i| turn(&of, i)).fold(0.0, f64::max);
             (id.to_owned(), largest)
         })
         .collect()
@@ -3084,7 +3111,7 @@ fn run_on(
         )?),
         Model::TwoD => None,
     };
-    let angles = line_angles(&spans, &axes);
+    let angles = line_angles(line, &spans, &axes);
     // The 2D method's places where it is not valid: each profile says it too;
     // of the points and the grids' rows only these notes do (2027-01-01).
     let mut not_2d = Not2d::default();

@@ -1436,7 +1436,7 @@ fn run_on(
             profile_floors[k] = Some(r?);
         }
     }
-    let angles = magnetic::line_angles(&spans, &axes);
+    let angles = magnetic::line_angles(line, &spans, &axes);
     // The 2D method's places where it is not valid.
     let mut steep: Vec<(f64, String)> = Vec::new();
     let mut not_2d = magnetic::Not2d::default();

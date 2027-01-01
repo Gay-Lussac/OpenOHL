@@ -305,9 +305,21 @@ The guide says when 2D is not to be used (8.1.4.2); the program warns:
 
 Each profile says it, and since 2027-01-01 one note of each kind counts the
 profiles, given points and rows of a grid and names the worst (points and grids
-said nothing before). The angle of a **branch** is seen since then too: at each
-structure the spans that meet there are compared, not only those that follow
-one another along the line.
+said nothing before). The angle at a structure is the largest turn of a span
+that ends there, which is the larger of two:
+
+- **by the directions**: how far the span turns from the one that carries it on
+  the straightest. So the angle of a **branch** is seen (since 2027-01-01;
+  before, only spans that follow one another along the line were compared).
+  Spans side by side with it, less than 5° apart, do not carry it on and are
+  not looked at; a span with none but such turns nowhere (two lines side by
+  side into the same dead end);
+- **by its wires**: how far each wire turns into the span it runs on in, as the
+  same section or, where the section ends, as the same phase of the same
+  circuit. Two routes that cross at a structure, each with a bend, can look
+  like two straight ones by the directions alone.
+
+The electric field's 2D profiles take the same angle.
 
 2D where the guide says not to use it is **NOT ON THE SAFE SIDE** near a
 line angle or a change of arrangement: left out are the wires' bends and

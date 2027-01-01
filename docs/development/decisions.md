@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2027-01-01 (the line angle where routes run side by side or cross)
+
+Built, in active development (not approved yet). [Theory](../theory/magnetic-field.md#the-2d-model). No value and no file format changes: the notes of 2D profiles, points and grids do.
+
+- **Two routes side by side on both sides of a structure they share**: their angle there is said again. Since the angle of a branch is seen, a span side by side with another counted as one without a turn, so a
+  real angle came out as 0° and nothing was said, for the electric and the magnetic field. Such spans are now left out of the comparison.
+- **Two routes that cross at a structure, each with a bend**, look like two straight lines by the spans' directions. Each wire is now also followed into the span it runs on in (the same section, or the same
+  phase of the circuit where the section ends), and the larger angle is said.
+- A dead end, two lines side by side into one, and a leg within 5° of the line straight on say nothing, as before.
+
 ## 2027-01-01 (the heights on the plan sheets: with the equipment and the poles)
 
 Built, in active development (not approved yet). [Guide](../user-guide/reports.md#structure-heights). A height read too low on a sheet can hide that a structure is above an aviation limit.
